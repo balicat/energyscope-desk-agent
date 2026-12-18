@@ -72,6 +72,13 @@ ANSWERS = {
                                    "readings": [reading("seasonal:PET.WCESTUS1.W:5", ["PET.WCESTUS1.W"])]},
     "what-changed-this-week": {"summary": "s", "caveats": [], "cites": ["surprises:week"],
                                "readings": [reading("surprises:week", ["PET.RWTC.D", "PET.WCESTUS1.W", "PET.RBRTE.D"])]},
+    # a signals reading as engine._signals builds it: every metric, and a threshold for each signal that fired
+    "what-the-signals-say": {"summary": "s", "caveats": [], "cites": ["signals:live"],
+                             "readings": [dict(reading("signals:live", ["PET.WDISTUS1.W", "PET.WPULEUS3.W"]),
+                                               values={"metric.distillate_seasonal_pctl": 0.0, "metric.refinery_util": 96.9,
+                                                       "metric.cushing_z": -0.53, "signals_evaluated": 42.0, "active_count": 2.0,
+                                                       "distillate_undersupplied.threshold": 20.0, "refinery_strong.threshold": 92.0,
+                                                       "contradictions_not_evaluated": 7.0})]},
 }
 for pb in PLAYBOOKS:
     a = ANSWERS[pb["id"]]
@@ -170,8 +177,78 @@ pc = {**ok_ans, "cites": ["percentile:PET.WCESTUS1.W:5"], "readings": [reading("
 check(any(ld["tool"] == "seasonal" for ld in deeper(pc, "q")["leads"]), "long history: a seasonal lead for a weekly stock series")
 check(all("holiday shifts the comparison" not in n["text"] for p in PLAYBOOKS for n in p["notes"]), "the ISO-week note no longer says a holiday shifts the week")
 
+# --- signals and the tightness scorecard (18 Dec 2026): the reading's own metrics, a record only where one exists
+from es_agent.leads import firing  # noqa: E402
+from es_agent.playbooks import BACKTESTABLE, LINE_SIGNALS  # noqa: E402
+
+
+def by_tool(d, tool):
+    return [ld for ld in d["leads"] if ld["tool"] == tool]
+
+
+sg = deeper(ANSWERS["what-the-signals-say"], "q")
+sg_reading = ANSWERS["what-the-signals-say"]["readings"][0]
+check(firing(sg_reading) == ["distillate_undersupplied", "refinery_strong"], "signals: the firing signals are the ones with a threshold")
+check(sg is not None and [x["step"] for x in sg["done"]] == [1] and [x["step"] for x in sg["left"]] == [2, 3, 4, 5],
+      "signals: step 1 done, 2-5 left")
+check(sg is not None and [ld["args"] for ld in by_tool(sg, "signal_backtest")] == [{"signal": "distillate_undersupplied"}],
+      "signals: a record call for the firing signal that has a record, none for refinery_strong")
+check(sg is not None and [ld["args"] for ld in by_tool(sg, "derived_signals")]
+      == [{"metrics": {"distillate_seasonal_pctl": 0.0, "refinery_util": 96.9, "cushing_z": -0.53}}],
+      "signals: derived_signals gets the reading's own metrics, and nothing that is not a metric")
+check(sg is not None and by_tool(sg, "report") == [], "signals: no lead rebuilds the metrics through the report tool")
+check(sg is not None and sg["planned"] == [], "signals: nothing planned once step 1 is done")
+
+# a scorecard: thresholds of BOTH sides of every line are among its values, so only the verdicts say what fired
+EV = {"metric.m1_m12": -11.71, "steep_backwardation.threshold": -10.0, "steep_contango.threshold": 5.0, "brent_curve_verdict": 1.0,
+      "metric.crude_seasonal_pctl": 40.0, "crude_undersupplied.threshold": 20.0, "crude_oversupplied.threshold": 80.0, "us_stocks_verdict": 0.0,
+      "metric.cushing_z": -2.4, "cushing_tight.threshold": -2.0, "cushing_full.threshold": 2.0, "cushing_stocks_verdict": 1.0,
+      "metric.refinery_util": 96.9, "refinery_strong.threshold": 92.0, "refinery_weak.threshold": 85.0, "refinery_utilisation_verdict": 1.0,
+      "metric.crack_321_z": -0.53, "crack_extreme.threshold": 3.0, "crack_verdict": 0.0,
+      "metric.wti_mm_pctl": 3.1, "wti_specs_extended.threshold": 90.0, "wti_specs_short.threshold": 10.0, "fund_positioning_verdict": -1.0,
+      "wti_curve_verdict": 1.0, "us_stocks_4w_verdict": -1.0, "groups_tight": 2.0}
+ev_reading = dict(reading("evidence:crude_tightness", ["ICE.BRENT.M1.D", "PET.WCESTUS1.W"]), values=EV)
+ev_answer = {"summary": "s", "caveats": [], "cites": ["evidence:crude_tightness"], "readings": [ev_reading]}
+ev = deeper(ev_answer, "q")
+audit("scorecard", ev, ev_reading)
+check(firing(ev_reading) == ["steep_backwardation", "cushing_tight", "refinery_strong", "wti_specs_short"],
+      "scorecard: what fired is read from the lines' verdicts, tight or loose side, never from the thresholds")
+check(ev is not None and ev["playbook"]["id"] == "what-the-signals-say" and [x["step"] for x in ev["done"]] == [3],
+      "scorecard: the signals playbook, step 3 done")
+check(ev is not None and [ld["args"] for ld in by_tool(ev, "signal_backtest")] == [{"signal": "cushing_tight"}],
+      "scorecard: a record call for cushing_tight only")
+check(ev is not None and [(ld.get("covers"), sorted(ld["args"]["metrics"])) for ld in by_tool(ev, "derived_signals")]
+      == [([1, 2], ["crack_321_z", "crude_seasonal_pctl", "cushing_z", "m1_m12", "refinery_util", "wti_mm_pctl"])],
+      "scorecard: derived_signals covers steps 1-2 with the six metrics the scorecard read")
+check(ev is not None and [x["tool"] for x in ev["planned"]] == ["live_snapshot"], "scorecard: the live snapshot tool stays planned")
+quiet = dict(ev_reading, values={**EV, "cushing_stocks_verdict": 0.0})
+dq = deeper({**ev_answer, "readings": [quiet]}, "q")
+check(dq is not None and by_tool(dq, "signal_backtest") == [] and len(by_tool(dq, "derived_signals")) == 1,
+      "scorecard: no firing signal with a record means no record call, and the metrics call stays")
+bare = deeper({**ev_answer, "readings": [dict(ev_reading, values={"groups_tight": 2.0})]}, "q")
+check(bare is not None and bare["leads"] == [], "scorecard: a reading with no metric gets no call")
+check(all(sig in BACKTESTABLE for p in [sg, ev] if p for ld in by_tool(p, "signal_backtest") for sig in [ld["args"]["signal"]]),
+      "every record call names a signal the server keeps a record for")
+try:
+    from es_agent.readings import SERVER_LINES
+    check({name: (tight, loose) for name, _, _, tight, loose, _ in SERVER_LINES} == LINE_SIGNALS,
+          "LINE_SIGNALS is readings.SERVER_LINES (line -> tight signal, loose signal)")
+except ImportError as e:  # the data layer's packages are missing: say so, do not pass silently
+    check(False, "LINE_SIGNALS against readings.SERVER_LINES", f"could not import es_agent.readings: {e}")
+for qid, want in (("crude_tight", "evidence"), ("regime_signals", "signals")):
+    g = deeper(golden[qid], "q")
+    check(g is not None and g["playbook"]["id"] == "what-the-signals-say" and g["reading"].split(":")[0] == want,
+          f"golden {qid}: the signals playbook, from its {want} reading")
+    check(g is not None and len(by_tool(g, "derived_signals")) == 1 and by_tool(g, "derived_signals")[0]["args"]["metrics"],
+          f"golden {qid}: one derived_signals call with metrics")
+    if g:
+        audit(f"golden {qid}", g, next(r for r in golden[qid]["readings"] if r["key"] == g["reading"]))
+
 if d and "--show" in sys.argv:
     print(json.dumps(d, indent=1)); print(d["for_your_agent"])
+if "--show-signals" in sys.argv:
+    for qid in ("crude_tight", "regime_signals"):
+        print("\n" + "=" * 20, qid); print(deeper(golden[qid], "q")["for_your_agent"])
 
 print(f"\n{len(FAILS)} failures" if FAILS else "\nall ok")
 sys.exit(1 if FAILS else 0)

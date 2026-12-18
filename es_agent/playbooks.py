@@ -125,7 +125,74 @@ PLAYBOOKS: list[dict] = [
             {"tool": "consensus_expectations", "step": 4, "why": "what the market expected for these releases"},
         ],
     },
+    {
+        # A signals answer (get_signals) or the tightness scorecard (get_evidence). The calls hand the reader's agent
+        # the reading's OWN metrics, never a recipe to rebuild them: the report tool's SNAPSHOT block computes some
+        # of them another way (18 Dec 2026: crack_321_z 0.28 there against -0.53 in the live snapshot, cushing_z
+        # -0.74 against -0.53), and a second evaluation that disagreed with the answer would help nobody.
+        "id": "what-the-signals-say",
+        "version": 1,
+        "title": "What the signals say, and how far to trust them",
+        "when": ["signals", "evidence"],
+        "steps": {
+            1: "Which signals fire, each with its metric and its threshold.",
+            2: "Contradictions: signals that fire together and point different ways, and the ones that could not be checked.",
+            3: "The other side: the lines of evidence and the signals that point against the reading.",
+            4: "The record: what followed earlier firings of each signal, beside the base rate, with the number of episodes.",
+            5: "Limits: what the signals do not cover; they describe the data and are not forecasts.",
+        },
+        # signals: the answer lists what fires and counts the contradictions, but not why some could not be checked.
+        # evidence: the scorecard lists the lines against its balance (step 3); it reads six of the server's metrics,
+        # not the whole catalogue.
+        "done": {"signals": [1], "evidence": [3]},
+        "notes": [
+            {"about": "signals", "by": "analyst note",
+             "text": "A signal is a fixed rule over one metric and marks an extreme: it says a threshold was crossed, not how large the move is or why."},
+            {"about": "the record", "by": "analyst note",
+             "text": "A record exists for eight signals only (crack_extreme, gasoline_crack_extreme, diesel_crack_extreme, freight_extreme, cushing_tight, gasoline_undersupplied, crude_undersupplied, distillate_undersupplied). For any other firing signal there is no record to quote."},
+            {"about": "small samples", "by": "analyst note",
+             "text": "Fewer than ten separate episodes is low confidence. Compare the hit rate with the base rate, not with zero, and say the number of episodes."},
+        ],
+        "must_say": [
+            "Name each firing signal with its metric and its threshold.",
+            "For each signal with a record, give the hit rate beside the base rate and the number of episodes.",
+            "Say what points the other way, and what the signals do not cover.",
+        ],
+        "leads": [
+            {"step": 1, "covers": [1, 2], "only": ["evidence"],
+             "why": "The server's whole signal catalogue over the metrics the scorecard read: each signal's score, and the contradictions those metrics can decide.",
+             "tool": "derived_signals", "args": {"metrics": "{metrics}"}},
+            {"step": 2, "only": ["signals"],
+             "why": "The same metric snapshot evaluated in full: each contradiction, the ones that could not be checked and the input each lacks.",
+             "tool": "derived_signals", "args": {"metrics": "{metrics}"}},
+            {"step": 4, "each": "backtestable",
+             "why": "What followed earlier firings of {id}: the hit rate beside the base rate, with the number of episodes.",
+             "tool": "signal_backtest", "args": {"signal": "{id}"}},
+        ],
+        "planned": [
+            {"tool": "live_snapshot", "step": 1, "why": "the server's live metric snapshot as a tool of its own"},
+        ],
+    },
 ]
+
+# The signals the server keeps a record for (the `signal_backtest` tool's own list, energyscope-mcp 2.16.0, read
+# 18 Dec 2026). A firing signal outside this list gets no record call: there is nothing to run.
+BACKTESTABLE: tuple[str, ...] = (
+    "crack_extreme", "gasoline_crack_extreme", "diesel_crack_extreme", "freight_extreme", "cushing_tight",
+    "gasoline_undersupplied", "crude_undersupplied", "distillate_undersupplied",
+)
+
+# The scorecard lines the server's signals score: line name -> (signal that reads tight, signal that reads loose).
+# A copy of readings.SERVER_LINES, kept here so this module and leads.py stay free of the data layer;
+# leads_controls.py checks the two agree. A line's verdict of 1 means its tight signal fired, -1 its loose one.
+LINE_SIGNALS: dict[str, tuple[str, str | None]] = {
+    "brent_curve": ("steep_backwardation", "steep_contango"),
+    "us_stocks": ("crude_undersupplied", "crude_oversupplied"),
+    "cushing_stocks": ("cushing_tight", "cushing_full"),
+    "refinery_utilisation": ("refinery_strong", "refinery_weak"),
+    "crack": ("crack_extreme", None),
+    "fund_positioning": ("wti_specs_extended", "wti_specs_short"),
+}
 
 # A spot series and the continuous future of its own commodity, in the same unit: the only pair a lead may make.
 # Anything else (a crude price against a product price, a continuous front against a dated contract) is not a pair.
@@ -148,8 +215,10 @@ CONTINUOUS: list[tuple[str, str]] = [
 ]
 
 # Tools of the EnergyScope MCP server (v2.15.1) the leads may name, with the arguments each takes. leads_controls.py
-# checks every lead against this table; it was copied from the server's tool schemas on 25 Nov 2026.
+# checks every lead against this table; it was copied from the server's tool schemas on 25 Nov 2026
+# (signal_backtest: from 2.16.0, on 18 Dec 2026).
 MCP_TOOLS: dict[str, set[str]] = {
+    "signal_backtest": {"signal", "target", "horizons", "history_start", "min_gap_days", "overrides"},
     "spread": {"series_a", "series_b", "start", "end"},
     "get_data": {"series_ids", "start", "end", "watchlist"},
     "breakpoints": {"series_id", "min_shift", "start", "end", "annotate", "event_window_days"},

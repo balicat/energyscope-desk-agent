@@ -10,7 +10,7 @@ import json
 import re
 from datetime import date, timedelta
 
-from .playbooks import CONTINUOUS, OWN_FUTURE, PLAYBOOKS, SHORT_HISTORY
+from .playbooks import BACKTESTABLE, CONTINUOUS, LINE_SIGNALS, OWN_FUTURE, PLAYBOOKS, SHORT_HISTORY
 
 RULES = ["Quote only numbers a tool returned.", "Label untested causes as unproven."]
 
@@ -38,6 +38,27 @@ def continuous(series_id: str) -> str:
     return series_id
 
 
+def firing(reading) -> list[str]:
+    """The server signals a signals reading or a scorecard says fired, read from the reading's own values.
+
+    A signals reading carries `<signal>.threshold` (for a signal with a band, `<signal>.low` and `.high`) for
+    each signal that fired, and for no other. A scorecard carries the thresholds of both sides of every line, so
+    there the line's verdict says which one fired: 1 is its tight signal, -1 its loose one
+    (playbooks.LINE_SIGNALS)."""
+    kind, values = _kind(_get(reading, "key", "")), _get(reading, "values", {}) or {}
+    if kind == "signals":
+        return list(dict.fromkeys(k.rsplit(".", 1)[0] for k in values if k.endswith((".threshold", ".low"))))
+    if kind == "evidence":
+        out = []
+        for line, (tight, loose) in LINE_SIGNALS.items():
+            verdict = values.get(f"{line}_verdict")
+            fired = tight if verdict == 1 else loose if verdict == -1 else None
+            if fired:
+                out.append(fired)
+        return out
+    return []
+
+
 def slots(reading) -> dict:
     """Values the lead templates draw on, taken from one cited reading."""
     key, ids, period = _get(reading, "key", ""), list(_get(reading, "series_ids", []) or []), _get(reading, "period", "")
@@ -55,6 +76,12 @@ def slots(reading) -> dict:
     kind = _kind(key)
     if kind == "crack" and len(ids) == 3:  # crude, gasoline, distillate: the server tool takes them as they are
         s.update(ratio=key.split(":", 1)[1], crude=ids[0], gasoline=ids[1], distillate=ids[2])
+    if kind in ("signals", "evidence"):
+        # the server's metrics as the reading holds them (its values named metric.<key>), and the signals that fired
+        values = _get(reading, "values", {}) or {}
+        s["metrics"] = {k[len("metric."):]: v for k, v in values.items() if k.startswith("metric.")}
+        s["firing"] = firing(reading)
+        s["backtestable"] = [x for x in s["firing"] if x in BACKTESTABLE]
     return s
 
 
@@ -99,6 +126,8 @@ def deeper(answer: dict, question: str | None = None) -> dict | None:
                 continue  # too little history for a same-time-of-year comparison
             if t["tool"] == "crack_spread" and "ratio" not in s:
                 continue
+            if t["tool"] == "derived_signals" and not s.get("metrics"):
+                continue  # no metric in the reading: nothing to hand over
             if t.get("each"):
                 for item in s[t["each"]]:
                     item = {"id": item} if isinstance(item, str) else item
