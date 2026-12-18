@@ -175,7 +175,8 @@ class ExcelReproduces(Evaluator[str, DeskAnswer]):
         # the sheets each reading owes: one of the add-in's own function where it has one, one in plain Excel from
         # the series' values where that can be done (a percentile or a history, except of a quarterly series,
         # which the workbook cannot serve)
-        covered = sum(k in ("curve", "crack", "positioning") for k in kinds)
+        # (and the tightness scorecard: one sheet with every line, its thresholds and its verdict)
+        covered = sum(k in ("curve", "crack", "positioning", "evidence") for k in kinds)
         covered += sum((r.request or {}).get("tool") in excel.FUNCTIONS for r in ctx.output.readings if not r.hypothetical)
         covered += sum(r.key.startswith(("percentile:", "history:")) and not r.series_ids[0].endswith(".Q")
                        for r in ctx.output.readings if not r.hypothetical)

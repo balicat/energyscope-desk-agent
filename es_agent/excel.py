@@ -38,9 +38,16 @@ add-in does. Where the figures can also be rebuilt from the series' own values (
 the window), a second sheet does that in plain Excel.
 
 Covered: latest values, changes, spreads, futures curves, crack spreads, seasonal comparisons, percentiles,
-positioning, a series' history, and the server readings above. Not yet: scenarios, evidence, watch lists, the
-standing reports and the signals (their answers are text), and the server analytics whose add-in table has no
-field names to look up (volatility, returns, breaks, tests).
+positioning, a series' history, the server readings above, and the tightness scorecard (`_scorecard`: every
+line of evidence with its thresholds and its verdict, the groups and the balance; three of its ten figures are
+the server's, typed in and labelled so, because a sheet cannot yet rebuild them). Not yet: scenarios, watch
+lists, the standing reports and the signals (their answers are text), and the server analytics whose add-in
+table has no field names to look up (volatility, returns, breaks, tests).
+
+The scorecard's verdict rows are the one place a formula is more than arithmetic: a comparison and IF. Excel
+and the check here must agree on what those mean, and in one case they do not: Excel orders TRUE and FALSE
+above every number, so `(B7=1)>0` is true whatever B7 holds. `evaluate` refuses a formula that compares a
+true/false value, and the scorecard counts verdicts as sums (`(B7=1)+0`), which are numbers in both.
 """
 from __future__ import annotations
 
@@ -346,12 +353,255 @@ def _positioning(r: Reading, source: DataSource) -> Sheet | None:
     return Sheet(title=r.title, rows=rows, window=Window(series_id=net_id, start=net[0][0]))
 
 
+# ---- the tightness scorecard (evidence:crude_tightness): every line of evidence with its thresholds and its
+#      verdict, then each group's verdict and the balance, by the rules readings.evidence applies.
+#
+# A verdict is a number, because a sheet's rows hold numbers: 1 tight, 0 neutral, -1 loose. A threshold is a row
+# of its own holding the number, so a reader can change it and watch the verdicts below move.
+#
+# Where a line's figure comes from, said in its label:
+#   - fetched: the WTI and Brent curves, spot against its own future, the four-week stock change and its usual,
+#     refinery utilisation (ES.Value), and the seasonal percentile of crude stocks (ES.Seasonal, which reads the
+#     latest value and so moves with the next weekly figure);
+#   - TYPED IN, as the server's snapshot gave it: any server metric this module cannot rebuild from cells. On
+#     18 Dec 2026 that is three: the Cushing and crack z-scores and the positioning percentile each need a window
+#     of history, and a sheet has one window at most. A typed number is not a check: its Check cell compares it
+#     with itself, and the label says so. It is there so the verdict rows have something to read, and so a reader
+#     can type another value and see what the scorecard would say.
+# A server line is fetched only when the fetched figure equals the server's metric; otherwise it is typed.
+
+SCORECARD_TITLE = "Crude tightness scorecard"
+_VERDICTS = "1 tight, 0 neutral, -1 loose"
+_TYPED = "the server's figure, typed in, not fetched: Check cannot test it"
+_SERVER_TITLE = {"brent_curve": "Brent curve", "us_stocks": "Crude stocks for the season", "cushing_stocks": "Cushing stocks",
+                 "refinery_utilisation": "Refinery utilisation", "crack": "3-2-1 crack", "fund_positioning": "Fund positioning"}
+_OWN_GROUP = {"wti_curve": "structure", "wti_spot_premium": "structure", "brent_spot_premium": "structure",
+              "us_stocks_4w": "stocks"}
+_GROUP_ORDER = ("structure", "stocks", "refining", "sentiment")
+_GROUP_TITLE = {"structure": "Time structure", "stocks": "US crude stocks", "refining": "Refining demand",
+                "sentiment": "Fund positioning (sentiment, not counted)"}
+_LINE_ORDER = ("wti_curve", "brent_curve", "wti_spot_premium", "brent_spot_premium", "us_stocks", "us_stocks_4w",
+               "cushing_stocks", "refinery_utilisation", "crack", "fund_positioning")
+
+
+def _number(x: float) -> str:
+    """A number typed into a formula: =92, =-10, =0.487797."""
+    short = f"{x:g}"
+    return "=" + (short if float(short) == float(x) else repr(float(x)))
+
+
+def _guarded(cells: list[int], inner: str) -> str:
+    """The formula shows nothing unless every cell it reads holds a number."""
+    return f'=IF(ISNUMBER({"+".join(f"B{c}" for c in cells)}),{inner},"")'
+
+
+def _close(a: float, b: float) -> bool:
+    return abs(a - b) <= max(TOLERANCE_ABS, TOLERANCE_REL * abs(b))
+
+
+class _Pasted:
+    """Rows as they are added, each knowing its number in the pasted form: the value of row n is cell B{n}."""
+
+    def __init__(self) -> None:
+        self.rows: list[Row] = []
+
+    def add(self, label: str, formula: str, value: float) -> int:
+        self.rows.append(Row(label=label, formula=formula, value=float(value)))
+        return len(self.rows)
+
+    def fetch(self, label: str, series_id: str, day: dt.date, value: float) -> int:
+        return self.add(label, _get(series_id, day), value)
+
+    def typed(self, label: str, value: float) -> int:
+        return self.add(label, _number(value), value)
+
+
+def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
+    """The scorecard as one sheet, or None when a line of the reading cannot be written (a line this function
+    does not know, a date without a value, a signal whose rule is not a plain comparison): no sheet is better
+    than one that says less than the answer did."""
+    from es_agent import engine
+
+    if r.key != "evidence:crude_tightness":
+        return None
+    v, p, schema = r.values, _Pasted(), engine._schema(source)
+    verdict: dict[str, int] = {}                       # line -> the row that holds its verdict
+    server = {name: (key, tight, loose, what) for name, _, key, tight, loose, what in readings.SERVER_LINES}
+    group_of = {**_OWN_GROUP, **{name: group for name, group, *_ in readings.SERVER_LINES}}
+    present = {k[:-len("_verdict")] for k in v if k.endswith("_verdict") and not k.endswith("_group_verdict")}
+    if not present or not present <= set(_LINE_ORDER):
+        return None
+
+    def on(series_id: str, day: dt.date) -> float | None:
+        got = dict(source.history(series_id, start=day)).get(day)
+        return None if got is None else float(got)
+
+    def named(series_id: str) -> str:
+        hit = source.meta(series_id)
+        return hit.name if hit is not None and hit.name else series_id
+
+    def count(cells: list[int], side: int) -> str:
+        """How many of these verdict cells read `side`, as a NUMBER: ((B7=1)+(B13=1)), and ((B7=1)+0) for one
+        cell. The +0 matters: (B7=1) alone is TRUE or FALSE, and Excel orders both above every number, so
+        (B7=1)>0 is true whatever B7 holds. A sum is a number."""
+        terms = "+".join(f"(B{c}={side})" for c in cells)
+        return f"({terms})" if len(cells) > 1 else f"({terms}+0)"
+
+    def own_verdict(name: str, title: str, x: int, unit: str) -> None:
+        lo, hi, tight_when = readings.OWN_BANDS[name]
+        above, below = ("tight", "loose") if tight_when == "high" else ("loose", "tight")
+        h = p.typed(f"{title}: reads {above} above ({unit})", hi)
+        low = p.typed(f"{title}: reads {below} below ({unit})", lo)
+        inner = (f"IF(B{x}>B{h},1,IF(B{x}<B{low},-1,0))" if tight_when == "high"
+                 else f"IF(B{x}<B{low},1,IF(B{x}>B{h},-1,0))")
+        verdict[name] = p.add(f"{title}: verdict ({_VERDICTS})", _guarded([x], inner), v[f"{name}_verdict"])
+
+    def wti_curve() -> bool:
+        c = readings.curve(source, "wti")
+        n = next((int(k.rsplit("M", 1)[1]) for k in v if re.fullmatch(r"wti_M1_minus_M\d+", k)), None)
+        if c is None or n is None or f"M{n}" not in c.values or len(c.series_ids) < n:
+            return False
+        a = p.fetch(f"WTI futures, month 1, {c.period} (dollars a barrel)", c.series_ids[0], c.period, c.values["M1"])
+        b = p.fetch(f"WTI futures, month {n}, the same day", c.series_ids[n - 1], c.period, c.values[f"M{n}"])
+        p.add(f"WTI curve: month 1 minus month {n}", f"=B{a}-B{b}", v[f"wti_M1_minus_M{n}"])
+        x = p.add("WTI curve: that difference, percent of month 1", f"=ROUND((B{a}-B{b})/B{a}*100,2)", v["wti_slope_pct"])
+        own_verdict("wti_curve", "WTI curve", x, "percent of month 1")
+        return True
+
+    premium: dict = {}
+
+    def spot_premium(name: str) -> bool:
+        """WTI or Brent spot against the future of its own delivery month, on the last day all four have a value."""
+        if not premium:
+            parts = readings.futures_spread_parts(source)
+            rows = readings.aligned(source, [readings.BRENT_SPOT, readings.CRUDE, f"ICE.BRENT.{parts[0]}.D",
+                                             f"NYMEX.WTI.{parts[0]}.D"], 60) if parts else []
+            if not rows:
+                return False
+            d, (bs, ws, bf, wf) = rows[-1]
+            premium.update(day=d, month=parts[0],
+                           wti_spot=("WTI spot", readings.CRUDE, f"NYMEX.WTI.{parts[0]}.D", ws, wf),
+                           brent_spot=("Brent spot", readings.BRENT_SPOT, f"ICE.BRENT.{parts[0]}.D", bs, bf))
+        label, spot_id, future_id, spot, future = premium[name]
+        a = p.fetch(f"{label}, {premium['day']} (dollars a barrel)", spot_id, premium["day"], spot)
+        b = p.fetch(f"Its own future, delivery {premium['month']}, the same day", future_id, premium["day"], future)
+        x = p.add(f"{label} minus its own future", f"=B{a}-B{b}", v[f"{name}_minus_its_future"])
+        own_verdict(f"{name}_premium", f"{label} premium", x, "dollars a barrel")
+        return True
+
+    def stocks_4w() -> bool:
+        """The change over four weekly reports against the average change over the same four weeks of the five
+        years before (readings._gap_4w), every stock level fetched on its own date."""
+        sid = readings.US_STOCKS
+        stocks = source.history(sid, start=readings._since(366 * (readings.BASE_RATE_YEARS + 7)))
+        idx, last = readings._week_index(stocks), len(stocks) - 1
+        if last < 4:
+            return False
+        (d0, v0), (d4, v4) = stocks[last], stocks[last - 4]
+        year, week = d0.isocalendar()[0], d0.isocalendar()[1]
+        prior = [idx.get((year - k, week)) for k in range(1, 6)]
+        if any(q is None or q < 4 for q in prior):
+            return False
+        a = p.fetch(f"US commercial crude stocks, {d0} (thousand barrels)", sid, d0, v0)
+        b = p.fetch(f"Four weekly reports before, {d4}", sid, d4, v4)
+        change = p.add("Stocks over four weeks: the change", f"=B{a}-B{b}", v["us_stocks_4w_change"])
+        pairs = []
+        for q in prior:
+            end = p.fetch(f"The same week of an earlier year, {stocks[q][0]}", sid, stocks[q][0], stocks[q][1])
+            start = p.fetch(f"Four reports before that, {stocks[q - 4][0]}", sid, stocks[q - 4][0], stocks[q - 4][1])
+            pairs.append((end, start))
+        usual = p.add("The usual change: the average over those five years of the same four weeks",
+                      "=(" + "+".join(f"(B{e}-B{s})" for e, s in pairs) + f")/{len(pairs)}", v["us_stocks_4w_usual_change"])
+        x = p.add("The gap: this year's change minus the usual one, percent of stocks",
+                  f"=ROUND((B{change}-B{usual})/B{a}*100,2)", v["us_stocks_4w_gap_pct"])
+        own_verdict("us_stocks_4w", "Stocks over four weeks", x, "percent of stocks")
+        return True
+
+    def server_line(name: str) -> bool:
+        """A line the server's signals score: its metric (fetched when the fetched figure equals the server's,
+        otherwise typed in), the threshold of each signal, and the verdict by the signals' own comparisons."""
+        key, tight, loose, what = server[name]
+        title, metric = _SERVER_TITLE[name], v.get(f"metric.{key}")
+        specs = [(sig, schema.get(sig) or {}) for sig in (tight, loose) if sig]
+        if metric is None or any(spec.get("op") not in readings._OP_WORD or engine._num(spec.get("threshold")) is None
+                                 for _, spec in specs):
+            return False
+        hint = (schema.get(tight) or {}).get("source_hint") or {}
+        ids, x = list(hint.get("series_ids") or []), None
+        day = engine._last_date(source, ids) if ids else None
+        if hint.get("transform") == "spread" and len(ids) == 2:
+            first, second = on(ids[0], day), on(ids[1], day)
+            if first is not None and second is not None and _close(first - second, metric):
+                a = p.fetch(f"{named(ids[0])}, {day}", ids[0], day, first)
+                b = p.fetch(f"{named(ids[1])}, the same day", ids[1], day, second)
+                x = p.add(f"{what}", f"=B{a}-B{b}", metric)
+        elif hint.get("transform") == "raw" and len(ids) == 1:
+            got = on(ids[0], day)
+            if got is not None and _close(got, metric):
+                x = p.fetch(f"{what}, {day}", ids[0], day, got)
+        elif hint.get("transform") == "seasonal_percentile" and len(ids) == 1:
+            body = {"series": ids[0], "lookback_years": int((hint.get("extras") or {}).get("lookback_years") or 5)}
+            try:
+                same = _close(_function_value("Seasonal", fn_call("seasonal", body)[len("ES.Seasonal("):-1], "percentile", source), metric)
+            except Exception:  # noqa: BLE001 - the function cannot be asked: the figure is typed in instead
+                same = False
+            if same:
+                x = p.add(f"{what} (ES.Seasonal reads the latest value: this row moves with the next one)",
+                          fn_formula("seasonal", body, "percentile"), metric)
+        if x is None:
+            x = p.typed(f"{title}: {_TYPED}", metric)
+        cells = [p.typed(f"{title}: reads {word} when {readings._OP_WORD[spec['op']]} (the server's signal {sig})",
+                         float(spec["threshold"])) for (sig, spec), word in zip(specs, ("tight", "loose"))]
+        inner = (f"IF(B{x}{specs[0][1]['op']}B{cells[0]},1,"
+                 + (f"IF(B{x}{specs[1][1]['op']}B{cells[1]},-1,0))" if loose else "0)"))
+        verdict[name] = p.add(f"{title}: verdict ({_VERDICTS})", _guarded([x], inner), v[f"{name}_verdict"])
+        return True
+
+    build = {"wti_curve": wti_curve, "wti_spot_premium": lambda: spot_premium("wti_spot"),
+             "brent_spot_premium": lambda: spot_premium("brent_spot"), "us_stocks_4w": stocks_4w,
+             **{name: (lambda name=name: server_line(name)) for name in server}}
+    group_cell: dict[str, int] = {}
+    for g in _GROUP_ORDER:
+        mine = [name for name in _LINE_ORDER if name in present and group_of[name] == g]
+        if not mine:
+            continue
+        if f"{g}_group_verdict" not in v or not all(build[name]() for name in mine):
+            return None
+        # readings.evidence's rule (its `judge`): a server signal that fired in the group decides it, two that
+        # disagree leave it neutral; with none fired, the group reads tight or loose when more than half of its
+        # lines do. A server line's verdict is 1 or -1 exactly when one of its signals fired.
+        cells, fired = [verdict[name] for name in mine], [verdict[name] for name in mine if name in server]
+        by_lines = f"IF({count(cells, 1)}*2>{len(cells)},1,IF({count(cells, -1)}*2>{len(cells)},-1,0))"
+        if fired:
+            ft, fl = count(fired, 1), count(fired, -1)
+            inner = f"IF({ft}+{fl}>0,IF({ft}*{fl}>0,0,IF({ft}>0,1,-1)),{by_lines})"
+        else:
+            inner = by_lines
+        group_cell[g] = p.add(f"{_GROUP_TITLE[g]}: the group ({_VERDICTS}). A fired server signal decides it; "
+                              "else over half its lines", _guarded(cells, inner), v[f"{g}_group_verdict"])
+    physical = [group_cell[g] for g in group_cell if g != "sentiment"]
+    need = v.get("groups_needed_for_a_balance")
+    if not physical or need is None or "groups_tight" not in v or "groups_loose" not in v:
+        return None
+    net_value = v["groups_tight"] - v["groups_loose"]
+    net = p.add("Net of the groups of physical evidence: those tight minus those loose (positioning is not counted)",
+                "=" + "+".join(f"B{c}" for c in physical), net_value)
+    needed = p.typed("Groups needed on one side for a balance", need)
+    p.add("The balance: 1 points to a tight market, -1 to a loose market, 0 is mixed",
+          _guarded([net], f"IF(B{net}>=B{needed},1,IF(B{net}<=-B{needed},-1,0))"),
+          1 if net_value >= need else -1 if net_value <= -need else 0)
+    return Sheet(title=SCORECARD_TITLE, rows=p.rows)
+
+
 def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
     """The sheets for one reading: one that calls the add-in's own function where there is one, and one that
     rebuilds the figures from the series' values where that can be done in plain Excel."""
     kind = r.key.split(":", 1)[0]
     if r.hypothetical:
         return []
+    if kind == "evidence":
+        card = _scorecard(r, source)
+        return [card] if card is not None else []
     built = [_function_sheet(r)]
     if kind == "percentile":
         built.append(_percentile(r, source))
@@ -375,23 +625,43 @@ _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, as
         ast.USub: operator.neg, ast.UAdd: operator.pos}
 
 
+_COMPARE = {ast.Gt: operator.gt, ast.Lt: operator.lt, ast.GtE: operator.ge, ast.LtE: operator.le, ast.Eq: operator.eq}
+# Excel writes "equals" inside a formula as one =; the arithmetic below is read as Python, where it is ==.
+# (>= and <= are the same in both and are left alone.)
+_EQUALS = re.compile(r"(?<![<>=])=(?!=)")
+
+
 def _arithmetic(node) -> float:
-    """Numbers, + - * / and brackets. Nothing else is a formula this module writes."""
+    """Numbers, + - * / and brackets; and, for the scorecard's verdict rows, a comparison (> < >= <= =, which
+    counts as 1 when true and 0 when false, as Excel counts it inside a sum) and IF(test, then, else). Nothing
+    else is a formula this module writes."""
     if isinstance(node, ast.Expression):
         return _arithmetic(node.body)
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
         return float(node.value)
     if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
         return _OPS[type(node.op)](_arithmetic(node.left), _arithmetic(node.right))
     if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
         return _OPS[type(node.op)](_arithmetic(node.operand))
+    if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _COMPARE:
+        # Excel orders TRUE and FALSE above every number: (B7=1)>0 is true there whatever B7 holds, and false
+        # here when B7 is not 1. A formula that compares a true/false value is refused, so it cannot pass this
+        # check and then mislead in Excel; inside a sum ((B7=1)+0, (B7=1)*2) it is a number in both.
+        if isinstance(node.left, ast.Compare) or isinstance(node.comparators[0], ast.Compare):
+            raise ValueError("a true/false value compared with a number: Excel does not order them as numbers")
+        return float(_COMPARE[type(node.ops[0])](_arithmetic(node.left), _arithmetic(node.comparators[0])))
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "IF"
+            and len(node.args) == 3 and not node.keywords):
+        return _arithmetic(node.args[1]) if _arithmetic(node.args[0]) else _arithmetic(node.args[2])
     raise ValueError("not arithmetic")
 
 
 _W_STAT = re.compile(r"\b(COUNT|MIN|MAX|AVERAGE|STDEV\.P)\(W\)")
 _W_RANK = re.compile(r'COUNTIF\(W,"(<=|<)"&B(\d+)\)')
 _ROUND = re.compile(r"ROUND\((.*),(\d+)\)")
-_GUARD = re.compile(r'IF\(ISNUMBER\(B\d+\),(.*),""\)')
+# IF(ISNUMBER(B1), x, "") and, where a row reads several cells, IF(ISNUMBER(B4+B9+B14), x, ""): a text in any of
+# them (the add-in's "no value on ...") makes the sum an error, so the row shows nothing, never a wrong verdict
+_GUARD = re.compile(r'IF\(ISNUMBER\(B\d+(?:\+B\d+)*\),(.*),""\)')
 
 
 def excel_round(x: float, places: int) -> float:
@@ -450,7 +720,7 @@ def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
             text = _W_STAT.sub(lambda m: f"({_statistic(m[1], sample)!r})", text)
         text = _RANGE.sub(over, text)
         text = _REF.sub(lambda m: f"({out[int(m[1]) - 1]!r})", text)
-        value = _arithmetic(ast.parse(text, mode="eval"))
+        value = _arithmetic(ast.parse(_EQUALS.sub("==", text), mode="eval"))
         out.append(value if places is None else excel_round(value, places))
     return out
 

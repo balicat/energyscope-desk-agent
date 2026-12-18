@@ -961,6 +961,15 @@ SERVER_LINES = (
      "five years of weekly values"),
 )
 _OP_WORD = {">": "above", "<": "below", ">=": "at or above", "<=": "at or below"}
+# The four lines with no server signal: the band (low, high) outside which a line reads tight or loose, and which
+# side is tight. Stated once: evidence() scores with them and the scorecard tab of the workbook (excel.py) writes
+# the same numbers into its threshold rows.
+OWN_BANDS: dict[str, tuple[float, float, str]] = {
+    "wti_curve": (-2, 2, "high"),            # M1 minus M12, percent of M1
+    "wti_spot_premium": (-1, 1, "high"),     # spot minus its own future, dollars a barrel
+    "brent_spot_premium": (-1, 1, "high"),
+    "us_stocks_4w": (-2, 2, "low"),          # the four-week change minus its usual, percent of stocks
+}
 
 
 def _server_lines(source: DataSource) -> list[dict]:
@@ -1041,7 +1050,7 @@ def evidence(source: DataSource, thesis: str) -> Reading | None:
                 f"{market}_curve", "structure",
                 f"{label} futures curve: M1 is {abs(slope):.2f} {_side(slope)} M{n}, {abs(pct):.2f}% of M1 "
                 f"({c.period}; tight when M1 is more than 2% above, loose when more than 2% below; {record}",
-                pct, -2, 2, "high", c.period, c.series_ids,
+                pct, *OWN_BANDS[f"{market}_curve"], c.period, c.series_ids,
                 {f"{market}_M1_minus_M{n}": slope, f"{market}_slope_pct": pct, **record_values}))
     parts = futures_spread_parts(source)
     rows = aligned(source, [BRENT_SPOT, CRUDE, f"ICE.BRENT.{parts[0]}.D", f"NYMEX.WTI.{parts[0]}.D"], 60) if parts else []
@@ -1053,7 +1062,7 @@ def evidence(source: DataSource, thesis: str) -> Reading | None:
                 f"{name}_premium", "structure",
                 f"{label}: {abs(x):.2f} dollars {_side(x)} its {parts[0]} future "
                 f"({d}; tight when more than 1 dollar above, loose when more than 1 dollar below; no record, the history starts in 2026",
-                x, -1, 1, "high", d, [sid, fid], {f"{name}_minus_its_future": x}))
+                x, *OWN_BANDS[f"{name}_premium"], d, [sid, fid], {f"{name}_minus_its_future": x}))
 
     long_ago = _since(366 * (BASE_RATE_YEARS + 7))
     stocks = source.history(US_STOCKS, start=long_ago)
@@ -1067,9 +1076,9 @@ def evidence(source: DataSource, thesis: str) -> Reading | None:
                 f"US crude stocks over four weeks: a {_side(chg, 'build', 'draw')} of {abs(chg):,.0f} thousand barrels "
                 f"against a usual {_side(usual, 'build', 'draw')} of {abs(usual):,.0f} for the time of year, a gap of {abs(g):.2f}% of stocks "
                 f"({stocks[-1][0]}; tight below -2%, loose above 2%",
-                g, -2, 2, "low", stocks[-1][0], [US_STOCKS],
+                g, *OWN_BANDS["us_stocks_4w"], stocks[-1][0], [US_STOCKS],
                 {"us_stocks_4w_change": chg, "us_stocks_4w_usual_change": usual, "us_stocks_4w_gap_pct": g},
-                _base_rate(stocks, lambda i: (q := _gap_4w(stocks, idx, i)) and q[2], -2, 2, "low")))
+                _base_rate(stocks, lambda i: (q := _gap_4w(stocks, idx, i)) and q[2], *OWN_BANDS["us_stocks_4w"])))
     # Cushing, refinery runs, the crack and fund positioning are server lines: the server's metric and its signals'
     # verdict (SERVER_LINES), so this scorecard reads what get_signals reads.
     lines += _server_lines(source)

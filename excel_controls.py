@@ -72,6 +72,8 @@ good = {
     "stats": one(excel.for_reading(engine.stats(source, "PET.RWTC.D", 3), source), add_in=True),
     "spread_fn": one(excel.for_reading(engine.spread_stats(source, BRENT, WTI, 3), source), add_in=True),
     "rollcorr": one(excel.for_reading(engine.rolling_correlation(source, WTI, BRENT, 3, window=90), source), add_in=True),
+    # the tightness scorecard: every line of evidence, its thresholds and its verdict, the groups and the balance
+    "scorecard": (excel.for_reading(readings.evidence(source, "crude_tightness"), source) or [None])[0],
 }
 failures = []
 for name, sheet in good.items():
@@ -133,6 +135,63 @@ planted = [
     ("the net position ranked in the window of the longs", windowed(good["positioning"], series=good["positioning"].rows[1].formula.split('"')[1])),
     ("a window one report short", windowed(good["positioning"], days=7)),
 ]
+
+
+# the scorecard: a row is found by its label, so the cases hold when the scorecard gains or loses a line
+def labelled(sheet: excel.Sheet, start: str, nth: int = 0) -> int:
+    return [i for i, r in enumerate(sheet.rows) if r.label.startswith(start)][nth]
+
+
+card = good["scorecard"]
+_brent_verdict = card.rows[labelled(card, "Brent curve: verdict")].formula
+_lt = _brent_verdict.split("IF(", 2)[2].split(",")[0]            # the tight test, e.g. B10<B11
+_prior = card.rows[labelled(card, "The same week of an earlier year")].formula.split('"')[3]
+_week_later = str(__import__("datetime").date.fromisoformat(_prior) + __import__("datetime").timedelta(days=7))
+_net = card.rows[labelled(card, "Net of the groups")].formula
+planted += [
+    ("scorecard: a threshold moved past the figure it judges",
+     edited(card, labelled(card, "Brent curve: reads tight when below"), "=-10", "=-20")),
+    ("scorecard: the tight test of a line turned round", edited(card, labelled(card, "Brent curve: verdict"), _lt, _lt.replace("<", ">"))),
+    ("scorecard: an earlier year's stocks read a week late",
+     edited(card, labelled(card, "The same week of an earlier year"), f'"{_prior}")', f'"{_week_later}")')),
+    ("scorecard: the usual change averaged over four years, not five", edited(card, labelled(card, "The usual change"), ")/5", ")/4")),
+    ("scorecard: a group left out of the balance", edited(card, labelled(card, "Net of the groups"), _net, _net.rsplit("+", 1)[0])),
+    ("scorecard: the server's figure typed in with another value",
+     edited(card, labelled(card, "Cushing stocks: the server's figure"), "=", "=-3+")),
+    ("scorecard: the gap taken as a percent of the change, not of stocks",
+     # (the latest stocks are the row just above "Four weekly reports before": its cell is B{that row's index})
+     edited(card, labelled(card, "The gap:"), f"/B{labelled(card, 'Four weekly reports before')}*100",
+            f"/B{labelled(card, 'Stocks over four weeks: the change') + 1}*100")),
+    ("scorecard: the balance read from a net of zero", edited(card, labelled(card, "The balance"), "IF(B", "IF(0*B")),
+    # Excel orders TRUE and FALSE above every number, so (B7=1)>0 is true there whatever B7 holds. The first
+    # scorecard wrote that for a group with one server line; the check without Excel passed it. It must refuse it.
+    ("scorecard: a true/false value compared with a number (Excel would always say true)",
+     edited(card, labelled(card, "Fund positioning (sentiment, not counted): the group"), "+0)", ")")),
+]
+# what the scorecard's own rules must give, whatever today's figures are: each verdict formula is put to values
+# on both sides of its thresholds, without Excel, by typing the figure into the row the verdict reads
+def with_figure(sheet: excel.Sheet, row: int, figure: float) -> excel.Sheet:
+    copy = sheet.model_copy(deep=True)
+    copy.rows[row].formula = f"={figure!r}"
+    return copy
+
+
+_cush = labelled(card, "Cushing stocks: the server's figure")
+_cush_verdict = labelled(card, "Cushing stocks: verdict")
+_stocks_group = labelled(card, "US crude stocks: the group")
+for figure, line_wants in ((-2.5, 1.0), (2.5, -1.0), (0.0, 0.0), (-2.0, 0.0), (2.0, 0.0)):
+    got = excel.evaluate(with_figure(card, _cush, figure), source)
+    if got[_cush_verdict] != line_wants:
+        failures.append(f"scorecard rule: Cushing z of {figure} gives verdict {got[_cush_verdict]}, should be {line_wants}")
+# two server signals of one group on opposite sides leave the group neutral; one fired decides it against the lines
+_pctl, _pctl_verdict = labelled(card, "Crude stocks for the season: reads tight") - 1, labelled(card, "Crude stocks for the season: verdict")
+for pctl, cushing, group_wants, why in ((5.0, 2.5, 0.0, "signals on both sides"), (5.0, 0.0, 1.0, "one tight signal"),
+                                        (95.0, 0.0, -1.0, "one loose signal"), (50.0, 2.5, -1.0, "only Cushing full"),
+                                        (50.0, 0.0, 0.0, "no signal fired and no majority of the lines")):
+    trial = with_figure(with_figure(card, _cush, cushing), _pctl, pctl)
+    got = excel.evaluate(trial, source)
+    if got[_stocks_group] != group_wants:
+        failures.append(f"scorecard rule: {why} (percentile {pctl}, Cushing z {cushing}) gives group {got[_stocks_group]}, should be {group_wants}")
 for what, sheet in planted:
     if not excel.problems(sheet, source):
         failures.append(f"NOT CAUGHT: {what}")
