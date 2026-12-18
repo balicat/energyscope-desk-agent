@@ -147,17 +147,19 @@ _brent_verdict = card.rows[labelled(card, "Brent curve: verdict")].formula
 _lt = _brent_verdict.split("IF(", 2)[2].split(",")[0]            # the tight test, e.g. B10<B11
 _prior = card.rows[labelled(card, "The same week of an earlier year")].formula.split('"')[3]
 _week_later = str(__import__("datetime").date.fromisoformat(_prior) + __import__("datetime").timedelta(days=7))
-_net = card.rows[labelled(card, "Net of the groups")].formula
+_net = card.rows[labelled(card, "Net of the groups")].formula.split(",")[-2]      # the sum inside its guard: B26+B53+B61
+_guard = _brent_verdict.split("IF(", 2)[1].rstrip(",")                           # COUNT(B10,B11,B12)=3
+_cells = _guard[len("COUNT("):_guard.index(")")].split(",")
 planted += [
     ("scorecard: a threshold moved past the figure it judges",
-     edited(card, labelled(card, "Brent curve: reads tight when below"), "=-10", "=-20")),
+     edited(card, labelled(card, "Brent curve, threshold: reads tight when below"), "=-10", "=-20")),
     ("scorecard: the tight test of a line turned round", edited(card, labelled(card, "Brent curve: verdict"), _lt, _lt.replace("<", ">"))),
     ("scorecard: an earlier year's stocks read a week late",
      edited(card, labelled(card, "The same week of an earlier year"), f'"{_prior}")', f'"{_week_later}")')),
     ("scorecard: the usual change averaged over four years, not five", edited(card, labelled(card, "The usual change"), ")/5", ")/4")),
     ("scorecard: a group left out of the balance", edited(card, labelled(card, "Net of the groups"), _net, _net.rsplit("+", 1)[0])),
     ("scorecard: the server's figure typed in with another value",
-     edited(card, labelled(card, "Cushing stocks: the server's figure"), "=", "=-3+")),
+     edited(card, labelled(card, "Cushing stocks, a z-score: the server's figure"), "=", "=-3+")),
     ("scorecard: the gap taken as a percent of the change, not of stocks",
      # (the latest stocks are the row just above "Four weekly reports before": its cell is B{that row's index})
      edited(card, labelled(card, "The gap:"), f"/B{labelled(card, 'Four weekly reports before')}*100",
@@ -167,6 +169,17 @@ planted += [
     # scorecard wrote that for a group with one server line; the check without Excel passed it. It must refuse it.
     ("scorecard: a true/false value compared with a number (Excel would always say true)",
      edited(card, labelled(card, "Fund positioning (sentiment, not counted): the group"), "+0)", ")")),
+    # the rest of that family, from the review of 18 Dec 2026: a true/false value must not reach a comparison by
+    # any road (a row of its own, a branch of an IF), == is not Excel, and a guard must count every cell its
+    # formula reads (a threshold left out of it, emptied by a reader, would compare as 0 and give a verdict)
+    ("scorecard: a row whose result is TRUE or FALSE", edited(card, labelled(card, "Brent curve: verdict"), _brent_verdict, "=" + _lt)),
+    ("scorecard: a comparison written ==, which Excel does not know",
+     edited(card, labelled(card, "Brent curve: verdict"), _lt, _lt.replace("<", "=="))),
+    ("scorecard: a branch of an IF that is a comparison", edited(card, labelled(card, "Brent curve: verdict"), ",-1,0))", ",-1,1=1))")),
+    ("scorecard: a guard that leaves out a threshold its formula reads",
+     edited(card, labelled(card, "Brent curve: verdict"), _guard, f"COUNT({','.join(_cells[:-1])})={len(_cells) - 1}")),
+    ("scorecard: a guard that counts fewer cells than it lists",
+     edited(card, labelled(card, "Brent curve: verdict"), _guard, _guard[:_guard.rindex("=")] + f"={len(_cells) - 1}")),
 ]
 # what the scorecard's own rules must give, whatever today's figures are: each verdict formula is put to values
 # on both sides of its thresholds, without Excel, by typing the figure into the row the verdict reads
@@ -176,7 +189,7 @@ def with_figure(sheet: excel.Sheet, row: int, figure: float) -> excel.Sheet:
     return copy
 
 
-_cush = labelled(card, "Cushing stocks: the server's figure")
+_cush = labelled(card, "Cushing stocks, a z-score: the server's figure")
 _cush_verdict = labelled(card, "Cushing stocks: verdict")
 _stocks_group = labelled(card, "US crude stocks: the group")
 for figure, line_wants in ((-2.5, 1.0), (2.5, -1.0), (0.0, 0.0), (-2.0, 0.0), (2.0, 0.0)):
@@ -184,7 +197,7 @@ for figure, line_wants in ((-2.5, 1.0), (2.5, -1.0), (0.0, 0.0), (-2.0, 0.0), (2
     if got[_cush_verdict] != line_wants:
         failures.append(f"scorecard rule: Cushing z of {figure} gives verdict {got[_cush_verdict]}, should be {line_wants}")
 # two server signals of one group on opposite sides leave the group neutral; one fired decides it against the lines
-_pctl, _pctl_verdict = labelled(card, "Crude stocks for the season: reads tight") - 1, labelled(card, "Crude stocks for the season: verdict")
+_pctl, _pctl_verdict = labelled(card, "Crude stocks for the season, threshold: reads tight") - 1, labelled(card, "Crude stocks for the season: verdict")
 for pctl, cushing, group_wants, why in ((5.0, 2.5, 0.0, "signals on both sides"), (5.0, 0.0, 1.0, "one tight signal"),
                                         (95.0, 0.0, -1.0, "one loose signal"), (50.0, 2.5, -1.0, "only Cushing full"),
                                         (50.0, 0.0, 0.0, "no signal fired and no majority of the lines")):

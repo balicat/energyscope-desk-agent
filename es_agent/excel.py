@@ -370,11 +370,24 @@ def _positioning(r: Reading, source: DataSource) -> Sheet | None:
 #     can type another value and see what the scorecard would say.
 # A server line is fetched only when the fetched figure equals the server's metric; otherwise it is typed.
 
+#
+# Every verdict, group and balance row shows NOTHING unless each cell it reads holds a number: IF(COUNT(cells)=n,
+# ..., ""). COUNT, not ISNUMBER of a sum: an emptied cell adds as 0 and a sum would pass it, and Excel orders any
+# text above every number, so a threshold a reader had emptied or typed words into gave a verdict all the same
+# (the reviewer, 18 Dec 2026: Cushing "tight" against a threshold of "minus two"). The thresholds are in the
+# count, because they are the cells a reader is invited to change.
+
 SCORECARD_TITLE = "Crude tightness scorecard"
 _VERDICTS = "1 tight, 0 neutral, -1 loose"
-_TYPED = "the server's figure, typed in, not fetched: Check cannot test it"
+_TYPED = "the server's figure, typed in, not fetched (Check cannot test it)"
 _SERVER_TITLE = {"brent_curve": "Brent curve", "us_stocks": "Crude stocks for the season", "cushing_stocks": "Cushing stocks",
                  "refinery_utilisation": "Refinery utilisation", "crack": "3-2-1 crack", "fund_positioning": "Fund positioning"}
+# what kind of number a server line's figure is: a typed-in row must say, or 0.07 beside a threshold of 3 reads
+# as seven cents a barrel (the reviewer)
+_SERVER_FIGURE = {"brent_curve": "dollars a barrel", "us_stocks": "seasonal percentile", "cushing_stocks": "a z-score",
+                  "refinery_utilisation": "percent of capacity", "crack": "a z-score",
+                  "fund_positioning": "a percentile"}
+_BALANCE = {"points to a tight market": 1, "points to a loose market": -1, "mixed": 0}
 _OWN_GROUP = {"wti_curve": "structure", "wti_spot_premium": "structure", "brent_spot_premium": "structure",
               "us_stocks_4w": "stocks"}
 _GROUP_ORDER = ("structure", "stocks", "refining", "sentiment")
@@ -384,15 +397,16 @@ _LINE_ORDER = ("wti_curve", "brent_curve", "wti_spot_premium", "brent_spot_premi
                "cushing_stocks", "refinery_utilisation", "crack", "fund_positioning")
 
 
-def _number(x: float) -> str:
+def _typed_number(x: float) -> str:
     """A number typed into a formula: =92, =-10, =0.487797."""
     short = f"{x:g}"
     return "=" + (short if float(short) == float(x) else repr(float(x)))
 
 
 def _guarded(cells: list[int], inner: str) -> str:
-    """The formula shows nothing unless every cell it reads holds a number."""
-    return f'=IF(ISNUMBER({"+".join(f"B{c}" for c in cells)}),{inner},"")'
+    """The formula shows nothing unless every cell it reads holds a number (not text, not an error, not empty)."""
+    cells = list(dict.fromkeys(cells))
+    return f'=IF(COUNT({",".join(f"B{c}" for c in cells)})={len(cells)},{inner},"")'
 
 
 def _close(a: float, b: float) -> bool:
@@ -413,7 +427,7 @@ class _Pasted:
         return self.add(label, _get(series_id, day), value)
 
     def typed(self, label: str, value: float) -> int:
-        return self.add(label, _number(value), value)
+        return self.add(label, _typed_number(value), value)
 
 
 def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
@@ -450,11 +464,11 @@ def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
     def own_verdict(name: str, title: str, x: int, unit: str) -> None:
         lo, hi, tight_when = readings.OWN_BANDS[name]
         above, below = ("tight", "loose") if tight_when == "high" else ("loose", "tight")
-        h = p.typed(f"{title}: reads {above} above ({unit})", hi)
-        low = p.typed(f"{title}: reads {below} below ({unit})", lo)
+        h = p.typed(f"{title}, threshold: reads {above} above ({unit})", hi)
+        low = p.typed(f"{title}, threshold: reads {below} below ({unit})", lo)
         inner = (f"IF(B{x}>B{h},1,IF(B{x}<B{low},-1,0))" if tight_when == "high"
                  else f"IF(B{x}<B{low},1,IF(B{x}>B{h},-1,0))")
-        verdict[name] = p.add(f"{title}: verdict ({_VERDICTS})", _guarded([x], inner), v[f"{name}_verdict"])
+        verdict[name] = p.add(f"{title}: verdict ({_VERDICTS})", _guarded([x, h, low], inner), v[f"{name}_verdict"])
 
     def wti_curve() -> bool:
         c = readings.curve(source, "wti")
@@ -485,7 +499,9 @@ def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
         label, spot_id, future_id, spot, future = premium[name]
         a = p.fetch(f"{label}, {premium['day']} (dollars a barrel)", spot_id, premium["day"], spot)
         b = p.fetch(f"Its own future, delivery {premium['month']}, the same day", future_id, premium["day"], future)
-        x = p.add(f"{label} minus its own future", f"=B{a}-B{b}", v[f"{name}_minus_its_future"])
+        # rounded as the reading rounds it: 64.01 - 63.01 is 1.000000000000007 in a computer, and unrounded the
+        # sheet read "tight" beside the reading's "neutral" at exactly one dollar (the reviewer)
+        x = p.add(f"{label} minus its own future", f"=ROUND(B{a}-B{b},6)", v[f"{name}_minus_its_future"])
         own_verdict(f"{name}_premium", f"{label} premium", x, "dollars a barrel")
         return True
 
@@ -534,7 +550,7 @@ def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
             if first is not None and second is not None and _close(first - second, metric):
                 a = p.fetch(f"{named(ids[0])}, {day}", ids[0], day, first)
                 b = p.fetch(f"{named(ids[1])}, the same day", ids[1], day, second)
-                x = p.add(f"{what}", f"=B{a}-B{b}", metric)
+                x = p.add(f"{what}", f"=ROUND(B{a}-B{b},6)", metric)      # rounded: see the spot premium
         elif hint.get("transform") == "raw" and len(ids) == 1:
             got = on(ids[0], day)
             if got is not None and _close(got, metric):
@@ -549,12 +565,13 @@ def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
                 x = p.add(f"{what} (ES.Seasonal reads the latest value: this row moves with the next one)",
                           fn_formula("seasonal", body, "percentile"), metric)
         if x is None:
-            x = p.typed(f"{title}: {_TYPED}", metric)
-        cells = [p.typed(f"{title}: reads {word} when {readings._OP_WORD[spec['op']]} (the server's signal {sig})",
+            x = p.typed(f"{title}, {_SERVER_FIGURE[name]}: {_TYPED}", metric)
+        cells = [p.typed(f"{title}, threshold: reads {word} when {readings._OP_WORD[spec['op']]} (the server's signal {sig})",
                          float(spec["threshold"])) for (sig, spec), word in zip(specs, ("tight", "loose"))]
         inner = (f"IF(B{x}{specs[0][1]['op']}B{cells[0]},1,"
                  + (f"IF(B{x}{specs[1][1]['op']}B{cells[1]},-1,0))" if loose else "0)"))
-        verdict[name] = p.add(f"{title}: verdict ({_VERDICTS})", _guarded([x], inner), v[f"{name}_verdict"])
+        sides = _VERDICTS if loose else "1 tight, 0 neutral; the server has no signal for the loose side"
+        verdict[name] = p.add(f"{title}: verdict ({sides})", _guarded([x, *cells], inner), v[f"{name}_verdict"])
         return True
 
     build = {"wti_curve": wti_curve, "wti_spot_premium": lambda: spot_premium("wti_spot"),
@@ -581,15 +598,16 @@ def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
                               "else over half its lines", _guarded(cells, inner), v[f"{g}_group_verdict"])
     physical = [group_cell[g] for g in group_cell if g != "sentiment"]
     need = v.get("groups_needed_for_a_balance")
-    if not physical or need is None or "groups_tight" not in v or "groups_loose" not in v:
+    # the balance the READING gave, from its own table (its last row), not worked out again here by the rule the
+    # formula below applies: Reported must be what the answer said, or Check could never disagree (the reviewer)
+    said = _BALANCE.get(r.table[-1][1]) if r.table and len(r.table[-1]) > 1 and r.table[-1][0] == "Overall balance" else None
+    if not physical or need is None or said is None or "groups_tight" not in v or "groups_loose" not in v:
         return None
-    net_value = v["groups_tight"] - v["groups_loose"]
     net = p.add("Net of the groups of physical evidence: those tight minus those loose (positioning is not counted)",
-                "=" + "+".join(f"B{c}" for c in physical), net_value)
-    needed = p.typed("Groups needed on one side for a balance", need)
+                _guarded(physical, "+".join(f"B{c}" for c in physical)), v["groups_tight"] - v["groups_loose"])
+    needed = p.typed("Threshold: a balance takes a net of this many groups, tight over loose or loose over tight", need)
     p.add("The balance: 1 points to a tight market, -1 to a loose market, 0 is mixed",
-          _guarded([net], f"IF(B{net}>=B{needed},1,IF(B{net}<=-B{needed},-1,0))"),
-          1 if net_value >= need else -1 if net_value <= -need else 0)
+          _guarded([net, needed], f"IF(B{net}>=B{needed},1,IF(B{net}<=-B{needed},-1,0))"), said)
     return Sheet(title=SCORECARD_TITLE, rows=p.rows)
 
 
@@ -631,37 +649,47 @@ _COMPARE = {ast.Gt: operator.gt, ast.Lt: operator.lt, ast.GtE: operator.ge, ast.
 _EQUALS = re.compile(r"(?<![<>=])=(?!=)")
 
 
-def _arithmetic(node) -> float:
-    """Numbers, + - * / and brackets; and, for the scorecard's verdict rows, a comparison (> < >= <= =, which
-    counts as 1 when true and 0 when false, as Excel counts it inside a sum) and IF(test, then, else). Nothing
-    else is a formula this module writes."""
+def _arithmetic(node) -> float | bool:
+    """Numbers, + - * / and brackets; and, for the scorecard's verdict rows, a comparison (> < >= <= =) and
+    IF(test, then, else). Nothing else is a formula this module writes.
+
+    A comparison gives True or False, kept apart from numbers here as Excel keeps TRUE and FALSE apart. In
+    arithmetic they count as 1 and 0 in both: (B7=1)+0, (B7=1)*2. Compared, they do not behave as numbers in
+    Excel, which orders TRUE and FALSE above every number: (B7=1)>0 is true there whatever B7 holds, and TRUE=1
+    is false. So a comparison of a true/false value is refused, wherever the value came from (a bracket, a
+    branch of an IF), and so is an IF whose branch is one: such a formula cannot pass this check and then
+    mislead in Excel. `evaluate` also refuses a row whose result is true or false, so none reaches another row.
+    Both branches of an IF are computed, the one not taken too: a fault there is still a fault."""
     if isinstance(node, ast.Expression):
         return _arithmetic(node.body)
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
         return float(node.value)
     if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
-        return _OPS[type(node.op)](_arithmetic(node.left), _arithmetic(node.right))
+        return _OPS[type(node.op)](float(_arithmetic(node.left)), float(_arithmetic(node.right)))
     if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
-        return _OPS[type(node.op)](_arithmetic(node.operand))
+        return _OPS[type(node.op)](float(_arithmetic(node.operand)))
     if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _COMPARE:
-        # Excel orders TRUE and FALSE above every number: (B7=1)>0 is true there whatever B7 holds, and false
-        # here when B7 is not 1. A formula that compares a true/false value is refused, so it cannot pass this
-        # check and then mislead in Excel; inside a sum ((B7=1)+0, (B7=1)*2) it is a number in both.
-        if isinstance(node.left, ast.Compare) or isinstance(node.comparators[0], ast.Compare):
+        left, right = _arithmetic(node.left), _arithmetic(node.comparators[0])
+        if isinstance(left, bool) or isinstance(right, bool):
             raise ValueError("a true/false value compared with a number: Excel does not order them as numbers")
-        return float(_COMPARE[type(node.ops[0])](_arithmetic(node.left), _arithmetic(node.comparators[0])))
+        return bool(_COMPARE[type(node.ops[0])](left, right))
     if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "IF"
             and len(node.args) == 3 and not node.keywords):
-        return _arithmetic(node.args[1]) if _arithmetic(node.args[0]) else _arithmetic(node.args[2])
+        test, then, other = (_arithmetic(arg) for arg in node.args)
+        if isinstance(then, bool) or isinstance(other, bool):
+            raise ValueError("an IF that gives a true/false value: the rows here hold numbers")
+        return then if test else other
     raise ValueError("not arithmetic")
 
 
 _W_STAT = re.compile(r"\b(COUNT|MIN|MAX|AVERAGE|STDEV\.P)\(W\)")
 _W_RANK = re.compile(r'COUNTIF\(W,"(<=|<)"&B(\d+)\)')
 _ROUND = re.compile(r"ROUND\((.*),(\d+)\)")
-# IF(ISNUMBER(B1), x, "") and, where a row reads several cells, IF(ISNUMBER(B4+B9+B14), x, ""): a text in any of
-# them (the add-in's "no value on ...") makes the sum an error, so the row shows nothing, never a wrong verdict
-_GUARD = re.compile(r'IF\(ISNUMBER\(B\d+(?:\+B\d+)*\),(.*),""\)')
+_GUARD = re.compile(r'IF\(ISNUMBER\(B\d+\),(.*),""\)')
+# The scorecard's guard: IF(COUNT(B4,B5,B6)=3, x, ""), nothing shown unless each of the cells holds a number.
+# The check requires that the count is of exactly the cells listed and that x reads no cell outside them: a
+# guard that left a cell out would let a text or an empty cell through to a comparison.
+_COUNT_GUARD = re.compile(r'IF\(COUNT\((B\d+(?:,B\d+)*)\)=(\d+),(.*),""\)')
 
 
 def excel_round(x: float, places: int) -> float:
@@ -711,6 +739,14 @@ def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
         guarded = _GUARD.fullmatch(text)        # IF(ISNUMBER(B1), x, ""): here B1 is a number, so it is x
         if guarded:
             text = guarded[1]
+        counted = _COUNT_GUARD.fullmatch(text)  # IF(COUNT(B4,B5,B6)=3, x, ""): here they are numbers, so it is x
+        if counted:
+            cells, text = counted[1].split(","), counted[3]
+            if len(set(cells)) != len(cells) or int(counted[2]) != len(cells):
+                raise ValueError("a guard that does not count exactly its own cells")
+            unguarded = sorted({f"B{n}" for n in _REF.findall(text)} - set(cells))
+            if unguarded:
+                raise ValueError(f"a guard that leaves out {', '.join(unguarded)}, which its formula reads")
         rounded = _ROUND.fullmatch(text)
         if rounded:
             text, places = rounded[1], int(rounded[2])
@@ -720,7 +756,11 @@ def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
             text = _W_STAT.sub(lambda m: f"({_statistic(m[1], sample)!r})", text)
         text = _RANGE.sub(over, text)
         text = _REF.sub(lambda m: f"({out[int(m[1]) - 1]!r})", text)
+        if "==" in text:
+            raise ValueError("== is not a comparison Excel knows")
         value = _arithmetic(ast.parse(_EQUALS.sub("==", text), mode="eval"))
+        if isinstance(value, bool):
+            raise ValueError("the formula gives TRUE or FALSE, not a number")
         out.append(value if places is None else excel_round(value, places))
     return out
 

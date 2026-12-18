@@ -495,6 +495,33 @@ came from, and the workbook says when the answer was given and what a difference
 is sent by a person, not at once. Ten of the fifteen readings in the suite have no sheet yet: percentiles and
 positioning (they rank a whole window), scenarios, evidence and watch lists; the page names them.
 
+**The tightness scorecard has a tab (18 Dec 2026).** The answer to "is the crude market tight" was text: a
+verdict for each group of evidence and a balance, decided by code. It now comes with one sheet, "Crude tightness
+scorecard", that holds the whole decision: each line of evidence, a row for each of its thresholds, the line's
+verdict (1 tight, 0 neutral, -1 loose), each group's verdict by the same rule the reading applies, and the
+balance. A reader can change a threshold and watch the verdicts below it move. What it does and does not prove:
+
+- Seven of the ten figures are fetched: the WTI and Brent curves, spot against its own future, the four-week
+  change in crude stocks and its usual (twelve stock levels, each on its own date), refinery utilisation, and the
+  seasonal percentile of crude stocks through `ES.Seasonal`. A line the server's signals score is fetched only
+  when the fetched figure equals the server's metric.
+- **Three figures are the server's, typed in: the Cushing and crack z-scores and the positioning percentile.**
+  Each needs a window of history and a sheet has one at most. A typed figure is not a check: its Check cell
+  compares it with itself, and its label says so. It is there so the verdict rows have something to read.
+- The verdict rows are the one place a formula is more than arithmetic: `IF` and a comparison. Excel and the
+  check without Excel must agree on what those mean, and in one case they did not. Excel orders TRUE and FALSE
+  above every number, so `(B7=1)>0` is true whatever B7 holds. The first draft wrote that for a group with one
+  server line; Excel would have shown "tight" where the answer said "loose", and the check passed it. The check
+  now keeps true/false apart from numbers, refuses any comparison of one, and the scorecard counts verdicts as
+  sums. A second reader then found that a threshold a visitor emptied or typed words into still gave a verdict
+  (Excel orders text above numbers, and an empty cell is 0): every verdict, group and balance row now shows
+  nothing unless each cell it reads holds a number, the thresholds included.
+- Known limits. A figure that lands exactly on a rounding half is rounded one way by the reading and the other
+  by Excel (2.125 becomes 2.12 there and 2.13 here): the sheet then does not reproduce and is withheld, as six
+  window sheets already are. The check computes with numbers only, so what Excel does with a cell a reader has
+  broken is stated by the rules above and was not run in Excel. **The tab has not yet been opened in a real
+  Excel.**
+
 ## Dig deeper
 
 Every answer that cites a reading a playbook knows gets a section called "Dig deeper". It shows after "Reproduce
@@ -505,13 +532,24 @@ is byte-identical to the release before.
 A playbook is an analyst's routine: its steps, its notes, and what a good answer must say. The section names the
 routine, marks the steps the answer already did, and lists the remaining steps as ready-to-run calls of the
 EnergyScope MCP tools. A "Copy for your agent" block holds the same list for the visitor's own agent. There are
-three playbooks, picked by the key of the reading the answer cites:
+four playbooks, picked by the key of the reading the answer cites:
 
 | Playbook | Chosen when the answer cites |
 |---|---|
 | `two-measures-disagree` | a futures spread, a futures crack, a crack or an arbitrage reading |
 | `high-or-low-for-the-season` | a seasonal or a percentile reading |
 | `what-changed-this-week` | a surprises or a watch reading |
+| `what-the-signals-say` (18 Dec 2026) | the server's signals, or the tightness scorecard |
+
+The fourth hands the visitor's agent two kinds of call. `derived_signals` gets the answer's own metrics, never a
+recipe to rebuild them: the MCP's report tool computes some of them another way (on 18 Dec 2026 its snapshot
+block gave a crack z-score of 0.28 where the live snapshot the answer read gave -0.53), and a second evaluation
+that disagreed with the answer would help nobody. `signal_backtest` is offered for each firing signal the server
+keeps a record for, eight of its signals; a firing signal with no record gets no call, and a note says so. Run by
+hand on 18 Dec 2026, the record for `distillate_undersupplied` (the claim "record-low distillate stocks are
+bullish crude", 25 separate episodes since 1990) showed WTI higher after about half of them and an edge over
+the base rate that was negative at three of four horizons: the signal fires, and its record does not support
+the bullish reading. That is what the step is for.
 
 Two data tools were added for this, on the EnergyScope data server and in the MCP package `energyscope-mcp`
 2.16.0 (on PyPI, 25 Nov 2026). `gap_breakpoints(series_a, series_b)` finds when the gap between two series changes
@@ -522,7 +560,9 @@ Dig deeper need 2.16.0 or later and an EnergyScope key; a free key is at [energy
 Known limits:
 - The playbook is chosen by the cited reading's key, not by the question. A crack question gets the
   two-measures-disagree routine, whatever the visitor meant.
-- There are three playbooks. A reading none of them knows gets no section.
+- There are four playbooks. A reading none of them knows gets no section.
+- A signals answer has a Dig deeper section and no Excel sheet: its metrics come from the server's live snapshot,
+  and the add-in has no function that fetches that snapshot.
 - `gap_breakpoints` dates a step a day or two late, because it smooths the gap first.
 - `jumps` depends on the date window: its "typical daily move" is a median over the whole window. It is noisy on
   a gap between two series.
