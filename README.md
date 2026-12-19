@@ -384,8 +384,11 @@ How the suite got here, including the failures:
 Under each answer, code writes a small sheet for every fact, spread, futures curve, crack spread, percentile and
 history: a label, a formula and the value reported. A reading the server computed gets a sheet that calls the
 add-in's own function (`=ES.Seasonal`, `=ES.Percentile`, `=ES.Stats`, `=ES.Spread`, `=ES.RollingCorr`), one row
-per field it reports, picked out of the function's table with INDEX and MATCH, so the reader sees the add-in's
-answer beside The Librarian's. With the EnergyScope add-in loaded, the formulas fetch each
+per field it reports, the field named as the function's last argument
+(`=ES.Seasonal("PET.WDISTUS1.W",5,,"seasonal_avg")`, add-in 3.3.0; a workbook with such a row says so in its
+notes), so the reader sees the add-in's answer beside The Librarian's. Until 19 Dec 2026 each such row picked its
+field out of the function's table with INDEX and MATCH, the function written twice in every formula; the owner,
+opening a workbook, called it "a lot of index... match", and the add-in was given the field argument for it. With the EnergyScope add-in loaded, the formulas fetch each
 input on a fixed date (`=ES.Value("PET.RWTC.D","2026-11-11")`) and do the arithmetic in plain Excel
 (`=(2*B2*42+B3*42)/3-B1`), so a reader can check a number without trusting the model or this service. The model
 writes none of it (`es_agent/excel.py`).

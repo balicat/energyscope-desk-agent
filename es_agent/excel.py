@@ -69,6 +69,7 @@ from es_agent.sources import DataSource
 
 ADDIN_URL = "https://energyscope.io/excel"
 ADDIN_VERSION = "3.2.0"   # the first with ES.Value
+ADDIN_FIELD_VERSION = "3.3.0"   # the first whose analytics functions take a field as their last argument
 TOLERANCE_ABS, TOLERANCE_REL = 5e-5, 1e-6   # a formula reproduces a reported value within the larger of these
 
 
@@ -146,9 +147,13 @@ def _crack(r: Reading) -> Sheet:
 # ---- the add-in's own analytics functions
 #
 # Each sends one request to one server action and fills a two-column table, the field's name on the left (the
-# add-in's code, Functions.cs, names the fields and rounds the numbers). A row here is one field of that table:
+# add-in's code, Functions.cs, names the fields and rounds the numbers). A row here is one field of that table,
+# named as the function's last argument (add-in 3.3.0):
+#     =ES.Seasonal("PET.WCESTUS1.W",5,,"seasonal_avg")
+# Every argument the function has is written, an empty one too (the ",," above is its start date), so the field is
+# always the last. The add-in answers every field of one call from one request. Until 19 Dec 2026 a row was
 #     =INDEX(ES.Seasonal("PET.WCESTUS1.W",5),MATCH("seasonal_avg",INDEX(ES.Seasonal("PET.WCESTUS1.W",5),0,1),0),2)
-# The function appears twice in the formula; the add-in answers both from one request.
+# which the owner, opening a workbook, called "a lot of index... match": no analyst would write it.
 
 FUNCTIONS = {
     # reading tool: (add-in function, server action, request fields in the function's argument order, places)
@@ -179,7 +184,9 @@ SHOWN = {
                             ("min_correlation", "Lowest"), ("max_correlation", "Highest"),
                             ("observations", "Common dates")],
 }
-_FN = re.compile(r'^=INDEX\(ES\.(\w+)\((.*)\),MATCH\("([^"]+)",INDEX\(ES\.\1\(\2\),0,1\),0\),2\)$')
+# function, its own arguments (every one, in order), the field. Only the functions above: =ES.Value("X","2026-11-17")
+# also ends in a quoted argument and is not one of these.
+_FN = re.compile(r'^=ES\.(' + "|".join(v[0] for v in FUNCTIONS.values()) + r')\((.*),"([^"]+)"\)$')
 
 
 def _arg(v) -> str:
@@ -200,8 +207,15 @@ def fn_call(tool: str, body: dict) -> str:
 
 
 def fn_formula(tool: str, body: dict, field: str) -> str:
-    call = fn_call(tool, body)
-    return f'=INDEX({call},MATCH("{field}",INDEX({call},0,1),0),2)'
+    """One field of the function's table: =ES.Seasonal("PET.WCESTUS1.W",5,,"seasonal_avg"). Every argument of the
+    function is written, so the field stands last whatever the request left out."""
+    name, _, fields, _ = FUNCTIONS[tool]
+    return f"=ES.{name}({','.join(_arg(body.get(f)) for f in fields)},{_arg(str(field))})"
+
+
+def addin_version(sheets: list) -> str:
+    """The add-in version a set of sheets needs: 3.3.0 when a row names a field of a function, 3.2.0 otherwise."""
+    return ADDIN_FIELD_VERSION if any(_FN.match(r.formula) for s in sheets for r in s.rows) else ADDIN_VERSION
 
 
 def _function_sheet(r: Reading) -> Sheet | None:
@@ -1257,8 +1271,9 @@ C1_NOTE = ("The Date in cell C1 belongs to the rows whose Date cell shows the sa
            "the history beside them jumps to the first year of the series.")
 
 
-def notes(given_at: str) -> list[str]:
-    """What a reader needs under the rows of every tab. `given_at` is when the answer was given, as text."""
+def notes(given_at: str, version: str = ADDIN_VERSION) -> list[str]:
+    """What a reader needs under the rows of every tab. `given_at` is when the answer was given, as text;
+    `version` the add-in version the workbook's formulas need (`addin_version`)."""
     return [
         "If Excel shows a yellow bar saying Protected View, click Enable Editing first: until then nothing here calculates.",
         "Then press Refresh All on the EnergyScope tab. Before that the Value cells that fetch are empty, and the "
@@ -1279,7 +1294,7 @@ def notes(given_at: str) -> list[str]:
         "The text in What was written for the original series and date and does not change when you edit them. "
         "Write dates as 2026-11-17 or pick them as dates. A row's own Date left empty gives the last value of the "
         "series, which on a series that includes forecasts is the furthest forecast.",
-        f"Value needs the EnergyScope add-in, version {ADDIN_VERSION} or later, and a key: {ADDIN_URL}. If it reads "
+        f"Value needs the EnergyScope add-in, version {version} or later, and a key: {ADDIN_URL}. If it reads "
         "#NAME?, the add-in is not loaded; with no key, it says so in words.",
     ]
 
@@ -1288,7 +1303,7 @@ def workbook(good: list[Sheet], given_at: str) -> bytes:
     """One .xlsx, a tab for each sheet. Written by hand so the service needs no spreadsheet library: an .xlsx
     is a zip of small XML files."""
     names = _tab_names([s.title for s in good])
-    below = notes(given_at)
+    below = notes(given_at, addin_version(good))
     n = range(1, len(good) + 1)
     styles_id = len(good) + 1
     # a tab that fetches has a history table and up to three charts over it

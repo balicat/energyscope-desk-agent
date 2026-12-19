@@ -235,7 +235,7 @@ def answer(question: str, session: str | None = None, emit=lambda tool, args: No
             try:
                 given_at = time.strftime("%d %B %Y, %H:%M UTC", time.gmtime())
                 out["excel_file"] = {"xlsx": base64.b64encode(excel.workbook(good, given_at)).decode("ascii"),
-                                     "given_at": given_at, "addin": excel.ADDIN_VERSION}
+                                     "given_at": given_at, "addin": excel.addin_version(good)}
             except Exception as e:  # the file is an extra: without it the sheets above are still shown
                 print(f"excel: workbook not written: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)
         if wrong:

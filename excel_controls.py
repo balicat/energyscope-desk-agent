@@ -91,10 +91,10 @@ n_curve = len(good["curve"].rows) - 2
 
 
 def row_of(sheet: excel.Sheet, field: str) -> int:
-    return next(i for i, r in enumerate(sheet.rows) if f'MATCH("{field}"' in r.formula)
+    return next(i for i, r in enumerate(sheet.rows) if (m := excel._FN.match(r.formula)) and m[3] == field)
 
 
-_years = [r.formula.split('MATCH("')[1].split('"')[0] for r in good["seasonal"].rows if 'MATCH("20' in r.formula]
+_years = [m[3] for r in good["seasonal"].rows if (m := excel._FN.match(r.formula)) and m[3].isdigit()]
 hist_first = good["history"].rows[1].formula.split('"')[3]
 planted = [
     ("the other series", edited(good["spread"], 0, BRENT, WTI)),
@@ -409,7 +409,7 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
                 layout.append(f"{at}: the Date cell should be {wanted[1]} ({day}) shown yyyy-mm-dd, the file has {date[2]}")
             if value[1:] != ("formula", f"_xll.ES.Value(B{r},C{r})"):
                 layout.append(f"{at}: Value does not fetch from this row's series and date cells: {value[2]}")
-        elif _re.match(r"^=INDEX\(ES\.[A-Za-z]+\(", row.formula):
+        elif excel._FN.match(row.formula):
             # an add-in function's row: its arguments are written into the formula, so in the file it is the same
             # formula with the prefix _xll. that the file format gives an add-in's function, and nothing else
             expected = _re.sub(r"\bES\.", "_xll.ES.", row.formula[1:])
@@ -508,7 +508,8 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
         layout.append(f"tab {_t}: a note line of {_longest} characters, or cells beside the notes {_beside[:3]}: "
                       "the text would run under the charts or be cut")
     for needed, why in (("Protected View", "what to do when nothing calculates"), (GIVEN_AT, "when the answer was given"),
-                        ("3.2.0", "which add-in the formulas need"), ("Refresh All", "how to make the values appear")):
+                        (excel.addin_version(list(good.values())), "which add-in the formulas need"),
+                        ("Refresh All", "how to make the values appear")):
         if not any(needed in n for n in notes):
             layout.append(f"tab {_t}: no note says {why} ({needed!r})")
     if _C1_NOTE not in notes:
