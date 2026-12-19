@@ -1,15 +1,5 @@
 """signal_backtest — event studies on the engine's own signals.
 
-COPIED from the EnergyScope MCP package (energyscope-mcp 2.16.0, src/energyscope_mcp/backtest.py,
-sha256 2fc962dd0a2361fa...), so that The Librarian's record and the MCP tool `signal_backtest` run the
-same code. ONE change, marked "the Librarian" below: run() also returns the dates the episodes began, the
-first and last dates of the signal series, the first date a z rule could be tested and whether the rule holds
-on the last date. Nothing that the MCP tool prints is computed differently. es_agent/record.py turns the
-result into a reading, and says where the inputs it passes differ from the MCP tool's default call.
-
-The original description follows.
-
-
 Implements the spec in EnergyScope/signal_backtest.md (2026-07-24):
 point-in-time (expanding-window) predicate evaluation, episode de-clustering,
 base rates beside conditionals, edge = conditional - base, n always surfaced,
@@ -28,15 +18,36 @@ v1 signal coverage (client-computable predicates):
   seasonal  : gasoline_undersupplied, crude_undersupplied, distillate_undersupplied
 Curve-based signals (steep_backwardation, punishing_carry) are excluded in v1:
 constant-maturity history starts 2024 — too short for honest episode counts.
+
+2.16.1 (2026-12-19), two corrections found by an independent review of The
+Librarian's copy of this module:
+
+  - A weekly EIA stock figure is dated WHEN IT WAS KNOWN. EIA dates the figure
+    by the Friday that ends its week and publishes it the Wednesday after (a
+    day later in a holiday week). Dated by its week, every forward window
+    began three trading days before the number existed: a look-ahead. A spec
+    with `known_after_days` (the three seasonal_low signals and cushing_tight)
+    now has every figure moved that many days later before anything else is
+    computed, so episode dates, the latest date and the forward windows are
+    all in "known" time. 6 days = the Thursday. Effect on 2026-12-19 data:
+    crude_undersupplied at 21 days, median -2.26% -> +0.11%.
+  - A signal with no start of its own (freight_extreme) now reads its target
+    from the signal's first date, so the base rate comes from the same years
+    as the episodes (it had been the median over all of Brent since 1987).
+
+run() also returns what a caller needs to describe the result without
+re-deriving it: episode_dates, first_date, latest_date, first_testable_date
+(z signals), holds_on_latest, known_after_days, target_history_start.
 """
 
 import math
 import statistics
-from datetime import datetime
+from datetime import datetime, timedelta
 
 MIN_OBS = 250          # expanding-window warmup for daily z signals
 MIN_OBS_WEEKLY = 104   # two years for weekly z signals
 LOW_CONF_N = 10
+EIA_WEEKLY_KNOWN_AFTER_DAYS = 6   # week-ending Friday -> the Thursday after (published Wed; Thu in a holiday week)
 
 _CRACK_LEGS = {
     # name: (crude, gasoline, distillate, formula)
@@ -69,7 +80,7 @@ SIGNALS = {
     "cushing_tight": dict(
         kind="z", series="PET.W_EPC0_SAX_YCUOK_MBBL.W", threshold=-2.0,
         direction="below", weekly=True, start="2004-01-01",
-        target="PET.RWTC.D", unit="pct",
+        target="PET.RWTC.D", unit="pct", known_after_days=EIA_WEEKLY_KNOWN_AFTER_DAYS,
         thesis="up", claim="Cushing scarcity is bullish prompt crude",
         definition_note=(
             "DEFINITION MISMATCH UNDER INVESTIGATION: the live engine's z "
@@ -82,21 +93,29 @@ SIGNALS = {
             "predicate), treat these results as non-evidence.")),
     "gasoline_undersupplied": dict(
         kind="seasonal_low", series="PET.WGTSTUS1.W", start="1990-01-01",
-        target="PET.RWTC.D", unit="pct",
+        target="PET.RWTC.D", unit="pct", known_after_days=EIA_WEEKLY_KNOWN_AFTER_DAYS,
         thesis="up", claim="record-low gasoline stocks are bullish crude"),
     "crude_undersupplied": dict(
         kind="seasonal_low", series="PET.WCESTUS1.W", start="1990-01-01",
-        target="PET.RWTC.D", unit="pct",
+        target="PET.RWTC.D", unit="pct", known_after_days=EIA_WEEKLY_KNOWN_AFTER_DAYS,
         thesis="up", claim="record-low crude stocks are bullish crude"),
     "distillate_undersupplied": dict(
         kind="seasonal_low", series="PET.WDISTUS1.W", start="1990-01-01",
-        target="PET.RWTC.D", unit="pct",
+        target="PET.RWTC.D", unit="pct", known_after_days=EIA_WEEKLY_KNOWN_AFTER_DAYS,
         thesis="up", claim="record-low distillate stocks are bullish crude"),
 }
 
 
 def _dt(p):
     return datetime.strptime(p, "%Y%m%d")
+
+
+def _known(series, days):
+    """The series with every date moved `days` later: a figure dated when it
+    was published, not by the period it describes."""
+    if not days:
+        return series
+    return [((_dt(d) + timedelta(days=days)).strftime("%Y%m%d"), v) for d, v in series]
 
 
 def _episodes(indices, dates, min_gap_days):
@@ -192,9 +211,19 @@ def run(signal, fetch, target=None, horizons=(5, 10, 21, 63),
         sig_series = data[spec["series"]]
         weekly = True
 
+    # A figure is dated when it was known (see the module docstring, 2.16.1).
+    known_after = int(spec.get("known_after_days", 0))
+    sig_series = _known(sig_series, known_after)
+
     tgt_id = target or (None if spec["target"] == "self" else spec["target"])
+    # The target is read from where the signal's own history begins when the
+    # signal names no start, so the base rate covers the episodes' years.
+    tgt_start = start
+    if not tgt_start and sig_series:
+        d0 = sig_series[0][0]
+        tgt_start = f"{d0[:4]}-{d0[4:6]}-{d0[6:8]}"
     if tgt_id:
-        tgt_series = fetch([tgt_id], start)[tgt_id]
+        tgt_series = fetch([tgt_id], tgt_start)[tgt_id]
         unit = "pct"
     else:
         tgt_series = sig_series
@@ -249,11 +278,12 @@ def run(signal, fetch, target=None, horizons=(5, 10, 21, 63),
             base_moves = [tgt_vals[i + h] - tgt_vals[i]
                           for i in range(len(tgt_vals) - h)]
         base = statistics.median(base_moves) if base_moves else 0.0
-        deltas = []
+        deltas, scored = [], []
         for i in eps:
             fw = _fwd_pairs(tgt_series, dates[i], [h]).get(h)
             if not fw:
                 continue
+            scored.append(i)
             v0, v1 = fw
             deltas.append((v1 / v0 - 1) if unit == "pct" else (v1 - v0))
         st = _stats(deltas, base, spec["thesis"])
@@ -262,10 +292,12 @@ def run(signal, fetch, target=None, horizons=(5, 10, 21, 63),
             # the horizon share forward-window days and pseudo-replicate.
             # n_clusters = episodes separated by >= the horizon in calendar
             # days (trading -> calendar x7/5). Never report n without it.
+            # Counted among the episodes scored at this horizon (2.16.1): it
+            # took in episodes too recent to score, so it could exceed n.
             h_cal = int(h * 7 / 5)
             clusters = 0
             last_d = None
-            for i in eps:
+            for i in scored:
                 if last_d is None or (_dt(dates[i]) - _dt(last_d)).days >= h_cal:
                     clusters += 1
                     last_d = dates[i]
@@ -305,10 +337,13 @@ def run(signal, fetch, target=None, horizons=(5, 10, 21, 63),
         "min_gap_days": gap,
         "horizons_trading_days": out_h,
         "caveats": caveats or ["none flagged"],
-        # the Librarian: five additions, read from what run() already computed
+        # 2.16.1: what a caller needs to describe the result. With
+        # known_after_days > 0 every date here is the day the figure was known.
         "episode_dates": [dates[i] for i in eps],
-        "latest_date": dates[-1] if dates else None,
-        "holds_on_latest": bool(fire_idx) and fire_idx[-1] == len(vals) - 1,
         "first_date": dates[0] if dates else None,
+        "latest_date": dates[-1] if dates else None,
         "first_testable_date": dates[min_obs] if spec["kind"] == "z" and len(dates) > min_obs else None,
+        "holds_on_latest": bool(fire_idx) and fire_idx[-1] == len(vals) - 1,
+        "known_after_days": known_after,
+        "target_history_start": tgt_start or "full history",
     }

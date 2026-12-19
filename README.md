@@ -235,7 +235,7 @@ cites it, and does not speculate.
 | `get_futures_crack` | a crack spread on NYMEX futures of one delivery month |
 | `get_crack_spread` | 3-2-1, gasoline or distillate margin in dollars per barrel |
 | `get_evidence` | a scorecard for a thesis. `crude_tightness`: ten fixed lines in four groups, each scored tight, loose or neutral against a stated threshold; six are scored by the server's own signals on the metrics `get_signals` reads, the other four print how often they have read each way in eight years; the balance counts groups; the lines against it go into the caveats by code |
-| `get_record` | the record of a market condition: every earlier time it held and what the price did afterwards (1 week, 2 weeks, 1 month and 3 months of trading days), beside what the price usually does over the same stretch, with the number of episodes scored and how many do not overlap. Seven conditions: US distillate, gasoline or crude stocks below every same-week level of the previous five years (measured on WTI spot, from the day the figure was known); the 3-2-1, gasoline or distillate crack more than three standard deviations above its earlier average (measured on the crack itself); tanker freight that far above its earlier average (measured on Brent spot). The arithmetic is a marked copy of the module the EnergyScope MCP tool `signal_backtest` runs (`es_agent/backtest.py`); a thin record (fewer than ten episodes scored, or more than half in one year) is said in the caveats by code. A record of the past, never a forecast |
+| `get_record` | the record of a market condition: every earlier time it held and what the price did afterwards (1 week, 2 weeks, 1 month and 3 months of trading days), beside what the price usually does over the same stretch, with the number of episodes scored and how many do not overlap. Seven conditions: US distillate, gasoline or crude stocks below every same-week level of the previous five years (measured on WTI spot, from the day the figure was known); the 3-2-1, gasoline or distillate crack more than three standard deviations above its earlier average (measured on the crack itself); tanker freight that far above its earlier average (measured on Brent spot). The arithmetic is the module the EnergyScope MCP tool `signal_backtest` runs, byte for byte (`es_agent/backtest.py`, energyscope-mcp 2.16.1); a thin record (fewer than ten episodes scored, or more than half in one year) is said in the caveats by code. A record of the past, never a forecast |
 | `get_watch` | flags for the week or month: unusual moves, stretched fund positioning, a curve that changed shape, stocks outside their five-year range, related prices that parted ways |
 | `get_arbitrage_scenario`, `get_crack_scenario` | what-if: the arbitrage score or a crack spread recomputed with changed prices, marked hypothetical |
 | `get_surprises` | the five most unusual moves over a week or month across an 18-series watchlist, by z-score against each series' own two years |
@@ -641,19 +641,18 @@ happened after the earlier times: `get_record` (19 Dec 2026, `es_agent/record.py
   of the price, the usual change over the same number of days (the median of every such stretch in the same
   history), and in what share of the episodes the price ended higher (or lower, for a condition whose claim is a
   fall). The page shows it as a table, with the gap between the two changes and how many episodes do not overlap.
-- **Whose arithmetic.** `es_agent/backtest.py` is the file `backtest.py` of the EnergyScope MCP package (2.16.0)
-  with five returned fields added and marked; `record_controls.py` pins the marked text and checks the rest
-  against the original's hash. Firings close together are one episode, and an episode is scored over a stretch
-  only when the whole stretch after it exists.
-- **Where it parts from the MCP tool's default call, and why.** An independent review of the first draft (19 Dec
-  2026), which copied the tool's defaults, found that the stock records started each stretch on the Friday that
-  ends the figure's week, three trading days before the figure is published: with the start moved to when the
-  figure was known, "WTI a month after low crude stocks" went from -2.26% to +0.42%. Here a weekly stock figure
-  is dated six days after its week (the Thursday; EIA publishes on the Wednesday, a day later in a holiday week)
-  before the study sees it. And the freight record's usual change is taken over the years the freight series
-  exists, not over all of Brent's history. So for the stock and freight records the page's figures and the MCP
-  tool's default figures differ; for the three crack records the inputs are the same (the distillate crack was
-  run both ways on 19 Dec 2026 and agreed). The MCP tool has not been changed.
+- **Whose arithmetic.** `es_agent/backtest.py` is the file `backtest.py` of the EnergyScope MCP package
+  (energyscope-mcp 2.16.1), byte for byte; `record_controls.py` checks its hash. So the page and the MCP tool
+  `signal_backtest`, called by a reader's own agent, give the same figures. Firings close together are one
+  episode, and an episode is scored over a stretch only when the whole stretch after it exists.
+- **What an independent review found, and where it was fixed.** The first draft (19 Dec 2026) copied 2.16.0. A
+  reviewer with no part in writing it found two faults in the study itself. The stock records started each
+  stretch on the Friday that ends the figure's week, three trading days before the figure is published (EIA
+  publishes on the Wednesday after, a day later in a holiday week): moved to when the figure was known, "WTI a
+  month after low crude stocks" went from -2.26% to +0.11%. And the freight record's usual change was taken over
+  all of Brent's history, not the freight series' own years. Both were corrected in the MCP package the same day
+  (2.16.1: a weekly stock figure is dated six days after its week, the Thursday), and the agent carries that
+  file. Results for the stock and freight records from 2.16.0 or earlier should not be relied on.
 - **The rule is the record's, not the live signal's.** "Stocks below every same-week level of the previous five
   years" and the server's signal of the same name (the bottom fifth of the same weeks' range) are different
   rules, and each has held on weeks the other did not; the crack and freight scores are measured another way than
@@ -663,8 +662,7 @@ happened after the earlier times: `get_record` (19 Dec 2026, `es_agent/record.py
 - **What it measures, and from when.** One price per condition: WTI spot after low stocks, the crack itself after
   an extreme crack, Brent spot after extreme freight. Each stretch starts when the condition first held, and the
   condition may go on holding during it: after is often during. "Dig deeper" hands the reader's agent the same
-  episodes on a second price (the product's own price after low product stocks); that call uses the MCP tool's
-  defaults, so its stretches start on the week's own Friday.
+  episodes on a second price (the product's own price after low product stocks).
 - **When no record is given.** No data, a history that begins more than about a year after the record's start, a
   price series that begins after the first episode, a stretch that would start on a price of zero or less, or no
   episode old enough to score: the tool says which. A stretch that ends on a negative price (WTI on 2020-04-20)
@@ -677,8 +675,8 @@ happened after the earlier times: `get_record` (19 Dec 2026, `es_agent/record.py
   freight: 3 to 9 episodes scored, most of them in 2026) and say so. A holiday week whose figure came out later
   than the Thursday is still dated the Thursday. The usual change is taken over every stretch, including those
   that hold an episode. Checked on frozen data by the suite's `record_distillate` case and by `record_controls.py`
-  (a stock, a crack and a freight record on stand-in data with hand-worked answers, 66 expectations; 22 deliberate
-  breakages of the record were tried against it). Not yet run on a live model.
+  (a stock, a crack and a freight record on stand-in data with hand-worked answers, 65 expectations; 22 deliberate
+  breakages of the record module were tried against it and each turned it red).
 
 ## Files
 
@@ -689,7 +687,7 @@ es_agent/models.py    typed shapes: tool returns and the answer
 es_agent/metrics.py   change and spread arithmetic, the number-tracing rule
 es_agent/readings.py  curve, crack, arbitrage, scenarios, evidence, surprises, watch, seasonal, percentile, positioning; compute(source, key) rebuilds any of them
 es_agent/record.py    the record: what followed the earlier times a condition held, as a reading
-es_agent/backtest.py  the event study itself: a marked copy of the EnergyScope MCP package's backtest.py
+es_agent/backtest.py  the event study itself: the EnergyScope MCP package's backtest.py (2.16.1), unchanged
 es_agent/prose.py     what the sentences may say: numbers, dates and direction words traced to tool results
 es_agent/verify.py    recompute an answer from the data (the Grounded eval and the live check)
 es_agent/charts.py    the series behind an answer, for the page to draw

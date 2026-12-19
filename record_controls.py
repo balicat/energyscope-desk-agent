@@ -4,8 +4,7 @@
 
 No model, no lake, no cost. It says four things.
 
-1. The copy of the MCP package's event study (es_agent/backtest.py) is the original plus two marked additions whose
-   text is pinned here, and nothing else.
+1. es_agent/backtest.py is the EnergyScope MCP package's file (2.16.1), byte for byte.
 2. A stock record on stand-in data with a hand-worked answer: which dips are episodes (not one with too few earlier
    years; two dips close together are one; one too recent is an episode but is not scored), that every stretch
    starts on the day the figure was known and not on the week it describes (a price move placed between the two
@@ -39,33 +38,14 @@ def check(ok: bool, what: str, detail: str = "") -> None:
 
 
 # ---- 1. the copy -----------------------------------------------------------------------------------------------
-ORIGINAL_SHA256 = "2fc962dd0a2361fa2f31c0642479585d71c242a1771d2ff77723410400eb4855"   # LF line ends, 12,146 bytes
-HEAD = '''
-COPIED from the EnergyScope MCP package (energyscope-mcp 2.16.0, src/energyscope_mcp/backtest.py,
-sha256 2fc962dd0a2361fa...), so that The Librarian's record and the MCP tool `signal_backtest` run the
-same code. ONE change, marked "the Librarian" below: run() also returns the dates the episodes began, the
-first and last dates of the signal series, the first date a z rule could be tested and whether the rule holds
-on the last date. Nothing that the MCP tool prints is computed differently. es_agent/record.py turns the
-result into a reading, and says where the inputs it passes differ from the MCP tool's default call.
-
-The original description follows.
-
-'''
-TAIL = '''        # the Librarian: five additions, read from what run() already computed
-        "episode_dates": [dates[i] for i in eps],
-        "latest_date": dates[-1] if dates else None,
-        "holds_on_latest": bool(fire_idx) and fire_idx[-1] == len(vals) - 1,
-        "first_date": dates[0] if dates else None,
-        "first_testable_date": dates[min_obs] if spec["kind"] == "z" and len(dates) > min_obs else None,
-'''
+MCP_VERSION, MCP_SHA256 = "2.16.1", "6e55bbfc2c479bf622a5c478d0751bfb9d7357ce800d72b670bc7c85b2339de6"   # LF line ends
 with open(backtest.__file__, "rb") as f:
-    text = f.read().replace(b"\r\n", b"\n").decode("utf-8")
-check(text.count(HEAD) == 1 and text.count(TAIL) == 1, "the copy holds its two marked additions, word for word")
-stripped = text.replace(HEAD, "", 1).replace(TAIL, "", 1)
-check(hashlib.sha256(stripped.encode("utf-8")).hexdigest() == ORIGINAL_SHA256,
-      "backtest.py without them is the MCP package's file, byte for byte")
-check(not re.search(r"\d", HEAD.replace("2.16.0", "").replace("sha256 2fc962dd0a2361fa", "")) and "=" not in HEAD,
-      "the added header is words only: nothing in it can set a value")
+    copied = f.read().replace(b"\r\n", b"\n")
+check(hashlib.sha256(copied).hexdigest() == MCP_SHA256,
+      f"es_agent/backtest.py is the file of energyscope-mcp {MCP_VERSION}, byte for byte: nothing added, nothing changed")
+check(backtest.EIA_WEEKLY_KNOWN_AFTER_DAYS == 6 and all(backtest.SIGNALS[s].get("known_after_days") == 6 for s in (
+    "crude_undersupplied", "gasoline_undersupplied", "distillate_undersupplied")),
+    "that file dates a weekly stock figure six days after its week: the Thursday, by when it has been published")
 
 # ---- stand-in data ---------------------------------------------------------------------------------------------
 D = dt.date
@@ -116,13 +96,13 @@ FIRST, FIRST_AGAIN = D(2000, 3, 3), D(2000, 3, 17)   # 14 days apart: one episod
 SECOND = D(2000, 5, 5)                               # 49 days after the last dip of the first: a new episode
 THIRD = D(2010, 9, 3)
 NOW = END                                            # known six days later, after the price's last day: not scored
-KNOWN = {d: d + dt.timedelta(days=6) for d in (FIRST, SECOND, THIRD, NOW)}   # the Thursday after each week
+KNOWN = {d: d + dt.timedelta(days=backtest.EIA_WEEKLY_KNOWN_AFTER_DAYS) for d in (FIRST, SECOND, THIRD, NOW)}   # the Thursday after
 dips = [TOO_EARLY, FIRST, FIRST_AGAIN, SECOND, THIRD, NOW]
 jumps = [KNOWN[FIRST], KNOWN[SECOND], KNOWN[THIRD]]
 
 # ---- 2. a stock record ---------------------------------------------------------------------------------------------
 # Between the Friday of each week and the Thursday its figure was known, the price jumps 50%. A study that started
-# the stretch on the Friday (as the MCP tool's default call does) would count it; this one must not.
+# the stretch on the Friday (as energyscope-mcp 2.16.0 did) would count it; this one must not.
 BEFORE_KNOWN = [FIRST + dt.timedelta(days=4), SECOND + dt.timedelta(days=4), THIRD + dt.timedelta(days=4)]
 source = Stub(stock_data(dips, jumps, early=BEFORE_KNOWN))
 r, why = record.explain(source, "crude_undersupplied")

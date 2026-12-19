@@ -4,27 +4,23 @@ A signal says a threshold was crossed. The second look is what happened after th
 how often, what the price did over the next week, two weeks, month and three months, and what the price usually
 does over the same stretch. This module turns that event study into a reading.
 
-The arithmetic is `backtest.run`, a copy of the module the EnergyScope MCP tool `signal_backtest` runs
-(es_agent/backtest.py says what was copied and what was added). The rule is evaluated on each day with the values
-of that day and earlier, firings close together count as one episode, an episode is scored over a stretch only
-when the whole stretch after it exists, and the usual change over the same stretch is given beside every result.
+The arithmetic is `backtest.run`: es_agent/backtest.py is the file `backtest.py` of the EnergyScope MCP package
+(energyscope-mcp 2.16.1), byte for byte, so an answer on the page and the same call made by a reader's own agent
+through the MCP tool `signal_backtest` give the same figures. The rule is evaluated on each day with the values of
+that day and earlier, firings close together count as one episode, an episode is scored over a stretch only when
+the whole stretch after it exists, and the usual change over the same stretch is given beside every result.
 
-What this module does to the inputs, where the MCP tool's default call differs (an independent review, 19 Dec
-2026, found both in the first draft, which copied the tool's defaults):
+Why 2.16.1. The first draft of this module (19 Dec 2026) copied 2.16.0, and an independent review of it found
+two faults in the study itself: a weekly stock figure was dated by the Friday that ends its week, though EIA
+publishes it the Wednesday after, so each stretch began three trading days before anyone had the number (moved
+to when the figure was known, "WTI a month after low crude stocks" went from -2.26% to +0.11%); and the freight
+record's usual change was taken over all of Brent's history instead of the freight series' own years. Both were
+corrected in the MCP package the same day, and this module carries that file.
 
-  - A weekly stock figure is dated when it was known, not by the week it describes. EIA dates the figure by the
-    Friday that ends its week and publishes it the Wednesday after (a day later in a holiday week). Dated by its
-    week, each stretch began three trading days before anyone had the number: with the base moved, "WTI a month
-    after low crude stocks" went from -2.26% to +0.42%. Here every stock figure is moved `PUBLISHED_AFTER_DAYS`
-    later before the study sees it. So for the three stock records this reading and the MCP tool's default call
-    do NOT give the same figures; the crack and freight records (daily closing prices) do.
-  - The freight record's usual change is taken over the years the freight series exists, not over the whole
-    history of Brent (the tool fetches Brent from its first day when the signal names no start).
-
-What is computed here, beside the wording: the count of episodes that do not overlap, among the episodes scored
-(the MCP tool's count takes in episodes too recent to be scored); the gap in the table, the median shown minus
-the usual shown; and the guards in `explain` (a history that begins too late for the rule, a price series that
-begins after the first episode, a stretch that starts or ends on a price of zero or less).
+What is written here: the reading (its values, their names and units, the table the page shows, the sentence of
+context), the condition in plain words, the gap in the table (the median shown minus the usual shown), and the
+guards in `explain` (a history that begins too late for the rule, a price series that begins after the first
+episode, a stretch that starts on a price of zero or less).
 
 Seven conditions have a record. The MCP tool has an eighth, `cushing_tight`; its own note says the replay does not
 yet test the rule the server fires ("treat these results as non-evidence"), so it is not offered here.
@@ -76,7 +72,6 @@ _LIVE = {
 HORIZONS = ((5, "1w", "one week"), (10, "2w", "two weeks"), (21, "1m", "one month"), (63, "3m", "three months"))
 TABLE_WORDS = {"1w": "1 week", "2w": "2 weeks", "1m": "1 month", "3m": "3 months"}
 LOW_CONFIDENCE = backtest.LOW_CONF_N
-PUBLISHED_AFTER_DAYS = 6      # a weekly EIA figure: the Thursday after the Friday that ends its week
 LATE_START_DAYS = 400         # a history that begins this long after the record's own start is not the record's
 _WORDS = {5: "five", 6: "six", 35: "thirty-five", 104: "one hundred and four", 250: "two hundred and fifty"}
 
@@ -97,31 +92,19 @@ def _legs(signal: str) -> list[str]:
 
 
 class _Feed:
-    """The study's `fetch`: series from the data source, a weekly stock figure dated when it was known. Keeps what
-    it served, so the guards read the very rows the study read."""
+    """The study's `fetch`: series from the data source, as they are. Keeps what it served, so the guards read the
+    very rows the study read."""
 
-    def __init__(self, source: DataSource, lag: dict[str, int]):
-        self.source, self.lag, self.seen = source, lag, {}
+    def __init__(self, source: DataSource):
+        self.source, self.seen = source, {}
 
     def __call__(self, series_ids, start):
         since = dt.date.fromisoformat(start) if start else None
         out = {}
         for sid in series_ids:
-            move = dt.timedelta(days=self.lag.get(sid, 0))
-            out[sid] = [((d + move).strftime("%Y%m%d"), v) for d, v in self.source.history(sid, start=since)]
+            out[sid] = [(d.strftime("%Y%m%d"), v) for d, v in self.source.history(sid, start=since)]
             self.seen[sid] = out[sid]
         return out
-
-
-def _separate(episodes: list[str], days: int) -> int:
-    """Of these episodes (ISO dates, in order), how many begin at least the stretch after the last one counted:
-    the MCP module's own rule (trading days to calendar days, times 7 over 5)."""
-    gap, count, last = int(days * 7 / 5), 0, None
-    for d in episodes:
-        day = dt.date.fromisoformat(d)
-        if last is None or (day - last).days >= gap:
-            count, last = count + 1, day
-    return count
 
 
 def _signed(x: float, pct: bool) -> str:
@@ -145,8 +128,7 @@ def explain(source: DataSource, signal: str) -> tuple[Reading | None, str]:
     spec = backtest.SIGNALS[signal]
     legs = _legs(signal)
     weekly_stock = spec["kind"] == "seasonal_low"
-    lag = PUBLISHED_AFTER_DAYS if weekly_stock else 0
-    feed = _Feed(source, {s: lag for s in legs} if weekly_stock else {})
+    feed = _Feed(source)
     target = None if spec["target"] == "self" else spec["target"]
 
     firsts = {}
@@ -160,12 +142,9 @@ def explain(source: DataSource, signal: str) -> tuple[Reading | None, str]:
         late = max(firsts, key=firsts.get)
         return None, (f"The history of {late} begins on {begins}, too late for this record, which is taken from "
                       f"{spec['start']}. No record is given on a shorter history.")
-    # A signal with no start of its own (freight): the price is read over the signal's years, so the usual change
-    # beside each result comes from the same history as the episodes.
-    start = spec.get("start") or begins.isoformat()
 
-    try:
-        res = backtest.run(signal, feed, horizons=tuple(h for h, _, _ in HORIZONS), history_start=start)
+    try:   # the MCP tool's own call: its defaults, nothing passed but the stretches (which are its defaults too)
+        res = backtest.run(signal, feed, horizons=tuple(h for h, _, _ in HORIZONS))
     except (KeyError, ValueError, IndexError, ZeroDivisionError, TypeError, statistics.StatisticsError) as e:
         return None, f"The record of {signal} could not be computed from the data ({type(e).__name__})."
     if "error" in res or not res.get("latest_date"):
@@ -175,6 +154,7 @@ def explain(source: DataSource, signal: str) -> tuple[Reading | None, str]:
     if not episodes:
         return None, f"The condition of {signal} has not held before in the data: there is no earlier episode."
     pct = res["unit"] == "pct"
+    lag = int(res.get("known_after_days") or 0)   # a weekly stock figure is dated when it was known: this many days on
     below_zero: list[str] = []
     if target:
         prices = feed.seen.get(target) or []
@@ -221,7 +201,7 @@ def explain(source: DataSource, signal: str) -> tuple[Reading | None, str]:
         median, usual = round(st["median"] * k, 2) + 0.0, round(st["base_rate_median"] * k, 2) + 0.0
         gap = round(median - usual, 2) + 0.0
         share = round(st["hit_rate"] * 100, 2)
-        apart = _separate(episodes[:st["n"]], days)   # the scored ones are the earliest: a later one lacks the stretch
+        apart = st["n_clusters"]   # among the episodes scored: those that begin at least the stretch after the last counted
         pre = f"after_{name}."
         values.update({pre + "trading_days": float(days), pre + "median_change" + suffix: median,
                        pre + "usual_median_change" + suffix: usual, pre + f"{way}_share_pct": share,
@@ -237,7 +217,8 @@ def explain(source: DataSource, signal: str) -> tuple[Reading | None, str]:
     first_figure = figure(res["first_date"])
     latest_figure = figure(res["latest_date"])
     if weekly_stock:   # the first week with five earlier years in the data
-        testable = next((figure(d) for d, _ in feed.seen[legs[0]] if int(d[:4]) >= int(res["first_date"][:4]) + 5), None)
+        known = [(_day(d) + dt.timedelta(days=lag)).strftime("%Y%m%d") for d, _ in feed.seen[legs[0]]]   # as the study dates them
+        testable = next((figure(d) for d in known if int(d[:4]) >= int(res["first_date"][:4]) + 5), None)
         needs = "five earlier years"
         dated = (f"Each episode is dated from the day its first figure was known, {_in_words(lag)} days after the week it "
                  "describes (the figure is published on the Wednesday after that week, a day later in a holiday week).")

@@ -176,7 +176,7 @@ def _label(answer: dict) -> str:
 
 def brief(d: dict, answer: dict, question: str | None) -> str:
     """A plain-text block to paste into the reader's own agent."""
-    L = ["Needs the EnergyScope data tools (MCP server energyscope-mcp 2.16.0 or later). A free key: https://energyscope.io/signup"]
+    L = ["Needs the EnergyScope data tools (MCP server energyscope-mcp 2.16.1 or later). A free key: https://energyscope.io/signup"]
     if question:
         L.append(f"QUESTION: {question}")
     L.append(f"FAST ANSWER ({_label(answer)}): {answer.get('summary', '')}")

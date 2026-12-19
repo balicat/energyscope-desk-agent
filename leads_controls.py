@@ -54,7 +54,7 @@ def audit(name: str, d: dict | None, reading: dict) -> None:
               str([s for s in named if s not in ids]))
         check(not any("{" in s for s in strings(ld)), f"{name}: step {ld['step']} has no unfilled slot")
         check(call_text(ld) in d["for_your_agent"], f"{name}: for_your_agent holds step {ld['step']}'s call")
-    check(d["for_your_agent"].startswith("Needs the EnergyScope data tools (MCP server energyscope-mcp 2.16.0 or later). A free key: https://energyscope.io/signup\n"),
+    check(d["for_your_agent"].startswith("Needs the EnergyScope data tools (MCP server energyscope-mcp 2.16.1 or later). A free key: https://energyscope.io/signup\n"),
           f"{name}: for_your_agent starts with the key line")
     check("proposed" not in d["for_your_agent"] and all(x["tool"] + "(" not in d["for_your_agent"] for x in d["planned"]),
           f"{name}: planned tools are not shown as calls")

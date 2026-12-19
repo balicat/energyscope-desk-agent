@@ -189,7 +189,8 @@ BACKTESTABLE: tuple[str, ...] = (
 
 # A record measures one price (the MCP tool's default target for the signal). The second price a reader would ask
 # about next, by signal: the product itself for a product's stocks or crack, the other crude benchmark for crude and
-# freight. Each call was run by hand through the MCP on 19 Dec 2026 for distillate_undersupplied.
+# freight. The call was run by hand through the MCP on 19 Dec 2026 for distillate_undersupplied. It needs
+# energyscope-mcp 2.16.1: from that version the tool dates a stock figure when it was published, as the page does.
 RECORD_OTHER_TARGET: dict[str, str] = {
     "distillate_undersupplied": "PET.EER_EPD2F_PF4_Y35NY_DPG.D",
     "gasoline_undersupplied": "PET.EER_EPMRU_PF4_RGC_DPG.D",
