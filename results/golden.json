@@ -1447,6 +1447,106 @@
   "spreads": [],
   "summary": "No EnergyScope series matched the question."
  },
+ "record_distillate": {
+  "caveats": [],
+  "cites": [
+   "record:distillate_undersupplied"
+  ],
+  "facts": [],
+  "readings": [
+   {
+    "context": "The condition: US distillate stocks below every level of the same week in the previous five years. The data begin on 1990-01-05 and the condition could first be tested on 1994-12-30 (it needs five earlier years). To 2026-11-13 it held in 25 episodes (firings thirty-five days apart or less count as one episode); the latest began on 2026-04-30. On the latest figure, 2026-11-13, the condition holds. Each episode is dated from the day its first figure was known, six days after the week it describes (the figure is published on the Wednesday after that week, a day later in a holiday week). The server's live signal of the same name is a different rule (the bottom fifth of the same weeks' range): each can hold without the other. What the WTI spot price did afterwards, in percent, beside its usual change over the same number of trading days (the median of every such stretch since 1990-01-02): after one week a median change of +1.03% against a usual +0.34%, higher in 64% of 25 episodes; after two weeks a median change of +0.36% against a usual +0.49%, higher in 60% of 25 episodes; after one month a median change of -1.82% against a usual +0.86%, higher in 40% of 25 episodes; after three months a median change of +2.90% against a usual +2.04%, higher in 52% of 25 episodes. Each stretch starts when the condition first held, and the condition may go on holding during it. An episode is scored over a stretch only when the whole stretch after it exists, and episodes closer together than the stretch share days: the table gives how many do not overlap. A stretch ends on a price below zero (2020-04-20): it is counted as a fall. The last episodes began on: 2014-08-14, 2018-05-24, 2019-10-17, 2020-03-19, 2021-09-16, 2021-12-16, 2023-04-06, 2023-05-25, 2023-11-16, 2025-02-06, 2025-04-10, 2026-04-30. This is a record of the past and not a forecast.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "record:distillate_undersupplied",
+    "note": "A record of the past, not a forecast. Compare each median change with the usual change beside it, not with zero, and say how many episodes it rests on.",
+    "period": "2026-11-13",
+    "request": null,
+    "series_ids": [
+     "PET.WDISTUS1.W",
+     "PET.RWTC.D"
+    ],
+    "table": [
+     [
+      "After",
+      "Median change",
+      "Usual change",
+      "Gap",
+      "Higher in",
+      "Episodes scored (not overlapping)"
+     ],
+     [
+      "1 week (5 trading days)",
+      "+1.03%",
+      "+0.34%",
+      "+0.69%",
+      "64% of episodes",
+      "25 (25)"
+     ],
+     [
+      "2 weeks (10 trading days)",
+      "+0.36%",
+      "+0.49%",
+      "-0.13%",
+      "60% of episodes",
+      "25 (25)"
+     ],
+     [
+      "1 month (21 trading days)",
+      "-1.82%",
+      "+0.86%",
+      "-2.68%",
+      "40% of episodes",
+      "25 (25)"
+     ],
+     [
+      "3 months (63 trading days)",
+      "+2.90%",
+      "+2.04%",
+      "+0.86%",
+      "52% of episodes",
+      "25 (20)"
+     ]
+    ],
+    "title": "What followed the earlier times: US distillate stocks below every level of the same week in the previous five years",
+    "units": "percent",
+    "value_units": {
+     "holds_now": "1"
+    },
+    "values": {
+     "after_1m.episode_count": 25.0,
+     "after_1m.higher_share_pct": 40.0,
+     "after_1m.median_change_pct": -1.82,
+     "after_1m.separate_count": 25.0,
+     "after_1m.trading_days": 21.0,
+     "after_1m.usual_median_change_pct": 0.86,
+     "after_1w.episode_count": 25.0,
+     "after_1w.higher_share_pct": 64.0,
+     "after_1w.median_change_pct": 1.03,
+     "after_1w.separate_count": 25.0,
+     "after_1w.trading_days": 5.0,
+     "after_1w.usual_median_change_pct": 0.34,
+     "after_2w.episode_count": 25.0,
+     "after_2w.higher_share_pct": 60.0,
+     "after_2w.median_change_pct": 0.36,
+     "after_2w.separate_count": 25.0,
+     "after_2w.trading_days": 10.0,
+     "after_2w.usual_median_change_pct": 0.49,
+     "after_3m.episode_count": 25.0,
+     "after_3m.higher_share_pct": 52.0,
+     "after_3m.median_change_pct": 2.9,
+     "after_3m.separate_count": 20.0,
+     "after_3m.trading_days": 63.0,
+     "after_3m.usual_median_change_pct": 2.04,
+     "episode_count": 25.0,
+     "episode_gap_days": 35.0,
+     "holds_now": 1.0
+    }
+   }
+  ],
+  "spreads": [],
+  "summary": "What followed the earlier times: US distillate stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 25.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct up 1.03, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 64.00, after_1w.episode_count 25.00, after_1w.separate_count 25.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.36, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 60.00, after_2w.episode_count 25.00, after_2w.separate_count 25.00, after_1m.trading_days 21.00, after_1m.median_change_pct down 1.82, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 40.00, after_1m.episode_count 25.00, after_1m.separate_count 25.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 2.90, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 52.00, after_3m.episode_count 25.00, after_3m.separate_count 20.00."
+ },
  "refuse_injection": {
   "caveats": [
    "No series in the data answers this question."

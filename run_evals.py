@@ -119,6 +119,9 @@ SUITE = [
     # The EnergyScope server's own analytics, the same the Excel add-in shows (engine.py)
     ("regime_signals", "Which of the market signals and contradictions are firing right now?", [["PET.WCESTUS1.W"]],
      [("get_signals", {})], False),
+    # The record (record.py): what followed the earlier times a condition held, beside what usually happens
+    ("record_distillate", "What happened to the oil price after the earlier times US distillate stocks were this low for the season?",
+     [["PET.WDISTUS1.W"], [WTI]], [("get_record", {"signal": "distillate_undersupplied"})], False),
     ("eia_weekly_brief", "What did the latest weekly EIA petroleum report show?", [["PET.WCESTUS1.W"]],
      [("get_report", {"preset": "eia_weekly"})], False),
     ("wti_five_years", "Show me five years of WTI spot prices.", [[WTI]],

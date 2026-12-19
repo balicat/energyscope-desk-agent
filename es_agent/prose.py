@@ -60,7 +60,7 @@ from .models import DeskAnswer
 # Caveats written by code start with one of these. The validator removes any the model wrote with
 # the same opening and appends its own, so the prefix marks text that needs no tracing.
 CODE_CAVEATS = ("Not current as of ", "Against the balance of the evidence: ", "Not like for like: ",
-                "Average-price contract: ", "Shorter history: ")
+                "Average-price contract: ", "Shorter history: ", "Thin record: ")
 
 
 # ---- the text as a reader sees it -----------------------------------------------------------------------------------

@@ -131,20 +131,22 @@ PLAYBOOKS: list[dict] = [
         # of them another way (18 Dec 2026: crack_321_z 0.28 there against -0.53 in the live snapshot, cushing_z
         # -0.74 against -0.53), and a second evaluation that disagreed with the answer would help nobody.
         "id": "what-the-signals-say",
-        "version": 1,
+        "version": 2,
         "title": "What the signals say, and how far to trust them",
-        "when": ["signals", "evidence"],
+        "when": ["signals", "evidence", "record"],
         "steps": {
             1: "Which signals fire, each with its metric and its threshold.",
             2: "Contradictions: signals that fire together and point different ways, and the ones that could not be checked.",
             3: "The other side: the lines of evidence and the signals that point against the reading.",
             4: "The record: what followed earlier firings of each signal, beside the base rate, with the number of episodes.",
             5: "Limits: what the signals do not cover; they describe the data and are not forecasts.",
+            6: "A second measure: the same episodes against another price, because a record measures one price only.",
         },
         # signals: the answer lists what fires and counts the contradictions, but not why some could not be checked.
         # evidence: the scorecard lists the lines against its balance (step 3); it reads six of the server's metrics,
         # not the whole catalogue.
-        "done": {"signals": [1], "evidence": [3]},
+        # record: the answer is the record itself (step 4) for one condition and one price.
+        "done": {"signals": [1], "evidence": [3], "record": [4]},
         "notes": [
             {"about": "signals", "by": "analyst note",
              "text": "A signal is a fixed rule over one metric and marks an extreme: it says a threshold was crossed, not how large the move is or why."},
@@ -168,6 +170,9 @@ PLAYBOOKS: list[dict] = [
             {"step": 4, "each": "backtestable",
              "why": "What followed earlier firings of {id}: the hit rate beside the base rate, with the number of episodes.",
              "tool": "signal_backtest", "args": {"signal": "{id}"}},
+            {"step": 6, "only": ["record"],
+             "why": "The same episodes measured on another price ({other_target}): the record in the answer measured one price only.",
+             "tool": "signal_backtest", "args": {"signal": "{signal}", "target": "{other_target}"}},
         ],
         "planned": [
             {"tool": "live_snapshot", "step": 1, "why": "the server's live metric snapshot as a tool of its own"},
@@ -181,6 +186,19 @@ BACKTESTABLE: tuple[str, ...] = (
     "crack_extreme", "gasoline_crack_extreme", "diesel_crack_extreme", "freight_extreme", "cushing_tight",
     "gasoline_undersupplied", "crude_undersupplied", "distillate_undersupplied",
 )
+
+# A record measures one price (the MCP tool's default target for the signal). The second price a reader would ask
+# about next, by signal: the product itself for a product's stocks or crack, the other crude benchmark for crude and
+# freight. Each call was run by hand through the MCP on 19 Dec 2026 for distillate_undersupplied.
+RECORD_OTHER_TARGET: dict[str, str] = {
+    "distillate_undersupplied": "PET.EER_EPD2F_PF4_Y35NY_DPG.D",
+    "gasoline_undersupplied": "PET.EER_EPMRU_PF4_RGC_DPG.D",
+    "crude_undersupplied": "PET.RBRTE.D",
+    "crack_extreme": "PET.RWTC.D",
+    "gasoline_crack_extreme": "PET.EER_EPMRU_PF4_RGC_DPG.D",
+    "diesel_crack_extreme": "PET.EER_EPD2F_PF4_Y35NY_DPG.D",
+    "freight_extreme": "PET.RWTC.D",
+}
 
 # The scorecard lines the server's signals score: line name -> (signal that reads tight, signal that reads loose).
 # A copy of readings.SERVER_LINES, kept here so this module and leads.py stay free of the data layer;

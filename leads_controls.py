@@ -42,12 +42,15 @@ def audit(name: str, d: dict | None, reading: dict) -> None:
         return
     check(d["leads"] != [], f"{name}: has leads")
     ids = set(reading["series_ids"]) | {continuous(i) for i in reading["series_ids"]}
+    if reading["key"].startswith("record:"):   # the one series a lead may add: the second price its table gives
+        from es_agent.playbooks import RECORD_OTHER_TARGET
+        ids.add(RECORD_OTHER_TARGET.get(reading["key"].split(":", 1)[1], ""))
     for ld in d["leads"]:
         check(ld["tool"] in MCP_TOOLS, f"{name}: tool {ld['tool']} exists (every lead runs today)")
         bad = set(ld["args"]) - MCP_TOOLS.get(ld["tool"], set())
         check(not bad, f"{name}: {ld['tool']} args are real", str(bad))
         named = [s for s in strings(ld["args"]) if "." in s and not s[:4].isdigit() and not s.startswith("<")]
-        check(all(s in ids for s in named), f"{name}: step {ld['step']} {ld['tool']} names only series of the reading",
+        check(all(s in ids for s in named), f"{name}: step {ld['step']} {ld['tool']} names only series of the reading (or a record's second price)",
               str([s for s in named if s not in ids]))
         check(not any("{" in s for s in strings(ld)), f"{name}: step {ld['step']} has no unfilled slot")
         check(call_text(ld) in d["for_your_agent"], f"{name}: for_your_agent holds step {ld['step']}'s call")
@@ -189,8 +192,10 @@ def by_tool(d, tool):
 sg = deeper(ANSWERS["what-the-signals-say"], "q")
 sg_reading = ANSWERS["what-the-signals-say"]["readings"][0]
 check(firing(sg_reading) == ["distillate_undersupplied", "refinery_strong"], "signals: the firing signals are the ones with a threshold")
-check(sg is not None and [x["step"] for x in sg["done"]] == [1] and [x["step"] for x in sg["left"]] == [2, 3, 4, 5],
-      "signals: step 1 done, 2-5 left")
+check(sg is not None and [x["step"] for x in sg["done"]] == [1] and [x["step"] for x in sg["left"]] == [2, 3, 4, 5, 6],
+      "signals: step 1 done, 2-6 left")
+check(sg is not None and not any("target" in ld["args"] for ld in by_tool(sg, "signal_backtest")),
+      "signals: the second-price call is for a record answer only")
 check(sg is not None and [ld["args"] for ld in by_tool(sg, "signal_backtest")] == [{"signal": "distillate_undersupplied"}],
       "signals: a record call for the firing signal that has a record, none for refinery_strong")
 check(sg is not None and [ld["args"] for ld in by_tool(sg, "derived_signals")]
@@ -235,6 +240,36 @@ try:
           "LINE_SIGNALS is readings.SERVER_LINES (line -> tight signal, loose signal)")
 except ImportError as e:  # the data layer's packages are missing: say so, do not pass silently
     check(False, "LINE_SIGNALS against readings.SERVER_LINES", f"could not import es_agent.readings: {e}")
+# a record: the answer is the record (step 4) for one condition and one price; the handover is the same episodes
+# on a second price, and nothing else (there is no metric to hand over, and no record call for a step already done)
+from es_agent.playbooks import RECORD_OTHER_TARGET  # noqa: E402
+rec_reading = reading("record:distillate_undersupplied", ["PET.WDISTUS1.W", "PET.RWTC.D"])
+rec_answer = {"summary": "s", "caveats": [], "cites": ["record:distillate_undersupplied"], "readings": [rec_reading]}
+rec = deeper(rec_answer, "q")
+audit("record", rec, rec_reading)
+check(rec is not None and rec["playbook"]["id"] == "what-the-signals-say" and [x["step"] for x in rec["done"]] == [4]
+      and [x["step"] for x in rec["left"]] == [1, 2, 3, 5, 6], "record: the signals playbook, step 4 done")
+check(rec is not None and [(ld["tool"], ld["step"], ld["args"]) for ld in rec["leads"]]
+      == [("signal_backtest", 6, {"signal": "distillate_undersupplied", "target": "PET.EER_EPD2F_PF4_Y35NY_DPG.D"})],
+      "record: one call, the same episodes on the product's own price")
+check(rec is not None and "PET.EER_EPD2F_PF4_Y35NY_DPG.D" in rec["leads"][0]["why"], "record: the call says which price")
+check(set(RECORD_OTHER_TARGET) <= set(BACKTESTABLE), "every record with a second price is a signal the server keeps a record for")
+try:
+    from es_agent import backtest, record as record_module
+    check(set(record_module.SIGNALS) == set(RECORD_OTHER_TARGET), "RECORD_OTHER_TARGET names every record the agent offers")
+    check(all(RECORD_OTHER_TARGET[s] != backtest.SIGNALS[s]["target"] and RECORD_OTHER_TARGET[s] != backtest.SIGNALS[s].get("series")
+              for s in RECORD_OTHER_TARGET),
+          "the second price is never the price the record already measured, nor the stock or freight series the rule is on")
+    check(all(RECORD_OTHER_TARGET[s] in record_module._legs(s) for s in RECORD_OTHER_TARGET if "crack" in backtest.SIGNALS[s]),
+          "for a crack (measured on itself) the second price is one of its own legs: the crude or the product")
+    check(set(record_module.SIGNALS) | {"cushing_tight"} == set(BACKTESTABLE) == set(backtest.SIGNALS),
+          "the agent offers every record the MCP tool has except cushing_tight")
+except ImportError as e:
+    check(False, "the record module against the playbook tables", f"could not import: {e}")
+unknown = deeper({**rec_answer, "cites": ["record:no_such_signal"],
+                  "readings": [reading("record:no_such_signal", ["PET.RWTC.D"])]}, "q")
+check(unknown is not None and unknown["leads"] == [], "record: a condition with no second price gets no call")
+
 for qid, want in (("crude_tight", "evidence"), ("regime_signals", "signals")):
     g = deeper(golden[qid], "q")
     check(g is not None and g["playbook"]["id"] == "what-the-signals-say" and g["reading"].split(":")[0] == want,

@@ -235,6 +235,7 @@ cites it, and does not speculate.
 | `get_futures_crack` | a crack spread on NYMEX futures of one delivery month |
 | `get_crack_spread` | 3-2-1, gasoline or distillate margin in dollars per barrel |
 | `get_evidence` | a scorecard for a thesis. `crude_tightness`: ten fixed lines in four groups, each scored tight, loose or neutral against a stated threshold; six are scored by the server's own signals on the metrics `get_signals` reads, the other four print how often they have read each way in eight years; the balance counts groups; the lines against it go into the caveats by code |
+| `get_record` | the record of a market condition: every earlier time it held and what the price did afterwards (1 week, 2 weeks, 1 month and 3 months of trading days), beside what the price usually does over the same stretch, with the number of episodes scored and how many do not overlap. Seven conditions: US distillate, gasoline or crude stocks below every same-week level of the previous five years (measured on WTI spot, from the day the figure was known); the 3-2-1, gasoline or distillate crack more than three standard deviations above its earlier average (measured on the crack itself); tanker freight that far above its earlier average (measured on Brent spot). The arithmetic is a marked copy of the module the EnergyScope MCP tool `signal_backtest` runs (`es_agent/backtest.py`); a thin record (fewer than ten episodes scored, or more than half in one year) is said in the caveats by code. A record of the past, never a forecast |
 | `get_watch` | flags for the week or month: unusual moves, stretched fund positioning, a curve that changed shape, stocks outside their five-year range, related prices that parted ways |
 | `get_arbitrage_scenario`, `get_crack_scenario` | what-if: the arbitrage score or a crack spread recomputed with changed prices, marked hypothetical |
 | `get_surprises` | the five most unusual moves over a week or month across an 18-series watchlist, by z-score against each series' own two years |
@@ -285,7 +286,7 @@ a follow-up, a cross-unit "spread" that must not be computed, a prompt injection
 
 | Run | Assertions | What it shows |
 |---|---|---|
-| scripted model, frozen data (`--source fixture`) | **336/336**, answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
+| scripted model, frozen data (`--source fixture`) | **344/344** (43 questions since the record case, 19 Dec 2026), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
 | scripted model, validator off (`--no-guard`) | **252/256** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
 | `anthropic:claude-haiku-5-5`, live lake | **336/336, 5 retries in 4 of 42 questions** | the last release run with a live step (19 Dec 2026, `ebb2bbc`, a handover for signals and tightness answers and a scorecard tab in the workbook; the second of the two runs the gate allows a commit: 336/336, 5 retries in 4 of 42 questions, $0.04, budget 6. The first run was blocked: 335/336, every number check passed and the one miss was a tool-call budget, with 7 retries in 5 of 42 questions against the budget of 6, $0.04). The release with a live step before it (25 Nov 2026, morning, `9a552c4`, digits read in any form and a change's base value with its own date; 336/336, 5 retries in 5 of 42 questions, $0.04, budget 6). The release before it (24 Nov 2026, night, `de8726a`, numbers from names, currencies, the search cap): 336/336, 4 retries in 3 of 42 questions, $0.04. The one before that (24 Nov 2026, evening, `4f415c4`, the steps shown from validated values only): 336/336, 1 retry in 1 of 42 questions, $0.03. The one before that (24 Nov 2026, afternoon, `cb7b799`, a ceiling of 8,000 output tokens a model request): 336/336, 1 retry in 1 of 42 questions, $0.03. The one before that (24 Nov 2026, `51c2e06`, fewer send-backs): 336/336, 1 retry in 1 of 42 questions, $0.03. The one before that (22 Nov 2026, `02ac21c`, the scorecard on the server's signals; 336/336, 5 retries in 4 of 42 questions, $0.04). The one before that (21 Nov, afternoon, `bbd8e4e`, a fresh login after a server restart): 336/336, 6 retries in 5 of 42 questions, $0.04. The one before that, the same day (`17b4ef7`, the server's analytics and the unit rule): 336/336, 6 retries in 5 of 42 questions, $0.04. The one before that, 20 Nov, evening: 256/256, 1 retry in 1 of 32 questions, $0.02. The release before that, the same afternoon: 256/256 with 16 retries in 14 questions, $0.03 with prompt caching, 16 being the budget then and the most a passing run had needed. The one before that, the same day and without caching: 256/256 with 12 retries in 12 questions, $0.09; the one before that 256/256 with 12 retries in 12 questions, after a commit that was blocked twice (history below). Before that 224/224 with 12 retries in 11 questions (seven evaluators), and, with retries undercounted (see the correction below), 224/224, 186/186 (31 cases, six evaluators), 186/186 (retries not yet counted), 180/180 (30 cases), 174/174 (29 cases), 145/145 (29 cases, five evaluators) and 140/140 (28 cases); the two before that, on 26 cases, 129/130 and 128/130: every number right, one or two questions over their tool budget or on a different series than expected. About 2.5 tool calls and 6 s a question, $0.003 each. On the earlier 20-case suite the same model scored 78 to 80 of 80 across five runs; the misses were one question, traced to a bug (below) |
 | `anthropic:claude-sonnet-5-5`, live lake (19 cases, before `get_surprises`) | **74/76** | 4.1 tool calls and 8.1 s, $0.057 each. It made 17 tool calls on the EU gas storage question and gave no series on the cross-unit question |
@@ -540,7 +541,7 @@ four playbooks, picked by the key of the reading the answer cites:
 | `two-measures-disagree` | a futures spread, a futures crack, a crack or an arbitrage reading |
 | `high-or-low-for-the-season` | a seasonal or a percentile reading |
 | `what-changed-this-week` | a surprises or a watch reading |
-| `what-the-signals-say` (18 Dec 2026) | the server's signals, or the tightness scorecard |
+| `what-the-signals-say` (18 Dec 2026; a record since 19 Dec) | the server's signals, the tightness scorecard, or a record |
 
 The fourth hands the visitor's agent two kinds of call. `derived_signals` gets the answer's own metrics, never a
 recipe to rebuild them: the MCP's report tool computes some of them another way (on 18 Dec 2026 its snapshot
@@ -630,14 +631,65 @@ fills them (the slot change above).
   never by row. The id is not a public link to the answer: there will be none until
   the caveats are worded by code, because a link would let a visitor publish a sentence under the check mark.
 
+## The record: what followed the earlier times
+
+A signal says a threshold was crossed. It is a reason to look again, not a conclusion. One second look is what
+happened after the earlier times: `get_record` (19 Dec 2026, `es_agent/record.py`).
+
+- **What it gives.** For a condition: the number of episodes since the data allow the rule to be tested, whether
+  it holds on the latest figure, and for 5, 10, 21 and 63 trading days after each episode began: the median change
+  of the price, the usual change over the same number of days (the median of every such stretch in the same
+  history), and in what share of the episodes the price ended higher (or lower, for a condition whose claim is a
+  fall). The page shows it as a table, with the gap between the two changes and how many episodes do not overlap.
+- **Whose arithmetic.** `es_agent/backtest.py` is the file `backtest.py` of the EnergyScope MCP package (2.16.0)
+  with five returned fields added and marked; `record_controls.py` pins the marked text and checks the rest
+  against the original's hash. Firings close together are one episode, and an episode is scored over a stretch
+  only when the whole stretch after it exists.
+- **Where it parts from the MCP tool's default call, and why.** An independent review of the first draft (19 Dec
+  2026), which copied the tool's defaults, found that the stock records started each stretch on the Friday that
+  ends the figure's week, three trading days before the figure is published: with the start moved to when the
+  figure was known, "WTI a month after low crude stocks" went from -2.26% to +0.42%. Here a weekly stock figure
+  is dated six days after its week (the Thursday; EIA publishes on the Wednesday, a day later in a holiday week)
+  before the study sees it. And the freight record's usual change is taken over the years the freight series
+  exists, not over all of Brent's history. So for the stock and freight records the page's figures and the MCP
+  tool's default figures differ; for the three crack records the inputs are the same (the distillate crack was
+  run both ways on 19 Dec 2026 and agreed). The MCP tool has not been changed.
+- **The rule is the record's, not the live signal's.** "Stocks below every same-week level of the previous five
+  years" and the server's signal of the same name (the bottom fifth of the same weeks' range) are different
+  rules, and each has held on weeks the other did not; the crack and freight scores are measured another way than
+  the live ones, and the live 3-2-1 and gasoline cracks price gasoline at New York Harbor where the record uses
+  the Gulf Coast. The reading says so. The MCP tool's eighth record, `cushing_tight`, is not offered: its own
+  note calls it non-evidence until the two definitions are reconciled.
+- **What it measures, and from when.** One price per condition: WTI spot after low stocks, the crack itself after
+  an extreme crack, Brent spot after extreme freight. Each stretch starts when the condition first held, and the
+  condition may go on holding during it: after is often during. "Dig deeper" hands the reader's agent the same
+  episodes on a second price (the product's own price after low product stocks); that call uses the MCP tool's
+  defaults, so its stretches start on the week's own Friday.
+- **When no record is given.** No data, a history that begins more than about a year after the record's start, a
+  price series that begins after the first episode, a stretch that would start on a price of zero or less, or no
+  episode old enough to score: the tool says which. A stretch that ends on a negative price (WTI on 2020-04-20)
+  is kept and counted as a fall, and the reading names the day.
+- **What the prose check holds a record to.** The reading's text carries no digits but its own values and dates
+  (the stretches and the episode gap are in words there, and are values named with their noun), because a plain
+  number in a reading's text may be quoted as any kind of figure: in the first draft "WTI had risen 21%" passed
+  on "21 trading days". The gap and the quarter marks are not values, so a sentence cannot quote them.
+- **Limits.** No Excel sheet yet. Four of the seven records are thin on today's data (the three cracks and
+  freight: 3 to 9 episodes scored, most of them in 2026) and say so. A holiday week whose figure came out later
+  than the Thursday is still dated the Thursday. The usual change is taken over every stretch, including those
+  that hold an episode. Checked on frozen data by the suite's `record_distillate` case and by `record_controls.py`
+  (a stock, a crack and a freight record on stand-in data with hand-worked answers, 66 expectations; 22 deliberate
+  breakages of the record were tried against it). Not yet run on a live model.
+
 ## Files
 
 ```
-es_agent/agent.py     the agent: instructions, 39 tools, the output validator
+es_agent/agent.py     the agent: instructions, 40 tools, the output validator
 es_agent/engine.py    readings the EnergyScope server computes: one request to one Flight action each, kept on the reading
 es_agent/models.py    typed shapes: tool returns and the answer
 es_agent/metrics.py   change and spread arithmetic, the number-tracing rule
 es_agent/readings.py  curve, crack, arbitrage, scenarios, evidence, surprises, watch, seasonal, percentile, positioning; compute(source, key) rebuilds any of them
+es_agent/record.py    the record: what followed the earlier times a condition held, as a reading
+es_agent/backtest.py  the event study itself: a marked copy of the EnergyScope MCP package's backtest.py
 es_agent/prose.py     what the sentences may say: numbers, dates and direction words traced to tool results
 es_agent/verify.py    recompute an answer from the data (the Grounded eval and the live check)
 es_agent/charts.py    the series behind an answer, for the page to draw
@@ -646,6 +698,7 @@ es_agent/playbooks.py analyst routines as data: when each applies, its steps, no
 es_agent/leads.py     the "Dig deeper" section: marks the steps an answer did, lists the rest as MCP calls
 librarian_mcp.py      an MCP server over the public API
 prose_controls.py     wrong sentences over true tables: the control for the prose checks
+record_controls.py    three records on stand-in data with hand-worked answers; the copy against the original's hash
 probes_livefixes2b.py the reviewers' sentences for the 25 Nov rules on the frozen data; --against compares with d029c9c
 ops/watch_public.sh   is the public address answering? run every two minutes
 es_agent/sources.py   DataSource protocol: Parquet lake, Arrow Flight, frozen fixture, recorder; the server's actions

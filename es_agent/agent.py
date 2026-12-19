@@ -18,7 +18,7 @@ from typing import Callable, Literal
 
 from pydantic_ai import Agent, ModelRetry, RunContext
 
-from . import engine, metrics, prose, readings, trail
+from . import engine, metrics, prose, readings, record, trail
 from .models import Change, DeskAnswer, Observation, Reading, SeriesFact, SeriesHit, Spread
 from . import clock
 from .sources import DATASETS, DataSource, ServerError
@@ -60,7 +60,8 @@ How to work
   moved), get_curve (backwardation or contango: Brent, WTI, Oman, RBOB, heating oil), get_futures_spread (the
   Brent-WTI spread as traded: futures of one delivery month), get_futures_crack (refining margin on futures), get_crack_spread (refining margin),
   get_seasonal (a level against its usual level for the time of year), get_percentile (is a level high or low
-  against recent years), get_positioning (what funds are doing).
+  against recent years), get_positioning (what funds are doing), get_record (what followed the earlier times
+  stocks were this low, a crack this high or freight this high).
   The EnergyScope server's own analytics, the same the Excel add-in shows: get_signals (which of the server's
   signals and contradictions fire now: the regime read), get_report (a standing weekly report with its written
   brief: US petroleum, natural gas, positioning, rigs), get_history (a series over several years: the data
@@ -87,6 +88,12 @@ How to work
   square brackets after each line (tight, loose, neutral) and no other. Always say what points the other way,
   and that fund positioning is sentiment and is not counted. Do not add evidence of your own, and do not call
   it a forecast. You may use up to five sentences.
+- A record reading is the past, counted. Say the condition in plain words (never its signal name), how many
+  episodes there have been and whether the condition holds now. Then, for the stretch asked about (one month when
+  none is named), the median change beside the usual change for the same stretch, each with its direction word
+  before the number ("fell 3.06%", "a usual rise of 0.84%"), and in what share of the episodes the price ended
+  higher or lower. Say which price was measured, and that each stretch starts when the condition first held. Do
+  not work out a gap between the two changes yourself. Never call it a forecast or say what will happen.
 - A reading marked hypothetical is a what-if. Open with the condition ("If Brent rose 5 dollars ...") and keep
   what would happen apart from what is observed. Never state a scenario_ number as a fact about the market.
 - Otherwise take the series ID from the benchmark list below, or find it with search_series when it is not
@@ -596,6 +603,27 @@ def get_evidence(ctx: RunContext[Deps], thesis: Literal["crude_tightness"]) -> R
     _emit(ctx, "get_evidence", {"thesis": thesis})
     r = readings.evidence(ctx.deps.source, thesis)
     return _keep(ctx, r, readings.why_no_evidence(ctx.deps.source, thesis) if r is None else "")
+
+
+@agent.tool
+def get_record(ctx: RunContext[Deps], signal: Literal[
+        "distillate_undersupplied", "gasoline_undersupplied", "crude_undersupplied", "crack_extreme",
+        "gasoline_crack_extreme", "diesel_crack_extreme", "freight_extreme"]) -> Reading:
+    """The record of a market condition: every earlier time it held, and what the price did afterwards, beside
+    what the price usually does over the same stretch (1 week, 2 weeks, 1 month, 3 months of trading days), with
+    the number of episodes. Seven conditions have a record:
+    distillate_undersupplied, gasoline_undersupplied, crude_undersupplied: US distillate, gasoline or commercial
+    crude stocks below every level of the same week in the previous five years; what the WTI spot price did
+    after the figure was published.
+    crack_extreme, gasoline_crack_extreme, diesel_crack_extreme: the 3-2-1, gasoline or distillate crack spread
+    more than three standard deviations above its own earlier average; what that spread itself did after.
+    freight_extreme: the tanker freight proxy that far above its earlier average; what the Brent spot price did after.
+    Use for 'what happened after the last times', 'what usually follows', 'does this mean anything historically',
+    'how often has this happened'. It is a record of the past, never a forecast, and it measures the price named
+    above and no other."""
+    _emit(ctx, "get_record", {"signal": signal})
+    reading, why_not = record.explain(ctx.deps.source, signal)
+    return _keep(ctx, reading, why_not)
 
 
 @agent.tool

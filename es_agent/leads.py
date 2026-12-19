@@ -10,7 +10,7 @@ import json
 import re
 from datetime import date, timedelta
 
-from .playbooks import BACKTESTABLE, CONTINUOUS, LINE_SIGNALS, OWN_FUTURE, PLAYBOOKS, SHORT_HISTORY
+from .playbooks import BACKTESTABLE, CONTINUOUS, LINE_SIGNALS, OWN_FUTURE, PLAYBOOKS, RECORD_OTHER_TARGET, SHORT_HISTORY
 
 RULES = ["Quote only numbers a tool returned.", "Label untested causes as unproven."]
 
@@ -82,6 +82,9 @@ def slots(reading) -> dict:
         s["metrics"] = {k[len("metric."):]: v for k, v in values.items() if k.startswith("metric.")}
         s["firing"] = firing(reading)
         s["backtestable"] = [x for x in s["firing"] if x in BACKTESTABLE]
+    if kind == "record":   # the condition the record is of, and the second price to measure the same episodes on
+        s["signal"] = key.split(":", 1)[1]
+        s["other_target"] = RECORD_OTHER_TARGET.get(s["signal"], "")
     return s
 
 
@@ -128,6 +131,8 @@ def deeper(answer: dict, question: str | None = None) -> dict | None:
                 continue
             if t["tool"] == "derived_signals" and not s.get("metrics"):
                 continue  # no metric in the reading: nothing to hand over
+            if "{other_target}" in str(t["args"]) and not s.get("other_target"):
+                continue  # no second price for this condition
             if t.get("each"):
                 for item in s[t["each"]]:
                     item = {"id": item} if isinstance(item, str) else item
