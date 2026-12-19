@@ -652,7 +652,9 @@ takes the second look itself before it answers (19 Dec 2026, `es_agent/second_lo
 - **The balance** (`get_balance`, `es_agent/balance.py`): for crude and for distillate, over the last four weekly
   reports: each flow's average beside the average of the same four weeks in the previous five years and beside
   the same weeks of last year, and what the difference from usual did to stocks over the 28 days, with the stock
-  change against its usual change and the part the flows do not explain. It answers "why did stocks build?" with
+  change against its usual change and the part the flows do not explain. The values a sentence may quote are the
+  stock change, its usual, the difference between the two, and each flow's average, usual and difference; the effects in barrels, the reserve's
+  figures and the column against last year are in the reader's table. It answers "why did stocks build?" with
   which flows ran above or below usual. It does not say why a flow moved.
 - **What an independent review of the first draft found (19 Dec 2026), all corrected before release.** The
   arithmetic was right; what the sentence check let through, and three sentences code wrote, were not. A record's
@@ -668,6 +670,32 @@ takes the second look itself before it answers (19 Dec 2026, `es_agent/second_lo
   its own, stricter condition does not hold. And the first controls stayed green under 26 deliberate breakages:
   they now pin a crude and a distillate balance word for word, a filling reserve, a year-end week 53, the whole
   table of looks, and the validator sending back a model that did not look.
+- **What the release gate's first live run found (19 Dec 2026), corrected before release.** Every number was
+  right (360/360) and the live model took the second look without being sent back for it, but the run needed 12
+  corrections against a budget of 6, so the gate blocked it. Asked the same questions again one at a time, the
+  model showed four causes, none of them chance. (1) The balance's text spelled out figures that are not values
+  (each effect on stocks, the reserve's two figures, each flow against last year) and the model quoted them: five
+  send-backs on its first three answers. The text now holds only values and says the rest in words ("also above
+  the same weeks last year, by less"; "the strategic reserve released more than its usual"), and the model is
+  handed the table's flow rows and value columns only (`balance.for_model`); the page keeps the whole table. One
+  send-back in four answers afterwards. (2) A fault older than this work: a figure of a cited reading typed as a
+  fact is read from the data by the validator, but on the next attempt of the same question the same typed fact
+  was refused, so one send-back became two and the model spent a call on it. That was the second retry of the
+  volatility and weekly-report questions in most live runs since November. The same fact now gets the same
+  treatment on every attempt (`repeats_of_readings`, `fact_controls.py`). (3) The volatility reading gave the
+  last day's return as a fraction and the model wrote it as a percent, refused as a conversion on three answers
+  of three, after which it wrote "0.423338 annualised" for a reader. The model is no longer shown that return
+  (`engine.volatility_for_model`); the page's reading keeps it. (4) "25 episodes since 1994" was refused because
+  a year alone is not a date a tool returned: the instructions now say to write a record's dates whole.
+- **What an independent review of that correction found, before it was released.** Its first form gave the day's
+  return in percent as a value with a direction rule. The reviewer showed that this loosened the check: a new
+  move among the values let "gasoline fell 0.02 dollars" through when gasoline rose 0.02 and the day's return
+  was -0.0186, and "a return of 1.86%" passed with its sign dropped; and that the figure is a log return, not
+  the day's price change. It was taken out and the return hidden from the model instead. The balance's text
+  promised "the reserve's figures" for distillate, whose table has none. And five of the changed lines could be
+  undone with every control still green: the control now runs the validator twice on the same typed fact, and
+  reads what the two tools hand the model (seven deliberate breakages, seven caught). With that, no check is
+  loosened by this correction.
 - **Limits.** "Usual" is a five-year average: read it with the column against last year. For a product, EIA's
   product supplied (the demand line) is worked out by EIA from the other flows and the stock change, so a
   product's balance closes almost by construction. No gasoline balance: weekly gasoline stocks take in blending

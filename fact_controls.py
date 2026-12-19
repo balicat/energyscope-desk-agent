@@ -68,6 +68,16 @@ def main() -> int:
         wrong += not ok
         print(("ok    " if ok else "WRONG ") + what + ("" if ok else f": named {got}, expected {expected}"))
     extra = []
+    # a fact the VALIDATOR read from the data on an earlier attempt (19 Dec 2026): the same typed fact is still a repeat
+    # on the next attempt, as long as a cited reading carries it; a fact a tool returned is still held to the tool
+    key = ("PET.RWTC.D", None)
+    extra.append(("a fact the validator itself read on an earlier attempt is named again on the next",
+                  [f.series_id for f in repeats_of_readings([fact("PET.RWTC.D")], [CRACK], {key: WTI}, {key})] == ["PET.RWTC.D"]))
+    extra.append(("... but not when the reading that carried it is no longer cited",
+                  repeats_of_readings([fact("PET.RWTC.D")], [CURVE], {key: WTI}, {key}) == []))
+    extra.append(("... and not another lookback of the series, which the validator did not read",
+                  [f.lookback_days for f in repeats_of_readings([fact("PET.RWTC.D"), fact("PET.RWTC.D", 30)], [CRACK],
+                                                                 {key: WTI, ("PET.RWTC.D", 30): WTI}, {key})] == [None]))
     # the lookback case above must name the fact with lookback 30, not the one the tool returned
     named = repeats_of_readings([fact("PET.RWTC.D"), fact("PET.RWTC.D", 30)], [CRACK], {("PET.RWTC.D", None): WTI})
     extra.append(("the named fact is the one with lookback 30", [f.lookback_days for f in named] == [30]))

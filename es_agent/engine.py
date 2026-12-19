@@ -367,6 +367,20 @@ stats = _series_window("stats", "stats", "descriptive statistics", period=("last
 volatility = _series_window("volatility", "volatility", "volatility (annualised, rolling and GARCH(1,1))",
                             units=lambda u: "annualised, as a fraction (the _pct values: the same in percent)",
                             context=_ctx_latest_row, last_row=True, percent_of=("rolling_vol", "garch_vol"), unitless=True)
+
+
+def volatility_for_model(reading: Reading) -> Reading:
+    """The volatility reading as the model is handed it: without the last day's return. The server gives that return
+    as a fraction (-0.018609) and the live model wrote it as a percent ("-1.86%") on three volatility answers of
+    three (19 Dec 2026), which is refused as a conversion; sent back, it wrote the volatility itself as a fraction
+    for the reader. Giving the percent as a value was tried the same day and taken out on review: it is a log
+    return, not the day's price change (-1.84% that day), and a new move among the values lets a wrong direction
+    word through on any other change of its size. The question is about volatility: the day's return stays in the
+    reader's reading and is not shown to the model."""
+    values = {k: v for k, v in reading.values.items() if k != "latest.return"}
+    units = {k: u for k, u in reading.value_units.items() if k != "latest.return"}
+    return reading.model_copy(update={"values": values, "value_units": units,
+                                      "context": re.sub(r"(?<=[:,] )return [^,]+, ", "", reading.context)})
 returns = _series_window("returns", "returns", "returns and drawdown", units=lambda u: "percent", context=_ctx_returns,
                          unitless=True)
 breakpoints = _series_window("breakpoints", "breakpoints", "structural breaks", context=_ctx_breakpoints,

@@ -24,10 +24,10 @@ the stock change, so a product's balance closes almost by construction. Gasoline
 take in blending components that its weekly flows do not.
 
 What a sentence may quote. The values are the stock change, its usual, the swing, and each flow's average, usual
-and difference, in whole thousand barrels (a day). The effect of each flow on stocks, the reserve's line and the
-unexplained rest are in the table and the text for the reader, and are NOT values: nothing checks the direction
-of "added to stocks" or "took out", so a sentence may not carry those figures. The text is not quotable either
-(prose.pool_of): each number in it is a value, or is not for quoting.
+and difference, in whole thousand barrels (a day). The effect of each flow on stocks, each flow against last
+year, the reserve's line and the unexplained rest are in the reader's table and are NOT values: nothing checks the
+direction of "added to stocks" or "took out", so a sentence may not carry those figures. The text says them in
+words and holds no figure that is not a value, and the model is handed the table without them (`for_model`).
 """
 
 from __future__ import annotations
@@ -80,6 +80,42 @@ def _whole(x: float) -> str:
 def _signed(x: float) -> str:
     """A whole number with its sign; nothing that rounds to zero carries one."""
     return "0" if round(x) == 0 else f"{x:+,.0f}"
+
+
+def _last_year(diff: float, vs_ly: float) -> str:
+    """A flow against the same weeks last year, in words, beside its difference from usual: the figure is in the table."""
+    if vs_ly == 0:
+        return "the same as in those weeks last year"
+    if (vs_ly > 0) != (diff > 0):
+        return f"but {_side(vs_ly)} the same weeks last year"
+    size = "by less" if abs(vs_ly) < abs(diff) else "by more" if abs(vs_ly) > abs(diff) else "by as much"
+    return f"also {_side(vs_ly)} the same weeks last year, {size}"
+
+
+def _reserve(now: float, usual: float) -> str:
+    """What the strategic reserve did against its usual for those weeks, in words. Both are barrels released a day; a
+    minus is barrels taken in. More released, or fewer taken in, leaves more in commercial stocks."""
+    if now > 0 > usual:
+        return "released barrels in weeks when it usually takes them in"
+    if now < 0 < usual:
+        return "took barrels in during weeks when it usually releases them"
+    if now >= 0 and usual >= 0:
+        return f"released {'more' if now > usual else 'less'} than its usual for those weeks"
+    return f"took in {'less' if now > usual else 'more'} than its usual for those weeks"
+
+
+RESERVE_ROW = "The strategic reserve"
+
+
+def for_model(reading: Reading) -> Reading:
+    """The balance as the model is handed it: the table's flow rows and the columns that are values (average, usual,
+    against usual). The reader's reading keeps the whole table. With the effects, the column against last year and
+    the reserve's row in front of it, the live model quoted them in every first answer of 19 Dec 2026 ("added
+    35,672 thousand barrels", "473 against a usual 97") and was sent back each time: they are not values, so
+    nothing holds a sentence about them to its side or its unit. What it cannot quote it is not shown; the text
+    says the same in words."""
+    rows = [row[:4] for row in reading.table if len(row) > 3 and row[1] != "" and not row[0].startswith(RESERVE_ROW)]
+    return reading.model_copy(update={"table": rows})
 
 
 def _side(x: float) -> str:
@@ -153,9 +189,12 @@ def explain(source: DataSource, product: str) -> tuple[Reading | None, str]:
         diff, effect = a - u, sign * (a - u) * DAYS
         values.update({f"{name}_4w": float(a), f"{name}_usual": float(u), f"{name}_vs_usual": float(diff)})
         vu.update({f"{name}_4w": KBD, f"{name}_usual": KBD, f"{name}_vs_usual": KBD})
+        # The text holds only figures that are values. Until 19 Dec 2026 it also spelled out each effect, the figure
+        # against last year and the reserve's two figures, which are in the table and are not values: the live model
+        # quoted them from the sentence ("released 473 against a usual 97", "549 above last year") and was sent back
+        # five times on the first three questions. They are told in words here and stay as figures in the table.
         told = (f"{words} ran {_n(diff)} thousand barrels a day {_side(diff)} usual ({_n(a)} against {_n(u)}; "
-                + (f"{_n(a - ly)} {_side(a - ly)} the same weeks last year" if a != ly else "the same as in those weeks last year")
-                + f"), which left {_n(effect)} thousand barrels {'more' if effect > 0 else 'fewer'} in stocks than usual")
+                f"{_last_year(diff, a - ly)}), which left {'more' if effect > 0 else 'fewer'} barrels in stocks than usual")
         lines.append((words, _whole(a), _whole(u), _signed(diff), _signed(a - ly), effect, told if diff else ""))
     if spec["reserve"]:   # barrels leaving the strategic reserve arrive in commercial supply; a filling reserve takes them
         def release(sid: str, i: int) -> float:
@@ -164,13 +203,9 @@ def explain(source: DataSource, product: str) -> tuple[Reading | None, str]:
         a, u, ly = round(release(sid, len(hist[sid]) - 1)), round(usual(release, sid)), round(last_year(release, sid))
         effect = (a - u) * DAYS
 
-        def moved(x: float, noun: bool = False) -> str:
-            if noun:
-                return f"{'release' if x >= 0 else 'intake'} of {_n(x)}"
-            return f"{'released' if x >= 0 else 'took in'} {_n(x)}"
-        told = (f"the strategic reserve {moved(a)} thousand barrels a day against a usual {moved(u, noun=True)}, which left "
-                f"{_n(effect)} thousand barrels {'more' if effect > 0 else 'fewer'} in commercial stocks than usual")
-        lines.append(("the strategic reserve, barrels released (a minus: taken in)", _whole(a), _whole(u), _signed(a - u),
+        told = (f"the strategic reserve {_reserve(a, u)}, which left {'more' if effect > 0 else 'fewer'} barrels in "
+                "commercial stocks than usual")
+        lines.append((RESERVE_ROW[0].lower() + RESERVE_ROW[1:] + ", barrels released (a minus: taken in)", _whole(a), _whole(u), _signed(a - u),
                       _signed(a - ly), effect, told if a != u else ""))
     rest = swing - sum(ln[5] for ln in lines)
 
@@ -181,14 +216,17 @@ def explain(source: DataSource, product: str) -> tuple[Reading | None, str]:
         f"Over the {w} weeks to {latest}, {spec['title']} stocks {way(chg)} {_n(chg)} thousand barrels; in the same {w} "
         f"weeks of the previous {y} years they {way(usual_chg)} {_n(usual_chg)} on average. That leaves stocks {_n(swing)} "
         f"thousand barrels {_side(swing)} where the usual change would have put them. Against the usual for those weeks, "
-        f"largest effect first: {'; '.join(ln[6] for ln in ranked if ln[6])}. Not explained by these flows: "
-        + ("nothing" if round(rest) == 0 else f"{_n(rest)} thousand barrels {'more' if rest > 0 else 'fewer'} in stocks than usual")
+        f"largest effect on stocks first: {'; '.join(ln[6] for ln in ranked if ln[6])}. Not explained by these flows: "
+        + ("nothing" if round(rest) == 0 else f"a remainder that left {'more' if rest > 0 else 'fewer'} barrels in stocks than usual")
         + (" (the change, against its own usual, in the crude EIA cannot account for)." if product == "crude" else
            " (rounding: EIA works demand out from the other flows and the stock change, so a product's balance closes "
            "almost by construction).")
-        + " A flow that has grown or shrunk over the years stands above or below its usual for that reason alone: the "
-          "figure against last year shows how much of the difference is that. This says which flows ran above or below "
-          "usual and what that did to stocks. It does not say why a flow moved.")
+        + " The table gives each effect in barrels"
+        + (", each flow against the same weeks last year, and the reserve's figures." if spec["reserve"] else
+           " and each flow against the same weeks last year.")
+        + " A flow that has grown or shrunk over the years stands above or below its usual for that reason "
+          "alone: the comparison with last year shows how much of the difference is that. This says which flows ran "
+          "above or below usual and what that did to stocks. It does not say why a flow moved.")
     head = ["Flow", f"Average, {w} weeks", "Usual for those weeks", "Against usual", "Against the same weeks last year",
             f"Effect on stocks over the {w} weeks, against usual"]
     table = [head] + [[words[0].upper() + words[1:], a, u, diff, vs_ly, _signed(effect)] for words, a, u, diff, vs_ly, effect, _ in ranked]
@@ -199,7 +237,6 @@ def explain(source: DataSource, product: str) -> tuple[Reading | None, str]:
         period=latest, units="thousand barrels a day for flows, thousand barrels for stocks and effects",
         series_ids=ids, values=values, value_units=vu, table=table,
         note=(f"Flows are averages over {w} weekly reports; usual is the same {w} weeks of the previous {y} years. An "
-              "effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks; the "
-              "effects are in the table and are not figures to quote. A flow that trends reads above or below usual for "
-              "that reason alone: see the column against last year."),
+              "effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks. "
+              "A flow that trends reads above or below usual for that reason alone: see the column against last year."),
         context=context), ""

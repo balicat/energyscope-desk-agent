@@ -40,6 +40,9 @@ class Deps:
     looked: set[str] = field(default_factory=set)  # second looks made in this run (a record or a balance asked for), by key
     rejections: list[str] = field(default_factory=list)  # what the validator sent back in this run
     repeats: list[str] = field(default_factory=list)  # facts that repeated a cited reading: fetched by code, or dropped
+    # Ledger entries the VALIDATOR read from the data for such a fact, not a tool: on the next attempt the same typed
+    # fact is still a repeat (`repeats_of_readings`). A fact tool that returns the entry later takes it out again.
+    filled: set[tuple[str, int | None]] = field(default_factory=set)
 
 
 SEARCH_LIMIT = 20  # results a search may return: one search for "a" with no cap returned 5,000 (about 160K tokens,
@@ -95,12 +98,15 @@ How to work
   none is named), the median change beside the usual change for the same stretch, each with its direction word
   before the number ("fell 3.06%", "a usual rise of 0.84%"), and in what share of the episodes the price ended
   higher or lower. Say which price was measured, and that each stretch starts when the condition first held. Do
-  not work out a gap between the two changes yourself. Never call it a forecast or say what will happen.
+  not work out a gap between the two changes yourself. Never call it a forecast or say what will happen. Write
+  its dates whole, as its text gives them: never a year on its own ("since 1994" is refused).
 - A balance reading says which flows ran above or below their usual for these weeks. Lead with the stock change
   against its usual change, then the one or two flows at the top of its table, each with how far it ran above or
-  below usual in thousand barrels a day. Do not quote an effect on stocks or the strategic reserve's figures: they
-  are in the table for the reader, not values. If the table shows a flow far from usual but close to last year,
-  say it has trended, not that it surprised. It does not say why a flow moved: do not supply a reason.
+  below usual in thousand barrels a day. Quote only its values. The reader's table also has each flow's effect on
+  stocks in barrels, a column against last year and the strategic reserve's figures: say those in words, as its
+  text does, and point to the table. Its figures are four-week averages and changes, not the latest weekly
+  values: put none of them in facts. Where its text says a flow is on the same side of last year "by less", say part of the difference is
+  the flow's trend over the years, not a surprise. It does not say why a flow moved: do not supply a reason.
 - The second look. A signal or a contradiction is a reason to look again, not a conclusion. When a reading comes
   back with `look_further`, a signal fired in it: make the calls it lists (one or two) before you answer, in the
   same turn if you can. Then answer the question asked, cite those readings too, and add one sentence for each
@@ -241,6 +247,7 @@ def get_latest(ctx: RunContext[Deps], series_ids: list[str]) -> list[Observation
         obs = read_fact(ctx.deps.source, sid, None)
         if obs:
             ctx.deps.ledger[(sid, None)] = obs
+            ctx.deps.filled.discard((sid, None))   # a tool returned it now: a fact typed for it is held to this
             out.append(obs)
     return out
 
@@ -255,6 +262,7 @@ def get_change(ctx: RunContext[Deps], series_id: str, lookback_days: int) -> Cha
     if ch is None:
         raise ModelRetry(f"Not enough history in {series_id} for a {lookback_days}-day change.")
     ctx.deps.ledger[(series_id, lookback_days)] = ch
+    ctx.deps.filled.discard((series_id, lookback_days))
     return ch
 
 
@@ -421,8 +429,9 @@ def get_stats(ctx: RunContext[Deps], series_id: str, years: int = 3) -> Reading:
 def get_volatility(ctx: RunContext[Deps], series_id: str, window: int = 20, years: int = 3) -> Reading:
     """Annualised volatility of a price: rolling over `window` observations and from a GARCH(1,1) model, latest
     value. Use for 'how volatile is', 'has volatility picked up'. The server's ES.Volatility."""
-    return _server(ctx, "get_volatility", {"series_id": series_id, "window": window, "years": years},
-                   lambda: engine.volatility(ctx.deps.source, series_id, years, window=window))
+    return engine.volatility_for_model(_server(   # the page gets the whole reading (engine.volatility_for_model)
+        ctx, "get_volatility", {"series_id": series_id, "window": window, "years": years},
+        lambda: engine.volatility(ctx.deps.source, series_id, years, window=window)))
 
 
 @agent.tool
@@ -653,7 +662,7 @@ def get_balance(ctx: RunContext[Deps], product: Literal["crude", "distillate"]) 
     _emit(ctx, "get_balance", {"product": product})
     ctx.deps.looked.add(f"balance:{product}")
     reading, why_not = balance.explain(ctx.deps.source, product)
-    return _keep(ctx, reading, why_not)
+    return balance.for_model(_keep(ctx, reading, why_not))   # the page gets the whole table, the model what it may quote
 
 
 @agent.tool
@@ -704,7 +713,8 @@ def tables_only(deps: Deps) -> DeskAnswer:
     return answer
 
 
-def repeats_of_readings(facts: list[SeriesFact], readings: list[Reading], ledger: dict) -> list[SeriesFact]:
+def repeats_of_readings(facts: list[SeriesFact], readings: list[Reading], ledger: dict,
+                        filled: set | frozenset = frozenset()) -> list[SeriesFact]:
     """The facts that no fact tool returned and that a cited reading already carries.
 
     After a curve, a crack or a positioning reading the model tends to list the reading's series again as facts
@@ -714,9 +724,17 @@ def repeats_of_readings(facts: list[SeriesFact], readings: list[Reading], ledger
     and answer again. The validator now does that itself (`fact_from_data`): the fact is read from the data by the
     same function the tools use and shown with those figures, so the reader keeps the fact row and its Excel sheet
     and no second answer is needed. Nothing is loosened: a fact that no cited reading explains is still sent back,
-    and the summary's numbers are still traced after the facts are replaced."""
+    and the summary's numbers are still traced after the facts are replaced.
+
+    `filled` holds the ledger entries the validator itself read for such a fact in an earlier attempt of the same
+    question. Until 19 Dec 2026 they counted as returned by a tool: an answer sent back for anything else came
+    again with the same typed fact, and this time the fact was refused ("latest is 77.73, you wrote 0.423338"),
+    so one send-back became two and the model spent a get_latest call on it. That was the second retry of the
+    volatility and weekly-report questions in most live runs, and of the balance. The same fact now gets the same
+    treatment on every attempt."""
     carried = {sid for r in readings for sid in r.series_ids}
-    return [f for f in facts if (f.series_id, f.lookback_days) not in ledger and f.series_id in carried]
+    return [f for f in facts if ((f.series_id, f.lookback_days) not in ledger or (f.series_id, f.lookback_days) in filled)
+            and f.series_id in carried]
 
 
 def newer_than_its_reading(src: Observation | Change, series_id: str, readings: list[Reading]) -> dt.date | None:
@@ -853,7 +871,7 @@ def grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
     answer.caveats = kept + code_caveats(ctx.deps.source, answer)
     if not ctx.deps.enforce:
         return answer
-    repeated = repeats_of_readings(answer.facts, answer.readings, ctx.deps.ledger)
+    repeated = repeats_of_readings(answer.facts, answer.readings, ctx.deps.ledger, ctx.deps.filled)
     if repeated:
         kept = []
         for f in answer.facts:
@@ -871,6 +889,7 @@ def grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
                                         "and the series has a newer value")
                 continue
             ctx.deps.ledger[key] = src
+            ctx.deps.filled.add(key)
             ctx.deps.repeats.append(f"{f.series_id} (lookback {f.lookback_days}): read from the data")
             if not any(k.series_id == f.series_id and k.lookback_days == f.lookback_days for k in kept):
                 kept.append(fact_from_data(src))

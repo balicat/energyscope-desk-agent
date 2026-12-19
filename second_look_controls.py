@@ -102,6 +102,11 @@ def distillate():
             "PET.WDIUPUS2.W": flat(40.0, 45.0), "PET.WDIEXUS2.W": flat(10.0, 12.0)}
 
 
+def figures(text: str) -> set[float]:
+    """Every figure written in a text, its dates aside, without its sign."""
+    return {float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d+)?", re.sub(r"\d{4}-\d\d-\d\d", " ", text))}
+
+
 def answer(reading, summary: str) -> list[str]:
     a = DeskAnswer(facts=[], cites=[reading.key], readings=[reading], summary=summary, caveats=[])
     return metrics.untraceable_numbers(a) + metrics.direction_problems(a)
@@ -143,16 +148,28 @@ try:
         check(r.context == (
             "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 1,040 thousand barrels; in the same four "
             "weeks of the previous five years they rose 40 on average. That leaves stocks 1,000 thousand barrels above where "
-            "the usual change would have put them. Against the usual for those weeks, largest effect first: field production "
-            "ran 30 thousand barrels a day above usual (160 against 130; 10 above the same weeks last year), which left 840 "
-            f"thousand barrels more in stocks than usual; imports ran 10 thousand barrels a day above usual ({i_now} against "
-            f"{i_usual}; 10 above the same weeks last year), which left 280 thousand barrels more in stocks than usual; refinery "
-            "runs ran 5 thousand barrels a day above usual (125 against 120; 5 above the same weeks last year), which left 140 "
-            "thousand barrels fewer in stocks than usual. Not explained by these flows: 20 thousand barrels more in stocks "
-            "than usual (the change, against its own usual, in the crude EIA cannot account for). A flow that has grown or "
-            "shrunk over the years stands above or below its usual for that reason alone: the figure against last year shows "
-            "how much of the difference is that. This says which flows ran above or below usual and what that did to stocks. "
-            "It does not say why a flow moved."), "the context, word for word", r.context)
+            "the usual change would have put them. Against the usual for those weeks, largest effect on stocks first: field "
+            "production ran 30 thousand barrels a day above usual (160 against 130; also above the same weeks last year, by "
+            "less), which left more barrels in stocks than usual; imports ran 10 thousand barrels a day above usual "
+            f"({i_now} against {i_usual}; also above the same weeks last year, by as much), which left more barrels in stocks "
+            "than usual; refinery runs ran 5 thousand barrels a day above usual (125 against 120; also above the same weeks "
+            "last year, by as much), which left fewer barrels in stocks than usual. Not explained by these flows: a remainder "
+            "that left more barrels in stocks than usual (the change, against its own usual, in the crude EIA cannot account "
+            "for). The table gives each effect in barrels, each flow against the same weeks last year, and the reserve's "
+            "figures. A flow that has grown or shrunk over the years stands above or below its usual for that reason alone: "
+            "the comparison with last year shows how much of the difference is that. This says which flows ran above or below "
+            "usual and what that did to stocks. It does not say why a flow moved."), "the context, word for word", r.context)
+        check(figures(r.context) <= {abs(x) for x in r.values.values()},
+              "every figure in the text is one of the values: the sentence holds nothing the model may not quote (19 Dec 2026: "
+              "the live model quoted the reserve's and last year's figures from it and was sent back)", str(figures(r.context)))
+        seen = balance.for_model(r)
+        check(seen.table == [["Flow", "Average, four weeks", "Usual for those weeks", "Against usual"],
+                             ["Field production", "160", "130", "+30"], ["Imports", i_now, i_usual, "+10"],
+                             ["Refinery runs", "125", "120", "+5"], ["Exports", "20", "20", "0"]]
+              and figures(str(seen.table[1:])) <= {abs(x) for x in r.values.values()} and len(r.table) == 8 and len(r.table[0]) == 6
+              and seen.model_dump(exclude={"table"}) == r.model_dump(exclude={"table"}),
+              "the model is handed the flow rows and the columns that are values: no effect, no last-year figure, no reserve "
+              "row; the reader's reading keeps the whole table and nothing else differs", str(seen.table))
         check("adjustment" not in r.context + r.note + str(r.table), "the remainder is not called EIA's adjustment: it is that figure against its own usual")
         check(not re.search(r"\d", r.title + r.note), "no number in the title or the note")
         check(r.key == "balance:crude" and r.period == END and r.look_further == [], "its key and date; it asks for no further look")
@@ -192,33 +209,53 @@ try:
             ["Imports", "5", "5", "0", "0", "0"],
             ["Not explained by these flows, against usual", "", "", "", "", "0"],
             ["Stocks against the usual change", "", "", "", "", "-196"]], "distillate: the table (no reserve line; more demand takes barrels out)", str(d.table[1:]))
-        check(d.context.startswith(
+        check(d.context == (
             "Over the four weeks to 2026-11-13, US distillate fuel oil stocks fell 156 thousand barrels; in the same four weeks "
             "of the previous five years they rose 40 on average. That leaves stocks 196 thousand barrels below where the usual "
-            "change would have put them. Against the usual for those weeks, largest effect first: demand (product supplied) ran "
-            "5 thousand barrels a day above usual (45 against 40; 5 above the same weeks last year), which left 140 thousand "
-            "barrels fewer in stocks than usual; exports ran 2 thousand barrels a day above usual (12 against 10; 2 above the "
-            "same weeks last year), which left 56 thousand barrels fewer in stocks than usual. Not explained by these flows: "
-            "nothing (rounding: EIA works demand out from the other flows and the stock change"),
-            "distillate: the text: stocks 'fell' beside a usual 'rose', and a remainder of nothing with the product's own reason", d.context)
+            "change would have put them. Against the usual for those weeks, largest effect on stocks first: demand (product "
+            "supplied) ran 5 thousand barrels a day above usual (45 against 40; also above the same weeks last year, by as "
+            "much), which left fewer barrels in stocks than usual; exports ran 2 thousand barrels a day above usual (12 against "
+            "10; also above the same weeks last year, by as much), which left fewer barrels in stocks than usual. Not explained "
+            "by these flows: nothing (rounding: EIA works demand out from the other flows and the stock change, so a "
+            "product's balance closes almost by construction). The table gives each effect in barrels and each flow against "
+            "the same weeks last year. A flow that has grown or shrunk over the years stands above or below its usual for "
+            "that reason alone: the comparison with last year shows how much of the difference is that. This says which "
+            "flows ran above or below usual and what that did to stocks. It does not say why a flow moved."),
+            "distillate: the text, word for word: stocks 'fell' beside a usual 'rose', a remainder of nothing with the product's "
+            "own reason, and no reserve's figures promised in a table that has no reserve", d.context)
+        check("reserve" not in d.context + str(d.table) and "and the reserve's figures." in r.context,
+              "the reserve is named in the crude balance only")
         check(answer(d, "Demand ran 5 thousand barrels a day above usual and exports 2 above usual.") == []
               and answer(d, "Demand ran 5 thousand barrels a day below usual.") != [], "distillate: a small whole figure is held to its side too")
 
     filling = balance.balance(Stub(crude(imports_bump=0.0, runs_bump=0.0, extra=0.0, reserve_out=-30.0)), "crude")
     check(filling is not None and filling.table[1] == ["Field production", "160", "130", "+30", "+10", "+840"]
           and filling.table[2] == ["The strategic reserve, barrels released (a minus: taken in)", "-30", "0", "-30", "-30", "-840"]
-          and "the strategic reserve took in 30 thousand barrels a day against a usual release of 0, which left 840 thousand "
-              "barrels fewer in commercial stocks than usual" in filling.context
+          and "the strategic reserve took in more than its usual for those weeks, which left fewer barrels in commercial "
+              "stocks than usual" in filling.context and figures(filling.context) <= {abs(x) for x in filling.values.values()}
           and not any("reserve" in k for k in filling.values) and filling.values["swing_vs_usual"] == 0,
-          "a reserve that is filling: 'took in 30', never a release of a negative number, and none of it a value",
+          "a reserve that is filling: 'took in more', its figures in the table only, and none of it a value",
           str(filling.table[2]) + filling.context if filling else "None")
     drawn = balance.balance(Stub(crude(imports_bump=0.0, runs_bump=0.0, extra=0.0, reserve_out=30.0)), "crude")
-    check(drawn is not None and "the strategic reserve released 30 thousand barrels a day against a usual release of 0, which left "
-          "840 thousand barrels more in commercial stocks than usual" in drawn.context, "a reserve drawn by 30 a day: 840 more in commercial stocks")
+    check(drawn is not None and "the strategic reserve released more than its usual for those weeks, which left more barrels in "
+          "commercial stocks than usual" in drawn.context
+          and ["The strategic reserve, barrels released (a minus: taken in)", "30", "0", "+30", "+30", "+840"] in drawn.table,
+          "a reserve drawn by 30 a day: 'released more' in words, 840 more in commercial stocks in the table")
+    check([balance._reserve(*x) for x in ((473, 97), (50, 97), (-30, -10), (-5, -10), (20, -10), (-20, 10), (0, 10), (0, -10))] == [
+        "released more than its usual for those weeks", "released less than its usual for those weeks",
+        "took in more than its usual for those weeks", "took in less than its usual for those weeks",
+        "released barrels in weeks when it usually takes them in", "took barrels in during weeks when it usually releases them",
+        "released less than its usual for those weeks", "took in less than its usual for those weeks"],
+        "the reserve in words, each of the eight cases: more released or fewer taken in is more for commercial stocks")
+    check([balance._last_year(*x) for x in ((30, 10), (30, 45), (30, 30), (30, -5), (-30, -10), (-30, 5), (30, 0))] == [
+        "also above the same weeks last year, by less", "also above the same weeks last year, by more",
+        "also above the same weeks last year, by as much", "but below the same weeks last year",
+        "also below the same weeks last year, by less", "but above the same weeks last year", "the same as in those weeks last year"],
+        "a flow against last year in words: the same side by less, by more or by as much, or the other side")
     sent = balance.balance(Stub(crude(exports_bump=5.0)), "crude")
     check(sent is not None and ["Exports", "25", "20", "+5", "+5", "-140"] in sent.table
-          and "exports ran 5 thousand barrels a day above usual (25 against 20; 5 above the same weeks last year), which left 140 "
-              "thousand barrels fewer in stocks than usual" in sent.context, "crude exports above usual take barrels out")
+          and "exports ran 5 thousand barrels a day above usual (25 against 20; also above the same weeks last year, by as much), "
+              "which left fewer barrels in stocks than usual" in sent.context, "crude exports above usual take barrels out")
     fell = balance.balance(Stub(crude(imports_bump=-60.0, runs_bump=0.0, extra=0.0)), "crude")
     check(fell is not None and fell.values["stock_change_4w"] == -800 and "stocks fell 800 thousand barrels; in the same four weeks of the "
           "previous five years they rose 40 on average. That leaves stocks 840 thousand barrels below" in fell.context
@@ -357,6 +394,51 @@ else:
         off = Deps(source=src, enforce=False)
         free = agent.run_sync(question, deps=off, model=scripted(plan, looks=False)).output
         check(off.rejections == [] and free.cites == ["seasonal:PET.WDISTUS1.W:5"], "with the validator off the unlooked answer goes through: the rule is the validator's")
+
+        # ---- 6. what the tools hand the model, and a fact the validator read (19 Dec 2026, after the gate's live run) --
+        from types import SimpleNamespace
+
+        from pydantic_ai import ModelRetry
+
+        from es_agent.agent import get_balance, get_latest, get_volatility, grounded
+        from es_agent.models import SeriesFact
+        deps = Deps(source=src)
+        ctx = SimpleNamespace(deps=deps, tool_call_id=None, prompt="How volatile has WTI been lately?")
+        seen, kept = get_balance(ctx, "crude"), deps.readings.get("balance:crude")
+        reserve = lambda t: any(row[0].startswith(balance.RESERVE_ROW) for row in t)   # noqa: E731
+        check(kept is not None and len(seen.table[0]) == 4 and len(kept.table[0]) == 6 and reserve(kept.table) and not reserve(seen.table)
+              and figures(str(seen.table[1:])) <= {abs(x) for x in kept.values.values()},
+              "get_balance hands the model the flow rows and value columns; the reading kept for the page has the whole table")
+        vol = get_volatility(ctx, "PET.RWTC.D")
+        whole = deps.readings.get(vol.key)
+        check(whole is not None and "latest.return" in whole.values and "return" in whole.context
+              and "latest.return" not in vol.values and "return" not in vol.context
+              and vol.values == {k: v for k, v in whole.values.items() if k != "latest.return"},
+              "get_volatility hands the model the reading without the last day's return; the page's reading keeps it", vol.context)
+
+        def answered(summary: str):   # the live model's habit: the reading's figure typed as a fact of the price series
+            return DeskAnswer(facts=[SeriesFact(series_id="PET.RWTC.D", name="typed", units="typed", latest_period=vol.period,
+                                                latest_value=whole.values["latest.rolling_vol"])], cites=[vol.key], summary=summary)
+
+        def sent_back(summary: str) -> str:
+            try:
+                grounded(ctx, answered(summary))
+            except ModelRetry as e:
+                return str(e)
+            return ""
+        true = f"WTI rolling volatility is {whole.values['latest.rolling_vol_pct']:.2f}% annualised."
+        first = sent_back("WTI rolling volatility is 99.99% annualised.")
+        check("99.99" in first and "you wrote" not in first and deps.filled == {("PET.RWTC.D", None)},
+              "attempt 1, a wrong number in the summary: sent back for that number; the typed fact was read from the data", first[:300])
+        again = sent_back(true)
+        price = deps.ledger[("PET.RWTC.D", None)].value
+        ok = grounded(ctx, answered(true)) if not again else None
+        check(ok is not None and [f.latest_value for f in ok.facts] == [price] and ok.facts[0].name != "typed",
+              "attempt 2, the same typed fact with a true summary: read from the data again, not refused (the old second retry)", again[:300])
+        get_latest(ctx, ["PET.RWTC.D"])
+        after = sent_back(true)
+        check(deps.filled == set() and "you wrote" in after,
+              "once a fact tool has returned the price, the same typed fact is held to it and refused", after[:300])
     finally:
         clock.today = clock_was
 
