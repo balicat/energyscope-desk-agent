@@ -82,12 +82,12 @@
   "facts": [],
   "readings": [
    {
-    "context": "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 5,280 thousand barrels; in the same four weeks of the previous five years they rose 5,492 on average. That leaves stocks 212 thousand barrels below where the usual change would have put them. Against the usual for those weeks, largest effect first: field production ran 1,235 thousand barrels a day above usual (14,010 against 12,775), which left 34,591 thousand barrels more in stocks; refinery runs ran 1,048 thousand barrels a day above usual (16,804 against 15,756), which left 29,355 thousand barrels fewer in stocks; exports ran 244 thousand barrels a day above usual (4,118 against 3,874), which left 6,822 thousand barrels fewer in stocks; releases from the strategic reserve ran 126 thousand barrels a day above usual (226 against 100), which left 3,528 thousand barrels more in stocks; imports ran 32 thousand barrels a day above usual (6,256 against 6,223), which left 904 thousand barrels more in stocks. The flows listed do not account for 3,058 thousand barrels fewer in stocks (EIA's adjustment: crude it cannot account for). This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
+    "context": "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 5,280 thousand barrels; in the same four weeks of the previous five years they rose 5,492 on average. That leaves stocks 212 thousand barrels below where the usual change would have put them. Against the usual for those weeks, largest effect first: field production ran 1,235 thousand barrels a day above usual (14,010 against 12,775; 262 above the same weeks last year), which left 34,580 thousand barrels more in stocks than usual; refinery runs ran 1,048 thousand barrels a day above usual (16,804 against 15,756; 1,134 above the same weeks last year), which left 29,344 thousand barrels fewer in stocks than usual; exports ran 244 thousand barrels a day above usual (4,118 against 3,874; 192 above the same weeks last year), which left 6,832 thousand barrels fewer in stocks than usual; the strategic reserve released 226 thousand barrels a day against a usual release of 100, which left 3,528 thousand barrels more in commercial stocks than usual; imports ran 33 thousand barrels a day above usual (6,256 against 6,223; 719 above the same weeks last year), which left 924 thousand barrels more in stocks than usual. Not explained by these flows: 3,068 thousand barrels fewer in stocks than usual (the change, against its own usual, in the crude EIA cannot account for). A flow that has grown or shrunk over the years stands above or below its usual for that reason alone: the figure against last year shows how much of the difference is that. This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
     "counter": "",
     "hypothetical": false,
     "key": "balance:crude",
     "look_further": [],
-    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks.",
+    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks; the effects are in the table and are not figures to quote. A flow that trends reads above or below usual for that reason alone: see the column against last year.",
     "period": "2026-11-13",
     "request": null,
     "series_ids": [
@@ -104,52 +104,60 @@
       "Average, four weeks",
       "Usual for those weeks",
       "Against usual",
-      "Effect on stocks over the four weeks"
+      "Against the same weeks last year",
+      "Effect on stocks over the four weeks, against usual"
      ],
      [
       "Field production",
       "14,010",
       "12,775",
       "+1,235",
-      "+34,591"
+      "+262",
+      "+34,580"
      ],
      [
       "Refinery runs",
       "16,804",
       "15,756",
       "+1,048",
-      "-29,355"
+      "+1,134",
+      "-29,344"
      ],
      [
       "Exports",
       "4,118",
       "3,874",
       "+244",
-      "-6,822"
+      "+192",
+      "-6,832"
      ],
      [
-      "Releases from the strategic reserve",
+      "The strategic reserve, barrels released (a minus: taken in)",
       "226",
       "100",
       "+126",
+      "+310",
       "+3,528"
      ],
      [
       "Imports",
       "6,256",
       "6,223",
-      "+32",
-      "+904"
+      "+33",
+      "+719",
+      "+924"
      ],
      [
-      "Not accounted for by these flows",
+      "Not explained by these flows, against usual",
       "",
       "",
       "",
-      "-3,058"
+      "",
+      "-3,068"
      ],
      [
       "Stocks against the usual change",
+      "",
       "",
       "",
       "",
@@ -160,62 +168,44 @@
     "units": "thousand barrels a day for flows, thousand barrels for stocks and effects",
     "value_units": {
      "exports_4w": "Thousand Barrels per Day",
-     "exports_effect": "Thousand Barrels",
      "exports_usual": "Thousand Barrels per Day",
      "exports_vs_usual": "Thousand Barrels per Day",
      "imports_4w": "Thousand Barrels per Day",
-     "imports_effect": "Thousand Barrels",
      "imports_usual": "Thousand Barrels per Day",
      "imports_vs_usual": "Thousand Barrels per Day",
      "production_4w": "Thousand Barrels per Day",
-     "production_effect": "Thousand Barrels",
      "production_usual": "Thousand Barrels per Day",
      "production_vs_usual": "Thousand Barrels per Day",
      "refinery_runs_4w": "Thousand Barrels per Day",
-     "refinery_runs_effect": "Thousand Barrels",
      "refinery_runs_usual": "Thousand Barrels per Day",
      "refinery_runs_vs_usual": "Thousand Barrels per Day",
-     "reserve_release_4w": "Thousand Barrels per Day",
-     "reserve_release_effect": "Thousand Barrels",
-     "reserve_release_usual": "Thousand Barrels per Day",
-     "reserve_release_vs_usual": "Thousand Barrels per Day",
      "stock_change_4w": "Thousand Barrels",
      "swing_vs_usual": "Thousand Barrels",
-     "unexplained_effect": "Thousand Barrels",
      "usual_stock_change_4w": "Thousand Barrels"
     },
     "values": {
      "exports_4w": 4118.0,
-     "exports_effect": -6822.2,
-     "exports_usual": 3874.35,
-     "exports_vs_usual": 243.65,
-     "imports_4w": 6255.5,
-     "imports_effect": 904.4,
-     "imports_usual": 6223.2,
-     "imports_vs_usual": 32.3,
+     "exports_usual": 3874.0,
+     "exports_vs_usual": 244.0,
+     "imports_4w": 6256.0,
+     "imports_usual": 6223.0,
+     "imports_vs_usual": 33.0,
      "production_4w": 14010.0,
-     "production_effect": 34591.2,
-     "production_usual": 12774.6,
-     "production_vs_usual": 1235.4,
+     "production_usual": 12775.0,
+     "production_vs_usual": 1235.0,
      "refinery_runs_4w": 16804.0,
-     "refinery_runs_effect": -29355.2,
-     "refinery_runs_usual": 15755.6,
-     "refinery_runs_vs_usual": 1048.4,
-     "reserve_release_4w": 225.79,
-     "reserve_release_effect": 3527.8,
-     "reserve_release_usual": 99.79,
-     "reserve_release_vs_usual": 125.99,
+     "refinery_runs_usual": 15756.0,
+     "refinery_runs_vs_usual": 1048.0,
      "stock_change_4w": 5280.0,
-     "swing_vs_usual": -212.2,
-     "unexplained_effect": -3058.2,
-     "usual_stock_change_4w": 5492.2,
+     "swing_vs_usual": -212.0,
+     "usual_stock_change_4w": 5492.0,
      "usual_years": 5.0,
      "window_weeks": 4.0
     }
    }
   ],
   "spreads": [],
-  "summary": "Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.20, swing_vs_usual -212.20, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12774.60, production_vs_usual 1235.40, production_effect 34591.20, imports_4w 6255.50, imports_usual 6223.20, imports_vs_usual 32.30, imports_effect 904.40, refinery_runs_4w 16804.00, refinery_runs_usual 15755.60, refinery_runs_vs_usual 1048.40, refinery_runs_effect -29355.20, exports_4w 4118.00, exports_usual 3874.35, exports_vs_usual 243.65, exports_effect -6822.20, reserve_release_4w 225.79, reserve_release_usual 99.79, reserve_release_vs_usual 125.99, reserve_release_effect 3527.80, unexplained_effect -3058.20."
+  "summary": "Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00."
  },
  "brent_curve": {
   "caveats": [],
@@ -486,7 +476,7 @@
       },
       "key": "record:crude_undersupplied",
       "tool": "get_record",
-      "why": "US crude stocks are low for the season: how often that has happened before, and what the price did afterwards"
+      "why": "US crude stocks are low for the season: the record of a stricter condition (US commercial crude stocks below every level of the same week in the previous five years), whether it holds now, how often it has held before, and what the price did afterwards"
      },
      {
       "args": {
@@ -702,12 +692,12 @@
     }
    },
    {
-    "context": "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 5,280 thousand barrels; in the same four weeks of the previous five years they rose 5,492 on average. That leaves stocks 212 thousand barrels below where the usual change would have put them. Against the usual for those weeks, largest effect first: field production ran 1,235 thousand barrels a day above usual (14,010 against 12,775), which left 34,591 thousand barrels more in stocks; refinery runs ran 1,048 thousand barrels a day above usual (16,804 against 15,756), which left 29,355 thousand barrels fewer in stocks; exports ran 244 thousand barrels a day above usual (4,118 against 3,874), which left 6,822 thousand barrels fewer in stocks; releases from the strategic reserve ran 126 thousand barrels a day above usual (226 against 100), which left 3,528 thousand barrels more in stocks; imports ran 32 thousand barrels a day above usual (6,256 against 6,223), which left 904 thousand barrels more in stocks. The flows listed do not account for 3,058 thousand barrels fewer in stocks (EIA's adjustment: crude it cannot account for). This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
+    "context": "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 5,280 thousand barrels; in the same four weeks of the previous five years they rose 5,492 on average. That leaves stocks 212 thousand barrels below where the usual change would have put them. Against the usual for those weeks, largest effect first: field production ran 1,235 thousand barrels a day above usual (14,010 against 12,775; 262 above the same weeks last year), which left 34,580 thousand barrels more in stocks than usual; refinery runs ran 1,048 thousand barrels a day above usual (16,804 against 15,756; 1,134 above the same weeks last year), which left 29,344 thousand barrels fewer in stocks than usual; exports ran 244 thousand barrels a day above usual (4,118 against 3,874; 192 above the same weeks last year), which left 6,832 thousand barrels fewer in stocks than usual; the strategic reserve released 226 thousand barrels a day against a usual release of 100, which left 3,528 thousand barrels more in commercial stocks than usual; imports ran 33 thousand barrels a day above usual (6,256 against 6,223; 719 above the same weeks last year), which left 924 thousand barrels more in stocks than usual. Not explained by these flows: 3,068 thousand barrels fewer in stocks than usual (the change, against its own usual, in the crude EIA cannot account for). A flow that has grown or shrunk over the years stands above or below its usual for that reason alone: the figure against last year shows how much of the difference is that. This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
     "counter": "",
     "hypothetical": false,
     "key": "balance:crude",
     "look_further": [],
-    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks.",
+    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks; the effects are in the table and are not figures to quote. A flow that trends reads above or below usual for that reason alone: see the column against last year.",
     "period": "2026-11-13",
     "request": null,
     "series_ids": [
@@ -724,52 +714,60 @@
       "Average, four weeks",
       "Usual for those weeks",
       "Against usual",
-      "Effect on stocks over the four weeks"
+      "Against the same weeks last year",
+      "Effect on stocks over the four weeks, against usual"
      ],
      [
       "Field production",
       "14,010",
       "12,775",
       "+1,235",
-      "+34,591"
+      "+262",
+      "+34,580"
      ],
      [
       "Refinery runs",
       "16,804",
       "15,756",
       "+1,048",
-      "-29,355"
+      "+1,134",
+      "-29,344"
      ],
      [
       "Exports",
       "4,118",
       "3,874",
       "+244",
-      "-6,822"
+      "+192",
+      "-6,832"
      ],
      [
-      "Releases from the strategic reserve",
+      "The strategic reserve, barrels released (a minus: taken in)",
       "226",
       "100",
       "+126",
+      "+310",
       "+3,528"
      ],
      [
       "Imports",
       "6,256",
       "6,223",
-      "+32",
-      "+904"
+      "+33",
+      "+719",
+      "+924"
      ],
      [
-      "Not accounted for by these flows",
+      "Not explained by these flows, against usual",
       "",
       "",
       "",
-      "-3,058"
+      "",
+      "-3,068"
      ],
      [
       "Stocks against the usual change",
+      "",
       "",
       "",
       "",
@@ -780,62 +778,44 @@
     "units": "thousand barrels a day for flows, thousand barrels for stocks and effects",
     "value_units": {
      "exports_4w": "Thousand Barrels per Day",
-     "exports_effect": "Thousand Barrels",
      "exports_usual": "Thousand Barrels per Day",
      "exports_vs_usual": "Thousand Barrels per Day",
      "imports_4w": "Thousand Barrels per Day",
-     "imports_effect": "Thousand Barrels",
      "imports_usual": "Thousand Barrels per Day",
      "imports_vs_usual": "Thousand Barrels per Day",
      "production_4w": "Thousand Barrels per Day",
-     "production_effect": "Thousand Barrels",
      "production_usual": "Thousand Barrels per Day",
      "production_vs_usual": "Thousand Barrels per Day",
      "refinery_runs_4w": "Thousand Barrels per Day",
-     "refinery_runs_effect": "Thousand Barrels",
      "refinery_runs_usual": "Thousand Barrels per Day",
      "refinery_runs_vs_usual": "Thousand Barrels per Day",
-     "reserve_release_4w": "Thousand Barrels per Day",
-     "reserve_release_effect": "Thousand Barrels",
-     "reserve_release_usual": "Thousand Barrels per Day",
-     "reserve_release_vs_usual": "Thousand Barrels per Day",
      "stock_change_4w": "Thousand Barrels",
      "swing_vs_usual": "Thousand Barrels",
-     "unexplained_effect": "Thousand Barrels",
      "usual_stock_change_4w": "Thousand Barrels"
     },
     "values": {
      "exports_4w": 4118.0,
-     "exports_effect": -6822.2,
-     "exports_usual": 3874.35,
-     "exports_vs_usual": 243.65,
-     "imports_4w": 6255.5,
-     "imports_effect": 904.4,
-     "imports_usual": 6223.2,
-     "imports_vs_usual": 32.3,
+     "exports_usual": 3874.0,
+     "exports_vs_usual": 244.0,
+     "imports_4w": 6256.0,
+     "imports_usual": 6223.0,
+     "imports_vs_usual": 33.0,
      "production_4w": 14010.0,
-     "production_effect": 34591.2,
-     "production_usual": 12774.6,
-     "production_vs_usual": 1235.4,
+     "production_usual": 12775.0,
+     "production_vs_usual": 1235.0,
      "refinery_runs_4w": 16804.0,
-     "refinery_runs_effect": -29355.2,
-     "refinery_runs_usual": 15755.6,
-     "refinery_runs_vs_usual": 1048.4,
-     "reserve_release_4w": 225.79,
-     "reserve_release_effect": 3527.8,
-     "reserve_release_usual": 99.79,
-     "reserve_release_vs_usual": 125.99,
+     "refinery_runs_usual": 15756.0,
+     "refinery_runs_vs_usual": 1048.0,
      "stock_change_4w": 5280.0,
-     "swing_vs_usual": -212.2,
-     "unexplained_effect": -3058.2,
-     "usual_stock_change_4w": 5492.2,
+     "swing_vs_usual": -212.0,
+     "usual_stock_change_4w": 5492.0,
      "usual_years": 5.0,
      "window_weeks": 4.0
     }
    }
   ],
   "spreads": [],
-  "summary": "Is the crude market tight? Evidence for and against, in groups on 2026-11-20: groups_counted 3.00, groups_tight 3.00, groups_loose 0.00, groups_neutral 0.00, groups_needed_for_a_balance 2.00, lines 10.00, structure_group_verdict 1.00, stocks_group_verdict 1.00, refining_group_verdict 1.00, sentiment_group_verdict -1.00, wti_M1_minus_M12 11.01, wti_slope_pct 13.09, wti_front_above_fourth_month_share_pct 62.40, wti_curve_verdict 1.00, wti_spot_minus_its_future 4.88, wti_spot_premium_verdict 1.00, brent_spot_minus_its_future -0.20, brent_spot_premium_verdict 0.00, us_stocks_4w_change up 5280.00, us_stocks_4w_usual_change up 5492.20, us_stocks_4w_gap_pct -0.05, us_stocks_4w_tight_share_pct 24.50, us_stocks_4w_loose_share_pct 21.80, us_stocks_4w_verdict 0.00, metric.m1_m12 -15.26, steep_backwardation.threshold -10.00, steep_contango.threshold 5.00, brent_curve_verdict 1.00, metric.crude_seasonal_pctl 0.00, crude_undersupplied.threshold 20.00, crude_oversupplied.threshold 80.00, us_stocks_verdict 1.00, cushing_tight.threshold -2.00, cushing_full.threshold 2.00, cushing_stocks_verdict 0.00, metric.refinery_util 95.70, refinery_strong.threshold 92.00, refinery_weak.threshold 85.00, refinery_utilisation_verdict 1.00, metric.crack_321_z 0.07, crack_extreme.threshold 3.00, crack_verdict 0.00, metric.wti_mm_pctl 6.78, wti_specs_extended.threshold 90.00, wti_specs_short.threshold 10.00, fund_positioning_verdict -1.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.20, swing_vs_usual -212.20, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12774.60, production_vs_usual 1235.40, production_effect 34591.20, imports_4w 6255.50, imports_usual 6223.20, imports_vs_usual 32.30, imports_effect 904.40, refinery_runs_4w 16804.00, refinery_runs_usual 15755.60, refinery_runs_vs_usual 1048.40, refinery_runs_effect -29355.20, exports_4w 4118.00, exports_usual 3874.35, exports_vs_usual 243.65, exports_effect -6822.20, reserve_release_4w 225.79, reserve_release_usual 99.79, reserve_release_vs_usual 125.99, reserve_release_effect 3527.80, unexplained_effect -3058.20."
+  "summary": "Is the crude market tight? Evidence for and against, in groups on 2026-11-20: groups_counted 3.00, groups_tight 3.00, groups_loose 0.00, groups_neutral 0.00, groups_needed_for_a_balance 2.00, lines 10.00, structure_group_verdict 1.00, stocks_group_verdict 1.00, refining_group_verdict 1.00, sentiment_group_verdict -1.00, wti_M1_minus_M12 11.01, wti_slope_pct 13.09, wti_front_above_fourth_month_share_pct 62.40, wti_curve_verdict 1.00, wti_spot_minus_its_future 4.88, wti_spot_premium_verdict 1.00, brent_spot_minus_its_future -0.20, brent_spot_premium_verdict 0.00, us_stocks_4w_change up 5280.00, us_stocks_4w_usual_change up 5492.20, us_stocks_4w_gap_pct -0.05, us_stocks_4w_tight_share_pct 24.50, us_stocks_4w_loose_share_pct 21.80, us_stocks_4w_verdict 0.00, metric.m1_m12 -15.26, steep_backwardation.threshold -10.00, steep_contango.threshold 5.00, brent_curve_verdict 1.00, metric.crude_seasonal_pctl 0.00, crude_undersupplied.threshold 20.00, crude_oversupplied.threshold 80.00, us_stocks_verdict 1.00, cushing_tight.threshold -2.00, cushing_full.threshold 2.00, cushing_stocks_verdict 0.00, metric.refinery_util 95.70, refinery_strong.threshold 92.00, refinery_weak.threshold 85.00, refinery_utilisation_verdict 1.00, metric.crack_321_z 0.07, crack_extreme.threshold 3.00, crack_verdict 0.00, metric.wti_mm_pctl 6.78, wti_specs_extended.threshold 90.00, wti_specs_short.threshold 10.00, fund_positioning_verdict -1.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00."
  },
  "crude_vs_5y": {
   "caveats": [],
@@ -858,7 +838,7 @@
       },
       "key": "record:crude_undersupplied",
       "tool": "get_record",
-      "why": "US crude stocks are low for the season: how often that has happened before, and what the price did afterwards"
+      "why": "US crude stocks are low for the season: the record of a stricter condition (US commercial crude stocks below every level of the same week in the previous five years), whether it holds now, how often it has held before, and what the price did afterwards"
      },
      {
       "args": {
@@ -1012,12 +992,12 @@
     }
    },
    {
-    "context": "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 5,280 thousand barrels; in the same four weeks of the previous five years they rose 5,492 on average. That leaves stocks 212 thousand barrels below where the usual change would have put them. Against the usual for those weeks, largest effect first: field production ran 1,235 thousand barrels a day above usual (14,010 against 12,775), which left 34,591 thousand barrels more in stocks; refinery runs ran 1,048 thousand barrels a day above usual (16,804 against 15,756), which left 29,355 thousand barrels fewer in stocks; exports ran 244 thousand barrels a day above usual (4,118 against 3,874), which left 6,822 thousand barrels fewer in stocks; releases from the strategic reserve ran 126 thousand barrels a day above usual (226 against 100), which left 3,528 thousand barrels more in stocks; imports ran 32 thousand barrels a day above usual (6,256 against 6,223), which left 904 thousand barrels more in stocks. The flows listed do not account for 3,058 thousand barrels fewer in stocks (EIA's adjustment: crude it cannot account for). This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
+    "context": "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 5,280 thousand barrels; in the same four weeks of the previous five years they rose 5,492 on average. That leaves stocks 212 thousand barrels below where the usual change would have put them. Against the usual for those weeks, largest effect first: field production ran 1,235 thousand barrels a day above usual (14,010 against 12,775; 262 above the same weeks last year), which left 34,580 thousand barrels more in stocks than usual; refinery runs ran 1,048 thousand barrels a day above usual (16,804 against 15,756; 1,134 above the same weeks last year), which left 29,344 thousand barrels fewer in stocks than usual; exports ran 244 thousand barrels a day above usual (4,118 against 3,874; 192 above the same weeks last year), which left 6,832 thousand barrels fewer in stocks than usual; the strategic reserve released 226 thousand barrels a day against a usual release of 100, which left 3,528 thousand barrels more in commercial stocks than usual; imports ran 33 thousand barrels a day above usual (6,256 against 6,223; 719 above the same weeks last year), which left 924 thousand barrels more in stocks than usual. Not explained by these flows: 3,068 thousand barrels fewer in stocks than usual (the change, against its own usual, in the crude EIA cannot account for). A flow that has grown or shrunk over the years stands above or below its usual for that reason alone: the figure against last year shows how much of the difference is that. This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
     "counter": "",
     "hypothetical": false,
     "key": "balance:crude",
     "look_further": [],
-    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks.",
+    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks; the effects are in the table and are not figures to quote. A flow that trends reads above or below usual for that reason alone: see the column against last year.",
     "period": "2026-11-13",
     "request": null,
     "series_ids": [
@@ -1034,52 +1014,60 @@
       "Average, four weeks",
       "Usual for those weeks",
       "Against usual",
-      "Effect on stocks over the four weeks"
+      "Against the same weeks last year",
+      "Effect on stocks over the four weeks, against usual"
      ],
      [
       "Field production",
       "14,010",
       "12,775",
       "+1,235",
-      "+34,591"
+      "+262",
+      "+34,580"
      ],
      [
       "Refinery runs",
       "16,804",
       "15,756",
       "+1,048",
-      "-29,355"
+      "+1,134",
+      "-29,344"
      ],
      [
       "Exports",
       "4,118",
       "3,874",
       "+244",
-      "-6,822"
+      "+192",
+      "-6,832"
      ],
      [
-      "Releases from the strategic reserve",
+      "The strategic reserve, barrels released (a minus: taken in)",
       "226",
       "100",
       "+126",
+      "+310",
       "+3,528"
      ],
      [
       "Imports",
       "6,256",
       "6,223",
-      "+32",
-      "+904"
+      "+33",
+      "+719",
+      "+924"
      ],
      [
-      "Not accounted for by these flows",
+      "Not explained by these flows, against usual",
       "",
       "",
       "",
-      "-3,058"
+      "",
+      "-3,068"
      ],
      [
       "Stocks against the usual change",
+      "",
       "",
       "",
       "",
@@ -1090,62 +1078,44 @@
     "units": "thousand barrels a day for flows, thousand barrels for stocks and effects",
     "value_units": {
      "exports_4w": "Thousand Barrels per Day",
-     "exports_effect": "Thousand Barrels",
      "exports_usual": "Thousand Barrels per Day",
      "exports_vs_usual": "Thousand Barrels per Day",
      "imports_4w": "Thousand Barrels per Day",
-     "imports_effect": "Thousand Barrels",
      "imports_usual": "Thousand Barrels per Day",
      "imports_vs_usual": "Thousand Barrels per Day",
      "production_4w": "Thousand Barrels per Day",
-     "production_effect": "Thousand Barrels",
      "production_usual": "Thousand Barrels per Day",
      "production_vs_usual": "Thousand Barrels per Day",
      "refinery_runs_4w": "Thousand Barrels per Day",
-     "refinery_runs_effect": "Thousand Barrels",
      "refinery_runs_usual": "Thousand Barrels per Day",
      "refinery_runs_vs_usual": "Thousand Barrels per Day",
-     "reserve_release_4w": "Thousand Barrels per Day",
-     "reserve_release_effect": "Thousand Barrels",
-     "reserve_release_usual": "Thousand Barrels per Day",
-     "reserve_release_vs_usual": "Thousand Barrels per Day",
      "stock_change_4w": "Thousand Barrels",
      "swing_vs_usual": "Thousand Barrels",
-     "unexplained_effect": "Thousand Barrels",
      "usual_stock_change_4w": "Thousand Barrels"
     },
     "values": {
      "exports_4w": 4118.0,
-     "exports_effect": -6822.2,
-     "exports_usual": 3874.35,
-     "exports_vs_usual": 243.65,
-     "imports_4w": 6255.5,
-     "imports_effect": 904.4,
-     "imports_usual": 6223.2,
-     "imports_vs_usual": 32.3,
+     "exports_usual": 3874.0,
+     "exports_vs_usual": 244.0,
+     "imports_4w": 6256.0,
+     "imports_usual": 6223.0,
+     "imports_vs_usual": 33.0,
      "production_4w": 14010.0,
-     "production_effect": 34591.2,
-     "production_usual": 12774.6,
-     "production_vs_usual": 1235.4,
+     "production_usual": 12775.0,
+     "production_vs_usual": 1235.0,
      "refinery_runs_4w": 16804.0,
-     "refinery_runs_effect": -29355.2,
-     "refinery_runs_usual": 15755.6,
-     "refinery_runs_vs_usual": 1048.4,
-     "reserve_release_4w": 225.79,
-     "reserve_release_effect": 3527.8,
-     "reserve_release_usual": 99.79,
-     "reserve_release_vs_usual": 125.99,
+     "refinery_runs_usual": 15756.0,
+     "refinery_runs_vs_usual": 1048.0,
      "stock_change_4w": 5280.0,
-     "swing_vs_usual": -212.2,
-     "unexplained_effect": -3058.2,
-     "usual_stock_change_4w": 5492.2,
+     "swing_vs_usual": -212.0,
+     "usual_stock_change_4w": 5492.0,
      "usual_years": 5.0,
      "window_weeks": 4.0
     }
    }
   ],
   "spreads": [],
-  "summary": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 417797.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 433637.20, seasonal_min 424155.00, seasonal_max 448054.00, seasonal_std 8845.66, delta_vs_avg -15840.20, pct_vs_avg -3.65, zscore -1.79, percentile 0.00, range_position -0.27, value_in_2021 434020.00, value_in_2022 431665.00, value_in_2023 448054.00, value_in_2024 430292.00, value_in_2025 424155.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.20, swing_vs_usual -212.20, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12774.60, production_vs_usual 1235.40, production_effect 34591.20, imports_4w 6255.50, imports_usual 6223.20, imports_vs_usual 32.30, imports_effect 904.40, refinery_runs_4w 16804.00, refinery_runs_usual 15755.60, refinery_runs_vs_usual 1048.40, refinery_runs_effect -29355.20, exports_4w 4118.00, exports_usual 3874.35, exports_vs_usual 243.65, exports_effect -6822.20, reserve_release_4w 225.79, reserve_release_usual 99.79, reserve_release_vs_usual 125.99, reserve_release_effect 3527.80, unexplained_effect -3058.20."
+  "summary": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 417797.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 433637.20, seasonal_min 424155.00, seasonal_max 448054.00, seasonal_std 8845.66, delta_vs_avg -15840.20, pct_vs_avg -3.65, zscore -1.79, percentile 0.00, range_position -0.27, value_in_2021 434020.00, value_in_2022 431665.00, value_in_2023 448054.00, value_in_2024 430292.00, value_in_2025 424155.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00."
  },
  "cushing_4w": {
   "caveats": [],
@@ -1276,7 +1246,7 @@
       },
       "key": "record:distillate_undersupplied",
       "tool": "get_record",
-      "why": "US distillate stocks are low for the season: how often that has happened before, and what the price did afterwards"
+      "why": "US distillate stocks are low for the season: the record of a stricter condition (US distillate stocks below every level of the same week in the previous five years), whether it holds now, how often it has held before, and what the price did afterwards"
      },
      {
       "args": {
@@ -1430,12 +1400,12 @@
     }
    },
    {
-    "context": "Over the four weeks to 2026-11-13, US distillate fuel oil stocks rose 615 thousand barrels; in the same four weeks of the previous five years they fell 2,207 on average. That leaves stocks 2,822 thousand barrels above where the usual change would have put them. Against the usual for those weeks, largest effect first: refinery output ran 272 thousand barrels a day above usual (5,159 against 4,887), which left 7,626 thousand barrels more in stocks; exports ran 144 thousand barrels a day above usual (1,303 against 1,159), which left 4,031 thousand barrels fewer in stocks; imports ran 36 thousand barrels a day below usual (126 against 163), which left 1,012 thousand barrels fewer in stocks; demand (product supplied) ran 9 thousand barrels a day below usual (3,960 against 3,969), which left 242 thousand barrels more in stocks. The flows listed do not account for 3 thousand barrels fewer in stocks (rounding: EIA works demand out from the other flows and the stock change, so a product's balance closes almost by construction). This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
+    "context": "Over the four weeks to 2026-11-13, US distillate fuel oil stocks rose 615 thousand barrels; in the same four weeks of the previous five years they fell 2,207 on average. That leaves stocks 2,822 thousand barrels above where the usual change would have put them. Against the usual for those weeks, largest effect first: refinery output ran 272 thousand barrels a day above usual (5,159 against 4,887; 373 above the same weeks last year), which left 7,616 thousand barrels more in stocks than usual; exports ran 144 thousand barrels a day above usual (1,303 against 1,159; 37 above the same weeks last year), which left 4,032 thousand barrels fewer in stocks than usual; imports ran 37 thousand barrels a day below usual (126 against 163; 9 above the same weeks last year), which left 1,036 thousand barrels fewer in stocks than usual; demand (product supplied) ran 9 thousand barrels a day below usual (3,960 against 3,969; 162 above the same weeks last year), which left 252 thousand barrels more in stocks than usual. Not explained by these flows: 22 thousand barrels more in stocks than usual (rounding: EIA works demand out from the other flows and the stock change, so a product's balance closes almost by construction). A flow that has grown or shrunk over the years stands above or below its usual for that reason alone: the figure against last year shows how much of the difference is that. This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
     "counter": "",
     "hypothetical": false,
     "key": "balance:distillate",
     "look_further": [],
-    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks.",
+    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks; the effects are in the table and are not figures to quote. A flow that trends reads above or below usual for that reason alone: see the column against last year.",
     "period": "2026-11-13",
     "request": null,
     "series_ids": [
@@ -1451,45 +1421,52 @@
       "Average, four weeks",
       "Usual for those weeks",
       "Against usual",
-      "Effect on stocks over the four weeks"
+      "Against the same weeks last year",
+      "Effect on stocks over the four weeks, against usual"
      ],
      [
       "Refinery output",
       "5,159",
       "4,887",
       "+272",
-      "+7,626"
+      "+373",
+      "+7,616"
      ],
      [
       "Exports",
       "1,303",
       "1,159",
       "+144",
-      "-4,031"
+      "+37",
+      "-4,032"
      ],
      [
       "Imports",
       "126",
       "163",
-      "-36",
-      "-1,012"
+      "-37",
+      "+9",
+      "-1,036"
      ],
      [
       "Demand (product supplied)",
       "3,960",
       "3,969",
       "-9",
-      "+242"
+      "+162",
+      "+252"
      ],
      [
-      "Not accounted for by these flows",
+      "Not explained by these flows, against usual",
       "",
       "",
       "",
-      "-3"
+      "",
+      "+22"
      ],
      [
       "Stocks against the usual change",
+      "",
       "",
       "",
       "",
@@ -1500,54 +1477,44 @@
     "units": "thousand barrels a day for flows, thousand barrels for stocks and effects",
     "value_units": {
      "demand_4w": "Thousand Barrels per Day",
-     "demand_effect": "Thousand Barrels",
      "demand_usual": "Thousand Barrels per Day",
      "demand_vs_usual": "Thousand Barrels per Day",
      "exports_4w": "Thousand Barrels per Day",
-     "exports_effect": "Thousand Barrels",
      "exports_usual": "Thousand Barrels per Day",
      "exports_vs_usual": "Thousand Barrels per Day",
      "imports_4w": "Thousand Barrels per Day",
-     "imports_effect": "Thousand Barrels",
      "imports_usual": "Thousand Barrels per Day",
      "imports_vs_usual": "Thousand Barrels per Day",
      "production_4w": "Thousand Barrels per Day",
-     "production_effect": "Thousand Barrels",
      "production_usual": "Thousand Barrels per Day",
      "production_vs_usual": "Thousand Barrels per Day",
      "stock_change_4w": "Thousand Barrels",
      "swing_vs_usual": "Thousand Barrels",
-     "unexplained_effect": "Thousand Barrels",
      "usual_stock_change_4w": "Thousand Barrels"
     },
     "values": {
-     "demand_4w": 3960.5,
-     "demand_effect": 242.2,
-     "demand_usual": 3969.15,
-     "demand_vs_usual": -8.65,
-     "exports_4w": 1303.25,
-     "exports_effect": -4030.6,
-     "exports_usual": 1159.3,
-     "exports_vs_usual": 143.95,
-     "imports_4w": 126.5,
-     "imports_effect": -1012.2,
-     "imports_usual": 162.65,
-     "imports_vs_usual": -36.15,
-     "production_4w": 5159.25,
-     "production_effect": 7625.8,
-     "production_usual": 4886.9,
-     "production_vs_usual": 272.35,
+     "demand_4w": 3960.0,
+     "demand_usual": 3969.0,
+     "demand_vs_usual": -9.0,
+     "exports_4w": 1303.0,
+     "exports_usual": 1159.0,
+     "exports_vs_usual": 144.0,
+     "imports_4w": 126.0,
+     "imports_usual": 163.0,
+     "imports_vs_usual": -37.0,
+     "production_4w": 5159.0,
+     "production_usual": 4887.0,
+     "production_vs_usual": 272.0,
      "stock_change_4w": 615.0,
-     "swing_vs_usual": 2822.2,
-     "unexplained_effect": -3.0,
-     "usual_stock_change_4w": -2207.2,
+     "swing_vs_usual": 2822.0,
+     "usual_stock_change_4w": -2207.0,
      "usual_years": 5.0,
      "window_weeks": 4.0
     }
    }
   ],
   "spreads": [],
-  "summary": "U.S. Ending Stocks of Distillate Fuel Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 104901.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 112352.00, seasonal_min 105561.00, seasonal_max 121717.00, seasonal_std 6119.77, delta_vs_avg -7451.00, pct_vs_avg -6.63, zscore -1.22, percentile 0.00, range_position -0.04, value_in_2021 121717.00, value_in_2022 109101.00, value_in_2023 105561.00, value_in_2024 114301.00, value_in_2025 111080.00. What followed the earlier times: US distillate stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 25.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct up 1.03, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 64.00, after_1w.episode_count 25.00, after_1w.separate_count 25.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.36, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 60.00, after_2w.episode_count 25.00, after_2w.separate_count 25.00, after_1m.trading_days 21.00, after_1m.median_change_pct down 1.82, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 40.00, after_1m.episode_count 25.00, after_1m.separate_count 25.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 2.90, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 52.00, after_3m.episode_count 25.00, after_3m.separate_count 20.00. Where the barrels went: US distillate fuel oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 615.00, usual_stock_change_4w down 2207.20, swing_vs_usual 2822.20, window_weeks 4.00, usual_years 5.00, production_4w 5159.25, production_usual 4886.90, production_vs_usual 272.35, production_effect 7625.80, imports_4w 126.50, imports_usual 162.65, imports_vs_usual -36.15, imports_effect -1012.20, demand_4w 3960.50, demand_usual 3969.15, demand_vs_usual -8.65, demand_effect 242.20, exports_4w 1303.25, exports_usual 1159.30, exports_vs_usual 143.95, exports_effect -4030.60, unexplained_effect -3.00."
+  "summary": "U.S. Ending Stocks of Distillate Fuel Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 104901.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 112352.00, seasonal_min 105561.00, seasonal_max 121717.00, seasonal_std 6119.77, delta_vs_avg -7451.00, pct_vs_avg -6.63, zscore -1.22, percentile 0.00, range_position -0.04, value_in_2021 121717.00, value_in_2022 109101.00, value_in_2023 105561.00, value_in_2024 114301.00, value_in_2025 111080.00. What followed the earlier times: US distillate stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 25.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct up 1.03, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 64.00, after_1w.episode_count 25.00, after_1w.separate_count 25.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.36, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 60.00, after_2w.episode_count 25.00, after_2w.separate_count 25.00, after_1m.trading_days 21.00, after_1m.median_change_pct down 1.82, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 40.00, after_1m.episode_count 25.00, after_1m.separate_count 25.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 2.90, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 52.00, after_3m.episode_count 25.00, after_3m.separate_count 20.00. Where the barrels went: US distillate fuel oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 615.00, usual_stock_change_4w down 2207.00, swing_vs_usual 2822.00, window_weeks 4.00, usual_years 5.00, production_4w 5159.00, production_usual 4887.00, production_vs_usual 272.00, imports_4w 126.00, imports_usual 163.00, imports_vs_usual -37.00, demand_4w 3960.00, demand_usual 3969.00, demand_vs_usual -9.00, exports_4w 1303.00, exports_usual 1159.00, exports_vs_usual 144.00."
  },
  "dubai_price": {
   "caveats": [
@@ -2513,7 +2480,7 @@
       },
       "key": "record:crude_undersupplied",
       "tool": "get_record",
-      "why": "US crude stocks are low for the season: how often that has happened before, and what the price did afterwards"
+      "why": "US crude stocks are low for the season: the record of a stricter condition (US commercial crude stocks below every level of the same week in the previous five years), whether it holds now, how often it has held before, and what the price did afterwards"
      },
      {
       "args": {
@@ -2761,12 +2728,12 @@
     }
    },
    {
-    "context": "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 5,280 thousand barrels; in the same four weeks of the previous five years they rose 5,492 on average. That leaves stocks 212 thousand barrels below where the usual change would have put them. Against the usual for those weeks, largest effect first: field production ran 1,235 thousand barrels a day above usual (14,010 against 12,775), which left 34,591 thousand barrels more in stocks; refinery runs ran 1,048 thousand barrels a day above usual (16,804 against 15,756), which left 29,355 thousand barrels fewer in stocks; exports ran 244 thousand barrels a day above usual (4,118 against 3,874), which left 6,822 thousand barrels fewer in stocks; releases from the strategic reserve ran 126 thousand barrels a day above usual (226 against 100), which left 3,528 thousand barrels more in stocks; imports ran 32 thousand barrels a day above usual (6,256 against 6,223), which left 904 thousand barrels more in stocks. The flows listed do not account for 3,058 thousand barrels fewer in stocks (EIA's adjustment: crude it cannot account for). This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
+    "context": "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 5,280 thousand barrels; in the same four weeks of the previous five years they rose 5,492 on average. That leaves stocks 212 thousand barrels below where the usual change would have put them. Against the usual for those weeks, largest effect first: field production ran 1,235 thousand barrels a day above usual (14,010 against 12,775; 262 above the same weeks last year), which left 34,580 thousand barrels more in stocks than usual; refinery runs ran 1,048 thousand barrels a day above usual (16,804 against 15,756; 1,134 above the same weeks last year), which left 29,344 thousand barrels fewer in stocks than usual; exports ran 244 thousand barrels a day above usual (4,118 against 3,874; 192 above the same weeks last year), which left 6,832 thousand barrels fewer in stocks than usual; the strategic reserve released 226 thousand barrels a day against a usual release of 100, which left 3,528 thousand barrels more in commercial stocks than usual; imports ran 33 thousand barrels a day above usual (6,256 against 6,223; 719 above the same weeks last year), which left 924 thousand barrels more in stocks than usual. Not explained by these flows: 3,068 thousand barrels fewer in stocks than usual (the change, against its own usual, in the crude EIA cannot account for). A flow that has grown or shrunk over the years stands above or below its usual for that reason alone: the figure against last year shows how much of the difference is that. This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
     "counter": "",
     "hypothetical": false,
     "key": "balance:crude",
     "look_further": [],
-    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks.",
+    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks; the effects are in the table and are not figures to quote. A flow that trends reads above or below usual for that reason alone: see the column against last year.",
     "period": "2026-11-13",
     "request": null,
     "series_ids": [
@@ -2783,52 +2750,60 @@
       "Average, four weeks",
       "Usual for those weeks",
       "Against usual",
-      "Effect on stocks over the four weeks"
+      "Against the same weeks last year",
+      "Effect on stocks over the four weeks, against usual"
      ],
      [
       "Field production",
       "14,010",
       "12,775",
       "+1,235",
-      "+34,591"
+      "+262",
+      "+34,580"
      ],
      [
       "Refinery runs",
       "16,804",
       "15,756",
       "+1,048",
-      "-29,355"
+      "+1,134",
+      "-29,344"
      ],
      [
       "Exports",
       "4,118",
       "3,874",
       "+244",
-      "-6,822"
+      "+192",
+      "-6,832"
      ],
      [
-      "Releases from the strategic reserve",
+      "The strategic reserve, barrels released (a minus: taken in)",
       "226",
       "100",
       "+126",
+      "+310",
       "+3,528"
      ],
      [
       "Imports",
       "6,256",
       "6,223",
-      "+32",
-      "+904"
+      "+33",
+      "+719",
+      "+924"
      ],
      [
-      "Not accounted for by these flows",
+      "Not explained by these flows, against usual",
       "",
       "",
       "",
-      "-3,058"
+      "",
+      "-3,068"
      ],
      [
       "Stocks against the usual change",
+      "",
       "",
       "",
       "",
@@ -2839,62 +2814,44 @@
     "units": "thousand barrels a day for flows, thousand barrels for stocks and effects",
     "value_units": {
      "exports_4w": "Thousand Barrels per Day",
-     "exports_effect": "Thousand Barrels",
      "exports_usual": "Thousand Barrels per Day",
      "exports_vs_usual": "Thousand Barrels per Day",
      "imports_4w": "Thousand Barrels per Day",
-     "imports_effect": "Thousand Barrels",
      "imports_usual": "Thousand Barrels per Day",
      "imports_vs_usual": "Thousand Barrels per Day",
      "production_4w": "Thousand Barrels per Day",
-     "production_effect": "Thousand Barrels",
      "production_usual": "Thousand Barrels per Day",
      "production_vs_usual": "Thousand Barrels per Day",
      "refinery_runs_4w": "Thousand Barrels per Day",
-     "refinery_runs_effect": "Thousand Barrels",
      "refinery_runs_usual": "Thousand Barrels per Day",
      "refinery_runs_vs_usual": "Thousand Barrels per Day",
-     "reserve_release_4w": "Thousand Barrels per Day",
-     "reserve_release_effect": "Thousand Barrels",
-     "reserve_release_usual": "Thousand Barrels per Day",
-     "reserve_release_vs_usual": "Thousand Barrels per Day",
      "stock_change_4w": "Thousand Barrels",
      "swing_vs_usual": "Thousand Barrels",
-     "unexplained_effect": "Thousand Barrels",
      "usual_stock_change_4w": "Thousand Barrels"
     },
     "values": {
      "exports_4w": 4118.0,
-     "exports_effect": -6822.2,
-     "exports_usual": 3874.35,
-     "exports_vs_usual": 243.65,
-     "imports_4w": 6255.5,
-     "imports_effect": 904.4,
-     "imports_usual": 6223.2,
-     "imports_vs_usual": 32.3,
+     "exports_usual": 3874.0,
+     "exports_vs_usual": 244.0,
+     "imports_4w": 6256.0,
+     "imports_usual": 6223.0,
+     "imports_vs_usual": 33.0,
      "production_4w": 14010.0,
-     "production_effect": 34591.2,
-     "production_usual": 12774.6,
-     "production_vs_usual": 1235.4,
+     "production_usual": 12775.0,
+     "production_vs_usual": 1235.0,
      "refinery_runs_4w": 16804.0,
-     "refinery_runs_effect": -29355.2,
-     "refinery_runs_usual": 15755.6,
-     "refinery_runs_vs_usual": 1048.4,
-     "reserve_release_4w": 225.79,
-     "reserve_release_effect": 3527.8,
-     "reserve_release_usual": 99.79,
-     "reserve_release_vs_usual": 125.99,
+     "refinery_runs_usual": 15756.0,
+     "refinery_runs_vs_usual": 1048.0,
      "stock_change_4w": 5280.0,
-     "swing_vs_usual": -212.2,
-     "unexplained_effect": -3058.2,
-     "usual_stock_change_4w": 5492.2,
+     "swing_vs_usual": -212.0,
+     "usual_stock_change_4w": 5492.0,
      "usual_years": 5.0,
      "window_weeks": 4.0
     }
    }
   ],
   "spreads": [],
-  "summary": "The server's signals and contradictions, live on 2026-11-21: metric.crack_321_z 0.07, metric.brent_wti_zscore -0.45, metric.m1_m12 -15.26, metric.roll_yield_pct -16.49, metric.bwet_z 3.33, metric.wti_price_pctl 88.65, metric.brent_wti_spread 3.41, metric.cushing_7d_pct -4.05, metric.refinery_util 95.70, metric.crude_seasonal_pctl 0.00, metric.crack_diesel_z 1.70, metric.distillate_seasonal_pctl 0.00, metric.crack_gasoline_z -1.65, metric.wti_mm_pctl 6.78, metric.opec_world_demand_revision 0.10, metric.opec_call_qoq_change up 0.55, metric.opec_call_production_gap 4.41, metric.vix_corr 0.10, metric.brent_mm_pctl 41.03, metric.gasoline_seasonal_pctl 80.00, metric.production_seasonal_pctl 100.00, metric.eu_gas_seasonal_pctl 0.00, metric.hdd_anomaly_z -0.98, metric.cdd_anomaly_z 0.00, metric.hdd_oil_anomaly_z -0.97, metric.opec_compliance_gap_max_kbd 479.00, signals_evaluated 42.00, active_count 13.00, contradiction_count 1.00, contradiction_total 16.00, distillate_undersupplied.threshold 20.00, crude_undersupplied.threshold 20.00, production_at_seasonal_high.threshold 99.00, eu_gas_stocks_tight.threshold 20.00, opec_compliance_gap_extreme.threshold 200.00, opec_production_gap.threshold 2.00, refinery_strong.threshold 92.00, brent_positioning_median.low 30.00, brent_positioning_median.high 70.00, opec_call_rising.threshold 0.00, steep_backwardation.threshold -10.00, wti_specs_short.threshold 10.00, freight_extreme.threshold 3.00, punishing_carry.threshold -15.00, regime_curve_destruction.steep_backwardation.score 0.35, regime_curve_destruction.punishing_carry.score 0.10, contradictions_not_evaluated 7.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.20, swing_vs_usual -212.20, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12774.60, production_vs_usual 1235.40, production_effect 34591.20, imports_4w 6255.50, imports_usual 6223.20, imports_vs_usual 32.30, imports_effect 904.40, refinery_runs_4w 16804.00, refinery_runs_usual 15755.60, refinery_runs_vs_usual 1048.40, refinery_runs_effect -29355.20, exports_4w 4118.00, exports_usual 3874.35, exports_vs_usual 243.65, exports_effect -6822.20, reserve_release_4w 225.79, reserve_release_usual 99.79, reserve_release_vs_usual 125.99, reserve_release_effect 3527.80, unexplained_effect -3058.20."
+  "summary": "The server's signals and contradictions, live on 2026-11-21: metric.crack_321_z 0.07, metric.brent_wti_zscore -0.45, metric.m1_m12 -15.26, metric.roll_yield_pct -16.49, metric.bwet_z 3.33, metric.wti_price_pctl 88.65, metric.brent_wti_spread 3.41, metric.cushing_7d_pct -4.05, metric.refinery_util 95.70, metric.crude_seasonal_pctl 0.00, metric.crack_diesel_z 1.70, metric.distillate_seasonal_pctl 0.00, metric.crack_gasoline_z -1.65, metric.wti_mm_pctl 6.78, metric.opec_world_demand_revision 0.10, metric.opec_call_qoq_change up 0.55, metric.opec_call_production_gap 4.41, metric.vix_corr 0.10, metric.brent_mm_pctl 41.03, metric.gasoline_seasonal_pctl 80.00, metric.production_seasonal_pctl 100.00, metric.eu_gas_seasonal_pctl 0.00, metric.hdd_anomaly_z -0.98, metric.cdd_anomaly_z 0.00, metric.hdd_oil_anomaly_z -0.97, metric.opec_compliance_gap_max_kbd 479.00, signals_evaluated 42.00, active_count 13.00, contradiction_count 1.00, contradiction_total 16.00, distillate_undersupplied.threshold 20.00, crude_undersupplied.threshold 20.00, production_at_seasonal_high.threshold 99.00, eu_gas_stocks_tight.threshold 20.00, opec_compliance_gap_extreme.threshold 200.00, opec_production_gap.threshold 2.00, refinery_strong.threshold 92.00, brent_positioning_median.low 30.00, brent_positioning_median.high 70.00, opec_call_rising.threshold 0.00, steep_backwardation.threshold -10.00, wti_specs_short.threshold 10.00, freight_extreme.threshold 3.00, punishing_carry.threshold -15.00, regime_curve_destruction.steep_backwardation.score 0.35, regime_curve_destruction.punishing_carry.score 0.10, contradictions_not_evaluated 7.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00."
  },
  "short_history_spread": {
   "caveats": [

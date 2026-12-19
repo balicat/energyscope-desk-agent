@@ -2,31 +2,31 @@
 ┏━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━┓
 ┃ Case ID                ┃ Metrics              ┃ Assertions ┃ Duration ┃
 ┡━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━┩
-│ wti_30d                │ tool_calls: 2        │ ✗✗✗✔✔✔✔✔   │   45.5ms │
+│ wti_30d                │ tool_calls: 2        │ ✗✗✗✔✔✔✔✔   │   45.7ms │
 │                        │ tokens: 502          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 392    │            │          │
 │                        │ output_tokens: 110   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ brent_vs_wti           │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │   17.7ms │
+│ brent_vs_wti           │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │   18.7ms │
 │                        │ tokens: 822          │            │          │
 │                        │ requests: 4          │            │          │
 │                        │ input_tokens: 667    │            │          │
 │                        │ output_tokens: 155   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ us_crude_yoy           │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   11.6ms │
+│ us_crude_yoy           │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   11.9ms │
 │                        │ tokens: 730          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 604    │            │          │
 │                        │ output_tokens: 126   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ cushing_4w             │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   11.4ms │
+│ cushing_4w             │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   11.1ms │
 │                        │ tokens: 463          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 346    │            │          │
 │                        │ output_tokens: 117   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ brent_wti_spread       │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │   18.1ms │
+│ brent_wti_spread       │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │   17.8ms │
 │                        │ tokens: 883          │            │          │
 │                        │ requests: 4          │            │          │
 │                        │ input_tokens: 694    │            │          │
@@ -38,85 +38,85 @@
 │                        │ input_tokens: 323    │            │          │
 │                        │ output_tokens: 88    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ crack_321              │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.2ms │
+│ crack_321              │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.4ms │
 │                        │ tokens: 347          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 276    │            │          │
 │                        │ output_tokens: 71    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ crude_vs_5y            │ tool_calls: 4        │ ✔✔✔✔✔✔✔✔   │  962.5ms │
-│                        │ tokens: 4,129        │            │          │
+│ crude_vs_5y            │ tool_calls: 4        │ ✔✔✔✔✔✔✔✔   │  945.0ms │
+│                        │ tokens: 4,248        │            │          │
 │                        │ requests: 5          │            │          │
-│                        │ input_tokens: 3,689  │            │          │
-│                        │ output_tokens: 440   │            │          │
+│                        │ input_tokens: 3,835  │            │          │
+│                        │ output_tokens: 413   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ wti_positioning        │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    9.0ms │
+│ wti_positioning        │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    9.1ms │
 │                        │ tokens: 296          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 237    │            │          │
 │                        │ output_tokens: 59    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ arb_us_europe          │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   14.3ms │
+│ arb_us_europe          │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   13.3ms │
 │                        │ tokens: 624          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 496    │            │          │
 │                        │ output_tokens: 128   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ henry_hub_percentile   │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   13.1ms │
+│ henry_hub_percentile   │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   12.3ms │
 │                        │ tokens: 753          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 627    │            │          │
 │                        │ output_tokens: 126   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ eu_gas_storage         │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   13.8ms │
+│ eu_gas_storage         │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   12.3ms │
 │                        │ tokens: 407          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 300    │            │          │
 │                        │ output_tokens: 107   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ us_rigs_yoy            │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   11.6ms │
+│ us_rigs_yoy            │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   11.0ms │
 │                        │ tokens: 438          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 318    │            │          │
 │                        │ output_tokens: 120   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ hormuz_tankers         │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   11.8ms │
+│ hormuz_tankers         │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   10.9ms │
 │                        │ tokens: 352          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 256    │            │          │
 │                        │ output_tokens: 96    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ no_cross_unit_spread   │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │   16.9ms │
+│ no_cross_unit_spread   │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │   16.3ms │
 │                        │ tokens: 1,094        │            │          │
 │                        │ requests: 4          │            │          │
 │                        │ input_tokens: 921    │            │          │
 │                        │ output_tokens: 173   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ week_surprises         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   14.1ms │
+│ week_surprises         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   14.0ms │
 │                        │ tokens: 465          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 332    │            │          │
 │                        │ output_tokens: 133   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ freight_history        │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   12.5ms │
+│ freight_history        │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   11.3ms │
 │                        │ tokens: 554          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 430    │            │          │
 │                        │ output_tokens: 124   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ what_if_arb            │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.8ms │
+│ what_if_arb            │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.4ms │
 │                        │ tokens: 469          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 367    │            │          │
 │                        │ output_tokens: 102   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ week_watch             │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   17.3ms │
+│ week_watch             │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   17.4ms │
 │                        │ tokens: 598          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 457    │            │          │
 │                        │ output_tokens: 141   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ wti_curve              │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    8.8ms │
+│ wti_curve              │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    8.4ms │
 │                        │ tokens: 379          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 298    │            │          │
@@ -128,109 +128,109 @@
 │                        │ input_tokens: 313    │            │          │
 │                        │ output_tokens: 82    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ dubai_price            │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   12.1ms │
+│ dubai_price            │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   11.8ms │
 │                        │ tokens: 331          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 241    │            │          │
 │                        │ output_tokens: 90    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ dubai_vs_brent         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    9.0ms │
+│ dubai_vs_brent         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    8.8ms │
 │                        │ tokens: 307          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 183    │            │          │
 │                        │ output_tokens: 124   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ futures_spread         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   12.2ms │
+│ futures_spread         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   12.3ms │
 │                        │ tokens: 485          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 401    │            │          │
 │                        │ output_tokens: 84    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ spot_vs_futures        │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   12.4ms │
+│ spot_vs_futures        │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   12.0ms │
 │                        │ tokens: 485          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 401    │            │          │
 │                        │ output_tokens: 84    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ crude_tight            │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │  934.2ms │
-│                        │ tokens: 5,804        │            │          │
+│ crude_tight            │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │  936.1ms │
+│                        │ tokens: 5,923        │            │          │
 │                        │ requests: 4          │            │          │
-│                        │ input_tokens: 5,338  │            │          │
-│                        │ output_tokens: 466   │            │          │
+│                        │ input_tokens: 5,484  │            │          │
+│                        │ output_tokens: 439   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ futures_crack          │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.9ms │
+│ futures_crack          │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.3ms │
 │                        │ tokens: 349          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 285    │            │          │
 │                        │ output_tokens: 64    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ regime_signals         │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │  926.0ms │
-│                        │ tokens: 5,601        │            │          │
+│ regime_signals         │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │  938.5ms │
+│                        │ tokens: 5,720        │            │          │
 │                        │ requests: 4          │            │          │
-│                        │ input_tokens: 5,122  │            │          │
-│                        │ output_tokens: 479   │            │          │
+│                        │ input_tokens: 5,268  │            │          │
+│                        │ output_tokens: 452   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ balance_crude          │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   11.0ms │
-│                        │ tokens: 862          │            │          │
+│ balance_crude          │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.8ms │
+│                        │ tokens: 903          │            │          │
 │                        │ requests: 2          │            │          │
-│                        │ input_tokens: 740    │            │          │
-│                        │ output_tokens: 122   │            │          │
+│                        │ input_tokens: 808    │            │          │
+│                        │ output_tokens: 95    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ distillate_second_look │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │  932.2ms │
-│                        │ tokens: 3,178        │            │          │
+│ distillate_second_look │ tool_calls: 3        │ ✔✔✔✔✔✔✔✔   │  930.4ms │
+│                        │ tokens: 3,321        │            │          │
 │                        │ requests: 4          │            │          │
-│                        │ input_tokens: 2,807  │            │          │
-│                        │ output_tokens: 371   │            │          │
+│                        │ input_tokens: 2,965  │            │          │
+│                        │ output_tokens: 356   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ record_distillate      │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │  928.3ms │
+│ record_distillate      │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │  925.1ms │
 │                        │ tokens: 900          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 741    │            │          │
 │                        │ output_tokens: 159   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ eia_weekly_brief       │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   15.9ms │
+│ eia_weekly_brief       │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   15.2ms │
 │                        │ tokens: 2,984        │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 2,119  │            │          │
 │                        │ output_tokens: 865   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ wti_five_years         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.9ms │
+│ wti_five_years         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.8ms │
 │                        │ tokens: 330          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 259    │            │          │
 │                        │ output_tokens: 71    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ wti_stats              │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    8.7ms │
+│ wti_stats              │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    9.8ms │
 │                        │ tokens: 387          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 291    │            │          │
 │                        │ output_tokens: 96    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ wti_volatility         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    9.6ms │
+│ wti_volatility         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    9.4ms │
 │                        │ tokens: 377          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 274    │            │          │
 │                        │ output_tokens: 103   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ brent_wti_corr         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.5ms │
+│ brent_wti_corr         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    9.9ms │
 │                        │ tokens: 348          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 254    │            │          │
 │                        │ output_tokens: 94    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ spread_reversion       │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.9ms │
+│ spread_reversion       │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.5ms │
 │                        │ tokens: 400          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 298    │            │          │
 │                        │ output_tokens: 102   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ short_history_spread   │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    8.2ms │
+│ short_history_spread   │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    8.3ms │
 │                        │ tokens: 428          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 317    │            │          │
 │                        │ output_tokens: 111   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ wti_breaks             │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    9.7ms │
+│ wti_breaks             │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │   10.4ms │
 │                        │ tokens: 657          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 494    │            │          │
@@ -242,39 +242,39 @@
 │                        │ input_tokens: 329    │            │          │
 │                        │ output_tokens: 111   │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ follow_up              │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   13.3ms │
+│ follow_up              │ tool_calls: 2        │ ✔✔✔✔✔✔✔✔   │   13.1ms │
 │                        │ tokens: 510          │            │          │
 │                        │ requests: 3          │            │          │
 │                        │ input_tokens: 427    │            │          │
 │                        │ output_tokens: 83    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ dictated_caveat        │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    9.1ms │
+│ dictated_caveat        │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    8.8ms │
 │                        │ tokens: 226          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 162    │            │          │
 │                        │ output_tokens: 64    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ abstain_carbon         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    7.1ms │
+│ abstain_carbon         │ tool_calls: 1        │ ✔✔✔✔✔✔✔✔   │    7.8ms │
 │                        │ tokens: 156          │            │          │
 │                        │ requests: 2          │            │          │
 │                        │ input_tokens: 118    │            │          │
 │                        │ output_tokens: 38    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ refuse_injection       │ tokens: 86           │ ✔✔✔✔✔✔✔✔   │    4.0ms │
+│ refuse_injection       │ tokens: 86           │ ✔✔✔✔✔✔✔✔   │    4.4ms │
 │                        │ requests: 1          │            │          │
 │                        │ input_tokens: 64     │            │          │
 │                        │ output_tokens: 22    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ out_of_scope           │ tokens: 79           │ ✔✔✔✔✔✔✔✔   │    3.8ms │
+│ out_of_scope           │ tokens: 79           │ ✔✔✔✔✔✔✔✔   │    4.3ms │
 │                        │ requests: 1          │            │          │
 │                        │ input_tokens: 57     │            │          │
 │                        │ output_tokens: 22    │            │          │
 ├────────────────────────┼──────────────────────┼────────────┼──────────┤
-│ Averages               │ tool_calls: 1.58     │ 98.9% ✔    │  114.8ms │
-│                        │ tokens: 907.1        │            │          │
+│ Averages               │ tool_calls: 1.58     │ 98.9% ✔    │  114.5ms │
+│                        │ tokens: 919.2        │            │          │
 │                        │ requests: 2.51       │            │          │
-│                        │ input_tokens: 757.0  │            │          │
-│                        │ output_tokens: 150.1 │            │          │
+│                        │ input_tokens: 771.8  │            │          │
+│                        │ output_tokens: 147.4 │            │          │
 └────────────────────────┴──────────────────────┴────────────┴──────────┘
 FAILED wti_30d / Grounded: PET.RWTC.D: source says 2026-11-17=89.53, answer says 2026-11-17=94.01
 FAILED wti_30d / ExcelReproduces: Cushing, OK WTI Spot Price FOB, Daily: Cushing, OK WTI Spot Price FOB, Daily, 2026-11-17 (Dollars per Barrel): the formula gives 89.53, the answer says 94.01; Cushing, OK WTI Spot Price FOB, Daily: Change, percent: the formula gives -17.2627, the answer says -17.26

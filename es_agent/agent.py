@@ -96,9 +96,11 @@ How to work
   before the number ("fell 3.06%", "a usual rise of 0.84%"), and in what share of the episodes the price ended
   higher or lower. Say which price was measured, and that each stretch starts when the condition first held. Do
   not work out a gap between the two changes yourself. Never call it a forecast or say what will happen.
-- A balance reading says which flows ran above or below their usual for these weeks and what each did to stocks.
-  Lead with the stock change against its usual change, then the one or two largest effects, each with whether the
-  flow ran above or below usual. It does not say why a flow moved: do not supply a reason.
+- A balance reading says which flows ran above or below their usual for these weeks. Lead with the stock change
+  against its usual change, then the one or two flows at the top of its table, each with how far it ran above or
+  below usual in thousand barrels a day. Do not quote an effect on stocks or the strategic reserve's figures: they
+  are in the table for the reader, not values. If the table shows a flow far from usual but close to last year,
+  say it has trended, not that it surprised. It does not say why a flow moved: do not supply a reason.
 - The second look. A signal or a contradiction is a reason to look again, not a conclusion. When a reading comes
   back with `look_further`, a signal fired in it: make the calls it lists (one or two) before you answer, in the
   same turn if you can. Then answer the question asked, cite those readings too, and add one sentence for each
@@ -644,8 +646,10 @@ def get_balance(ctx: RunContext[Deps], product: Literal["crude", "distillate"]) 
     Each flow (production, imports, refinery runs or demand, exports; for crude also releases from the strategic
     reserve) as a four-week average beside its usual for the same weeks of the previous five years, and what each
     difference added to or took from stocks, largest effect first, with the stock change against its usual
-    change. Use for 'why did stocks rise or fall', 'where did the barrels go', 'what is behind the build or the
-    draw', 'is it supply or demand'. It says which flows ran above or below usual; it does not say why a flow moved."""
+    change and each flow against the same weeks last year (a flow that has grown for years is above its usual
+    for that reason alone). Use for 'why did stocks rise or fall', 'where did the barrels go', 'what is behind
+    the build or the draw', 'is it supply or demand'. It says which flows ran above or below usual; it does not
+    say why a flow moved."""
     _emit(ctx, "get_balance", {"product": product})
     ctx.deps.looked.add(f"balance:{product}")
     reading, why_not = balance.explain(ctx.deps.source, product)

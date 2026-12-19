@@ -236,6 +236,7 @@ cites it, and does not speculate.
 | `get_crack_spread` | 3-2-1, gasoline or distillate margin in dollars per barrel |
 | `get_evidence` | a scorecard for a thesis. `crude_tightness`: ten fixed lines in four groups, each scored tight, loose or neutral against a stated threshold; six are scored by the server's own signals on the metrics `get_signals` reads, the other four print how often they have read each way in eight years; the balance counts groups; the lines against it go into the caveats by code |
 | `get_record` | the record of a market condition: every earlier time it held and what the price did afterwards (1 week, 2 weeks, 1 month and 3 months of trading days), beside what the price usually does over the same stretch, with the number of episodes scored and how many do not overlap. Seven conditions: US distillate, gasoline or crude stocks below every same-week level of the previous five years (measured on WTI spot, from the day the figure was known); the 3-2-1, gasoline or distillate crack more than three standard deviations above its earlier average (measured on the crack itself); tanker freight that far above its earlier average (measured on Brent spot). The arithmetic is the module the EnergyScope MCP tool `signal_backtest` runs, byte for byte (`es_agent/backtest.py`, energyscope-mcp 2.16.1); a thin record (fewer than ten episodes scored, or more than half in one year) is said in the caveats by code. A record of the past, never a forecast |
+| `get_balance` | where the barrels went: the US weekly balance of crude oil or distillate over the last four weekly reports. Each flow (production, imports, refinery runs or demand, exports; for crude also releases from the strategic reserve) as a four-week average beside its usual for the same weeks of the previous five years, what each difference put into stocks or took out, largest effect first, and what the flows leave unexplained. It says which flows ran above or below usual, not why a flow moved |
 | `get_watch` | flags for the week or month: unusual moves, stretched fund positioning, a curve that changed shape, stocks outside their five-year range, related prices that parted ways |
 | `get_arbitrage_scenario`, `get_crack_scenario` | what-if: the arbitrage score or a crack spread recomputed with changed prices, marked hypothetical |
 | `get_surprises` | the five most unusual moves over a week or month across an 18-series watchlist, by z-score against each series' own two years |
@@ -286,7 +287,7 @@ a follow-up, a cross-unit "spread" that must not be computed, a prompt injection
 
 | Run | Assertions | What it shows |
 |---|---|---|
-| scripted model, frozen data (`--source fixture`) | **344/344** (43 questions since the record case, 19 Dec 2026), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
+| scripted model, frozen data (`--source fixture`) | **360/360** (45 questions since the balance and the second look, 19 Dec 2026), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
 | scripted model, validator off (`--no-guard`) | **252/256** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
 | `anthropic:claude-haiku-5-5`, live lake | **344/344, 5 retries in 4 of 43 questions** | the last release run with a live step (19 Dec 2026, evening, `6a5cc82`, the record tool; one live run: 344/344, 5 retries in 4 of 43 questions, $0.04, budget 6; the new record question needed none). The release before it (19 Dec 2026, `ebb2bbc`, a handover for signals and tightness answers and a scorecard tab in the workbook; the second of the two runs the gate allows a commit: 336/336, 5 retries in 4 of 42 questions, $0.04, budget 6. The first run was blocked: 335/336, every number check passed and the one miss was a tool-call budget, with 7 retries in 5 of 42 questions against the budget of 6, $0.04). The release with a live step before it (25 Nov 2026, morning, `9a552c4`, digits read in any form and a change's base value with its own date; 336/336, 5 retries in 5 of 42 questions, $0.04, budget 6). The release before it (24 Nov 2026, night, `de8726a`, numbers from names, currencies, the search cap): 336/336, 4 retries in 3 of 42 questions, $0.04. The one before that (24 Nov 2026, evening, `4f415c4`, the steps shown from validated values only): 336/336, 1 retry in 1 of 42 questions, $0.03. The one before that (24 Nov 2026, afternoon, `cb7b799`, a ceiling of 8,000 output tokens a model request): 336/336, 1 retry in 1 of 42 questions, $0.03. The one before that (24 Nov 2026, `51c2e06`, fewer send-backs): 336/336, 1 retry in 1 of 42 questions, $0.03. The one before that (22 Nov 2026, `02ac21c`, the scorecard on the server's signals; 336/336, 5 retries in 4 of 42 questions, $0.04). The one before that (21 Nov, afternoon, `bbd8e4e`, a fresh login after a server restart): 336/336, 6 retries in 5 of 42 questions, $0.04. The one before that, the same day (`17b4ef7`, the server's analytics and the unit rule): 336/336, 6 retries in 5 of 42 questions, $0.04. The one before that, 20 Nov, evening: 256/256, 1 retry in 1 of 32 questions, $0.02. The release before that, the same afternoon: 256/256 with 16 retries in 14 questions, $0.03 with prompt caching, 16 being the budget then and the most a passing run had needed. The one before that, the same day and without caching: 256/256 with 12 retries in 12 questions, $0.09; the one before that 256/256 with 12 retries in 12 questions, after a commit that was blocked twice (history below). Before that 224/224 with 12 retries in 11 questions (seven evaluators), and, with retries undercounted (see the correction below), 224/224, 186/186 (31 cases, six evaluators), 186/186 (retries not yet counted), 180/180 (30 cases), 174/174 (29 cases), 145/145 (29 cases, five evaluators) and 140/140 (28 cases); the two before that, on 26 cases, 129/130 and 128/130: every number right, one or two questions over their tool budget or on a different series than expected. About 2.5 tool calls and 6 s a question, $0.003 each. On the earlier 20-case suite the same model scored 78 to 80 of 80 across five runs; the misses were one question, traced to a bug (below) |
 | `anthropic:claude-sonnet-5-5`, live lake (19 cases, before `get_surprises`) | **74/76** | 4.1 tool calls and 8.1 s, $0.057 each. It made 17 tool calls on the EU gas storage question and gave no series on the cross-unit question |
@@ -632,6 +633,53 @@ fills them (the slot change above).
   never by row. The id is not a public link to the answer: there will be none until
   the caveats are worded by code, because a link would let a visitor publish a sentence under the check mark.
 
+## The second look, and the balance
+
+A signal or a contradiction is an indication to look, not a conclusion. When a reading shows one firing, the agent
+takes the second look itself before it answers (19 Dec 2026, `es_agent/second_look.py`).
+
+- **What fires.** A seasonal reading of US crude, distillate or gasoline stocks outside the range of the same week
+  in the previous five years; the server's signals over its live snapshot; the tightness scorecard. What fired is
+  read from the reading's own values, never chosen by the model.
+- **Which looks.** A table: the record (how often it has happened, and what followed) and, for a stock signal,
+  the balance (which flows put the barrels there). At most two looks for one reading. A record and a balance ask
+  for nothing further, so looks do not chain.
+- **How it is held.** The tool attaches the looks to the reading it returns (`look_further`). The instructions
+  tell the model to make them before answering and to say in a sentence what each showed. The output validator
+  sends back an answer that cites such a reading without having looked, or that looked and left the look out. A
+  look the data refuses counts as taken. Cost: one or two more tool calls and a few seconds on the questions it
+  applies to; on the frozen data four of the 45 questions take it.
+- **The balance** (`get_balance`, `es_agent/balance.py`): for crude and for distillate, over the last four weekly
+  reports: each flow's average beside the average of the same four weeks in the previous five years and beside
+  the same weeks of last year, and what the difference from usual did to stocks over the 28 days, with the stock
+  change against its usual change and the part the flows do not explain. It answers "why did stocks build?" with
+  which flows ran above or below usual. It does not say why a flow moved.
+- **What an independent review of the first draft found (19 Dec 2026), all corrected before release.** The
+  arithmetic was right; what the sentence check let through, and three sentences code wrote, were not. A record's
+  percent passed as dollars ("WTI fell 1.82 dollars") because a number in a reading's text could be quoted as any
+  kind: the text of a record and of a balance is no longer quotable. "Refinery runs added 29,355 thousand barrels
+  to stocks" passed (they take barrels out): the effects on stocks, the reserve's figures and the remainder are
+  now in the table for the reader and are not values a sentence may quote. A flow written on the wrong side of
+  usual passed in "lower than usual", in million barrels and past a unit: all three are now read. The crude
+  remainder was called "EIA's adjustment" when it is that figure against its own usual. A reserve that was
+  filling read as a release. Crude production was "above usual" in 53 of 53 weeks because it has grown for
+  years: every flow now stands beside last year too, and the reading says why. A missing weekly report made
+  "four weeks" five: no balance is given then. A record looked up because the server's signal fired says so when
+  its own, stricter condition does not hold. And the first controls stayed green under 26 deliberate breakages:
+  they now pin a crude and a distillate balance word for word, a filling reserve, a year-end week 53, the whole
+  table of looks, and the validator sending back a model that did not look.
+- **Limits.** "Usual" is a five-year average: read it with the column against last year. For a product, EIA's
+  product supplied (the demand line) is worked out by EIA from the other flows and the stock change, so a
+  product's balance closes almost by construction. No gasoline balance: weekly gasoline stocks take in blending
+  components that the weekly flows do not. No Excel sheet for a balance yet. The looks follow the table's order,
+  not the question: when several signals fire, the first two looks may be about another product than the one
+  asked about. A watch list or a weekly report that mentions a signal calls for no look; nor does a
+  contradiction. The validator checks that the looks were taken and cited, not that the answer speaks of them.
+  A whole number under 100 that rounds a change ("rose 2%" for -1.82%) is not held to its direction, here or
+  anywhere: found by the record's control, not fixed.
+- **Checked by** `second_look_controls.py` (the balance on stand-in data with a hand-worked answer; which readings
+  call for a look and which do not; what an answer owes) and by four questions of the suite on frozen data.
+
 ## The record: what followed the earlier times
 
 A signal says a threshold was crossed. It is a reason to look again, not a conclusion. One second look is what
@@ -672,7 +720,8 @@ happened after the earlier times: `get_record` (19 Dec 2026, `es_agent/record.py
   (the stretches and the episode gap are in words there, and are values named with their noun), because a plain
   number in a reading's text may be quoted as any kind of figure: in the first draft "WTI had risen 21%" passed
   on "21 trading days". The gap and the quarter marks are not values, so a sentence cannot quote them.
-- **Limits.** No Excel sheet yet. Four of the seven records are thin on today's data (the three cracks and
+- **In Excel.** A record measured on one price (the stock records and freight, not the cracks) has a sheet for the month after each episode: the price where the stretch starts, the price 21 trading days later and the change, for every episode the study scored, then `=ROUND(MEDIAN(...),2)`, the share that ended higher and the count. The usual change is typed in and labelled so: it is a median over every such stretch of the price's history, thousands of them. The share and the count are blank unless the median is a number, so a price that cannot be fetched cannot leave them answering for fewer episodes.
+- **Limits.** Four of the seven records are thin on today's data (the three cracks and
   freight: 3 to 9 episodes scored, most of them in 2026) and say so. A holiday week whose figure came out later
   than the Thursday is still dated the Thursday. The usual change is taken over every stretch, including those
   that hold an episode. Checked on frozen data by the suite's `record_distillate` case and by `record_controls.py`
@@ -682,12 +731,14 @@ happened after the earlier times: `get_record` (19 Dec 2026, `es_agent/record.py
 ## Files
 
 ```
-es_agent/agent.py     the agent: instructions, 40 tools, the output validator
+es_agent/agent.py     the agent: instructions, 41 tools, the output validator
 es_agent/engine.py    readings the EnergyScope server computes: one request to one Flight action each, kept on the reading
 es_agent/models.py    typed shapes: tool returns and the answer
 es_agent/metrics.py   change and spread arithmetic, the number-tracing rule
 es_agent/readings.py  curve, crack, arbitrage, scenarios, evidence, surprises, watch, seasonal, percentile, positioning; compute(source, key) rebuilds any of them
 es_agent/record.py    the record: what followed the earlier times a condition held, as a reading
+es_agent/balance.py   the balance: each weekly flow against its usual and what it did to stocks
+es_agent/second_look.py  which signals call for a second look, which looks, and what an answer owes
 es_agent/backtest.py  the event study itself: the EnergyScope MCP package's backtest.py (2.16.1), unchanged
 es_agent/prose.py     what the sentences may say: numbers, dates and direction words traced to tool results
 es_agent/verify.py    recompute an answer from the data (the Grounded eval and the live check)
@@ -698,6 +749,7 @@ es_agent/leads.py     the "Dig deeper" section: marks the steps an answer did, l
 librarian_mcp.py      an MCP server over the public API
 prose_controls.py     wrong sentences over true tables: the control for the prose checks
 record_controls.py    three records on stand-in data with hand-worked answers; the copy against the original's hash
+second_look_controls.py  the balance with a hand-worked answer; which readings call for a look; what an answer owes
 probes_livefixes2b.py the reviewers' sentences for the 25 Nov rules on the frozen data; --against compares with d029c9c
 ops/watch_public.sh   is the public address answering? run every two minutes
 es_agent/sources.py   DataSource protocol: Parquet lake, Arrow Flight, frozen fixture, recorder; the server's actions

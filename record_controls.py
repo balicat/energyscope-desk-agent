@@ -163,6 +163,24 @@ if r is not None:
           "episodes scored", r.counter)
     check(r.key == "record:crude_undersupplied" and r.series_ids == ["PET.WCESTUS1.W", "PET.RWTC.D"] and r.period == END
           and r.units == "percent" and r.value_units == {"holds_now": "1"}, "its key, series, date and units")
+    # The sentence check and a record. The text of a record is not quotable: in the first draft each of these passed
+    # on a number of the text read as any kind of figure (two independent reviews, 19 Dec 2026).
+    from es_agent import metrics
+    from es_agent.models import DeskAnswer
+
+    def said(summary: str) -> list[str]:
+        a = DeskAnswer(facts=[], cites=[r.key], readings=[r], summary=summary, caveats=[])
+        return metrics.untraceable_numbers(a) + metrics.direction_problems(a)
+
+    true = "After one month WTI rose a median 5.44% against a usual rise of 0.42%, and ended higher in 100% of 3 episodes scored over 21 trading days."
+    check(said(true) == [], "a true sentence about the record passes", str(said(true)))
+    for false, why_not in (("One month later WTI had risen 5.44 dollars a barrel.", "a percent written as dollars"),
+                           ("One month later WTI was at 100 dollars a barrel.", "the share of episodes written as a price"),
+                           ("WTI rose 21% over the month after.", "the stretch's trading days written as a percent"),
+                           ("WTI then fell 35 dollars a barrel.", "the episode gap written as a price move"),
+                           ("WTI fell 10 after the last episode.", "a stretch of trading days written as a market figure"),
+                           ("The condition has held for 3 weeks.", "the episodes scored written as weeks")):
+        check(said(false) != [], f"false, refused ({why_not}): {false}")
     again = record.record(source, "crude_undersupplied")
     check(again is not None and again.model_dump() == r.model_dump(), "built again from the same data it is the same reading")
 
@@ -196,8 +214,9 @@ if c is not None:
     check(c.table[0][4] == "Lower in" and c.table[1] == ["1 week (5 trading days)", "-19.95", "+0.05", "-20.00", "67% of episodes", "3 (3)"],
           "the table's first row, in dollars", str(c.table[1]))
     check(c.counter == "Thin record: only 3 episodes are scored, too few to lean on; 3 of the 3 episodes began in 2021, "
-          "close to a single period of history." and v.get("episode_count_begun_in_2021") == 3,
-          "few and bunched in one year: code says both, and the year is in a value's name, not a value", c.counter)
+          "close to a single period of history; the record's condition does not hold on the latest figure (2022-06-30): it "
+          "counts the earlier times it did." and v.get("episode_count_begun_in_2021") == 3 and v["holds_now"] == 0,
+          "few, bunched in one year and not holding now: code says all three, and the year is in a value's name, not a value", c.counter)
     first_test = days[backtest.MIN_OBS]
     check(f"The data begin on {days[0]} and the condition could first be tested on {first_test} (it needs two hundred and "
           "fifty earlier days)" in c.context and "What the spread itself did afterwards, in dollars per barrel" in c.context
@@ -247,7 +266,9 @@ check(wide is not None and wide.values["after_3m.episode_count"] == 3 and wide.v
 ten = [d - dt.timedelta(days=(d.weekday() - 4) % 7) for d in (D(1996 + 2 * i, 1 + i, 20) for i in range(10))]   # ten Fridays,
 # two years apart and each in another month, so no dip is in the "same week" of a later one's five earlier years
 many = record.record(Stub(stock_data(ten, [])), "crude_undersupplied")
-check(many is not None and many.values["episode_count"] == 10 and many.counter == "", "ten scored episodes in ten years: not a thin record",
+check(many is not None and many.values["episode_count"] == 10 and many.counter == "Not holding now: the record's condition does not hold "
+      "on the latest figure (2026-11-20): it counts the earlier times it did.",
+      "ten scored episodes in ten years: not a thin record; and as its condition does not hold now, code says that",
       str((many.values["episode_count"], many.counter)) if many else "None")
 for what, src, sig, said in (
         ("an unknown condition", source, "no_such", "There is no record for no_such."),

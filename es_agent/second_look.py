@@ -23,6 +23,7 @@ A record and a balance call for no further look.
 from __future__ import annotations
 
 from .leads import firing
+from .record import RULES
 
 MOST = 2
 
@@ -38,8 +39,11 @@ _RECORD_WHY = {
 
 
 def _record(signal: str) -> dict:
+    # The record is of its own condition, which is not the server signal's rule: the reason names it, and the
+    # record says whether it holds now.
     return {"tool": "get_record", "args": {"signal": signal}, "key": f"record:{signal}",
-            "why": f"{_RECORD_WHY[signal]}: how often that has happened before, and what the price did afterwards"}
+            "why": (f"{_RECORD_WHY[signal]}: the record of a stricter condition ({RULES[signal]}), whether it holds now, how "
+                    "often it has held before, and what the price did afterwards")}
 
 
 def _balance(product: str, what: str) -> dict:

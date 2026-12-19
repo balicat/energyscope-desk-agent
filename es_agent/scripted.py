@@ -89,7 +89,9 @@ def is_rejection(p) -> bool:
     return isinstance(p, ToolReturnPart) and getattr(p, "outcome", None) not in (None, "success")
 
 
-def scripted(plan: list[tuple[str, dict]], sloppy: bool = False) -> FunctionModel:
+def scripted(plan: list[tuple[str, dict]], sloppy: bool = False, looks: bool = True) -> FunctionModel:
+    """`looks` False: a stand-in that answers without the second look a reading calls for, and takes it only when
+    the validator sends the answer back. The control for the validator's second-look rule uses it."""
     def fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         parts = [p for m in messages if isinstance(m, ModelRequest) for p in m.parts]
         question = next((p.content for p in parts if p.part_kind == "user-prompt"), "")
@@ -105,7 +107,7 @@ def scripted(plan: list[tuple[str, dict]], sloppy: bool = False) -> FunctionMode
         # is not made again.
         made = [(p.tool_name, json.dumps(p.args_as_dict(), sort_keys=True)) for m in messages if isinstance(m, ModelResponse)
                 for p in m.parts if isinstance(p, ToolCallPart)]
-        for r in returns:
+        for r in returns if looks or rejected else []:
             body = _plain(r.content)
             for look in (body.get("look_further") or []) if isinstance(body, dict) else []:
                 if (look["tool"], json.dumps(look["args"], sort_keys=True)) not in made:

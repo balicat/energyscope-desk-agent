@@ -60,7 +60,7 @@ from .models import DeskAnswer
 # Caveats written by code start with one of these. The validator removes any the model wrote with
 # the same opening and appends its own, so the prefix marks text that needs no tracing.
 CODE_CAVEATS = ("Not current as of ", "Against the balance of the evidence: ", "Not like for like: ",
-                "Average-price contract: ", "Shorter history: ", "Thin record: ")
+                "Average-price contract: ", "Shorter history: ", "Thin record: ", "Not holding now: ")
 
 
 # ---- the text as a reader sees it -----------------------------------------------------------------------------------
@@ -189,14 +189,23 @@ _COUNT = re.compile(r"[\s-]*(?:days?|weeks?|years?|months?|lines?|observations?|
 # The nouns a window or count of the data is written with: "5 years", "747 observations", "a 90-day window". Not a
 # bare "points": "Henry Hub could fall 747 points" reads as an index level (the adversary, 24 Nov 2026); "data points" stays
 _META_NOUNS = (r"(?:trading[\s-]+days?|data[\s-]+points?|days?|weeks?|years?|months?|observations?|obs|values?|"
-               r"readings?|periods?|sessions?|reports?|lines?|window|sample)")
+               r"readings?|periods?|sessions?|reports?|lines?|window|sample|episodes?)")
 # after the number, with up to two describing words between: "5 years", "746 daily observations", "a 90-day window"
 _META_NOUN = re.compile(r"[\s-]*(?:(?:daily|weekly|monthly|annual|yearly|trading|rolling|consecutive|business|calendar|"
                         r"data|price|sample|historical|earlier|previous|past|full|prior|separate|distinct)[\s-]+){0,2}"
                         + _META_NOUNS + r"\b", re.I)
+# the describing words allowed between a count and its noun ("746 daily observations"), as in _META_NOUN
+_META_WORDS_BEFORE = (r"[\s-]*(?:(?:daily|weekly|monthly|annual|yearly|trading|rolling|consecutive|business|calendar|data|price|"
+                      r"sample|historical|earlier|previous|past|full|prior|separate|distinct|scored)[\s-]+){0,2}")
+# a record's and a balance's counts, each with the one noun it may be written with
+_META_OWN_NOUN = {"episode_count": "episodes?", "separate_count": "episodes?", "trading_days": "days?",
+                  "episode_gap_days": "days?", "window_weeks": "weeks?", "usual_years": "years?"}
 # Keys whose value is a window or a count of the data, not a market figure: quotable only with their noun
 _META_KEYS = {"years", "lookback_years", "years_of_history", "history_years", "observations", "obs", "n_obs", "window",
-              "window_days", "n", "count", "periods", "lookback_days"}
+              "window_days", "n", "count", "periods", "lookback_days",
+              # a record's stretches, episode gap and episode counts; a balance's window and years (19 Dec 2026: "WTI
+              # fell 5 after the last episode" passed on a stretch of 5 trading days, "stocks could fall 5" on 5 years)
+              "trading_days", "episode_gap_days", "episode_count", "separate_count", "window_weeks", "usual_years"}
 _SCALE = re.compile(r"\s*(thousand|million|billion|trillion|hundred)\b", re.I)
 _PER = re.compile(r"[^.;,]{0,24}?\bper\s+(?:metric\s+)?(barrel|bbl|tonne|ton|mt|gallon|gal|day|mmbtu|btu|mwh|therm)\b", re.I)
 _ORDINAL = {"st", "nd", "rd", "th"}
@@ -561,7 +570,10 @@ def pool_of(answer: DeskAnswer) -> Pool:
         p.data_dates.add(r.period)
         p.text(r.title, r.note, r.counter)
         p.ids(r.key, " ".join(r.series_ids), " ".join(r.values))
-        p.context(r.context, quotable=r.request is None)
+        # A record's and a balance's text is read as a server reading's is: no number in it may be quoted on the
+        # text's word alone. In a quotable text a number is of ANY kind, so the record's "-1.82%" passed as "fell 1.82
+        # dollars a barrel" and its share of 40 as "WTI was at 40 dollars" (an independent review, 19 Dec 2026).
+        p.context(r.context, quotable=r.request is None and r.key.split(":", 1)[0] not in ("record", "balance"))
         # the units a quoted number may carry: the reading's own. A server reading's text never adds to them; the
         # Librarian's own readings of mixed units (watch, evidence) state their units in their text, which stays.
         p.label(r.units, r.title, r.note, " ".join(r.values), "" if r.request else r.context)
@@ -791,6 +803,14 @@ def text_problems(text: str, pool: Pool) -> list[str]:
         # A window or a count of the data (years 3, lookback_years 5, observations 747) is not a market figure: it
         # may be written only with its noun, "5 years", "747 observations" (the adversary, 24 Nov 2026: "US crude
         # stocks could fall 5 next week" passed on the seasonal reading's lookback of 5 years)
+        # A record's and a balance's counts take their OWN noun: 25 episodes are not "25 weeks", 21 trading days are
+        # not "21 episodes" (an independent review, 19 Dec 2026: "the condition has held for 25 weeks" passed).
+        own = {_META_OWN_NOUN.get(pool.metas.get(i)) for i, _ in hits}
+        if all(i in pool.metas for i, _ in hits) and None not in own and not _meta_before(clean, start, pool, hits) \
+                and not any(re.match(_META_WORDS_BEFORE + noun + r"\b", after, re.I) for noun in own):
+            bad.append(f"{tok} (a count of the data: write it with its own noun, as in '{tok} "
+                       f"{sorted(n.split('?')[0].replace('(?:trading[\\s-]+)', 'trading ') for n in own)[0]}s')")
+            continue
         if all(i in pool.metas for i, _ in hits) and not _META_NOUN.match(after) and not _meta_before(clean, start, pool, hits):
             bad.append(f"{tok} (a window or count of the data, not a market figure: write it with its noun, as in "
                        f"'{tok} years' or '{tok} observations')")
@@ -1138,6 +1158,12 @@ _CHANGE_UP = {"up", "rose", "risen", "rise", "rising", "increase", "increased", 
 _CHANGE_DOWN = {"down", "fell", "fallen", "fall", "falling", "decrease", "decreased", "decline", "declined", "dropped",
                 "drop", "draw", "drew", "shrank", "lost", "cut", "reduced", "trimmed", "slipped", "shed", "sold", "lower"}
 _LEVEL_UP, _LEVEL_DOWN = {"above", "over", "premium"}, {"below", "under", "beneath", "discount"}
+# For a balance's figures against usual only (keys ending _vs_usual), "higher/lower/more/less/fewer than usual" are
+# read too: "1,235 thousand barrels a day lower than usual" passed when the flow ran above (an independent review,
+# 19 Dec 2026). Not for every level: tried on all of them the same day, the words refused twelve true sentences of
+# prose_controls.py about spreads ("the spot spread of 3.41 dollars is lower than the premium of 4.88").
+_USUAL = {"usual"}
+_USUAL_UP, _USUAL_DOWN = {"higher", "more"}, {"lower", "less", "fewer"}
 _AVERAGE = {"average", "norm", "usual", "mean"}
 # the words of a unit written straight after a number, stepped over when looking for "above" or "below"
 _UNIT_AFTER = {"thousand", "million", "billion", "barrels", "barrel", "a", "per", "day", "dollars", "dollar", "percent",
@@ -1189,8 +1215,13 @@ def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str]
             elif "_minus_" in k:
                 a, b = (_words(part.replace("_", " ")) for part in k.split("_minus_", 1))
                 levels.append((v, a - b, b - a))
-            elif k in ("difference", "difference_pct", "delta_vs_avg", "pct_vs_avg") or k.endswith(("_vs_5y_pct", "_vs_usual")):
-                # _vs_usual: a balance's flows and its stock swing against the usual for the same weeks (balance.py)
+            elif k.endswith("_vs_usual"):
+                # a balance's flows and its stock swing against the usual for the same weeks (balance.py); the same
+                # figure in million barrels (also_in) is held to the same side: "1.24 million barrels a day below
+                # usual" passed when production ran above (an independent review, 19 Dec 2026)
+                for x in (v, *also_in(r.value_units.get(k) or "", v).values()):
+                    levels.append((x, set(), _USUAL))
+            elif k in ("difference", "difference_pct", "delta_vs_avg", "pct_vs_avg") or k.endswith("_vs_5y_pct"):
                 levels.append((v, set(), _AVERAGE))
     return moves, levels, quiet
 
@@ -1304,13 +1335,15 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     while skip < len(rest) and rest[skip] in _UNIT_AFTER:
                         skip += 1
                     scan = rest[skip:]
-                    at = next((j for j, w in enumerate(scan[:4]) if w in _LEVEL_UP | _LEVEL_DOWN), None)
+                    ups = _LEVEL_UP | _USUAL_UP if b is _USUAL else _LEVEL_UP
+                    downs = _LEVEL_DOWN | _USUAL_DOWN if b is _USUAL else _LEVEL_DOWN
+                    at = next((j for j, w in enumerate(scan[:4]) if w in ups | downs), None)
                     if at is not None:
                         word, tail = scan[at], scan[at + 1:]
                 target = next((w for w in tail[:6] if w in a | b), None) if word else None
                 if target is not None:
                     expect_above = (v > 0) if target in b else (v < 0)
-                    if (word in _LEVEL_UP) != expect_above:
+                    if (word in _LEVEL_UP | _USUAL_UP) != expect_above:
                         problems.append(f"'{tok}' with '{word}' points the wrong way; the data has it the other way round")
             ranks = [v for v in pool.percentiles if _rounds_to(v, n, dp)]
             others = [t for k, t in toks if k == "num" and t != tok and any(_rounds_to(v, *_parse(t)) for v in pool.percentiles)]

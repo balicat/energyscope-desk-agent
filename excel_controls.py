@@ -227,7 +227,27 @@ planted += [
     ("record: the gap taken the other way round", edited(rec, _gap, f"B{_med + 1}-B{_med + 2}", f"B{_med + 2}-B{_med + 1}")),
     ("record: a formula that begins with two equals signs", edited(rec, _med + 1, "=", "==")),
     ("record: a median that reads rows below it", edited(rec, _med, _rng, f"B{2 * _n + 1}:B{3 * _n + 3}")),
+    # In Excel COUNT and COUNTIF pass over an error or a text: unguarded, or guarded by a cell that does not rest on
+    # the changes, the share and the count would answer for fewer episodes and show a number.
+    ("record: the share with no guard", edited(rec, _share, rec.rows[_share].formula, "=" + rec.rows[_share].formula.split(",", 1)[1].rsplit(',""', 1)[0])),
+    ("record: the share guarded by the first price, not the median", edited(rec, _share, f"ISNUMBER(B{_med + 1})", "ISNUMBER(B1)")),
+    ("record: the count guarded by the first price", edited(rec, _count, f"ISNUMBER(B{_med + 1})", "ISNUMBER(B1)")),
 ]
+# What the check cannot test is pinned to the reading here: the typed usual, the gap, and the days in the labels.
+_reading = readings.compute(source, "record:distillate_undersupplied")
+_st = __import__("es_agent.record", fromlist=["x"]).stretches(source, "distillate_undersupplied", 21)
+if rec.rows[_med + 1].value != _reading.values["after_1m.usual_median_change_pct"] or rec.rows[_med + 1].formula != f"={_reading.values['after_1m.usual_median_change_pct']}":
+    failures.append("record: the typed usual change is not the reading's usual change for one month")
+if rec.rows[_gap].value != round(_reading.values["after_1m.median_change_pct"] - _reading.values["after_1m.usual_median_change_pct"], 2):
+    failures.append("record: the gap is not the reading's median minus its usual")
+if rec.rows[_share].value != _reading.values["after_1m.higher_share_pct"] or "ended higher" not in rec.rows[_share].label:
+    failures.append("record: the share row is not the reading's share that ended higher")
+for _k, _e in enumerate(_st["rows"]):
+    _a, _b = rec.rows[_k], rec.rows[_n + _k]
+    if not (_e["episode"] in _a.label and _e["from"] in _a.label and f'"{_e["from"]}"' in _a.formula
+            and _e["to"] in _b.label and f'"{_e["to"]}"' in _b.formula and _e["from"] not in _b.label):
+        failures.append(f"record: episode {_k + 1}'s rows do not name the days they fetch")
+        break
 # The usual change is typed in: the check cannot test it, and the control says so by showing that it does not.
 _typed_usual = with_figure(rec, _med + 1, rec.rows[_med + 1].value)
 if excel.problems(_typed_usual, source):
@@ -236,6 +256,7 @@ if "typed in, not computed here (Check cannot test it)" not in rec.rows[_med + 1
     failures.append("record: the usual change is not labelled as typed in")
 # Excel's MEDIAN of an even number of changes is the mean of the two middle ones: one episode fewer must give that
 _even = rec.model_copy(deep=True)
+_even.rows = _even.rows[:_med + 1]   # down to the median: the rows under it are guarded by it and read the whole run
 _even.rows[_med].formula = f"=MEDIAN(B{2 * _n + 2}:B{3 * _n})"
 _vals = sorted(r.value for r in rec.rows[2 * _n + 1:3 * _n])
 _want = (_vals[(len(_vals) - 1) // 2] + _vals[len(_vals) // 2]) / 2

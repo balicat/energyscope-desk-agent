@@ -254,13 +254,20 @@ def explain(source: DataSource, signal: str) -> tuple[Reading | None, str]:
         values[f"episode_count_begun_in_{top}"] = float(years.count(top))
         thin.append(f"{years.count(top)} of the {len(years)} episodes began in {top}, close to a single period of history")
 
+    # A record may be looked up because the server's signal of the same name fired, which is another rule: when the
+    # record's own condition does not hold on the latest figure, code says so, so the episodes are not read as "times
+    # like now" (an independent review, 19 Dec 2026: the two rules differed in 26 of 218 fired weeks for crude).
+    if not res["holds_on_latest"]:
+        thin.append(f"the record's condition does not hold on the latest figure ({latest_figure}): it counts the earlier "
+                    "times it did")
+    lead = "Thin record: " if max(counts) < LOW_CONFIDENCE or years.count(top) / len(years) > 0.5 else "Not holding now: "
     ids = list(dict.fromkeys(legs + ([target] if target else [])))
     return Reading(
         key=f"record:{signal}", title=f"What followed the earlier times: {RULES[signal]}",
         period=latest_figure, units=unit, series_ids=ids, values=values, value_units=vu, table=table,
         note=("A record of the past, not a forecast. Compare each median change with the usual change beside it, not "
               "with zero, and say how many episodes it rests on."),
-        context=context, counter="Thin record: " + "; ".join(thin) + "." if thin else ""), ""
+        context=context, counter=lead + "; ".join(thin) + "." if thin else ""), ""
 
 
 def stretches(source: DataSource, signal: str, days: int = 21) -> dict | None:

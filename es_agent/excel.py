@@ -647,7 +647,7 @@ def _record(r: Reading, source: DataSource) -> Sheet | None:
                  value=(e["price_to"] / e["price_from"] - 1) * 100) for k, e in enumerate(eps, 1)]
     first, last, median = 2 * n + 1, 3 * n, 3 * n + 1
     rng = f"B{first}:B{last}"
-    rows.append(Row(label=f"Median change after {RECORD_WORDS}, percent: the middle one of the {n} changes above",
+    rows.append(Row(label=f"Median change after {RECORD_WORDS}, percent: the middle of the {n} changes above",
                     formula=f"=ROUND(MEDIAN({rng}),2)", value=reported))
     rows.append(Row(label=f"Usual change over {RECORD_WORDS}, percent (the median of every such stretch of the price): "
                           f"{_RECORD_TYPED}", formula=_typed_number(usual), value=usual))
@@ -739,7 +739,16 @@ def _arithmetic(node) -> float | bool:
 _W_STAT = re.compile(r"\b(COUNT|MIN|MAX|AVERAGE|STDEV\.P)\(W\)")
 _W_RANK = re.compile(r'COUNTIF\(W,"(<=|<)"&B(\d+)\)')
 _ROUND = re.compile(r"ROUND\((.*),(\d+)\)")
-_GUARD = re.compile(r'IF\(ISNUMBER\(B\d+\),(.*),""\)')
+_GUARD = re.compile(r'IF\(ISNUMBER\(B(\d+)\),(.*),""\)')
+_SPAN = re.compile(r"\bB(\d+):B(\d+)\b")
+
+
+def _cells_read(text: str) -> set[int]:
+    """The rows a formula reads: each cell it names and every cell of each run B{a}:B{b}."""
+    out = {int(n) for n in _REF.findall(text)}
+    for a, b in _SPAN.findall(text):
+        out.update(range(int(a), int(b) + 1))
+    return out
 # The scorecard's guard: IF(COUNT(B4,B5,B6)=3, x, ""), nothing shown unless each of the cells holds a number.
 # The check requires that the count is of exactly the cells listed and that x reads no cell outside them: a
 # guard that left a cell out would let a text or an empty cell through to a comparison.
@@ -767,6 +776,7 @@ def window_values(sheet: Sheet, source: DataSource) -> list[float]:
 def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
     """What each formula gives, in order, as if the rows were pasted at A1 (so row i is cell B{i})."""
     out: list[float] = []
+    reads: list[set[int]] = []   # for each row, every row its result rests on (through the rows it reads)
     sample = window_values(sheet, source) if sheet.window is not None else None
     if sample is not None and not sample:
         raise ValueError(f"the window of {sheet.window.series_id} from {sheet.window.start} holds no value")
@@ -774,6 +784,7 @@ def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
         fn = _FN.match(row.formula)
         if fn:
             out.append(_function_value(fn[1], fn[2], fn[3], source))
+            reads.append(set())
             continue
         fetch = _GET.match(row.formula)
         if fetch:
@@ -783,6 +794,7 @@ def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
             if got is None:
                 raise ValueError(f"{series_id} has no value on {day}")
             out.append(float(got))
+            reads.append(set())
             continue
 
         def over(m):
@@ -803,9 +815,23 @@ def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
         if not row.formula.startswith("=") or row.formula.startswith("=="):
             raise ValueError("a formula begins with exactly one =")   # "==0.86" is an error in Excel (19 Dec 2026)
         text, places = row.formula[1:], None
+        direct = {n for n in _cells_read(text) if n <= len(out)}
+        reads.append(direct.union(*(reads[n - 1] for n in direct)))
         guarded = _GUARD.fullmatch(text)        # IF(ISNUMBER(B1), x, ""): here B1 is a number, so it is x
         if guarded:
-            text = guarded[1]
+            # The guard must stand for every cell x reads: the guarded cell itself, or a cell it rests on. In Excel
+            # COUNT and COUNTIF pass over an error or a text; guarded by a cell that does not depend on the run
+            # they read, they would answer for fewer rows and show a number (an independent review, 19 Dec 2026:
+            # a guard on B1, or none, left the record's share and count green here).
+            cell, text = int(guarded[1]), guarded[2]
+            if cell > len(out):
+                raise ValueError("a guard on a row that is not above it")
+            loose = sorted(_cells_read(text) - {cell} - reads[cell - 1])
+            if loose:
+                raise ValueError(f"a guard on B{cell} that does not rest on B{loose[0]}, which its formula reads")
+        elif _RANGE_COUNTIF.search(text) or re.search(r"\bCOUNT\(B\d+:B\d+\)", text):
+            raise ValueError("COUNT or COUNTIF over a run of rows with no guard: in Excel they pass over an error or a "
+                             "text and would answer for fewer rows")
         counted = _COUNT_GUARD.fullmatch(text)  # IF(COUNT(B4,B5,B6)=3, x, ""): here they are numbers, so it is x
         if counted:
             cells, text = counted[1].split(","), counted[3]
