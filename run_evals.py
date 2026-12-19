@@ -45,6 +45,11 @@ HORMUZ = "PORTWATCH.HORMUZ.TANKERS.D"
 WATCH = [sid for _, sid in WATCHLIST]
 FOLLOW_UP = with_context("And Brent?", [Turn("Where is WTI spot now?", "WTI spot was 89.62 Dollars per Barrel on 2026-11-11.")])
 
+# The second look (second_look.py) is in no plan below: a reading that shows a signal firing lists the calls to make
+# before answering, and the stand-in model makes them, as a live model is told to. On the frozen data US crude and
+# distillate stocks are below their five-year range, so crude_vs_5y, crude_tight, regime_signals and
+# distillate_second_look each take a record and a balance after their own call.
+
 # name, question, expected series (each inner list = acceptable alternatives; [] = must abstain),
 # scripted plan, sloppy first answer
 SUITE = [
@@ -119,6 +124,12 @@ SUITE = [
     # The EnergyScope server's own analytics, the same the Excel add-in shows (engine.py)
     ("regime_signals", "Which of the market signals and contradictions are firing right now?", [["PET.WCESTUS1.W"]],
      [("get_signals", {})], False),
+    # The balance (balance.py): which flows are behind a stock change, against the usual for the same weeks
+    ("balance_crude", "Where did the barrels go: what is behind the change in US crude stocks over the last four weeks?",
+     [US_CRUDE], [("get_balance", {"product": "crude"})], False),
+    # The second look (second_look.py): a stock level outside its range is a reason to look again before answering
+    ("distillate_second_look", "Are US distillate stocks low for this time of year?", [["PET.WDISTUS1.W"]],
+     [("get_seasonal", {"series_id": "PET.WDISTUS1.W", "years": 5})], False),
     # The record (record.py): what followed the earlier times a condition held, beside what usually happens
     ("record_distillate", "What happened to the oil price after the earlier times US distillate stocks were this low for the season?",
      [["PET.WDISTUS1.W"], [WTI]], [("get_record", {"signal": "distillate_undersupplied"})], False),

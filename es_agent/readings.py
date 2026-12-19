@@ -1226,6 +1226,9 @@ def compute(source: DataSource, key: str) -> Reading | None:
         if kind == "record":
             from .record import record   # imported here: record.py stands apart from this module
             return record(source, rest)
+        if kind == "balance":
+            from .balance import balance
+            return balance(source, rest)
         if kind in ("percentile", "seasonal"):
             series_id, _, years = rest.rpartition(":")
             if not years.isdigit():

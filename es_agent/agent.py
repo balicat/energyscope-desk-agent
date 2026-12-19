@@ -18,7 +18,7 @@ from typing import Callable, Literal
 
 from pydantic_ai import Agent, ModelRetry, RunContext
 
-from . import engine, metrics, prose, readings, record, trail
+from . import balance, engine, metrics, prose, readings, record, second_look, trail
 from .models import Change, DeskAnswer, Observation, Reading, SeriesFact, SeriesHit, Spread
 from . import clock
 from .sources import DATASETS, DataSource, ServerError
@@ -37,6 +37,7 @@ class Deps:
     # built from these, never from the arguments as the model wrote them.
     calls: dict[str, dict] = field(default_factory=dict)
     enforce: bool = True  # False = validator off, to prove the evals catch what it would have caught
+    looked: set[str] = field(default_factory=set)  # second looks made in this run (a record or a balance asked for), by key
     rejections: list[str] = field(default_factory=list)  # what the validator sent back in this run
     repeats: list[str] = field(default_factory=list)  # facts that repeated a cited reading: fetched by code, or dropped
 
@@ -61,7 +62,8 @@ How to work
   Brent-WTI spread as traded: futures of one delivery month), get_futures_crack (refining margin on futures), get_crack_spread (refining margin),
   get_seasonal (a level against its usual level for the time of year), get_percentile (is a level high or low
   against recent years), get_positioning (what funds are doing), get_record (what followed the earlier times
-  stocks were this low, a crack this high or freight this high).
+  stocks were this low, a crack this high or freight this high), get_balance (where the barrels went: which
+  flows are behind a build or a draw in US crude or distillate stocks).
   The EnergyScope server's own analytics, the same the Excel add-in shows: get_signals (which of the server's
   signals and contradictions fire now: the regime read), get_report (a standing weekly report with its written
   brief: US petroleum, natural gas, positioning, rigs), get_history (a series over several years: the data
@@ -94,6 +96,14 @@ How to work
   before the number ("fell 3.06%", "a usual rise of 0.84%"), and in what share of the episodes the price ended
   higher or lower. Say which price was measured, and that each stretch starts when the condition first held. Do
   not work out a gap between the two changes yourself. Never call it a forecast or say what will happen.
+- A balance reading says which flows ran above or below their usual for these weeks and what each did to stocks.
+  Lead with the stock change against its usual change, then the one or two largest effects, each with whether the
+  flow ran above or below usual. It does not say why a flow moved: do not supply a reason.
+- The second look. A signal or a contradiction is a reason to look again, not a conclusion. When a reading comes
+  back with `look_further`, a signal fired in it: make the calls it lists (one or two) before you answer, in the
+  same turn if you can. Then answer the question asked, cite those readings too, and add one sentence for each
+  on what it showed: how often this has happened and what followed, or which flows put the barrels there. If a
+  call is refused, go on without it. You may then use up to six sentences.
 - A reading marked hypothetical is a what-if. Open with the condition ("If Brent rose 5 dollars ...") and keep
   what would happen apart from what is observed. Never state a scenario_ number as a fact about the market.
 - Otherwise take the series ID from the benchmark list below, or find it with search_series when it is not
@@ -102,8 +112,8 @@ How to work
   with a `note` when they are not: use the first, respect the second. Prefer daily (D) or weekly (W) series unless asked otherwise.
 - Never compute, convert or estimate a number yourself. If you need a difference, a ratio or a comparison, a tool
   must return it.
-- Use the fewest tool calls that answer the question asked. Do not fetch context nobody asked for, and do not
-  call a second tool for a number a reading already gave you. A question with several parts needs several
+- Use the fewest tool calls that answer the question asked. Do not fetch context nobody asked for (the second
+  look a reading lists is the one exception), and do not call a second tool for a number a reading already gave you. A question with several parts needs several
   calls; make them together.
 
 How to answer
@@ -283,6 +293,7 @@ def _keep(ctx: RunContext[Deps], reading: Reading | None, why: str) -> Reading:
         raise ModelRetry(why)
     if not reading.value_units:   # the Librarian's own readings: the unit of each value, where they have one
         reading.value_units = readings.default_units(reading)
+    reading.look_further = second_look.looks(reading)   # a signal fired: the looks to take before answering
     ctx.deps.readings[reading.key] = reading
     return reading
 
@@ -622,7 +633,22 @@ def get_record(ctx: RunContext[Deps], signal: Literal[
     'how often has this happened'. It is a record of the past, never a forecast, and it measures the price named
     above and no other."""
     _emit(ctx, "get_record", {"signal": signal})
+    ctx.deps.looked.add(f"record:{signal}")   # asked for: a second look the data refuses still counts as taken
     reading, why_not = record.explain(ctx.deps.source, signal)
+    return _keep(ctx, reading, why_not)
+
+
+@agent.tool
+def get_balance(ctx: RunContext[Deps], product: Literal["crude", "distillate"]) -> Reading:
+    """Where the barrels went: the US weekly balance of crude oil or distillate over the last four weekly reports.
+    Each flow (production, imports, refinery runs or demand, exports; for crude also releases from the strategic
+    reserve) as a four-week average beside its usual for the same weeks of the previous five years, and what each
+    difference added to or took from stocks, largest effect first, with the stock change against its usual
+    change. Use for 'why did stocks rise or fall', 'where did the barrels go', 'what is behind the build or the
+    draw', 'is it supply or demand'. It says which flows ran above or below usual; it does not say why a flow moved."""
+    _emit(ctx, "get_balance", {"product": product})
+    ctx.deps.looked.add(f"balance:{product}")
+    reading, why_not = balance.explain(ctx.deps.source, product)
     return _keep(ctx, reading, why_not)
 
 
@@ -780,6 +806,17 @@ def grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         else:
             problems.append(f"cites {key!r}, which no tool returned in this run. Keys available: {sorted(ctx.deps.readings)}.")
     answer.cites = [r.key for r in answer.readings]
+    # The second look. A cited reading that shows a signal firing names the looks it calls for (second_look.py); an
+    # answer written without them is sent back to take them, and one that took them must report them.
+    not_made, not_told = second_look.owed(answer.readings, ctx.deps.looked, ctx.deps.readings, answer.cites)
+    if not_made:
+        problems.append("A signal fired in a reading you cite. That is a reason to look again before answering, not a "
+                        "conclusion. Make these calls first, then answer and say what they showed: "
+                        + "; ".join(f"{lk['tool']}({', '.join(f'{k}={v!r}' for k, v in lk['args'].items())}): {lk['why']}"
+                                    for lk in not_made) + ".")
+    elif not_told:
+        problems.append(f"You took a second look and left it out: add {not_told} to cites and say in a sentence what each "
+                        "showed.")
     # A spread the tool returned is copied in whole, so its code-written history and note come with it.
     answer.spreads = [
         src if (src := ctx.deps.spreads.get((s.series_a, s.series_b))) and s.period == src.period

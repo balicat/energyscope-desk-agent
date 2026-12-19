@@ -1139,6 +1139,9 @@ _CHANGE_DOWN = {"down", "fell", "fallen", "fall", "falling", "decrease", "decrea
                 "drop", "draw", "drew", "shrank", "lost", "cut", "reduced", "trimmed", "slipped", "shed", "sold", "lower"}
 _LEVEL_UP, _LEVEL_DOWN = {"above", "over", "premium"}, {"below", "under", "beneath", "discount"}
 _AVERAGE = {"average", "norm", "usual", "mean"}
+# the words of a unit written straight after a number, stepped over when looking for "above" or "below"
+_UNIT_AFTER = {"thousand", "million", "billion", "barrels", "barrel", "a", "per", "day", "dollars", "dollar", "percent",
+               "percentage", "points", "point", "contracts", "cents", "gallon", "tonne", "bcf", "kb", "mb"}
 _SMALL = {"a", "an", "the", "its", "on", "of", "per", "date"}
 _NEGATION = {"not", "no", "longer", "unlike", "never", "isn", "neither", "nor", "without", "than"}
 _HIGH = {"high", "highest", "top", "upper", "elevated", "rich"}
@@ -1186,7 +1189,8 @@ def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str]
             elif "_minus_" in k:
                 a, b = (_words(part.replace("_", " ")) for part in k.split("_minus_", 1))
                 levels.append((v, a - b, b - a))
-            elif k in ("difference", "difference_pct", "delta_vs_avg", "pct_vs_avg") or k.endswith("_vs_5y_pct"):
+            elif k in ("difference", "difference_pct", "delta_vs_avg", "pct_vs_avg") or k.endswith(("_vs_5y_pct", "_vs_usual")):
+                # _vs_usual: a balance's flows and its stock swing against the usual for the same weeks (balance.py)
                 levels.append((v, set(), _AVERAGE))
     return moves, levels, quiet
 
@@ -1293,9 +1297,16 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 word = next((w for w in reversed(lead_words) if w in ("premium", "discount")), None)
                 tail = rest
                 if word is None:
-                    at = next((j for j, w in enumerate(rest[:4]) if w in _LEVEL_UP | _LEVEL_DOWN), None)
+                    # The number's own unit is stepped over first: "10 thousand barrels a day below usual" puts four
+                    # words between the figure and "below", and the level word was never reached (the balance's control,
+                    # 19 Dec 2026: "imports ran 10 thousand barrels a day below usual" passed when they ran above).
+                    skip = 0
+                    while skip < len(rest) and rest[skip] in _UNIT_AFTER:
+                        skip += 1
+                    scan = rest[skip:]
+                    at = next((j for j, w in enumerate(scan[:4]) if w in _LEVEL_UP | _LEVEL_DOWN), None)
                     if at is not None:
-                        word, tail = rest[at], rest[at + 1:]
+                        word, tail = scan[at], scan[at + 1:]
                 target = next((w for w in tail[:6] if w in a | b), None) if word else None
                 if target is not None:
                     expect_above = (v > 0) if target in b else (v < 0)

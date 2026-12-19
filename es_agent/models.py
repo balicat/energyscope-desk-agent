@@ -73,6 +73,9 @@ class Reading(BaseModel):
                                         "('1' for none, such as a z-score). A number written with a unit must match a value in it.")
     table: list[list[str]] = Field(default_factory=list, description="Written by code: a table the page shows as it is, "
                                    "the first row its header (the evidence scorecard: each group's verdict and why).")
+    look_further: list[dict] = Field(default_factory=list, description="Written by code when this reading shows a signal "
+                                     "firing: the second look it calls for, as tool calls with their arguments. A signal "
+                                     "is a reason to look again, not a conclusion: make these calls BEFORE you answer.")
 
 
 class SeriesFact(BaseModel):

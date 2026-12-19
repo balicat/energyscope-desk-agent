@@ -32,6 +32,12 @@ def _plain(x):
 
 def _answer(returns: list[ToolReturnPart], question: str) -> dict:
     facts, spreads, cites, lines = [], [], [], []
+    # A figure that equals a change of another value, to two places, would read as that change written without its
+    # direction (the prose rule matches by number): with several readings in one answer that happens by chance
+    # (a record's usual change of +0.49 beside another reading's 0.49). This stand-in leaves such a figure out.
+    bodies = [_plain(r.content) for r in returns]
+    moved = {f"{abs(v):.2f}" for b in bodies if isinstance(b, dict) and isinstance(b.get("values"), dict)
+             for k, v in b["values"].items() if "change" in k and v}
     for r in returns:
         body = _plain(r.content)
         if r.tool_name == "get_latest":
@@ -63,7 +69,7 @@ def _answer(returns: list[ToolReturnPart], question: str) -> dict:
             cites.append(body["key"])
             # A change is written with its direction, as the prose rules require of any model.
             shown = ", ".join(f"{k} {'up' if v > 0 else 'down'} {abs(v):.2f}" if "change" in k and v else f"{k} {v:.2f}"
-                              for k, v in body["values"].items())
+                              for k, v in body["values"].items() if ("change" in k and v) or f"{abs(v):.2f}" not in moved)
             lead = "If the stated changes happened, hypothetically: " if body.get("hypothetical") else ""
             shape = f" The curve is in {body['note'].split(' ')[0].rstrip(':')}." if r.tool_name == "get_curve" else ""
             lines.append(f"{lead}{body['title']} on {body['period']}: {shown}.{shape}")
@@ -93,6 +99,17 @@ def scripted(plan: list[tuple[str, dict]], sloppy: bool = False) -> FunctionMode
         if len(returns) < len(plan):
             name, args = plan[len(returns)]
             return ModelResponse(parts=[ToolCallPart(name, args)])
+        # The second look (second_look.py): a reading that shows a signal firing lists the calls to make before
+        # answering. Which signal fires depends on the day's data, so no fixed plan can hold them: the stand-in
+        # follows the reading, as the instructions tell a live model to. A call already made (answered or refused)
+        # is not made again.
+        made = [(p.tool_name, json.dumps(p.args_as_dict(), sort_keys=True)) for m in messages if isinstance(m, ModelResponse)
+                for p in m.parts if isinstance(p, ToolCallPart)]
+        for r in returns:
+            body = _plain(r.content)
+            for look in (body.get("look_further") or []) if isinstance(body, dict) else []:
+                if (look["tool"], json.dumps(look["args"], sort_keys=True)) not in made:
+                    return ModelResponse(parts=[ToolCallPart(look["tool"], look["args"])])
         answer = _answer(returns, str(question))
         if sloppy and not rejected and answer["facts"]:
             answer["facts"][0]["latest_value"] = round(answer["facts"][0]["latest_value"] * 1.05, 2)

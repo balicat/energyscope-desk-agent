@@ -26,6 +26,8 @@ jobs:
         run: python fact_controls.py
       - name: Record control, the event study on stand-in data with a known answer, and the copy against its original
         run: python record_controls.py
+      - name: Second look control, the balance with a hand-worked answer, which readings call for a look, what an answer owes
+        run: python second_look_controls.py
       - name: Engine control, the server readings refuse unlike spreads and their check re-reads the signals' inputs
         run: LIBRARIAN_TODAY=$(python -c "import json;print(json.load(open('fixtures/series.json'))['as_of'])") python engine_controls.py
       - name: Trail control, a sentence written into a tool argument never reaches the page, the API or the log
