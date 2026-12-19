@@ -261,3 +261,33 @@ def explain(source: DataSource, signal: str) -> tuple[Reading | None, str]:
         note=("A record of the past, not a forecast. Compare each median change with the usual change beside it, not "
               "with zero, and say how many episodes it rests on."),
         context=context, counter="Thin record: " + "; ".join(thin) + "." if thin else ""), ""
+
+
+def stretches(source: DataSource, signal: str, days: int = 21) -> dict | None:
+    """For the Excel sheet: every episode scored over a stretch of `days` trading days, with the day and price the
+    stretch starts on and the day and price it ends on, as the study takes them (the first price on or after the
+    day the episode began, and the price `days` trading days after that one). None for a record measured on its
+    own spread (a crack: its "price" is three series, not one a sheet can fetch) or when nothing is scored."""
+    if signal not in RULES or backtest.SIGNALS[signal]["target"] == "self":
+        return None
+    feed = _Feed(source)
+    try:
+        res = backtest.run(signal, feed, horizons=(days,))
+    except (KeyError, ValueError, IndexError, ZeroDivisionError, TypeError, statistics.StatisticsError):
+        return None
+    target = backtest.SIGNALS[signal]["target"]
+    prices = feed.seen.get(target) or []
+    st = (res.get("horizons_trading_days") or {}).get(str(days))
+    if not st or not prices:
+        return None
+    days_of, level = [d for d, _ in prices], [v for _, v in prices]
+    rows = []
+    for e in res["episode_dates"]:
+        i = next((j for j, d in enumerate(days_of) if d >= e), None)
+        if i is not None and i + days < len(level):
+            rows.append({"episode": _iso(e), "from": _iso(days_of[i]), "price_from": level[i],
+                         "to": _iso(days_of[i + days]), "price_to": level[i + days]})
+    if len(rows) != st["n"]:   # the sheet must hold exactly the episodes the study scored
+        return None
+    return {"target": target, "target_words": TARGET_WORDS.get(target, target), "days": days, "rows": rows,
+            "rising": res["thesis_direction"] == "up", "condition": RULES[signal]}

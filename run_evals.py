@@ -191,6 +191,8 @@ class ExcelReproduces(Evaluator[str, DeskAnswer]):
         # which the workbook cannot serve)
         # (and the tightness scorecard: one sheet with every line, its thresholds and its verdict)
         covered = sum(k in ("curve", "crack", "positioning", "evidence") for k in kinds)
+        # a record measured on one price (not a crack, whose price is three series) with episodes scored at a month
+        covered += sum(r.key.startswith("record:") and "after_1m.median_change_pct" in r.values for r in ctx.output.readings)
         covered += sum((r.request or {}).get("tool") in excel.FUNCTIONS for r in ctx.output.readings if not r.hypothetical)
         covered += sum(r.key.startswith(("percentile:", "history:")) and not r.series_ids[0].endswith(".Q")
                        for r in ctx.output.readings if not r.hypothetical)

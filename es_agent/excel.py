@@ -611,6 +611,55 @@ def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
     return Sheet(title=SCORECARD_TITLE, rows=p.rows)
 
 
+# ---- the record (record:<signal>): each episode's stretch of one month, fetched, and the median of the changes.
+
+RECORD_DAYS, RECORD_NAME, RECORD_WORDS = 21, "1m", "one month"
+_RECORD_TYPED = "typed in, not computed here (Check cannot test it)"
+
+
+def _record(r: Reading, source: DataSource) -> Sheet | None:
+    """One stretch of a record, the month, rebuilt from prices: for every episode the study scored, the price on
+    the day the stretch starts, the price 21 trading days later, and the change; then their median and the share
+    that ended higher (or lower). The usual change is typed in: it is a median over every such stretch of the
+    price's history, thousands of them. Only for a record measured on one price series (not the cracks).
+
+    Three blocks of rows, so the changes sit together and MEDIAN, COUNT and COUNTIF read one range. If a price
+    cannot be fetched its change is an error, the median is an error with it, and the share and the count (which
+    would otherwise pass over the bad row and answer for fewer episodes) are blank unless the median is a number."""
+    from . import record as rec
+    signal = r.key.split(":", 1)[1]
+    pre = f"after_{RECORD_NAME}."
+    reported = r.values.get(pre + "median_change_pct")
+    usual = r.values.get(pre + "usual_median_change_pct")
+    got = rec.stretches(source, signal, RECORD_DAYS)
+    if got is None or reported is None or usual is None or len(got["rows"]) != r.values.get(pre + "episode_count"):
+        return None
+    eps, n, target, words = got["rows"], len(got["rows"]), got["target"], got["target_words"]
+    way = "higher" if got["rising"] else "lower"
+    share = r.values.get(pre + f"{way}_share_pct")
+    if share is None:
+        return None
+    rows = [Row(label=f"Episode {k}, began {e['episode']}: {words} on {e['from']}, where the stretch starts",
+                formula=_get(target, dt.date.fromisoformat(e["from"])), value=e["price_from"]) for k, e in enumerate(eps, 1)]
+    rows += [Row(label=f"Episode {k}: {words} {RECORD_DAYS} trading days later, on {e['to']}",
+                 formula=_get(target, dt.date.fromisoformat(e["to"])), value=e["price_to"]) for k, e in enumerate(eps, 1)]
+    rows += [Row(label=f"Episode {k}: the change over the stretch, percent", formula=f"=(B{n + k}/B{k}-1)*100",
+                 value=(e["price_to"] / e["price_from"] - 1) * 100) for k, e in enumerate(eps, 1)]
+    first, last, median = 2 * n + 1, 3 * n, 3 * n + 1
+    rng = f"B{first}:B{last}"
+    rows.append(Row(label=f"Median change after {RECORD_WORDS}, percent: the middle one of the {n} changes above",
+                    formula=f"=ROUND(MEDIAN({rng}),2)", value=reported))
+    rows.append(Row(label=f"Usual change over {RECORD_WORDS}, percent (the median of every such stretch of the price): "
+                          f"{_RECORD_TYPED}", formula=_typed_number(usual), value=usual))
+    rows.append(Row(label="Gap: the median change minus the usual change", formula=f"=ROUND(B{median}-B{median + 1},2)",
+                    value=round(reported - usual, 2)))
+    rows.append(Row(label=f"Share of the episodes in which the price ended {way}, percent",
+                    formula=f'=IF(ISNUMBER(B{median}),ROUND(COUNTIF({rng},"{">" if got["rising"] else "<"}0")/COUNT({rng})*100,0),"")',
+                    value=share))
+    rows.append(Row(label="Episodes scored", formula=f'=IF(ISNUMBER(B{median}),COUNT({rng}),"")', value=float(n)))
+    return Sheet(title=f"The record after {RECORD_WORDS}: {got['condition']}", rows=rows)
+
+
 def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
     """The sheets for one reading: one that calls the add-in's own function where there is one, and one that
     rebuilds the figures from the series' values where that can be done in plain Excel."""
@@ -620,6 +669,9 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
     if kind == "evidence":
         card = _scorecard(r, source)
         return [card] if card is not None else []
+    if kind == "record":
+        sheet = _record(r, source)
+        return [sheet] if sheet is not None else []
     built = [_function_sheet(r)]
     if kind == "percentile":
         built.append(_percentile(r, source))
@@ -637,7 +689,9 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
 # ---- checking a sheet against the data, without Excel
 
 _GET = re.compile(r'^=ES\.Value\("([^"]+)","(\d{4}-\d{2}-\d{2})"\)$')
-_RANGE = re.compile(r"\b(AVERAGE|MIN|MAX)\(B(\d+):B(\d+)\)")
+_RANGE = re.compile(r"\b(AVERAGE|MIN|MAX|MEDIAN|COUNT)\(B(\d+):B(\d+)\)")
+# COUNTIF over a run of rows, against zero only: how many of the changes are rises (or falls). The record's sheet.
+_RANGE_COUNTIF = re.compile(r'\bCOUNTIF\(B(\d+):B(\d+),"(>|<)0"\)')
 _REF = re.compile(r"\bB(\d+)\b")
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
         ast.USub: operator.neg, ast.UAdd: operator.pos}
@@ -733,9 +787,22 @@ def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
 
         def over(m):
             cells = out[int(m[2]) - 1:int(m[3])]
-            return repr({"AVERAGE": sum(cells) / len(cells), "MIN": min(cells), "MAX": max(cells)}[m[1]])
+            if not cells or int(m[3]) > len(out):
+                raise ValueError(f"{m[0]} reads rows that are not above it")
+            ordered = sorted(cells)
+            middle = (ordered[(len(cells) - 1) // 2] + ordered[len(cells) // 2]) / 2   # as Excel's MEDIAN: the mean of the two middle ones
+            return repr({"AVERAGE": sum(cells) / len(cells), "MIN": min(cells), "MAX": max(cells), "MEDIAN": middle,
+                         "COUNT": float(len(cells))}[m[1]])
 
-        text, places = row.formula.lstrip("="), None
+        def count_if(m):
+            cells = out[int(m[1]) - 1:int(m[2])]
+            if not cells or int(m[2]) > len(out):
+                raise ValueError(f"{m[0]} reads rows that are not above it")
+            return repr(float(sum(x > 0 if m[3] == ">" else x < 0 for x in cells)))
+
+        if not row.formula.startswith("=") or row.formula.startswith("=="):
+            raise ValueError("a formula begins with exactly one =")   # "==0.86" is an error in Excel (19 Dec 2026)
+        text, places = row.formula[1:], None
         guarded = _GUARD.fullmatch(text)        # IF(ISNUMBER(B1), x, ""): here B1 is a number, so it is x
         if guarded:
             text = guarded[1]
@@ -754,6 +821,7 @@ def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
             text = _W_RANK.sub(lambda m: repr(float(sum((x <= out[int(m[2]) - 1]) if m[1] == "<=" else (x < out[int(m[2]) - 1])
                                                        for x in sample))), text)
             text = _W_STAT.sub(lambda m: f"({_statistic(m[1], sample)!r})", text)
+        text = _RANGE_COUNTIF.sub(count_if, text)
         text = _RANGE.sub(over, text)
         text = _REF.sub(lambda m: f"({out[int(m[1]) - 1]!r})", text)
         if "==" in text:

@@ -74,6 +74,8 @@ good = {
     "rollcorr": one(excel.for_reading(engine.rolling_correlation(source, WTI, BRENT, 3, window=90), source), add_in=True),
     # the tightness scorecard: every line of evidence, its thresholds and its verdict, the groups and the balance
     "scorecard": (excel.for_reading(readings.evidence(source, "crude_tightness"), source) or [None])[0],
+    # the record after one month: each episode's two prices and its change, their median and the share that rose
+    "record": (excel.for_reading(readings.compute(source, "record:distillate_undersupplied"), source) or [None])[0],
 }
 failures = []
 for name, sheet in good.items():
@@ -205,6 +207,40 @@ for pctl, cushing, group_wants, why in ((5.0, 2.5, 0.0, "signals on both sides")
     got = excel.evaluate(trial, source)
     if got[_stocks_group] != group_wants:
         failures.append(f"scorecard rule: {why} (percentile {pctl}, Cushing z {cushing}) gives group {got[_stocks_group]}, should be {group_wants}")
+# the record: rows are found by their labels, so the cases hold when the data gain an episode
+rec = good["record"]
+_n = sum(r.label.endswith("where the stretch starts") for r in rec.rows)
+_med, _share, _count, _gap = (labelled(rec, s) for s in ("Median change after one month", "Share of the episodes",
+                                                         "Episodes scored", "Gap: the median change"))
+_rng = f"B{2 * _n + 1}:B{3 * _n}"
+_end = rec.rows[_n].formula.split('"')[3]
+planted += [
+    ("record: a stretch that ends a day early", edited(rec, _n, _end, str(readings.aligned(source, [WTI], 40000)[
+        [str(d) for d, _ in readings.aligned(source, [WTI], 40000)].index(_end) - 1][0]))),
+    ("record: the change taken on the end price, not the start", edited(rec, 2 * _n, f"/B1-1", f"/B{_n + 1}-1")),
+    ("record: the average of the changes, not their median", edited(rec, _med, "MEDIAN(", "AVERAGE(")),
+    ("record: the median over one episode fewer", edited(rec, _med, _rng, f"B{2 * _n + 2}:B{3 * _n}")),
+    ("record: the median left unrounded", edited(rec, _med, f"=ROUND(MEDIAN({_rng}),2)", f"=MEDIAN({_rng})")),
+    ("record: the share of falls given as the share of rises", edited(rec, _share, '">0"', '"<0"')),
+    ("record: the share over all the rows above, not the changes", edited(rec, _share, f"COUNT({_rng})", f"COUNT(B1:B{3 * _n})")),
+    ("record: the count of the prices, not of the changes", edited(rec, _count, f"COUNT({_rng})", f"COUNT(B1:B{3 * _n})")),
+    ("record: the gap taken the other way round", edited(rec, _gap, f"B{_med + 1}-B{_med + 2}", f"B{_med + 2}-B{_med + 1}")),
+    ("record: a formula that begins with two equals signs", edited(rec, _med + 1, "=", "==")),
+    ("record: a median that reads rows below it", edited(rec, _med, _rng, f"B{2 * _n + 1}:B{3 * _n + 3}")),
+]
+# The usual change is typed in: the check cannot test it, and the control says so by showing that it does not.
+_typed_usual = with_figure(rec, _med + 1, rec.rows[_med + 1].value)
+if excel.problems(_typed_usual, source):
+    failures.append("record: the typed usual change, typed as it is, does not reproduce")
+if "typed in, not computed here (Check cannot test it)" not in rec.rows[_med + 1].label:
+    failures.append("record: the usual change is not labelled as typed in")
+# Excel's MEDIAN of an even number of changes is the mean of the two middle ones: one episode fewer must give that
+_even = rec.model_copy(deep=True)
+_even.rows[_med].formula = f"=MEDIAN(B{2 * _n + 2}:B{3 * _n})"
+_vals = sorted(r.value for r in rec.rows[2 * _n + 1:3 * _n])
+_want = (_vals[(len(_vals) - 1) // 2] + _vals[len(_vals) // 2]) / 2
+if abs(excel.evaluate(_even, source)[_med] - _want) > 1e-9 or len(_vals) % 2:
+    failures.append(f"record: the median of an even number of changes is not the mean of the middle two ({len(_vals)} changes)")
 for what, sheet in planted:
     if not excel.problems(sheet, source):
         failures.append(f"NOT CAUGHT: {what}")
