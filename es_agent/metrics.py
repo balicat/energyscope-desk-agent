@@ -13,6 +13,7 @@ import re
 
 from . import prose
 from .models import Change, DeskAnswer, Observation, SeriesHit, Spread
+from .periods import is_quarterly, quarter_label
 
 
 also_in = prose.also_in  # one conversion table, shared with the prose checks
@@ -22,7 +23,8 @@ def latest_obs(hit: SeriesHit, history: list[tuple[dt.date, float]]) -> Observat
     if not history:
         return None
     d, v = history[-1]
-    return Observation(series_id=hit.series_id, name=hit.name, units=hit.units, period=d, value=v, also=also_in(hit.units, v))
+    return Observation(series_id=hit.series_id, name=hit.name, units=hit.units, period=d, value=v, also=also_in(hit.units, v),
+                       period_label=quarter_label(d) if is_quarterly(hit.series_id) else "")
 
 
 def change_over(hit: SeriesHit, history: list[tuple[dt.date, float]], lookback_days: int) -> Change | None:
@@ -40,6 +42,8 @@ def change_over(hit: SeriesHit, history: list[tuple[dt.date, float]], lookback_d
         latest_period=d1, latest_value=v1, base_period=d0, base_value=v0,
         change_abs=round(v1 - v0, 6), change_pct=round((v1 - v0) / v0 * 100, 6) if v0 else math.nan,
         also=also_in(hit.units, v1),
+        latest_label=quarter_label(d1) if is_quarterly(hit.series_id) else "",
+        base_label=quarter_label(d0) if is_quarterly(hit.series_id) else "",
     )
 
 

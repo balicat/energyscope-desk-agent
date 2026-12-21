@@ -18,6 +18,7 @@ import re
 
 from . import clock
 from .models import Reading
+from .periods import is_quarterly, quarter_end, quarter_label
 from .sources import DataSource
 
 History = list[tuple[dt.date, float]]
@@ -938,15 +939,26 @@ def stale_inputs(source: DataSource, series_ids: list[str]) -> str:
         freq = (hit.frequency if hit else "") or sid.rsplit(".", 1)[-1]
         limit = STALE_AFTER_DAYS.get(freq)
         hist = source.history(sid, start=today - dt.timedelta(days=900)) if limit else []
-        if hist and (today - hist[-1][0]).days > limit:
-            behind.setdefault(hist[-1][0], []).append(sid)
+        if not hist:
+            continue
+        # A quarter's value is dated by the quarter's first day, and it is not out before the quarter has ended:
+        # its age counts from the quarter's END (the tester, 21 Dec 2026: a 2026Q2 value read "ends on 2026-04-01
+        # (264 days ago)" in December, a normal publishing lag flagged, and a date on which nothing ended).
+        last = quarter_end(hist[-1][0]) if is_quarterly(sid) else hist[-1][0]
+        if (today - last).days > limit:
+            behind.setdefault(last, []).append(sid)
     if not behind:
         return ""
     parts = []
     for d in sorted(behind)[:3]:
         ids = behind[d]
         names = ", ".join(ids[:4]) + (f" and {len(ids) - 4} more" if len(ids) > 4 else "")
-        parts.append(f"{names} {'ends' if len(ids) == 1 else 'end'} on {d} ({(today - d).days} days ago)")
+        verb = "ends" if len(ids) == 1 else "end"
+        quarters = [s for s in ids if is_quarterly(s)]
+        if quarters and len(quarters) == len(ids):
+            parts.append(f"{names} {verb} with {quarter_label(d)} (that quarter ended {(today - d).days} days ago)")
+        else:
+            parts.append(f"{names} {verb} on {d} ({(today - d).days} days ago)")
     more = f"; {len(behind) - 3} more dates not listed" if len(behind) > 3 else ""
     return f"Not current as of {today}: " + "; ".join(parts) + more + "."
 

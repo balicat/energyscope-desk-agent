@@ -22,6 +22,7 @@ import re
 
 from . import clock, readings
 from .models import Reading
+from .periods import all_quarterly, as_quarters, quarter_label
 from .sources import DataSource, ServerError, parse_period
 
 # No cap on values: a cap cut in insertion order dropped 8 of a report's 20 rows, and the brief's own sentences
@@ -197,6 +198,12 @@ def _reading(tool: str, action: str, body: dict, key: str, title: str, period: d
              series_ids: list[str], values: dict[str, float], context: str = "", note: str = "",
              counter: str = "", hypothetical: bool = False, value_units: dict[str, str] | None = None,
              most: int = MAX_CONTEXT) -> Reading:
+    if all_quarterly(series_ids):
+        # a-quarter-is-a-quarter-2026-12-21 (the tester's review of 75d0837): the period of a quarterly reading is
+        # the quarter's first day, and written as a date it is a day on which nothing happened. Its text writes
+        # quarters, and its note says which quarter the latest value is, so the answer can too.
+        context, counter = as_quarters(context), as_quarters(counter)
+        note = f"Quarterly series: the latest period is {quarter_label(period)}." + (" " + as_quarters(note) if note else "")
     return Reading(key=key, title=title, period=period, units=units, series_ids=series_ids, values=values,
                    context=_clip(context, most), note=note, counter=counter, hypothetical=hypothetical,
                    request={"tool": tool, "action": action, "body": body},

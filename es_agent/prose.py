@@ -21,9 +21,11 @@ Checked, in the summary and in every caveat the model wrote:
 - a figure code converted to million barrels (from thousand) is written with "million" after it; M and MM are
   read as EIA writes them (Mbbl a thousand barrels, MMbbl a million), mb/d as IEA does (a million);
 - a server text's parameter ("week=46") is written only as its phrase: "week 46", "the 46th week of the year";
-- every date is one a tool returned, written as YYYY-MM-DD. Month names, weekday names and quarters
-  are rejected, because a date written in words cannot be traced; a bare year passes only as part
-  of a returned name; only code writes today's date;
+- every date is one a tool returned, written as YYYY-MM-DD. Month names, weekday names and quarters in
+  words ("Q4 2026", "the fourth quarter") are rejected, because a date written in words cannot be traced; a
+  bare year passes only as part of a returned name; only code writes today's date;
+- a period of a quarterly series is a quarter, written as the tool returned it ("2026Q4"). Its first day
+  ("2026-10-01") is not a date of that series and is refused, with the quarter to write in its place;
 - direction. A change that is quoted must have a word of the right sign beside it, or an explicit
   sign ("rose 1.20", "+1.20"): denied by default, so an unlisted verb cannot slip through. A gap
   with "above", "below", "premium" or "discount" beside it must point the right way. A curve's shape
@@ -56,6 +58,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from .models import DeskAnswer
+from .periods import all_quarterly, is_quarterly, quarter_label
 
 # Caveats written by code start with one of these. The validator removes any the model wrote with
 # the same opening and appends its own, so the prefix marks text that needs no tracing.
@@ -353,6 +356,8 @@ class Pool:
     counts: list[float] = field(default_factory=list)
     percentiles: list[float] = field(default_factory=list)  # a subset of percents: ranks, for the high/low rule
     dates: set[dt.date] = field(default_factory=set)
+    # the periods of quarterly series, by their first day: written as the quarter ("2026Q4", in `tokens`), not as a date
+    quarters: dict[dt.date, str] = field(default_factory=dict)
     names: set[str] = field(default_factory=set)    # plain numbers that are part of a name or of code-written text
     # ... and the words beside each in the text it came from: a name's number may be written only beside one of them
     # ("S&P 500", "No. 2 heating oil"), never on its own ("Brent could fall to 500": the adversary's L1, 24 Nov 2026)
@@ -384,6 +389,17 @@ class Pool:
     # every quotable number with its kind and its unit: the unit a tool gave it, "percent" for a percent, "1" for a
     # number with none (a z-score, a correlation), None where code does not know it (a reading of mixed units)
     tagged: list[tuple[float, str, str | None]] = field(default_factory=list)
+
+    def period(self, d: dt.date | None, quarterly: bool) -> None:
+        """A period of the data itself: a date the prose may write, or for a quarterly series a quarter."""
+        if d is None:
+            return
+        if quarterly:
+            self.quarters[d] = quarter_label(d)
+            self.tokens.add(quarter_label(d))
+        else:
+            self.dates.add(d)
+        self.data_dates.add(d)
 
     def put(self, value: float, kind: str, unit: str | None) -> None:
         """kind "any": a number of a code-written text, whose kind is not known either ("the 253.00 line", "all 12
@@ -527,8 +543,8 @@ def pool_of(answer: DeskAnswer) -> Pool:
         if f.lookback_days is not None:
             p.put(f.lookback_days, "count", None)
             p.metas[len(p.tagged) - 1] = "lookback_days"
-        p.dates |= {d for d in (f.latest_period, f.base_period) if d is not None}
-        p.data_dates |= {d for d in (f.latest_period, f.base_period) if d is not None}
+        for d in (f.latest_period, f.base_period):
+            p.period(d, is_quarterly(f.series_id))
         p.fact_words |= set(re.findall(r"[a-z]+", f.name.lower()))
         for k, v in f.also.items():          # million_barrels, million_barrels_per_day
             p.put(v, "amount", k.replace("_", " "))
@@ -541,8 +557,7 @@ def pool_of(answer: DeskAnswer) -> Pool:
             p.put(x, "amount", s.units)
         for k, v in s.extras.items():
             p.add(k, v, s.units)
-        p.dates.add(s.period)
-        p.data_dates.add(s.period)
+        p.period(s.period, all_quarterly([s.series_a, s.series_b]))
         p.text(s.name_a, s.name_b, s.note)
         p.ids(s.series_a, s.series_b)
         p.context(s.context)
@@ -566,8 +581,7 @@ def pool_of(answer: DeskAnswer) -> Pool:
             q = re.fullmatch(r"(?:.*\.)?p(\d{1,2})", k)
             if q:
                 p.pctl_names.add(q[1])
-        p.dates.add(r.period)
-        p.data_dates.add(r.period)
+        p.period(r.period, all_quarterly(r.series_ids))
         p.text(r.title, r.note, r.counter)
         p.ids(r.key, " ".join(r.series_ids), " ".join(r.values))
         # A record's and a balance's text is read as a server reading's is: no number in it may be quoted on the
@@ -757,12 +771,17 @@ def text_problems(text: str, pool: Pool) -> list[str]:
     text = normal(text)
     for d in _ISO.findall(text):
         try:
-            ok = dt.date.fromisoformat(d) in pool.dates
+            day = dt.date.fromisoformat(d)
         except ValueError:
-            ok = False
-        if not ok:
-            bad.append(d)
-    bad += [f"{m.group().strip()} (write dates as YYYY-MM-DD)" for m in _LOOSE_DATE.finditer(text)]
+            day = None
+        if day is None or day not in pool.dates:
+            # the first day of a quarter of a quarterly series is no date of that series: say what to write
+            quarter = pool.quarters.get(day)
+            bad.append(f"{d} (a quarterly series: write the quarter, {quarter})" if quarter else d)
+    for m in _LOOSE_DATE.finditer(text):
+        word = m.group().strip()
+        bad.append(f"{word} (write a quarter as a tool returned it: the year, Q, the number)" if re.fullmatch(r"[Qq][1-4]", word)
+                   else f"{word} (write dates as YYYY-MM-DD)")
     clean = _blank_dates(text)
     for m in _SPELLED.finditer(clean):
         if not clean[:m.start()].rstrip()[-1:].isdigit():  # "414,417 thousand barrels" is a unit, not a spelled number

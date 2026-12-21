@@ -20,6 +20,8 @@ class Observation(BaseModel):
     units: str
     period: dt.date
     value: float
+    period_label: str = Field("", description="Written by code for a quarterly series: the period as a quarter. "
+                              "Write the period this way, never as a date and never in words.")
     also: dict[str, float] = Field(default_factory=dict, description="Written by code: the same value in the unit people ask for, e.g. million_barrels. Quote it with that unit.")
 
 
@@ -34,6 +36,9 @@ class Change(BaseModel):
     base_value: float
     change_abs: float
     change_pct: float
+    latest_label: str = Field("", description="Written by code for a quarterly series: the latest period as a quarter. "
+                              "Write the period this way, never as a date and never in words.")
+    base_label: str = Field("", description="Written by code for a quarterly series: the base period as a quarter.")
     also: dict[str, float] = Field(default_factory=dict, description="Written by code: the latest value in the unit people ask for.")
 
 
@@ -109,7 +114,8 @@ class DeskAnswer(BaseModel):
     summary: str = Field(
         description=(
             "Two or three plain sentences for a desk analyst. Quote numbers exactly as they appear in facts, spreads or the cited readings "
-            "(same units, at most 2 decimals, no unit conversion). Write dates as YYYY-MM-DD."
+            "(same units, at most 2 decimals, no unit conversion). Write dates as YYYY-MM-DD, and a quarter of a quarterly "
+            "series as the tool gives it (the year, Q, the number)."
         )
     )
     caveats: list[str] = Field(default_factory=list, description="Data gaps, stale dates, or why nothing was found.")

@@ -744,6 +744,95 @@ checks.append(("a quarterly series keeps its values, in order, without a quarter
 checks.append(("and a start date cuts it like any other series",
                _src._clean(_rows, _dt.date(2026, 8, 1)) == [(_dt.date(2026, 10, 1), 20.1)], str(_src._clean(_rows, _dt.date(2026, 8, 1)))))
 
+# 21. a quarter is written as a quarter (the tester's review of 75d0837, 21 Dec 2026). Once a quarterly value could
+# be read, the number check passed only its first day ("20.1 on 2026-10-01" for a survey collected and published in
+# December) and refused every way of writing the quarter. A quarterly reading now writes quarters in its own text,
+# the check takes the quarter a tool returned ("2026Q4") and refuses its first day with the quarter to write.
+from es_agent import clock, periods as _per, readings as _rd
+from es_agent.models import Reading as _Reading, SeriesFact as _Fact, SeriesHit as _Hit
+checks.append(("a date's quarter, its last day, and a quarterly id",
+               [_per.quarter_label(_dt.date(2026, m, 15)) for m in (1, 3, 4, 9, 10, 12)] == ["2026Q1", "2026Q1", "2026Q2", "2026Q3", "2026Q4", "2026Q4"]
+               and [_per.quarter_end(_dt.date(2026, m, 1)) for m in (1, 4, 8, 10, 12)] == [_dt.date(2026, 3, 31), _dt.date(2026, 6, 30), _dt.date(2026, 9, 30), _dt.date(2026, 12, 31), _dt.date(2026, 12, 31)]
+               and _per.is_quarterly("DALLASFED.DES.ALL.BAC.Q") and not _per.is_quarterly("DALLASFED.BREAKEVEN.NEW.ALL.A")
+               and not _per.is_quarterly("PET.RWTC.D") and not _per.all_quarterly([]) and not _per.all_quarterly(["A.Q", "B.M"]), ""))
+checks.append(("only the first day of a quarter turns into a quarter in a text",
+               _per.as_quarters("From 2021-10-01 to 2026-10-01; low on 2024-07-01; asked 2021-12-21; a month 2026-11-01; mid 2026-04-15; 2026-01-01.")
+               == "From 2021Q4 to 2026Q4; low in 2024Q3; asked 2021-12-21; a month 2026-11-01; mid 2026-04-15; 2026Q1.",
+               _per.as_quarters("From 2021-10-01 to 2026-10-01; low on 2024-07-01; asked 2021-12-21; a month 2026-11-01; mid 2026-04-15; 2026-01-01.")))
+_qr = engine._reading("get_history", "history", {"series_id": "DALLASFED.DES.ALL.BAC.Q"}, "history:DALLASFED.DES.ALL.BAC.Q:5",
+                      "Dallas Fed Energy Survey, all firms: Level of business activity: the last 5 years", _dt.date(2026, 10, 1), "index",
+                      ["DALLASFED.DES.ALL.BAC.Q"], {"first": 56.0, "latest": 20.1, "low": -8.1, "high": 57.7, "observations": 20.0},
+                      "From 2021-10-01 to 2026-10-01. The low was on 2024-07-01.", "first value 2021-10-01", value_units={"first": "index", "latest": "index", "low": "index", "high": "index"})
+checks.append(("a quarterly reading writes quarters in its text and says which quarter is the latest",
+               _qr.context == "From 2021Q4 to 2026Q4. The low was in 2024Q3." and _qr.note == "Quarterly series: the latest period is 2026Q4. first value 2021Q4"
+               and _qr.period == _dt.date(2026, 10, 1), f"{_qr.context!r} | {_qr.note!r}"))
+_mr = engine._reading("get_history", "history", {"series_id": "TOTAL.PATCPUS.M"}, "history:TOTAL.PATCPUS.M:5", "Products supplied: the last 5 years",
+                      _dt.date(2026, 10, 1), "Thousand Barrels per Day", ["TOTAL.PATCPUS.M"], {"latest": 21072.5},
+                      "From 2021-10-01 to 2026-10-01.", "first value 2021-10-01")
+checks.append(("a monthly reading is left as it was, dates and all", _mr.context == "From 2021-10-01 to 2026-10-01." and _mr.note == "first value 2021-10-01", f"{_mr.context!r} | {_mr.note!r}"))
+
+
+def _said(x, readings=(), facts=()):
+    return metrics.untraceable_numbers(DeskAnswer(facts=list(facts), readings=list(readings), cites=[r.key for r in readings], summary=x))
+
+
+_ok_q = ["The activity index was 20.1 in 2026Q4.", "It fell from 56.0 in 2021Q4 to 20.1 in 2026Q4.", "The low of the window, -8.1, was in 2024Q3."]
+_let = [x for x in _ok_q if _said(x, [_qr])]
+checks.append(("a quarter the reading returned may be written: 3 of 3", not _let, str([(x, _said(x, [_qr])) for x in _let])))
+_bad_q = ["The activity index was 20.1 on 2026-10-01.", "The activity index was 20.1 in Q4 2026.", "The activity index was 20.1 in the fourth quarter of 2026.",
+          "The activity index was 20.1 in December 2026.", "The activity index was 20.1 in 2026Q3.", "The activity index was 20.1 in 2025Q4.",
+          "The activity index was 20.1 in 2026q4.", "The low was on 2024-07-01."]
+_passed = [x for x in _bad_q if not _said(x, [_qr])]
+checks.append(("its first day, a quarter in words and a quarter it did not return are refused: 8 of 8", not _passed, str(_passed)))
+_hint = _said("The activity index was 20.1 on 2026-10-01.", [_qr])
+checks.append(("the refusal of the first day names the quarter to write", any("2026-10-01" in h and "2026Q4" in h for h in _hint), str(_hint)))
+checks.append(("the refusal of Q4 says how a quarter is written",
+               any(h.startswith("Q4 ") and "quarter" in h for h in _said("The index was 20.1 in Q4 2026.", [_qr])), str(_said("The index was 20.1 in Q4 2026.", [_qr]))))
+_qf = _Fact(series_id="DALLASFED.DES.FCST.WTI.AVG.Q", name="Dallas Fed Energy Survey: Survey average year-end WTI oil price", units="USD per barrel",
+            latest_period=_dt.date(2026, 10, 1), latest_value=78.83, lookback_days=92, base_period=_dt.date(2026, 7, 1), base_value=88.38,
+            change_abs=-9.55, change_pct=-10.805612)
+_mf = _Fact(series_id="TOTAL.PATCPUS.M", name="Petroleum products supplied", units="Thousand Barrels per Day", latest_period=_dt.date(2026, 10, 1), latest_value=21072.542)
+checks.append(("a quarterly fact: its quarters pass and its first days do not",
+               not _said("The firms' average forecast was 78.83 dollars a barrel in 2026Q4, down 9.55 from 88.38 in 2026Q3.", facts=[_qf])
+               and bool(_said("The firms' average forecast was 78.83 dollars a barrel on 2026-10-01.", facts=[_qf]))
+               and bool(_said("It was 88.38 dollars a barrel on 2026-07-01.", facts=[_qf])), str(_said("The firms' average forecast was 78.83 dollars a barrel in 2026Q4, down 9.55 from 88.38 in 2026Q3.", facts=[_qf]))))
+checks.append(("a monthly fact keeps its date, also beside a quarterly fact of the same first day",
+               not _said("Products supplied were 21,072.542 thousand barrels per day on 2026-10-01.", facts=[_mf])
+               and not _said("Products supplied were 21,072.542 thousand barrels per day on 2026-10-01; the forecast was 78.83 dollars a barrel in 2026Q4.", facts=[_mf, _qf])
+               and bool(_said("Products supplied were 21,072.542 thousand barrels per day in 2026Q4.", facts=[_mf])),
+               str(_said("Products supplied were 21,072.542 thousand barrels per day on 2026-10-01; the forecast was 78.83 dollars a barrel in 2026Q4.", facts=[_mf, _qf]))))
+_qhit = _Hit(series_id="DALLASFED.DES.ALL.BAC.Q", name="Level of business activity", units="index", frequency="Q")
+_obs = metrics.latest_obs(_qhit, [(_dt.date(2026, 7, 1), 38.8), (_dt.date(2026, 10, 1), 20.1)])
+_chg = metrics.change_over(_qhit, [(_dt.date(2026, 7, 1), 38.8), (_dt.date(2026, 10, 1), 20.1)], 92)
+_mobs = metrics.latest_obs(_Hit(series_id="TOTAL.PATCPUS.M", name="x", units="u", frequency="M"), [(_dt.date(2026, 10, 1), 1.0)])
+checks.append(("get_latest and get_change give the model the quarter of a quarterly series, and nothing for another",
+               _obs.period_label == "2026Q4" and (_chg.latest_label, _chg.base_label) == ("2026Q4", "2026Q3") and _mobs.period_label == "", f"{_obs} | {_chg}"))
+
+
+class _Lake:
+    """Three series for the stale caveat: a quarterly one two quarters back, one three back, and a monthly one."""
+    rows = {"X.CUR.Q": ("Q", [(_dt.date(2026, 4, 1), 1.0)]), "X.OLD.Q": ("Q", [(_dt.date(2025, 10, 1), 1.0)]),
+            "X.MON.M": ("M", [(_dt.date(2026, 5, 1), 1.0)])}
+
+    def meta(self, sid):
+        return _Hit(series_id=sid, name=sid, units="u", frequency=self.rows[sid][0]) if sid in self.rows else None
+
+    def history(self, sid, start=None):
+        return [(d, v) for d, v in self.rows[sid][1] if start is None or d >= start]
+
+
+_was = clock.today
+clock.today = lambda: _dt.date(2026, 12, 21)
+try:
+    _s_cur, _s_old, _s_mon = (_rd.stale_inputs(_Lake(), [s]) for s in ("X.CUR.Q", "X.OLD.Q", "X.MON.M"))
+finally:
+    clock.today = _was
+checks.append(("a quarter's age counts from its last day: 2026Q2 read on 21 Dec is not flagged (174 days; from its first day, 264)", _s_cur == "", _s_cur))
+checks.append(("an older quarter is flagged by its name and the days since it ended",
+               _s_old == "Not current as of 2026-12-21: X.OLD.Q ends with 2025Q4 (that quarter ended 355 days ago).", _s_old))
+checks.append(("a monthly series is flagged as before, by its date",
+               _s_mon == "Not current as of 2026-12-21: X.MON.M ends on 2026-05-01 (234 days ago).", _s_mon))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
