@@ -82,6 +82,11 @@ good = {
     # sheet) and the latest structural breaks
     "volatility": one(excel.for_reading(engine.volatility(source, "PET.RWTC.D", 3, window=20), source), add_in=True),
     "breaks": one(excel.for_reading(engine.breakpoints(source, "PET.RWTC.D", 3, n_bkps=3), source), add_in=True),
+    # the Dallas Fed survey beside WTI futures: rows of three dates on one tab (the futures day, the survey's year,
+    # the year before), and a tab whose date is a quarter's first day
+    "survey_breakeven": excel.for_reading(readings.survey(source, "breakeven"), source)[0],
+    "survey_forecast": excel.for_reading(readings.survey(source, "forecast"), source)[0],
+    "survey_asked": excel.for_reading(readings.survey(source, "forecast"), source)[1],
 }
 failures = []
 for name, sheet in good.items():
@@ -125,6 +130,17 @@ planted = [
     ("the correlation now given as over the whole window",
      edited(good["rollcorr"], row_of(good["rollcorr"], "current_correlation"), '"current_correlation"', '"overall_correlation"')),
     ("a date with no observation", edited(good["spread"], 0, f'"{day}")', '"2026-01-01")')),
+    # the survey sheets: a gap from the other price, a gap the other way round, a figure of another survey or of
+    # another kind where this one belongs
+    ("survey: the margin over the new-well price taken from the price a year ahead", edited(good["survey_breakeven"], 4, "=B1-B3", "=B2-B3")),
+    ("survey: the existing-wells price where the new-well price belongs",
+     edited(good["survey_breakeven"], 2, readings.NEW_WELL, readings.EXISTING_WELLS)),
+    ("survey: last year's breakeven given as this year's", edited(good["survey_breakeven"], 2, '"2026-01-01")', '"2025-01-01")')),
+    ("survey: the gap to the contract the other way round", edited(good["survey_forecast"], 3, "=B3-B1", "=B1-B3")),
+    ("survey: the gap to the front month given as the gap to the contract", edited(good["survey_forecast"], 3, "=B3-B1", "=B3-B2")),
+    ("survey: the forecast of the survey before", edited(good["survey_forecast"], 2, '"2026-10-01")', '"2026-07-01")')),
+    ("survey: the contract of the month before", edited(good["survey_forecast"], 0, "2027-12", "2027-11")),
+    ("survey: the highest forecast given as the lowest", edited(good["survey_asked"], 2, ".MIN.Q", ".MAX.Q")),
     # a path into the answer: the GARCH figure where the rolling one belongs, a percent that is not a hundred times
     # the fraction, the break before the one named, a level before a break given as the level after it, a path the
     # answer does not have

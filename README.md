@@ -233,6 +233,7 @@ cites it, and does not speculate.
 | `get_curve` | Brent, WTI, Oman, RBOB or heating oil futures, M1 to M12: front spread; backwardation, contango or mixed; slope a week earlier |
 | `get_futures_spread` | Brent minus WTI on futures of the same delivery month, with its percentile and history, and the spot spread beside it with where the difference comes from |
 | `get_futures_crack` | a crack spread on NYMEX futures of one delivery month |
+| `get_shale_survey` | the Dallas Fed Energy Survey beside WTI futures, every gap computed. `breakeven`: the front month and the month a year ahead against the price firms say they need to profitably drill a new well and to cover the operating expenses of existing wells, and where this year's new-well price ranks among the survey's years. `forecast`: the firms' forecast of WTI at a year's end (average, lowest, highest, how many, and WTI while they answered), the year it is for, and its gap to the futures contract delivered in that year's last month and to the front month. The firms' forecast, never the Librarian's |
 | `get_crack_spread` | 3-2-1, gasoline or distillate margin in dollars per barrel |
 | `get_evidence` | a scorecard for a thesis. `crude_tightness`: ten fixed lines in four groups, each scored tight, loose or neutral against a stated threshold; six are scored by the server's own signals on the metrics `get_signals` reads, the other four print how often they have read each way in eight years; the balance counts groups; the lines against it go into the caveats by code |
 | `get_record` | the record of a market condition: every earlier time it held and what the price did afterwards (1 week, 2 weeks, 1 month and 3 months of trading days), beside what the price usually does over the same stretch, with the number of episodes scored and how many do not overlap. Seven conditions: US distillate, gasoline or crude stocks below every same-week level of the previous five years (measured on WTI spot, from the day the figure was known); the 3-2-1, gasoline or distillate crack more than three standard deviations above its earlier average (measured on the crack itself); tanker freight that far above its earlier average (measured on Brent spot). The arithmetic is the module the EnergyScope MCP tool `signal_backtest` runs, byte for byte (`es_agent/backtest.py`, energyscope-mcp 2.16.1); a thin record (fewer than ten episodes scored, or more than half in one year) is said in the caveats by code. A record of the past, never a forecast |
@@ -287,8 +288,8 @@ a follow-up, a cross-unit "spread" that must not be computed, a prompt injection
 
 | Run | Assertions | What it shows |
 |---|---|---|
-| scripted model, frozen data (`--source fixture`) | **384/384** (48 questions since three on the new datasets, 21 Dec 2026; 45 since the balance and the second look, 19 Dec 2026), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
-| scripted model, validator off (`--no-guard`) | **252/256** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
+| scripted model, frozen data (`--source fixture`) | **392/392** (49 questions since the survey tool, built 21 Dec 2026; 48 since three on the new datasets, 21 Dec 2026; 45 since the balance and the second look, 19 Dec 2026), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
+| scripted model, validator off (`--no-guard`) | **388/392** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
 | `anthropic:claude-haiku-5-5`, live lake | **384/384, 6 retries in 6 of 48 questions** | the last release run with a live step (21 Dec 2026, 22:21 UTC, `a531c24`, three questions on the new datasets in the suite; its one live run: 384/384, 6 retries in 6 of 48 questions, $0.05, budget 6). The release before it (21 Dec 2026, 21:20 UTC, `4d78ab2`, three new datasets and a quarter written as a quarter; its one live run: 360/360, 5 retries in 4 of 45 questions, $0.04, budget 6). The release before it (21 Dec 2026, late night, `48dd4c2`, a changes reading with its levels and units; the second of the two runs the gate allows a commit: 360/360, 6 retries in 6 of 45 questions, $0.04, budget 6. The first was blocked: 360/360, 7 retries in 7 of 45 questions, $0.05, none of them on what the release changes). The release before it (21 Dec 2026, night, `4420a87`, the positioning report keeps the funds' rows; its one live run: 360/360, 4 retries in 4 of 45 questions, $0.04, budget 6). The release before it (21 Dec 2026, evening, `743beee`, positioning for a market reported twice a week and the signals that were not evaluated; the second of the two runs the gate allows a commit: 360/360, 3 retries in 3 of 45 questions, $0.04, budget 6. The first was blocked: 360/360, 7 retries in 7 of 45 questions, $0.05, none of them on the positioning or the signals question). The release before it (21 Dec 2026, late afternoon, `085d2d2`, sheets for volatility and structural breaks; its one live run: 360/360, 5 retries in 5 of 45 questions, $0.05, budget 6). The release before it (21 Dec 2026, afternoon, `c377d3b`, the balance and the record as add-in functions; its one live run: 360/360, 3 retries in 3 of 45 questions, $0.04, budget 6). The release before it (21 Dec 2026, later the same morning, `01a2ae8`, the direction message; the second of the two runs the gate allows a commit: 360/360, 4 retries in 4 of 45 questions, $0.04, budget 6. The first was blocked: 360/360 with 7 retries in 6 of 45 questions, $0.04, none of them from the change). The release before it (21 Dec 2026, `7f9cf3e`, the short Excel formula; its one live run: 359/360, 4 retries in 4 of 45 questions, $0.04, budget 6. Every number check passed; the one miss, of the two the gate allows, was the record question answered without one of its two expected series, which did not repeat when the public site was asked the same question afterwards). The release before it (19 Dec 2026, night, `11a209e`, the balance and the second look; its one live run: 360/360, 3 retries in 3 of 45 questions, $0.04, budget 6; the two new questions needed none. The commit before it, `104a614`, was blocked on its live run: 360/360 with 12 retries in 8 of 45 questions, $0.05). The release before it (19 Dec 2026, evening, `6a5cc82`, the record tool; one live run: 344/344, 5 retries in 4 of 43 questions, $0.04, budget 6; the new record question needed none). The release before it (19 Dec 2026, `ebb2bbc`, a handover for signals and tightness answers and a scorecard tab in the workbook; the second of the two runs the gate allows a commit: 336/336, 5 retries in 4 of 42 questions, $0.04, budget 6. The first run was blocked: 335/336, every number check passed and the one miss was a tool-call budget, with 7 retries in 5 of 42 questions against the budget of 6, $0.04). The release with a live step before it (25 Nov 2026, morning, `9a552c4`, digits read in any form and a change's base value with its own date; 336/336, 5 retries in 5 of 42 questions, $0.04, budget 6). The release before it (24 Nov 2026, night, `de8726a`, numbers from names, currencies, the search cap): 336/336, 4 retries in 3 of 42 questions, $0.04. The one before that (24 Nov 2026, evening, `4f415c4`, the steps shown from validated values only): 336/336, 1 retry in 1 of 42 questions, $0.03. The one before that (24 Nov 2026, afternoon, `cb7b799`, a ceiling of 8,000 output tokens a model request): 336/336, 1 retry in 1 of 42 questions, $0.03. The one before that (24 Nov 2026, `51c2e06`, fewer send-backs): 336/336, 1 retry in 1 of 42 questions, $0.03. The one before that (22 Nov 2026, `02ac21c`, the scorecard on the server's signals; 336/336, 5 retries in 4 of 42 questions, $0.04). The one before that (21 Nov, afternoon, `bbd8e4e`, a fresh login after a server restart): 336/336, 6 retries in 5 of 42 questions, $0.04. The one before that, the same day (`17b4ef7`, the server's analytics and the unit rule): 336/336, 6 retries in 5 of 42 questions, $0.04. The one before that, 20 Nov, evening: 256/256, 1 retry in 1 of 32 questions, $0.02. The release before that, the same afternoon: 256/256 with 16 retries in 14 questions, $0.03 with prompt caching, 16 being the budget then and the most a passing run had needed. The one before that, the same day and without caching: 256/256 with 12 retries in 12 questions, $0.09; the one before that 256/256 with 12 retries in 12 questions, after a commit that was blocked twice (history below). Before that 224/224 with 12 retries in 11 questions (seven evaluators), and, with retries undercounted (see the correction below), 224/224, 186/186 (31 cases, six evaluators), 186/186 (retries not yet counted), 180/180 (30 cases), 174/174 (29 cases), 145/145 (29 cases, five evaluators) and 140/140 (28 cases); the two before that, on 26 cases, 129/130 and 128/130: every number right, one or two questions over their tool budget or on a different series than expected. About 2.5 tool calls and 6 s a question, $0.003 each. On the earlier 20-case suite the same model scored 78 to 80 of 80 across five runs; the misses were one question, traced to a bug (below) |
 | `anthropic:claude-sonnet-5-5`, live lake (19 cases, before `get_surprises`) | **74/76** | 4.1 tool calls and 8.1 s, $0.057 each. It made 17 tool calls on the EU gas storage question and gave no series on the cross-unit question |
 
@@ -683,7 +684,7 @@ takes the second look itself before it answers (19 Dec 2026, `es_agent/second_lo
   tell the model to make them before answering and to say in a sentence what each showed. The output validator
   sends back an answer that cites such a reading without having looked, or that looked and left the look out. A
   look the data refuses counts as taken. Cost: one or two more tool calls and a few seconds on the questions it
-  applies to; on the frozen data four of the 48 questions take it.
+  applies to; on the frozen data four of the 49 questions take it.
 - **The balance** (`get_balance`, `es_agent/balance.py`): for crude and for distillate, over the last four weekly
   reports: each flow's average beside the average of the same four weeks in the previous five years and beside
   the same weeks of last year, and what the difference from usual did to stocks over the 28 days, with the stock
@@ -965,11 +966,52 @@ Since 21 Dec 2026 (`4d78ab2`).
   answer of the same request dated to the recording's day. The 45 older answers in `results/golden.json` did not
   change. Checked in `engine_controls.py`, part 22.
 
+## The survey beside the futures
+
+`get_shale_survey` (`es_agent/readings.py`, built 21 Dec 2026).
+
+- Two questions had no computed answer. "Is WTI above what shale producers need to drill a new well?" sets a daily
+  price beside a yearly survey value, which `get_spread` refuses, so the answer said "above" and gave no gap. "What
+  do oil executives expect for WTI, and does the market agree?" could not say what the forecast is a forecast OF:
+  the Dallas Fed asks for the price at the END OF A YEAR, the survey's own year in the first three surveys of a
+  year and the next year in the fourth. A live answer called the 2026Q4 forecast (78.83, for the end of 2027)
+  "close" to the spot price while the futures contract for that December stood about 8 below it. An independent
+  reviewer caught it, and that question was kept off the page.
+- `breakeven`: front-month WTI and the 12th nearby month on one day, the survey's price to profitably drill a new
+  well and to cover the operating expenses of existing wells, the four gaps, and where this year's new-well price
+  ranks among the survey's years (said only as far as it is true: "the highest" needs no tie and three years).
+- `forecast`: the firms' average, lowest and highest forecast, how many forecasts, WTI while the survey was
+  collected, the year the forecast is for, the futures contract delivered in that year's last month and the front
+  month on one day, and the three gaps. With no such contract trading (it stops about a month before the year
+  ends) that gap is left out and the reading says why. A forecast for a year-end that has passed is not given,
+  and nothing is given from part of a survey or from futures more than ten days old.
+- The key carries the survey year, or the survey quarter and the year-end (`survey:forecast:2026Q4:2027`). That is
+  what lets an answer write "the end of 2027" and "the 2026Q4 survey", and nothing else of the kind: a year of a
+  key passes only where a year goes. The reading rebuilds only under its own key, so after the next survey an old
+  one differs from the source. Its text is read as giving no number of its own (every number in it is one of its
+  values): while it was quotable, "the 118 forecasts" let "WTI could rise by 118 dollars" pass.
+- "The 2027-12 contract" may now be written, for any futures reading: a delivery month a tool returned, followed by
+  the word contract. That word had been read as the unit of a position ("12 contracts"), and a number written with
+  a unit is never a name, so the phrase was refused. A month no tool returned, a currency, "million contracts" and
+  "contracts per day" are judged as before.
+- A delivery month in a reading's own text is a name there too. The futures spread and the arbitrage write
+  "the 2027-01 futures spread" in their text, and every number of such a text was quotable: with either cited,
+  "WTI could reach 2027 dollars a barrel" passed. Found while writing this reading and closed with it.
+- Excel: a breakeven has one sheet and a forecast two. Each price and each survey figure is fetched with `ES.Value`
+  on its own date, and the gaps are plain differences. The futures rows come first, so the date at the top of a
+  comparison is the futures day: move it and the gaps are those of another day, while the survey's figures stay
+  the survey's. The forecast's own figures have a tab whose date is the survey's quarter.
+- Checked in `engine_controls.py`, part 23 (23 checks), and in `excel_controls.py` (three true sheets, eight planted
+  errors). `shale_breakeven` and `executives_wti` now take the tool and `shale_next_year` is new: 49 questions.
+  What they read was added to the recording as before. Six series names in the frozen data (the survey's forecast
+  series) were brought up to the lake's, which no longer write a quarter in words; no value changed, and the one
+  golden answer that quotes them was written again.
+
 ## Files
 ## Files
 
 ```
-es_agent/agent.py     the agent: instructions, 41 tools, the output validator
+es_agent/agent.py     the agent: instructions, 42 tools, the output validator
 es_agent/engine.py    readings the EnergyScope server computes: one request to one Flight action each, kept on the reading
 es_agent/models.py    typed shapes: tool returns and the answer
 es_agent/metrics.py   change and spread arithmetic, the number-tracing rule

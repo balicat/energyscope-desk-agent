@@ -38,9 +38,10 @@ add-in does. Where the figures can also be rebuilt from the series' own values (
 the window), a second sheet does that in plain Excel.
 
 Covered: latest values, changes, spreads, futures curves, crack spreads, seasonal comparisons, percentiles,
-positioning, a series' history, the server readings above, and the tightness scorecard (`_scorecard`: every
-line of evidence with its thresholds and its verdict, the groups and the balance; three of its ten figures are
-the server's, typed in and labelled so, because a sheet cannot yet rebuild them). Not yet: scenarios, watch
+positioning, a series' history, the Dallas Fed survey beside WTI futures (`_survey`), the server readings above,
+and the tightness scorecard (`_scorecard`: every line of evidence with its thresholds and its verdict, the groups
+and the balance; three of its ten figures are the server's, typed in and labelled so, because a sheet cannot yet
+rebuild them). Not yet: scenarios, watch
 lists, the standing reports and the signals (their answers are text), and the server analytics whose add-in
 table has no field names to look up (volatility, returns, breaks, tests).
 
@@ -152,6 +153,71 @@ def _crack(r: Reading) -> Sheet:
         Row(label=f"{kind} crack, dollars a barrel (42 gallons to the barrel)", formula=_CRACK_FORMULA[kind],
             value=r.values["crack"]),
     ])
+
+
+def _survey(r: Reading) -> list[Sheet]:
+    """A survey reading (readings.survey_breakeven, survey_forecast): each price and each survey figure fetched
+    with ES.Value on its own date, and the gaps as plain differences.
+
+    The futures rows come FIRST and are never outnumbered by the rows of another date, so the tab's date (the one
+    most fetching rows use, the first on a tie) is the futures date: move it and the gaps are those of another
+    day, while the survey's figures stay the survey's. A yearly value is dated the first day of its year and a
+    quarterly one the first day of its quarter, as the lake stores them; ES.Value reads both (seen in Excel 16
+    with add-in 3.5.0 on 21 Dec 2026). The forecast's own figures have a second tab, whose date is the survey's
+    quarter: move it to another quarter's first day and it shows that survey."""
+    v, d = r.values, r.period
+    view, _, rest = r.key.split(":", 1)[1].partition(":")
+    if view == "breakeven":
+        year = dt.date(int(rest), 1, 1)
+        rows = [
+            Row(label=f"WTI front-month future (NYMEX CL), {d} ({r.units})", formula=_get(readings.WTI_FRONT, d), value=v["wti_front"]),
+            Row(label=f"WTI 12th nearby month, the price a year ahead, {d}", formula=_get(readings.WTI_YEAR_AHEAD, d),
+                value=v["wti_year_ahead"]),
+            Row(label=f"WTI price needed to profitably drill a new well, the {rest} survey", formula=_get(readings.NEW_WELL, year),
+                value=v["new_well"]),
+            Row(label=f"WTI price needed to cover operating expenses of existing wells, the {rest} survey",
+                formula=_get(readings.EXISTING_WELLS, year), value=v["existing_wells"]),
+            Row(label="Front month minus the new-well price", formula="=B1-B3", value=v["front_minus_new_well"]),
+            Row(label="A year ahead minus the new-well price", formula="=B2-B3", value=v["year_ahead_minus_new_well"]),
+            Row(label="Front month minus the existing-wells price", formula="=B1-B4", value=v["front_minus_existing_wells"]),
+            Row(label="A year ahead minus the existing-wells price", formula="=B2-B4", value=v["year_ahead_minus_existing_wells"]),
+        ]
+        if "new_well_a_year_earlier" in v:
+            rows.append(Row(label="The new-well price in the survey a year earlier",
+                            formula=_get(readings.NEW_WELL, dt.date(year.year - 1, 1, 1)), value=v["new_well_a_year_earlier"]))
+        return [Sheet(title=r.title, rows=rows)]
+    label, _, target = rest.partition(":")
+    quarter = dt.date(int(label[:4]), 3 * int(label[5]) - 2, 1)
+    names = readings.SURVEY_FORECAST
+    rows = []
+    if "year_end_contract" in v:
+        rows.append(Row(label=f"WTI {target}-12 futures contract, {d} ({r.units})",
+                        formula=_get(readings.year_end_contract(int(target)), d), value=v["year_end_contract"]))
+    rows.append(Row(label=f"WTI front-month future (NYMEX CL), {d}", formula=_get(readings.WTI_FRONT, d), value=v["wti_front"]))
+    rows.append(Row(label=f"The firms' average forecast for the end of {target}, the {label} survey",
+                    formula=_get(names["forecast_average"], quarter), value=v["forecast_average"]))
+    n = len(rows)   # the forecast's row
+    if "year_end_contract" in v:
+        rows.append(Row(label=f"Forecast minus the {target}-12 contract", formula=f"=B{n}-B1",
+                        value=v["forecast_minus_year_end_contract"]))
+    rows.append(Row(label="Forecast minus the front month", formula=f"=B{n}-B{n - 1}", value=v["forecast_minus_front"]))
+    asked = [
+        Row(label=f"Average forecast of WTI at the end of {target}, the {label} survey ({r.units})",
+            formula=_get(names["forecast_average"], quarter), value=v["forecast_average"]),
+        Row(label="Number of forecasts", formula=_get(names["forecast_count"], quarter), value=v["forecast_count"]),
+        Row(label="Lowest forecast", formula=_get(names["forecast_low"], quarter), value=v["forecast_low"]),
+        Row(label="Highest forecast", formula=_get(names["forecast_high"], quarter), value=v["forecast_high"]),
+        Row(label="WTI spot price while the survey was collected", formula=_get(names["spot_when_surveyed"], quarter),
+            value=v["spot_when_surveyed"]),
+        Row(label="Average forecast minus WTI while the survey was collected", formula="=B1-B5",
+            value=v["forecast_minus_spot_when_surveyed"]),
+    ]
+    return [Sheet(title=r.title, rows=rows), Sheet(title=f"The {label} survey's WTI forecasts", rows=asked)]
+
+
+def survey_sheets_owed(r: Reading) -> int:
+    """How many sheets a survey reading owes (the eval counts them): one for a breakeven, two for a forecast."""
+    return 2 if r.key.startswith("survey:forecast:") else 1
 
 
 # ---- the add-in's own analytics functions
@@ -780,6 +846,8 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
         return [sheet] if sheet is not None else []
     if kind == "balance":
         return [_balance(r)]
+    if kind == "survey":
+        return _survey(r)
     built = [_function_sheet(r)]
     if kind == "percentile":
         built.append(_percentile(r, source))

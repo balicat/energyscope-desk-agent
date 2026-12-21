@@ -1,5 +1,6 @@
 """Computed readings: a curve, a crack spread, an arbitrage, surprises, a seasonal comparison,
-a percentile, positioning, a what-if scenario, a weekly watch, the evidence for a thesis.
+a percentile, positioning, a what-if scenario, a weekly watch, the evidence for a thesis, the
+Dallas Fed Energy Survey beside WTI futures.
 
 Each function reads series through a DataSource and does the arithmetic in code. A reading has
 a key ("curve:brent", "crack:3-2-1", ...) that is enough to recompute it, so the output
@@ -1265,14 +1266,187 @@ def why_no_evidence(source: DataSource, thesis: str) -> str:
                 "the scorecard is not given without them.")
     return f"Not enough recent data for {thesis}."
 
+
+# ---- the Dallas Fed Energy Survey beside WTI futures (shale-survey-2026-12-21)
+#
+# Two questions no other tool answers with a computed number. "Is WTI above what producers need to drill a new
+# well?": a daily price against a yearly survey value, which get_spread refuses, so an answer said "above" with no
+# gap. "What do oil executives expect for WTI, and does the market agree?": the survey's forecast is for the END OF
+# A YEAR, the survey's own year in the first three surveys of a year and the next year in the fourth, and no answer
+# could say which. A live answer of 21 Dec 2026 called the 2026Q4 forecast (78.83, for the end of 2027) "close" to
+# spot while the futures contract for that December stood about 8 below it (the tester's R2).
+#
+# The KEY carries what the prose must be able to write and no value can: the survey year ("survey:breakeven:2026")
+# or the survey quarter and the year the forecast is for ("survey:forecast:2026Q4:2027"). A year of a key may be
+# written where a year goes ("the end of 2027": prose._year_position) and nowhere else. The CONTEXT writes no bare
+# year and no contract month: every number of a local reading's context is quotable as a quantity ("WTI could
+# reach 2027" would pass on it). The title and the note write them; a number there is part of a name.
+SURVEY_VIEWS = ("breakeven", "forecast")
+SURVEY_UNITS = "USD per barrel"
+WTI_FRONT, WTI_YEAR_AHEAD = "NYMEX.WTI.M1.D", "NYMEX.WTI.M12.D"
+NEW_WELL, EXISTING_WELLS = "DALLASFED.BREAKEVEN.NEW.ALL.A", "DALLASFED.BREAKEVEN.EXISTING.ALL.A"
+SURVEY_FORECAST = {"forecast_average": "DALLASFED.DES.FCST.WTI.AVG.Q", "forecast_count": "DALLASFED.DES.FCST.WTI.N.Q",
+                   "forecast_low": "DALLASFED.DES.FCST.WTI.MIN.Q", "forecast_high": "DALLASFED.DES.FCST.WTI.MAX.Q",
+                   "spot_when_surveyed": "DALLASFED.DES.FCST.WTI.REF.Q"}
+FUTURES_FRESH_DAYS = 10   # as futures_spread: a settlement older than this is not the price now
+RANK_AT_LEAST_YEARS = 3   # "the highest of the survey's readings" needs a few of them
+
+
+def survey_target_year(quarter: dt.date) -> int:
+    """The year whose END a survey's price forecast is for: the survey's own year in the first three surveys of a
+    year, the next year in the fourth. The Dallas Fed's own question; the rule was checked against its survey pages
+    for all 40 quarters from 2017Q1 to 2026Q4 (EnergyScope data-catalog/dallasfed.md)."""
+    return quarter.year + (1 if quarter.month == 10 else 0)
+
+
+def year_end_contract(target_year: int) -> str:
+    """The WTI futures contract taken as the market's price for the end of a year: the one delivered in its last
+    month. It stops trading about a month before the year ends."""
+    return f"NYMEX.WTI.{target_year}-12.D"
+
+
+def _one_day(source: DataSource, ids: list[str]) -> tuple[dt.date, list[float]] | None:
+    """The settlements of these futures on the latest date all of them have one, or None when that date is more
+    than FUTURES_FRESH_DAYS old (a contract that has stopped trading, a feed that has stopped)."""
+    rows = aligned(source, ids, 30)
+    return rows[-1] if rows and rows[-1][0] >= _since(FUTURES_FRESH_DAYS) else None
+
+
+def _gap(x: float) -> str:
+    """A difference as words: "8.03 above", "2.77 below", "level with"."""
+    return "level with" if round(x, 2) == 0 else f"{abs(x):.2f} {'above' if x > 0 else 'below'}"
+
+
+def _nearby_month(source: DataSource, d: dt.date, price: float, first: int, last: int) -> str | None:
+    """The delivery month of the WTI contract that settled at `price` on `d`, looked for `first` to `last` months
+    after the trade month. Read from the data, as front_contract does, so no expiry calendar is repeated here."""
+    for k in range(first, last + 1):
+        ym = _add_months(d.isoformat()[:7], k)
+        px = dict(source.history(f"NYMEX.WTI.{ym}.D", start=d - dt.timedelta(days=5))).get(d)
+        if px is not None and abs(px - price) < 1e-6:
+            return ym
+    return None
+
+
+def survey_breakeven(source: DataSource) -> Reading | None:
+    """WTI futures (the front month and the month a year ahead) against the survey's breakeven prices: what firms
+    say they need to profitably drill a new well, and to cover the operating expenses of existing wells."""
+    new = source.history(NEW_WELL)
+    legs = _one_day(source, [WTI_FRONT, WTI_YEAR_AHEAD])
+    if not new or legs is None:
+        return None
+    year, new_well = new[-1]
+    existing = dict(source.history(EXISTING_WELLS)).get(year)
+    if existing is None:
+        return None
+    d, (front, ahead) = legs
+    values = {
+        "wti_front": front, "wti_year_ahead": ahead, "new_well": new_well, "existing_wells": existing,
+        "front_minus_new_well": round(front - new_well, 6), "year_ahead_minus_new_well": round(ahead - new_well, 6),
+        "front_minus_existing_wells": round(front - existing, 6),
+        "year_ahead_minus_existing_wells": round(ahead - existing, 6),
+    }
+    context = (f"On {d} front-month WTI settled at {front:.2f} dollars a barrel, {_gap(front - new_well)} the "
+               f"{new_well:.2f} that firms said they need to profitably drill a new well, and the contract a year ahead "
+               f"at {ahead:.2f}, {_gap(ahead - new_well)} that price. Existing wells need {existing:.2f} to cover their "
+               f"operating expenses: the front month is {_gap(front - existing)} that.")
+    earlier = [v for _, v in new[:-1]]
+    before = dict(new).get(dt.date(year.year - 1, 1, 1))
+    if len(new) >= RANK_AT_LEAST_YEARS:
+        higher, lower = sum(v > new_well for v in earlier), sum(v < new_well for v in earlier)
+        values.update({"survey_years": len(new), "earlier_years_higher": higher})
+        if higher == 0 and lower == len(earlier):
+            rank = f"The new-well price is the highest of the survey's {len(new)} yearly readings"
+        elif lower == 0 and higher == len(earlier):
+            rank = f"The new-well price is the lowest of the survey's {len(new)} yearly readings"
+        elif higher == 0:
+            rank = f"No earlier one of the survey's {len(new)} yearly readings of the new-well price was higher"
+        else:
+            rank = f"The new-well price was higher in {higher} of the survey's {len(new)} yearly readings"
+        context += f" {rank}."
+    if before is not None:
+        values["new_well_a_year_earlier"] = before
+        context += f" A year earlier the new-well price was {before:.2f}."
+    ahead_month = _nearby_month(source, d, ahead, 11, 14)
+    which = f" ({ahead_month} delivery)" if ahead_month else ""
+    return Reading(
+        key=f"survey:breakeven:{year.year}", period=d, units=SURVEY_UNITS,
+        title=f"WTI futures against shale breakeven prices (Dallas Fed Energy Survey, the {year.year} survey)",
+        series_ids=[WTI_FRONT, WTI_YEAR_AHEAD, NEW_WELL, EXISTING_WELLS], values=values, context=context,
+        note=("The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of "
+              f"the year: these are the averages of the {year.year} survey, and they stay as surveyed until the next "
+              "year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here "
+              f"is the NYMEX futures price: the front month, and the 12th nearby month{which} as the price a year ahead."))
+
+
+def survey_forecast(source: DataSource) -> Reading | None:
+    """The survey's forecast of the WTI price at a year's end, with the year it is for, against WTI futures: the
+    contract delivered in that year's last month and the front month."""
+    hists = {k: source.history(sid, start=_since(400)) for k, sid in SURVEY_FORECAST.items()}
+    if not hists["forecast_average"]:
+        return None
+    quarter = hists["forecast_average"][-1][0]
+    survey = {k: dict(h).get(quarter) for k, h in hists.items()}
+    if any(v is None for v in survey.values()):
+        return None   # the latest survey is not whole: no forecast is given from part of one
+    label, target = quarter_label(quarter), survey_target_year(quarter)
+    if dt.date(target, 12, 31) < clock.today():
+        return None   # a forecast for a year-end that has passed says nothing about the price now (a survey gone missing)
+    contract_id = year_end_contract(target)
+    legs = _one_day(source, [WTI_FRONT, contract_id])
+    front_only = None if legs else _one_day(source, [WTI_FRONT])
+    if legs is None and front_only is None:
+        return None
+    average, low, high, ref = (survey[k] for k in ("forecast_average", "forecast_low", "forecast_high", "spot_when_surveyed"))
+    values = dict(survey)
+    values["forecast_minus_spot_when_surveyed"] = round(average - ref, 6)
+    asked = "the next year" if target != quarter.year else "the same year"
+    context = (f"The {label} survey asked firms what they expect the WTI price to be at the end of {asked}. The "
+               f"{survey['forecast_count']:.0f} forecasts average {average:.2f} dollars a barrel and run from {low:.2f} to "
+               f"{high:.2f}. WTI was at {ref:.2f} while the survey was collected: the firms' average was "
+               f"{_gap(average - ref)} the price they saw.")
+    if legs:
+        d, (front, contract) = legs
+        values.update({"year_end_contract": contract, "forecast_minus_year_end_contract": round(average - contract, 6)})
+        context += (f" On {d} the futures contract for that year-end settled at {contract:.2f}: the firms' average is "
+                    f"{_gap(average - contract)} it.")
+        against, ids = f"the {target}-12 futures contract", [contract_id, WTI_FRONT]
+        market = (f"The market's price for that time is taken as the {target}-12 NYMEX contract, the one delivered in "
+                  f"the last month of {target}; it stops trading about a month before the year ends.")
+    else:
+        d, (front,) = front_only
+        last = source.history(contract_id, start=_since(400))
+        context += " The futures contract for that year-end is not trading, so no gap to it is given."
+        against, ids = "WTI futures", [WTI_FRONT]
+        market = (f"The {target}-12 NYMEX contract, the one delivered in the last month of {target}, "
+                  + (f"last settled on {last[-1][0]} and no longer trades" if last else "is not in the data")
+                  + ": the front month is the nearest price to the year's end.")
+    values.update({"wti_front": front, "forecast_minus_front": round(average - front, 6)})
+    context += f" The front-month contract settled at {front:.2f} on {d}: the firms' average is {_gap(average - front)} it."
+    return Reading(
+        key=f"survey:forecast:{label}:{target}", period=d, units=SURVEY_UNITS,
+        title=f"WTI at the end of {target}: the Dallas Fed Energy Survey's forecast ({label} survey) against {against}",
+        series_ids=ids + list(SURVEY_FORECAST.values()), values=values, context=context,
+        note=("The Dallas Fed Energy Survey asks oil and gas firms each quarter for the WTI price they expect at the "
+              "end of a year: the survey's own year in the first three surveys of a year, the next year in the fourth. "
+              f"This is the {label} survey, so its forecast is for the end of {target} (year-end {target}). {market} "
+              "A forecast and a futures price are different things: the firms said what they expect, and a futures "
+              "price is where buyers and sellers trade now. The forecasts were collected earlier than the futures date; "
+              "the survey's own reference price shows where WTI stood then."))
+
+
+def survey(source: DataSource, view: str) -> Reading | None:
+    return survey_breakeven(source) if view == "breakeven" else survey_forecast(source) if view == "forecast" else None
+
+
 def default_units(r: Reading) -> dict[str, str]:
     """The unit of each value of the readings whose values are of one unit (or of two, named): a curve, a crack, a
     futures spread or crack, a positioning. The rest (evidence, watch, surprises, arbitrage, scenarios) mix units
     without naming them, and their values stay of unknown unit: matched on the number alone."""
     from .engine import units_of
     kind = r.key.split(":", 1)[0]
-    if kind in ("curve", "fspread", "positioning"):
-        return units_of(r.values, r.units)
+    if kind in ("curve", "fspread", "positioning", "survey"):
+        return units_of(r.values, r.units)   # a survey reading: prices and their differences; its counts need none
     if kind in ("crack", "fcrack"):
         out = units_of(r.values, "Dollars per Barrel")
         for k in r.values:
@@ -1312,6 +1486,11 @@ def compute(source: DataSource, key: str) -> Reading | None:
         if kind == "balance":
             from .balance import balance
             return balance(source, rest)
+        if kind == "survey":
+            # The key also holds the survey year, or the survey quarter and the year its forecast is for: a reading
+            # that no longer rebuilds to the SAME key (a new survey is out) differs from the source.
+            r = survey(source, rest.split(":", 1)[0])
+            return r if r is not None and r.key == key else None
         if kind in ("percentile", "seasonal"):
             series_id, _, years = rest.rpartition(":")
             if not years.isdigit():

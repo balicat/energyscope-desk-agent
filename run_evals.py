@@ -135,14 +135,25 @@ SUITE = [
      [["PET.WDISTUS1.W"], [WTI]], [("get_record", {"signal": "distillate_undersupplied"})], False),
     # The datasets of 21 Dec 2026 (nuclear outages, the Dallas Fed Energy Survey): the three questions that the live
     # model answered well in the trial before they went on the page. A yearly and a quarterly series are in them.
-    ("shale_breakeven", "Is WTI above what shale producers need to drill a new well?", [[WTI], ["DALLASFED.BREAKEVEN.NEW.*"]],
+    # Since the survey tool (get_shale_survey, 21 Dec 2026) the gap between the price and a breakeven, and between
+    # the firms' forecast and the futures contract for the year-end it is for, are computed. The stand-in still
+    # reads a yearly and a quarterly series as facts and a quarterly one as a reading, as before: the frozen run
+    # keeps a yearly fact, a quarterly fact and a quarterly reading in it. A live model needs the tool alone, so
+    # either price (spot, or the futures the tool reads) is the right series.
+    ("shale_breakeven", "Is WTI above what shale producers need to drill a new well?",
+     [[WTI, "NYMEX.WTI.*"], ["DALLASFED.BREAKEVEN.NEW.*"]],
      [("search_series", {"query": "WTI price needed to profitably drill a new well", "dataset": "DALLASFED"}),
-      ("get_latest", {"series_ids": [WTI, "DALLASFED.BREAKEVEN.NEW.ALL.A", "DALLASFED.BREAKEVEN.NEW.PERMIAN_ALL.A"]})], False),
+      ("get_latest", {"series_ids": [WTI, "DALLASFED.BREAKEVEN.NEW.ALL.A", "DALLASFED.BREAKEVEN.NEW.PERMIAN_ALL.A"]}),
+      ("get_shale_survey", {"view": "breakeven"})], False),
+    ("shale_next_year", "Does next year's oil price still pay for new shale wells?",
+     [["NYMEX.WTI.*"], ["DALLASFED.BREAKEVEN.NEW.*"]],
+     [("get_shale_survey", {"view": "breakeven"})], False),
     ("executives_wti", "What do oil executives expect for WTI, and does the market agree?",
      [["DALLASFED.DES.FCST.WTI.*"], ["NYMEX.WTI.*"]],
      [("search_series", {"query": "year-end WTI", "dataset": "DALLASFED"}),
       ("get_latest", {"series_ids": ["DALLASFED.DES.FCST.WTI.AVG.Q", "DALLASFED.DES.FCST.WTI.N.Q"]}),
-      ("get_curve", {"market": "wti"}),
+      # the forecast, the year-end it is for, and the gap to the futures contract for that year-end: one reading
+      ("get_shale_survey", {"view": "forecast"}),
       # a reading of a quarterly series: its text, its note and the stand-in's sentence write quarters
       ("get_history", {"series_id": "DALLASFED.DES.FCST.WTI.AVG.Q", "years": 3})], False),
     ("nuclear_offline", "How much US nuclear capacity is offline, and is that normal for the time of year?", [["NUC_STATUS.*"]],
@@ -208,7 +219,10 @@ class ExcelReproduces(Evaluator[str, DeskAnswer]):
         # (and the tightness scorecard: one sheet with every line, its thresholds and its verdict)
         # (and a balance: the add-in's ES.Balance for each figure, the differences worked out in the sheet)
         # (and a record: the add-in's ES.Record for each figure, the gap worked out in the sheet)
+        # (and a survey reading: the prices and the survey's figures by ES.Value, the gaps worked out in the sheet;
+        # a forecast has a second sheet of the survey's own figures)
         covered = sum(k in ("curve", "crack", "positioning", "evidence", "balance", "record") for k in kinds)
+        covered += sum(excel.survey_sheets_owed(r) for r in ctx.output.readings if r.key.startswith("survey:"))
         covered += sum((r.request or {}).get("tool") in excel.FUNCTIONS for r in ctx.output.readings if not r.hypothetical)
         covered += sum(r.key.startswith(("percentile:", "history:")) and not r.series_ids[0].endswith(".Q")
                        for r in ctx.output.readings if not r.hypothetical)

@@ -1940,7 +1940,7 @@
  "executives_wti": {
   "caveats": [],
   "cites": [
-   "curve:wti",
+   "survey:forecast:2026Q4:2027",
    "history:DALLASFED.DES.FCST.WTI.AVG.Q:3"
   ],
   "facts": [
@@ -1953,7 +1953,7 @@
     "latest_period": "2026-10-01",
     "latest_value": 78.83,
     "lookback_days": null,
-    "name": "Dallas Fed Energy Survey: Survey average year-end WTI oil price (survey year's year-end in Q1-Q3 surveys, next year's in Q4 surveys)",
+    "name": "Dallas Fed Energy Survey: Survey average year-end WTI oil price (the survey year's year-end in the first three surveys of a year, the next year's in the fourth)",
     "series_id": "DALLASFED.DES.FCST.WTI.AVG.Q",
     "units": "USD per barrel"
    },
@@ -1966,71 +1966,55 @@
     "latest_period": "2026-10-01",
     "latest_value": 118.0,
     "lookback_days": null,
-    "name": "Dallas Fed Energy Survey: Survey number of forecasts for year-end WTI oil price (survey year's year-end in Q1-Q3 surveys, next year's in Q4 surveys)",
+    "name": "Dallas Fed Energy Survey: Survey number of forecasts for year-end WTI oil price (the survey year's year-end in the first three surveys of a year, the next year's in the fourth)",
     "series_id": "DALLASFED.DES.FCST.WTI.N.Q",
     "units": "forecasts"
    }
   ],
   "readings": [
    {
-    "context": "M1 minus M12 was 12.77 on 2026-11-13 and is 11.01 now: the curve has flattened over the week.",
+    "context": "The 2026Q4 survey asked firms what they expect the WTI price to be at the end of the next year. The 118 forecasts average 78.83 dollars a barrel and run from 60.00 to 100.00. WTI was at 84.67 while the survey was collected: the firms' average was 5.84 below the price they saw. On 2026-11-20 the futures contract for that year-end settled at 72.61: the firms' average is 6.22 above it. The front-month contract settled at 84.09 on 2026-11-20: the firms' average is 5.26 below it.",
     "counter": "",
     "hypothetical": false,
-    "key": "curve:wti",
+    "key": "survey:forecast:2026Q4:2027",
     "look_further": [],
-    "note": "backwardation (front above back)",
+    "note": "The Dallas Fed Energy Survey asks oil and gas firms each quarter for the WTI price they expect at the end of a year: the survey's own year in the first three surveys of a year, the next year in the fourth. This is the 2026Q4 survey, so its forecast is for the end of 2027 (year-end 2027). The market's price for that time is taken as the 2027-12 NYMEX contract, the one delivered in the last month of 2027; it stops trading about a month before the year ends. A forecast and a futures price are different things: the firms said what they expect, and a futures price is where buyers and sellers trade now. The forecasts were collected earlier than the futures date; the survey's own reference price shows where WTI stood then.",
     "period": "2026-11-20",
     "request": null,
     "series_ids": [
+     "NYMEX.WTI.2027-12.D",
      "NYMEX.WTI.M1.D",
-     "NYMEX.WTI.M2.D",
-     "NYMEX.WTI.M3.D",
-     "NYMEX.WTI.M4.D",
-     "NYMEX.WTI.M5.D",
-     "NYMEX.WTI.M6.D",
-     "NYMEX.WTI.M7.D",
-     "NYMEX.WTI.M8.D",
-     "NYMEX.WTI.M9.D",
-     "NYMEX.WTI.M10.D",
-     "NYMEX.WTI.M11.D",
-     "NYMEX.WTI.M12.D"
+     "DALLASFED.DES.FCST.WTI.AVG.Q",
+     "DALLASFED.DES.FCST.WTI.N.Q",
+     "DALLASFED.DES.FCST.WTI.MIN.Q",
+     "DALLASFED.DES.FCST.WTI.MAX.Q",
+     "DALLASFED.DES.FCST.WTI.REF.Q"
     ],
     "table": [],
-    "title": "WTI futures curve (NYMEX CL)",
-    "units": "USD/bbl",
+    "title": "WTI at the end of 2027: the Dallas Fed Energy Survey's forecast (2026Q4 survey) against the 2027-12 futures contract",
+    "units": "USD per barrel",
     "value_units": {
-     "M1": "USD/bbl",
-     "M10": "USD/bbl",
-     "M11": "USD/bbl",
-     "M12": "USD/bbl",
-     "M1_minus_M12": "USD/bbl",
-     "M1_minus_M12_a_week_earlier": "USD/bbl",
-     "M1_minus_M2": "USD/bbl",
-     "M2": "USD/bbl",
-     "M3": "USD/bbl",
-     "M4": "USD/bbl",
-     "M5": "USD/bbl",
-     "M6": "USD/bbl",
-     "M7": "USD/bbl",
-     "M8": "USD/bbl",
-     "M9": "USD/bbl"
+     "forecast_average": "USD per barrel",
+     "forecast_high": "USD per barrel",
+     "forecast_low": "USD per barrel",
+     "forecast_minus_front": "USD per barrel",
+     "forecast_minus_spot_when_surveyed": "USD per barrel",
+     "forecast_minus_year_end_contract": "USD per barrel",
+     "spot_when_surveyed": "USD per barrel",
+     "wti_front": "USD per barrel",
+     "year_end_contract": "USD per barrel"
     },
     "values": {
-     "M1": 84.09,
-     "M10": 74.67,
-     "M11": 73.94,
-     "M12": 73.08,
-     "M1_minus_M12": 11.01,
-     "M1_minus_M12_a_week_earlier": 12.77,
-     "M1_minus_M2": 0.47,
-     "M2": 83.62,
-     "M3": 82.4,
-     "M4": 81.1,
-     "M5": 79.84,
-     "M6": 78.68,
-     "M7": 77.56,
-     "M8": 76.54,
-     "M9": 75.61
+     "forecast_average": 78.83,
+     "forecast_count": 118.0,
+     "forecast_high": 100.0,
+     "forecast_low": 60.0,
+     "forecast_minus_front": -5.26,
+     "forecast_minus_spot_when_surveyed": -5.84,
+     "forecast_minus_year_end_contract": 6.22,
+     "spot_when_surveyed": 84.67,
+     "wti_front": 84.09,
+     "year_end_contract": 72.61
     }
    },
    {
@@ -2054,7 +2038,7 @@
      "DALLASFED.DES.FCST.WTI.AVG.Q"
     ],
     "table": [],
-    "title": "Dallas Fed Energy Survey: Survey average year-end WTI oil price (survey year's year-end in Q1-Q3 surveys, next year's in Q4 surveys), last 3 years",
+    "title": "Dallas Fed Energy Survey: Survey average year-end WTI oil price (the survey year's year-end in the first three surveys of a year, the next year's in the fourth), last 3 years",
     "units": "USD per barrel",
     "value_units": {
      "average": "USD per barrel",
@@ -2077,7 +2061,7 @@
    }
   ],
   "spreads": [],
-  "summary": "Dallas Fed Energy Survey: Survey average year-end WTI oil price was 78.83 USD per barrel in 2026Q4. Dallas Fed Energy Survey: Survey number of forecasts for year-end WTI oil price was 118.00 forecasts in 2026Q4. WTI futures curve (NYMEX CL) on 2026-11-20: M1 84.09, M2 83.62, M3 82.40, M4 81.10, M5 79.84, M6 78.68, M7 77.56, M8 76.54, M9 75.61, M10 74.67, M11 73.94, M12 73.08, M1_minus_M2 0.47, M1_minus_M12 11.01, M1_minus_M12_a_week_earlier 12.77. The curve is in backwardation. Dallas Fed Energy Survey: Survey average year-end WTI oil price, last 3 years in 2026Q4: first 80.11, latest 78.83, low 62.41, high 88.38, average 73.86, observations 12.00, change down 1.28, change_pct down 1.60."
+  "summary": "Dallas Fed Energy Survey: Survey average year-end WTI oil price (the survey year's year-end in the first three surveys of a year, the next year's in the fourth) was 78.83 USD per barrel in 2026Q4. Dallas Fed Energy Survey: Survey number of forecasts for year-end WTI oil price (the survey year's year-end in the first three surveys of a year, the next year's in the fourth) was 118.00 forecasts in 2026Q4. WTI at the end of 2027: the Dallas Fed Energy Survey's forecast (2026Q4 survey) against the 2027-12 futures contract on 2026-11-20: forecast_average 78.83, forecast_count 118.00, forecast_low 60.00, forecast_high 100.00, spot_when_surveyed 84.67, forecast_minus_spot_when_surveyed -5.84, year_end_contract 72.61, forecast_minus_year_end_contract 6.22, wti_front 84.09, forecast_minus_front -5.26. Dallas Fed Energy Survey: Survey average year-end WTI oil price (the survey year's year-end in the first three surveys of a year, the next year's in the fourth), last 3 years in 2026Q4: first 80.11, latest 78.83, low 62.41, high 88.38, average 73.86, observations 12.00, change down 1.28, change_pct down 1.60."
  },
  "follow_up": {
   "caveats": [],
@@ -3125,7 +3109,9 @@
  },
  "shale_breakeven": {
   "caveats": [],
-  "cites": [],
+  "cites": [
+   "survey:breakeven:2026"
+  ],
   "facts": [
    {
     "also": {},
@@ -3167,9 +3153,107 @@
     "units": "USD per barrel"
    }
   ],
-  "readings": [],
+  "readings": [
+   {
+    "context": "On 2026-11-20 front-month WTI settled at 84.09 dollars a barrel, 18.09 above the 66.00 that firms said they need to profitably drill a new well, and the contract a year ahead at 73.08, 7.08 above that price. Existing wells need 43.00 to cover their operating expenses: the front month is 41.09 above that. The new-well price is the highest of the survey's 11 yearly readings. A year earlier the new-well price was 65.00.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "survey:breakeven:2026",
+    "look_further": [],
+    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead.",
+    "period": "2026-11-20",
+    "request": null,
+    "series_ids": [
+     "NYMEX.WTI.M1.D",
+     "NYMEX.WTI.M12.D",
+     "DALLASFED.BREAKEVEN.NEW.ALL.A",
+     "DALLASFED.BREAKEVEN.EXISTING.ALL.A"
+    ],
+    "table": [],
+    "title": "WTI futures against shale breakeven prices (Dallas Fed Energy Survey, the 2026 survey)",
+    "units": "USD per barrel",
+    "value_units": {
+     "existing_wells": "USD per barrel",
+     "front_minus_existing_wells": "USD per barrel",
+     "front_minus_new_well": "USD per barrel",
+     "new_well": "USD per barrel",
+     "new_well_a_year_earlier": "USD per barrel",
+     "wti_front": "USD per barrel",
+     "wti_year_ahead": "USD per barrel",
+     "year_ahead_minus_existing_wells": "USD per barrel",
+     "year_ahead_minus_new_well": "USD per barrel"
+    },
+    "values": {
+     "earlier_years_higher": 0.0,
+     "existing_wells": 43.0,
+     "front_minus_existing_wells": 41.09,
+     "front_minus_new_well": 18.09,
+     "new_well": 66.0,
+     "new_well_a_year_earlier": 65.0,
+     "survey_years": 11.0,
+     "wti_front": 84.09,
+     "wti_year_ahead": 73.08,
+     "year_ahead_minus_existing_wells": 30.08,
+     "year_ahead_minus_new_well": 7.08
+    }
+   }
+  ],
   "spreads": [],
-  "summary": "Cushing, OK WTI Spot Price FOB, Daily was 89.53 Dollars per Barrel on 2026-11-17. Dallas Fed Energy Survey: WTI price needed to profitably drill a new well, all responses (average response) was 66.00 USD per barrel on 2026-01-01. Dallas Fed Energy Survey: WTI price needed to profitably drill a new well, Permian, all responses (average response) was 67.00 USD per barrel on 2026-01-01."
+  "summary": "Cushing, OK WTI Spot Price FOB, Daily was 89.53 Dollars per Barrel on 2026-11-17. Dallas Fed Energy Survey: WTI price needed to profitably drill a new well, all responses (average response) was 66.00 USD per barrel on 2026-01-01. Dallas Fed Energy Survey: WTI price needed to profitably drill a new well, Permian, all responses (average response) was 67.00 USD per barrel on 2026-01-01. WTI futures against shale breakeven prices (Dallas Fed Energy Survey, the 2026 survey) on 2026-11-20: wti_front 84.09, wti_year_ahead 73.08, new_well 66.00, existing_wells 43.00, front_minus_new_well 18.09, year_ahead_minus_new_well 7.08, front_minus_existing_wells 41.09, year_ahead_minus_existing_wells 30.08, survey_years 11.00, earlier_years_higher 0.00, new_well_a_year_earlier 65.00."
+ },
+ "shale_next_year": {
+  "caveats": [],
+  "cites": [
+   "survey:breakeven:2026"
+  ],
+  "facts": [],
+  "readings": [
+   {
+    "context": "On 2026-11-20 front-month WTI settled at 84.09 dollars a barrel, 18.09 above the 66.00 that firms said they need to profitably drill a new well, and the contract a year ahead at 73.08, 7.08 above that price. Existing wells need 43.00 to cover their operating expenses: the front month is 41.09 above that. The new-well price is the highest of the survey's 11 yearly readings. A year earlier the new-well price was 65.00.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "survey:breakeven:2026",
+    "look_further": [],
+    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead.",
+    "period": "2026-11-20",
+    "request": null,
+    "series_ids": [
+     "NYMEX.WTI.M1.D",
+     "NYMEX.WTI.M12.D",
+     "DALLASFED.BREAKEVEN.NEW.ALL.A",
+     "DALLASFED.BREAKEVEN.EXISTING.ALL.A"
+    ],
+    "table": [],
+    "title": "WTI futures against shale breakeven prices (Dallas Fed Energy Survey, the 2026 survey)",
+    "units": "USD per barrel",
+    "value_units": {
+     "existing_wells": "USD per barrel",
+     "front_minus_existing_wells": "USD per barrel",
+     "front_minus_new_well": "USD per barrel",
+     "new_well": "USD per barrel",
+     "new_well_a_year_earlier": "USD per barrel",
+     "wti_front": "USD per barrel",
+     "wti_year_ahead": "USD per barrel",
+     "year_ahead_minus_existing_wells": "USD per barrel",
+     "year_ahead_minus_new_well": "USD per barrel"
+    },
+    "values": {
+     "earlier_years_higher": 0.0,
+     "existing_wells": 43.0,
+     "front_minus_existing_wells": 41.09,
+     "front_minus_new_well": 18.09,
+     "new_well": 66.0,
+     "new_well_a_year_earlier": 65.0,
+     "survey_years": 11.0,
+     "wti_front": 84.09,
+     "wti_year_ahead": 73.08,
+     "year_ahead_minus_existing_wells": 30.08,
+     "year_ahead_minus_new_well": 7.08
+    }
+   }
+  ],
+  "spreads": [],
+  "summary": "WTI futures against shale breakeven prices (Dallas Fed Energy Survey, the 2026 survey) on 2026-11-20: wti_front 84.09, wti_year_ahead 73.08, new_well 66.00, existing_wells 43.00, front_minus_new_well 18.09, year_ahead_minus_new_well 7.08, front_minus_existing_wells 41.09, year_ahead_minus_existing_wells 30.08, survey_years 11.00, earlier_years_higher 0.00, new_well_a_year_earlier 65.00."
  },
  "short_history_spread": {
   "caveats": [

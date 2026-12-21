@@ -66,7 +66,9 @@ How to work
   get_seasonal (a level against its usual level for the time of year), get_percentile (is a level high or low
   against recent years), get_positioning (what funds are doing), get_record (what followed the earlier times
   stocks were this low, a crack this high or freight this high), get_balance (where the barrels went: which
-  flows are behind a build or a draw in US crude or distillate stocks).
+  flows are behind a build or a draw in US crude or distillate stocks), get_shale_survey (the Dallas Fed Energy
+  Survey beside WTI futures: what producers need to drill a new well against the price now and a year ahead, or
+  what oil executives forecast for WTI at a year's end against the futures contract for that time).
   The EnergyScope server's own analytics, the same the Excel add-in shows: get_signals (which of the server's
   signals and contradictions fire now: the regime read), get_report (a standing weekly report with its written
   brief: US petroleum, natural gas, positioning, rigs), get_history (a series over several years: the data
@@ -338,6 +340,26 @@ def get_futures_crack(ctx: RunContext[Deps], kind: Literal["3-2-1", "gasoline", 
     get_crack_spread is the same from spot prices."""
     _emit(ctx, "get_futures_crack", {"kind": kind})
     return _keep(ctx, readings.futures_crack(ctx.deps.source, kind), "No recent futures for the three legs.")
+
+
+@agent.tool
+def get_shale_survey(ctx: RunContext[Deps], view: Literal["breakeven", "forecast"]) -> Reading:
+    """The Dallas Fed Energy Survey of oil and gas firms beside WTI futures, with every gap computed.
+    breakeven: the WTI price firms say they need to profitably drill a new well, and to cover the operating
+    expenses of existing wells (asked once a year), against the front-month WTI future and the contract a year
+    ahead: how far each price is above or below each breakeven, and how this year's new-well price ranks among
+    the survey's years. Use for 'is WTI above what shale producers need', 'does the oil price pay for new wells',
+    'is drilling profitable at this price, or at next year's'.
+    forecast: the firms' forecast of the WTI price at the END OF A YEAR (average, lowest, highest, how many
+    forecasts, and where WTI stood when they answered), the year it is for, and how far the average is from the
+    futures contract for that year-end and from the front month. Use for 'what do oil executives or producers
+    expect for the oil price', 'does the market agree with them'. Say which year-end the forecast is for, as the
+    title gives it ("the end of 2027"), and name the futures contract by its delivery month as the title writes
+    it. A forecast and a futures price are different things: give both and the computed gap between them, and do
+    not call them close or far apart yourself. It is the firms' forecast, never yours."""
+    _emit(ctx, "get_shale_survey", {"view": view})
+    return _keep(ctx, readings.survey(ctx.deps.source, view),
+                 f"The Dallas Fed survey's {view} figures or recent WTI futures are missing, so no comparison is given.")
 
 
 @agent.tool

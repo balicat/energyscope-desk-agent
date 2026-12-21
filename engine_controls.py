@@ -902,6 +902,276 @@ checks.append(("a request for 'the latest' gets the answer of the recording's da
                str(_doc["actions"][_rk("seasonal", {"series": "NEW.B.D"})])))
 checks.append(("on another day than the recording's, nothing is added", "set LIBRARIAN_TODAY" in _late, _late))
 
+# 23. the Dallas Fed survey beside WTI futures (get_shale_survey, 21 Dec 2026). Two views, each a reading computed
+# here from the series: what firms need to drill a new well against the price now and a year ahead, and what they
+# forecast for WTI at a year's end against the futures contract for that year-end. Checked: the arithmetic, worked
+# out again below from the series alone; the year a forecast is for; that a reading rebuilds only under its own key;
+# what the answer may and may not write about it; the cases with no contract to compare with; the sheets.
+from es_agent import excel as _xl
+from es_agent.verify import verify as _verify
+
+
+class _Changed:
+    """The frozen data with some series hidden, cut off after a day, or replaced."""
+
+    def __init__(self, inner, hide=(), cut=None, put=None):
+        self.inner, self.hide, self.cut, self.put = inner, set(hide), cut or {}, put or {}
+
+    def meta(self, sid):
+        return None if sid in self.hide else self.inner.meta(sid)
+
+    def history(self, sid, start=None):
+        if sid in self.hide:
+            return []
+        rows = self.put[sid] if sid in self.put else self.inner.history(sid)
+        # as every real source: nothing dated after today
+        return [(d, v) for d, v in rows if (start is None or d >= start) and d <= clock.today() and (sid not in self.cut or d <= self.cut[sid])]
+
+    def search(self, *a, **k):
+        return self.inner.search(*a, **k)
+
+    def action(self, *a, **k):
+        return self.inner.action(*a, **k)
+
+    def snapshot(self):
+        return self.inner.snapshot()
+
+
+def _near(got: dict, want: dict) -> bool:
+    return set(got) == set(want) and all(abs(got[k] - want[k]) < 1e-6 for k in want)
+
+
+_M1, _M12 = dict(source.history("NYMEX.WTI.M1.D")), dict(source.history("NYMEX.WTI.M12.D"))
+_new, _run = source.history("DALLASFED.BREAKEVEN.NEW.ALL.A"), dict(source.history("DALLASFED.BREAKEVEN.EXISTING.ALL.A"))
+_day = max(set(_M1) & set(_M12))
+_yr, _nw = _new[-1]
+_sb = _rd.survey(source, "breakeven")
+_want_b = {"wti_front": _M1[_day], "wti_year_ahead": _M12[_day], "new_well": _nw, "existing_wells": _run[_yr],
+           "front_minus_new_well": _M1[_day] - _nw, "year_ahead_minus_new_well": _M12[_day] - _nw,
+           "front_minus_existing_wells": _M1[_day] - _run[_yr], "year_ahead_minus_existing_wells": _M12[_day] - _run[_yr],
+           "survey_years": len(_new), "earlier_years_higher": sum(v > _nw for _, v in _new[:-1]), "new_well_a_year_earlier": _new[-2][1]}
+checks.append(("the breakeven view is the arithmetic of its series: two futures on one day, two survey prices, four gaps",
+               _sb is not None and _sb.period == _day and _sb.key == f"survey:breakeven:{_yr.year}" and _near(_sb.values, _want_b)
+               and _sb.series_ids == ["NYMEX.WTI.M1.D", "NYMEX.WTI.M12.D", "DALLASFED.BREAKEVEN.NEW.ALL.A", "DALLASFED.BREAKEVEN.EXISTING.ALL.A"],
+               str(_sb and (_sb.key, _sb.period, _sb.values))))
+_F = "DALLASFED.DES.FCST.WTI"
+_avg = source.history(f"{_F}.AVG.Q")
+_qd, _fa = _avg[-1]
+_part = {k: dict(source.history(f"{_F}.{c}.Q"))[_qd] for k, c in (("forecast_count", "N"), ("forecast_low", "MIN"), ("forecast_high", "MAX"), ("spot_when_surveyed", "REF"))}
+_ct = dict(source.history("NYMEX.WTI.2027-12.D"))
+_fday = max(set(_M1) & set(_ct))
+_sf = _rd.survey(source, "forecast")
+_want_f = dict(_part, forecast_average=_fa, forecast_minus_spot_when_surveyed=_fa - _part["spot_when_surveyed"], year_end_contract=_ct[_fday],
+               forecast_minus_year_end_contract=_fa - _ct[_fday], wti_front=_M1[_fday], forecast_minus_front=_fa - _M1[_fday])
+checks.append(("the forecast view is the arithmetic of its series: the survey's five figures of one quarter, the contract and the front month on one day, three gaps",
+               _sf is not None and _qd == _dt.date(2026, 10, 1) and _sf.period == _fday and _sf.key == "survey:forecast:2026Q4:2027" and _near(_sf.values, _want_f)
+               and _sf.series_ids[:2] == ["NYMEX.WTI.2027-12.D", "NYMEX.WTI.M1.D"] and set(_sf.series_ids[2:]) == set(_rd.SURVEY_FORECAST.values()),
+               str(_sf and (_sf.key, _sf.period, _sf.values))))
+checks.append(("a forecast is for the end of the survey's own year in its first three surveys, of the next year in the fourth; the contract is that year's last month",
+               [_rd.survey_target_year(_dt.date(2026, m, 1)) for m in (1, 4, 7, 10)] == [2026, 2026, 2026, 2027]
+               and [_rd.survey_target_year(_dt.date(y, 10, 1)) for y in (2017, 2025)] == [2018, 2026] and _rd.year_end_contract(2027) == "NYMEX.WTI.2027-12.D",
+               str([_rd.survey_target_year(_dt.date(2026, m, 1)) for m in (1, 4, 7, 10)])))
+checks.append(("the title says which year-end and which contract; the text writes no bare year and no contract month (a number in it would be quotable)",
+               "the end of 2027" in _sf.title and "2026Q4 survey" in _sf.title and "the 2027-12 futures contract" in _sf.title
+               and "the end of 2027" in _sf.note and "the end of the next year" in _sf.context
+               and not _re.search(r"(?<![\d-])20\d\d(?![\d-]|Q)", _sf.context) and "the 2026 survey" in _sb.title
+               and not _re.search(r"(?<![\d-])20\d\d(?![\d-])", _sb.context), f"{_sf.title!r} | {_sf.context!r} | {_sb.context!r}"))
+_again = [_rd.compute(source, r.key) for r in (_sb, _sf)]
+checks.append(("each view rebuilds from its key: the same values, text and day",
+               all(a is not None and a.values == r.values and a.context == r.context and a.period == r.period and a.note == r.note
+                   for a, r in zip(_again, (_sb, _sf))), ""))
+_other = ("survey:breakeven:2025", "survey:breakeven:2027", "survey:breakeven", "survey:forecast:2026Q3:2026", "survey:forecast:2026Q4:2026",
+          "survey:forecast:2026Q4:2028", "survey:forecast:2025Q4:2027", "survey:forecast", "survey:rigs:2026", "survey:")
+_built = [k for k in _other if _rd.compute(source, k) is not None]
+checks.append(("a key of another survey year, quarter or year-end rebuilds nothing: 10 of 10", not _built, str(_built)))
+_units = [_rd.default_units(r) for r in (_sb, _sf)]
+checks.append(("every price and gap is in dollars a barrel; the counts carry no unit",
+               all(u == {k: "USD per barrel" for k in r.values if k not in ("survey_years", "earlier_years_higher", "forecast_count")}
+                   for u, r in zip(_units, (_sb, _sf))), str(_units)))
+for _r, _u in zip((_sb, _sf), _units):
+    _r.value_units = _u
+
+
+def _answer_of(readings, summary="The tables show it."):
+    return DeskAnswer(facts=[], readings=list(readings), cites=[r.key for r in readings], summary=summary)
+
+
+checks.append(("the independent check passes both readings as they are", _verify(_answer_of([_sb, _sf]), source) == [],
+               str(_verify(_answer_of([_sb, _sf]), source))))
+_p1 = _sf.model_copy(update={"values": dict(_sf.values, forecast_average=_sf.values["forecast_average"] + 1)})
+_p2 = _sf.model_copy(update={"context": _sf.context.replace("above", "below", 1)})
+_p3 = _sf.model_copy(update={"key": "survey:forecast:2026Q4:2028"})
+_p4 = _sb.model_copy(update={"values": dict(_sb.values, front_minus_new_well=_sb.values["front_minus_new_well"] + 0.5)})
+_p5 = _sb.model_copy(update={"key": "survey:breakeven:2025"})
+_p6 = _sf.model_copy(update={"period": _sf.period - _dt.timedelta(days=1)})
+_missed = [n for n, r in (("a forecast one dollar higher", _p1), ("a text that says below for above", _p2), ("a key for another year-end", _p3),
+                           ("a margin half a dollar wider", _p4), ("a key of another survey year", _p5), ("the day before", _p6))
+           if not any("differs from source" in x for x in _verify(_answer_of([r]), source))]
+checks.append(("a planted value, text, key or day is found by the independent check: 6 of 6", not _missed, str(_missed)))
+
+
+def _wrong(text, *readings):
+    a = _answer_of(readings, text)
+    return metrics.untraceable_numbers(a) + metrics.direction_problems(a)
+
+
+_fv, _bv = _sf.values, _sb.values
+_gap_c, _gap_f, _gap_s = _fv["forecast_minus_year_end_contract"], abs(_fv["forecast_minus_front"]), abs(_fv["forecast_minus_spot_when_surveyed"])
+_may = [
+    (_sf, f"Oil executives expect WTI at {_fv['forecast_average']:.2f} dollars a barrel at the end of 2027: the average of {_fv['forecast_count']:.0f} forecasts "
+          f"in the 2026Q4 survey, which ran from {_fv['forecast_low']:.2f} to {_fv['forecast_high']:.2f}. The market does not agree: the 2027-12 futures contract "
+          f"settled at {_fv['year_end_contract']:.2f} on {_sf.period}, {_gap_c:.2f} below the firms' average."),
+    (_sf, f"For year-end 2027 the firms' average forecast is {_fv['forecast_average']:.2f} USD per barrel, {_gap_f:.2f} below the front-month future at {_fv['wti_front']:.2f}."),
+    (_sf, f"WTI was at {_fv['spot_when_surveyed']:.2f} while the survey was collected, so the firms' average was {_gap_s:.2f} below the price they saw."),
+    (_sf, f"The firms' forecast of {_fv['forecast_average']:.2f} is {_gap_c:.2f} above the 2027-12 contract."),
+    (_sf, f"The {_fv['forecast_count']:.0f} firms forecast ${_fv['forecast_average']:.2f} a barrel for the end of 2027."),
+    (_sb, f"Yes. Front-month WTI settled at {_bv['wti_front']:.2f} dollars a barrel on {_sb.period}, {_bv['front_minus_new_well']:.2f} above the {_bv['new_well']:.2f} "
+          f"that firms in the 2026 survey said they need to drill a new well. The contract a year ahead, at {_bv['wti_year_ahead']:.2f}, is {_bv['year_ahead_minus_new_well']:.2f} above it."),
+    (_sb, f"The new-well price of {_bv['new_well']:.2f} is the highest of the survey's {_bv['survey_years']:.0f} yearly readings, up from {_bv['new_well_a_year_earlier']:.2f} a year "
+          f"earlier; existing wells need {_bv['existing_wells']:.2f}, and the front month is {_bv['front_minus_existing_wells']:.2f} above that."),
+]
+_stopped = [(t, _wrong(t, r)) for r, t in _may if _wrong(t, r)]
+checks.append(("what an answer may write of a survey reading: the year-end, the quarter, the contract month, the gaps with their side: 7 of 7",
+               not _stopped, str(_stopped)[:400]))
+_may_not = [
+    (_sf, f"Firms expect {_fv['forecast_average']:.2f} dollars a barrel at the end of 2026."),          # the wrong year-end
+    (_sf, f"Firms expect {_fv['forecast_average']:.2f} dollars a barrel at the end of 2028."),          # a year no tool returned
+    (_sf, f"In the Q4 2026 survey firms expect {_fv['forecast_average']:.2f} dollars a barrel."),      # a quarter in words
+    (_sf, f"The December 2027 contract settled at {_fv['year_end_contract']:.2f}."),                    # a month name
+    (_sf, f"The 2025Q4 survey put WTI at {_fv['forecast_average']:.2f} dollars."),                      # a quarter no tool returned
+    (_sf, "WTI could reach 2027 dollars a barrel."),                                                     # the key's year as a price
+    (_sf, "WTI could reach 2027."),
+    (_sf, f"The 2027-12 contract is {_gap_c:.2f} above the firms' forecast."),                           # the gap the wrong way round
+    (_sf, f"The firms' forecast is {_gap_c:.2f} below the 2027-12 contract."),
+    (_sf, "The firms' average is 9.99 above the contract."),                                             # a gap no tool returned
+    (_sf, f"Firms expect {_fv['forecast_average']:.2f} percent."),                                       # a price as a percent
+    (_sf, f"WTI could rise by {_fv['forecast_count']:.0f} dollars."),                                    # the count of forecasts as a price
+    (_sf, f"The 2027-11 contract settled at {_fv['year_end_contract']:.2f}."),                           # a contract month no tool returned
+    (_sf, "WTI could reach 12 dollars."),                                                                # the 12 of 2027-12 as a price
+    (_sf, "Funds hold 12 contracts."),                                                                   # ... and as a position
+    (_sf, "WTI is at 2027-12 dollars."),                                                                 # the month with a currency
+    (_sf, "WTI is at $2027-12 contract."),
+    (_sf, "Funds hold 2027-12 million contracts."),                                                      # ... with a scale
+    (_sf, "Funds trade 2027-12 contracts per day."),                                                     # ... as a rate
+    (_sb, f"WTI is {_bv['front_minus_new_well']:.2f} below the new-well breakeven."),                    # the margin the wrong way
+    (_sb, f"Firms in the 2025 survey need {_bv['new_well']:.2f} dollars."),                              # the wrong survey year
+    (_sb, "WTI could fall to 2026 dollars."),                                                            # the survey year as a price
+    (_sb, f"WTI could fall by {_bv['survey_years']:.0f} dollars a barrel."),                             # the count of years as a price
+    (_sb, "The new-well price is 70.00 dollars a barrel."),                                              # a number no tool returned
+]
+_let_by = [t for r, t in _may_not if not _wrong(t, r)]
+checks.append(("and what it may not: another year-end, a quarter in words, a month name, a count or a year as a price, a gap the wrong way round: 24 of 24",
+               not _let_by, str(_let_by)))
+# "the 2027-12 contract" names a contract: until this change the word contract read as the unit of a position and the
+# phrase was refused for every futures reading, the Brent-WTI spread on futures among them
+_fs = _rd.futures_spread(source)
+_ym = _fs.series_ids[0].split(".")[-2]
+_fs.value_units = _rd.default_units(_fs)
+checks.append(("a contract month a tool returned may be written with the word contract, for any futures reading; a month it did not return may not",
+               not _wrong(f"Both legs are the {_ym} contract, and Brent is {_fs.values['brent_minus_wti']:.2f} above WTI.", _fs)
+               and not _wrong(f"The {_ym} contracts of Brent and WTI are {_fs.values['brent_minus_wti']:.2f} apart.", _fs)
+               and bool(_wrong(f"Both legs are the {_rd._add_months(_ym, 1)} contract.", _fs)) and bool(_wrong("Funds hold 12 contracts.", _fs)),
+               str(_wrong(f"Both legs are the {_ym} contract, and Brent is {_fs.values['brent_minus_wti']:.2f} above WTI.", _fs))))
+# ... and a delivery month in a reading's own text is a name there too: its year is no quantity
+_arb = _rd.arbitrage(source, "us_crude_to_europe")
+_arb.value_units = _rd.default_units(_arb)
+_yr_of = _ym.split("-")[0]
+checks.append(("the year of a delivery month written in a reading's text cannot be quoted as a price, and the month still names its contract",
+               _ym in _fs.context and _ym in _arb.context
+               and all(bool(_wrong(t, r)) for r in (_fs, _arb) for t in (f"WTI could reach {_yr_of} dollars a barrel.", f"WTI could reach {_yr_of}."))
+               and not _wrong(f"The {_ym} futures spread was {_fs.values['brent_minus_wti']:.2f}.", _fs),
+               str([(t, _wrong(t, r)) for r in (_fs, _arb) for t in (f"WTI could reach {_yr_of} dollars a barrel.", f"The {_ym} futures spread was {_fs.values['brent_minus_wti']:.2f}.")])))
+# no contract to compare with: the year-end contract has stopped trading, or is not in the data
+_gone = _Changed(source, cut={"NYMEX.WTI.2027-12.D": _fday - _dt.timedelta(days=20)})
+_absent = _Changed(source, hide=["NYMEX.WTI.2027-12.D"])
+_ng, _na = _rd.survey(_gone, "forecast"), _rd.survey(_absent, "forecast")
+checks.append(("with no year-end contract trading the forecast is given without that gap, and the reading says why",
+               all(r is not None and "year_end_contract" not in r.values and "forecast_minus_year_end_contract" not in r.values
+                   and "NYMEX.WTI.2027-12.D" not in r.series_ids and abs(r.values["forecast_minus_front"] - (_fa - _M1[_fday])) < 1e-6
+                   and "is not trading, so no gap to it is given" in r.context and r.title.endswith("against WTI futures") for r in (_ng, _na))
+               and f"last settled on {max(d for d in _ct if d <= _fday - _dt.timedelta(days=20))} and no longer trades" in _ng.note
+               and "is not in the data" in _na.note, str(_ng and (_ng.values, _ng.note[-200:]))))
+_q3 = _Changed(source, cut={sid: _dt.date(2026, 7, 1) for sid in _rd.SURVEY_FORECAST.values()})
+_s3 = _rd.survey(_q3, "forecast")
+_c26 = dict(source.history("NYMEX.WTI.2026-12.D"))
+checks.append(("a third-quarter survey is for the end of its own year, against that year's last contract",
+               _s3 is not None and _s3.key == "survey:forecast:2026Q3:2026" and "the end of 2026" in _s3.title and "the end of the same year" in _s3.context
+               and _s3.series_ids[0] == "NYMEX.WTI.2026-12.D" and abs(_s3.values["year_end_contract"] - _c26[_s3.period]) < 1e-6
+               and abs(_s3.values["forecast_average"] - dict(_avg)[_dt.date(2026, 7, 1)]) < 1e-6, str(_s3 and (_s3.key, _s3.title, _s3.values))))
+_none = {
+    "a survey figure missing for the latest quarter": _rd.survey(_Changed(source, cut={f"{_F}.MIN.Q": _dt.date(2026, 7, 1)}), "forecast"),
+    "no survey at all": _rd.survey(_Changed(source, hide=[f"{_F}.AVG.Q"]), "forecast"),
+    "futures more than ten days old (forecast)": _rd.survey(_Changed(source, cut={"NYMEX.WTI.M1.D": _fday - _dt.timedelta(days=20)}), "forecast"),
+    "futures more than ten days old (breakeven)": _rd.survey(_Changed(source, cut={"NYMEX.WTI.M12.D": _day - _dt.timedelta(days=20)}), "breakeven"),
+    "no existing-wells price for the survey year": _rd.survey(_Changed(source, cut={"DALLASFED.BREAKEVEN.EXISTING.ALL.A": _dt.date(2025, 1, 1)}), "breakeven"),
+    "no breakeven at all": _rd.survey(_Changed(source, hide=["DALLASFED.BREAKEVEN.NEW.ALL.A"]), "breakeven"),
+    "a view it does not have": _rd.survey(source, "rigs"),
+}
+checks.append(("nothing is given from part of a survey or from old futures: 7 of 7", all(v is None for v in _none.values()),
+               str([k for k, v in _none.items() if v is not None])))
+
+
+# a survey that stopped arriving: its forecast is for a year-end already past, and today's price is no test of it
+_later = _Changed(source, cut={sid: _dt.date(2026, 7, 1) for sid in _rd.SURVEY_FORECAST.values()},
+                  put={"NYMEX.WTI.M1.D": sorted(_M1.items()) + [(_dt.date(2026, 12, 29), 80.0), (_dt.date(2027, 1, 8), 81.0)]})
+_was23 = clock.today
+try:
+    clock.today = lambda: _dt.date(2026, 12, 30)
+    _in_time = _rd.survey(_later, "forecast")
+    clock.today = lambda: _dt.date(2027, 1, 10)
+    _too_late = _rd.survey(_later, "forecast")
+finally:
+    clock.today = _was23
+checks.append(("a forecast for a year-end that has passed is not set beside today's price; two days before the year ends it still is",
+               _too_late is None and _in_time is not None and _in_time.key == "survey:forecast:2026Q3:2026"
+               and _in_time.values["wti_front"] == 80.0 and "year_end_contract" not in _in_time.values, str((_too_late, _in_time and _in_time.values))))
+
+
+def _loose(r):
+    """The numbers of a reading's text that are not one of its values (dates and quarters apart): there must be
+    none, because the check reads a survey text as giving no number of its own."""
+    text = _re.sub(r"\d{4}-\d{2}-\d{2}|\d{4}Q[1-4]", " ", r.context)
+    return [n for n in _re.findall(r"\d[\d,]*(?:\.\d+)?", text)
+            if not any(abs(abs(v) - float(n.replace(",", ""))) < 0.005 for v in r.values.values())]
+
+
+def _ranked(rows):
+    r = _rd.survey(_Changed(source, put={"DALLASFED.BREAKEVEN.NEW.ALL.A": [(_dt.date(y, 1, 1), v) for y, v in rows]}), "breakeven")
+    return r.context, r.values.get("survey_years"), r.values.get("earlier_years_higher"), r.values.get("new_well_a_year_earlier")
+
+
+_rk1, _rk2, _rk3, _rk4, _rk5 = (_ranked(x) for x in ([(2024, 70.0), (2025, 60.0), (2026, 66.0)], [(2024, 70.0), (2025, 68.0), (2026, 66.0)],
+                                                     [(2024, 66.0), (2025, 60.0), (2026, 66.0)], [(2025, 60.0), (2026, 66.0)],
+                                                     [(2022, 50.0), (2023, 55.0), (2024, 60.0), (2026, 66.0)]))
+checks.append(("where the new-well price ranks among the survey's years is counted, and said only as far as it is true",
+               "was higher in 1 of the survey's 3 yearly readings" in _rk1[0] and _rk1[1:] == (3, 1, 60.0)
+               and "is the lowest of the survey's 3 yearly readings" in _rk2[0] and _rk2[1:] == (3, 2, 68.0)
+               and "No earlier one of the survey's 3 yearly readings of the new-well price was higher" in _rk3[0] and _rk3[1:] == (3, 0, 60.0)
+               and "yearly readings" not in _rk4[0] and _rk4[1:] == (None, None, 60.0)
+               and "is the highest of the survey's 4 yearly readings" in _rk5[0] and "A year earlier" not in _rk5[0] and _rk5[1:] == (4, 0, None),
+               str((_rk1, _rk2, _rk3, _rk4, _rk5))[:500]))
+_texts = [_sb, _sf, _ng, _na, _s3, _in_time] + [_rd.survey(_Changed(source, put={"DALLASFED.BREAKEVEN.NEW.ALL.A": [(_dt.date(y, 1, 1), v) for y, v in x]}), "breakeven")
+                                                 for x in ([(2024, 70.0), (2025, 60.0), (2026, 66.0)], [(2024, 66.0), (2025, 60.0), (2026, 66.0)], [(2025, 60.0), (2026, 66.0)])]
+checks.append(("every number in a survey reading's text is one of its values, in all nine forms of the text",
+               not any(_loose(r) for r in _texts), str([(r.key, _loose(r)) for r in _texts if _loose(r)])))
+# the sheets: the futures day is the tab's date of each comparison, the survey's quarter of its own figures
+_bs, _fs2 = _xl.for_reading(_sb, source), _xl.for_reading(_sf, source)
+checks.append(("a breakeven has one sheet and a forecast two, each reproducing every figure; the eval is owed as many",
+               len(_bs) == 1 and len(_fs2) == 2 and not any(_xl.problems(s, source) for s in _bs + _fs2)
+               and (_xl.survey_sheets_owed(_sb), _xl.survey_sheets_owed(_sf)) == (1, 2)
+               and {r.value for s in _bs for r in s.rows} == {v for k, v in _sb.values.items() if k not in ("survey_years", "earlier_years_higher")}
+               and {r.value for s in _fs2 for r in s.rows} == set(_sf.values.values()),
+               str([_xl.problems(s, source) for s in _bs + _fs2])))
+checks.append(("the date at the top of a comparison is the futures day, so moving it moves the prices and leaves the survey; of the survey's own figures, its quarter",
+               (_xl.tab_date(_bs[0]), _xl.tab_date(_fs2[0]), _xl.tab_date(_fs2[1])) == (str(_day), str(_fday), "2026-10-01"),
+               str((_xl.tab_date(_bs[0]), _xl.tab_date(_fs2[0]), _xl.tab_date(_fs2[1])))))
+_ns = _xl.for_reading(_ng, _gone)
+checks.append(("with no contract the comparison sheet has no contract row, reproduces, and still takes the futures day as its date",
+               len(_ns) == 2 and not any(_xl.problems(s, _gone) for s in _ns) and not any("2027-12" in r.formula for r in _ns[0].rows)
+               and [r.formula for r in _ns[0].rows][-1] == "=B2-B1" and _xl.tab_date(_ns[0]) == str(_fday), str([(r.label, r.formula) for r in _ns[0].rows])))
+checks.append(("neither reading is called out of date on the frozen day", not any("Not current" in c for c in _agent.code_caveats(source, _answer_of([_sb, _sf]))),
+               str(_agent.code_caveats(source, _answer_of([_sb, _sf])))))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

@@ -506,9 +506,18 @@ class Pool:
         # x=3.41 names nothing.
         if not quotable:
             self.phrases |= {(k.replace("_", " "), n) for k, n in re.findall(r"\b([a-z_]+)=(\d+)(?!\.?\d)", _blank_dates(text))}
-        for tok, _, _, whole, glued in _numbers(_blank_dates(text)):
+        # A delivery month written in the text ("the 2027-01 futures spread") is a name, as it is in an id: its year
+        # and its month are not quantities. Until 22 Dec 2026 they were quotable like any number of the text, and
+        # with a futures spread or an arbitrage cited "WTI could reach 2027 dollars a barrel" passed (the builder's
+        # probe while writing the survey reading, whose text for that reason writes no month at all).
+        blanked = _blank_dates(text)
+        months = [m.span() for m in _DELIVERY_MONTH.finditer(blanked)]
+        self.terms |= {blanked[a:b] for a, b in months}
+        for tok, start, end, whole, glued in _numbers(blanked):
             if glued:
                 self.tokens.add(whole)
+            elif any(a <= start and end <= b for a, b in months):
+                continue
             elif quotable:
                 try:
                     self.put(_parse(tok)[0], "any", None)   # neither its kind nor its unit is known: the text mixes them
@@ -587,7 +596,10 @@ def pool_of(answer: DeskAnswer) -> Pool:
         # A record's and a balance's text is read as a server reading's is: no number in it may be quoted on the
         # text's word alone. In a quotable text a number is of ANY kind, so the record's "-1.82%" passed as "fell 1.82
         # dollars a barrel" and its share of 40 as "WTI was at 40 dollars" (an independent review, 19 Dec 2026).
-        p.context(r.context, quotable=r.request is None and r.key.split(":", 1)[0] not in ("record", "balance"))
+        # A survey reading's text (readings.survey_breakeven, survey_forecast) is read the same way: every number in
+        # it is one of its values, and its counts are counts ("the 118 forecasts" passed as "WTI could rise by 118
+        # dollars" while the text was quotable: the builder's own probe, 21 Dec 2026).
+        p.context(r.context, quotable=r.request is None and r.key.split(":", 1)[0] not in ("record", "balance", "survey"))
         # the units a quoted number may carry: the reading's own. A server reading's text never adds to them; the
         # Librarian's own readings of mixed units (watch, evidence) state their units in their text, which stays.
         p.label(r.units, r.title, r.note, " ".join(r.values), "" if r.request else r.context)
@@ -759,6 +771,22 @@ def fits(w: Written, unit: str | None) -> bool:
     return True
 
 
+_DELIVERY_MONTH = re.compile(r"(?<![\w.-])(?:19|20)\d\d-(?:0[1-9]|1[0-2])(?![\w-])")
+
+
+def _contract_month(clean: str, start: int, end: int, unit: Written, pool: Pool) -> bool:
+    """Is the number at clean[start:end] part of a delivery month a tool returned ("2027-12", from a series id or a
+    title), with nothing after it but the word contract? "The 2027-12 contract" names a contract; it does not count
+    twelve of them. `written_unit` reads "contract" as the unit of a position ("12 contracts"), and a number
+    written with a unit is never a name, so that phrase was refused for every futures reading ("2027", "12": the
+    builder's probe of the survey reading, 21 Dec 2026). Only this shape passes: a month no tool returned, a
+    currency, a scale ("million contracts") or a rate ("contracts per day") with it, or "12 contracts" on its own,
+    are judged as before. (A percent never comes with the noun: `written_unit` reads it first and stops.)"""
+    if unit.noun != "contract" or unit.currency or unit.scale or unit.per:
+        return False
+    return any(m.start() <= start and end <= m.end() and m.group() in pool.terms for m in _DELIVERY_MONTH.finditer(clean))
+
+
 def text_problems(text: str, pool: Pool) -> list[str]:
     """Numbers and dates in one piece of prose that trace to nothing a tool returned.
 
@@ -814,6 +842,8 @@ def text_problems(text: str, pool: Pool) -> list[str]:
                 bad.append(f"{whole} (write the number apart from its letters, and the unit as a word)")
                 continue
         unit = written_unit(clean, start, end, whole, suffix)
+        if not glued and _contract_month(clean, start, end, unit, pool):
+            continue  # "the 2027-12 contract": a delivery month a tool returned, and the word names the contract
         if not glued and not unit.any() and pool.named(clean, start, end, tok):
             continue  # a number of a name, written beside its name's own words and without a unit of its own
         if not glued and not unit.any() and any(n == tok and _in_phrase(clean, start, end, word) for word, n in pool.phrases):
