@@ -43,6 +43,12 @@ with open(backtest.__file__, "rb") as f:
     copied = f.read().replace(b"\r\n", b"\n")
 check(hashlib.sha256(copied).hexdigest() == MCP_SHA256,
       f"es_agent/backtest.py is the file of energyscope-mcp {MCP_VERSION}, byte for byte: nothing added, nothing changed")
+# The EnergyScope server carries es_agent/record_core.py and backtest.py byte for byte (flight/, action `record`, the
+# add-in's ES.Record) and pins the same hashes in its own test. Change both or neither.
+RECORD_CORE_SHA256 = "9cfa055a3e4fb740fe0b142383122b8d859ddc405e8af3deecf93123fbd20079"   # LF line ends
+with open("es_agent/record_core.py", "rb") as f:
+    core = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+check(core == RECORD_CORE_SHA256, "record_core.py is the file the server carries (its hash is pinned there too)", core)
 check(backtest.EIA_WEEKLY_KNOWN_AFTER_DAYS == 6 and all(backtest.SIGNALS[s].get("known_after_days") == 6 for s in (
     "crude_undersupplied", "gasoline_undersupplied", "distillate_undersupplied")),
     "that file dates a weekly stock figure six days after its week: the Thursday, by when it has been published")
@@ -295,6 +301,36 @@ got, reason = record.explain(Stub(end), "crude_undersupplied")
 check(got is not None and f"A stretch ends on a price below zero ({last}): it is counted as a fall." in got.context
       and got.values["after_1w.higher_share_pct"] == 67, "a stretch that ends on a negative price is kept, counted as a fall, and named",
       reason or (got.context if got else ""))
+
+# ---- the one date (record_core.cut): every series is cut at the earliest of their last dates ---------------------
+_data = stock_data(dips, jumps, early=BEFORE_KNOWN)
+whole = record.record(Stub(_data), "crude_undersupplied")
+check(record.cut_date(Stub(_data), "crude_undersupplied") == END and whole.period == END,
+      "stocks and price both run to the last Friday: the record is taken as of that day")
+_late = {k: list(v) for k, v in _data.items()}
+_late["PET.RWTC.D"] = [r for r in _late["PET.RWTC.D"] if r[0] <= END - dt.timedelta(days=10)]     # the price stops ten days early
+aged, _ = record.explain(Stub(_late), "crude_undersupplied")
+_cut = record.cut_date(Stub(_late), "crude_undersupplied")
+check(_cut == _late["PET.RWTC.D"][-1][0] and aged is not None and aged.period <= _cut and aged.period < END,
+      "a price that stops ten days early: the record is taken as of the price's last day, and the stock figures after it are not read",
+      f"cut {_cut}, period {aged and aged.period}")
+check(aged is not None and f"The record is taken as of {_cut}" in aged.context and f"runs to {END}" in aged.context
+      and "is taken as of" not in whole.context,
+      "and its text says so, naming the day the condition's own series runs to; a record with no slower series says nothing")
+far, _ = record.explain(Stub(_data), "crude_undersupplied", as_of=END + dt.timedelta(days=30))
+check(far is not None and far.model_dump() == whole.model_dump(),
+      "a date asked for that is later than the data is brought back to the cut: the same record, not each series to its own end")
+far_aged, _ = record.explain(Stub(_late), "crude_undersupplied", as_of=END)
+check(far_aged is not None and far_aged.values == aged.values and far_aged.period == aged.period,
+      "the same when one series is slower: asking for the latest stock date still gives the record of the price's last day")
+back, _ = record.explain(Stub(_data), "crude_undersupplied", as_of=D(2015, 6, 30))
+check(back is not None and back.period <= D(2015, 6, 30) and back.values["episode_count"] < whole.values["episode_count"]
+      and "is taken as of" not in back.context,
+      "an earlier date gives the record as it stood then: fewer episodes, nothing read after that day",
+      f"{back and back.period}, {back and back.values['episode_count']} of {whole.values['episode_count']}")
+again, _ = record.explain(Stub(_late), "crude_undersupplied", as_of=_cut)
+check(again is not None and again.values == aged.values and again.table == aged.table,
+      "asked again with the date it was taken as of, the record is the same: what a workbook does")
 
 print(f"\n{len(FAILS)} failures" if FAILS else "\nrecord control: all ok")
 sys.exit(1 if FAILS else 0)

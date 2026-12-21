@@ -74,8 +74,10 @@ good = {
     "rollcorr": one(excel.for_reading(engine.rolling_correlation(source, WTI, BRENT, 3, window=90), source), add_in=True),
     # the tightness scorecard: every line of evidence, its thresholds and its verdict, the groups and the balance
     "scorecard": (excel.for_reading(readings.evidence(source, "crude_tightness"), source) or [None])[0],
-    # the record after one month: each episode's two prices and its change, their median and the share that rose
+    # the record: each figure a field of the add-in's ES.Record, the gap of each stretch worked out in the sheet
     "record": (excel.for_reading(readings.compute(source, "record:distillate_undersupplied"), source) or [None])[0],
+    # the balance: each figure from the add-in's ES.Balance at the reading's date, the three differences in the sheet
+    "balance": (excel.for_reading(readings.compute(source, "balance:crude"), source) or [None])[0],
 }
 failures = []
 for name, sheet in good.items():
@@ -118,6 +120,14 @@ planted = [
     ("the correlation now given as over the whole window",
      edited(good["rollcorr"], row_of(good["rollcorr"], "current_correlation"), '"current_correlation"', '"overall_correlation"')),
     ("a date with no observation", edited(good["spread"], 0, f'"{day}")', '"2026-01-01")')),
+    # the balance: a flow's usual read where its average belongs, the distillate balance in a crude sheet, a
+    # difference taken the wrong way round or from another flow's rows
+    ("a flow's usual given as its four-week average",
+     edited(good["balance"], row_of(good["balance"], "production_4w"), '"production_4w"', '"production_usual"')),
+    ("the distillate balance in the crude sheet",
+     edited(good["balance"], row_of(good["balance"], "imports_4w"), '"crude"', '"distillate"')),
+    ("stocks against the usual change, subtracted the wrong way round", edited(good["balance"], 2, "=B1-B2", "=B2-B1")),
+    ("a flow against usual taken from another flow's rows", edited(good["balance"], 8, "=B7-B8", "=B4-B5")),
     ("the percent of the wrong base", edited(good["fact"], 3, "/B2*100", "/B1*100")),
     # The reported value wrong, not the formula: a percent to two decimals where the data gives six. This is what
     # the live model wrote on 19 Nov 2026. It must be reported, because the validator now copies the tool's
@@ -209,59 +219,92 @@ for pctl, cushing, group_wants, why in ((5.0, 2.5, 0.0, "signals on both sides")
         failures.append(f"scorecard rule: {why} (percentile {pctl}, Cushing z {cushing}) gives group {got[_stocks_group]}, should be {group_wants}")
 # the record: rows are found by their labels, so the cases hold when the data gain an episode
 rec = good["record"]
-_n = sum(r.label.endswith("where the stretch starts") for r in rec.rows)
-_med, _share, _count, _gap = (labelled(rec, s) for s in ("Median change after one month", "Share of the episodes",
-                                                         "Episodes scored", "Gap: the median change"))
-_rng = f"B{2 * _n + 1}:B{3 * _n}"
-_end = rec.rows[_n].formula.split('"')[3]
+_gap_row = labelled(rec, "After one month: the median against the usual")
 planted += [
-    ("record: a stretch that ends a day early", edited(rec, _n, _end, str(readings.aligned(source, [WTI], 40000)[
-        [str(d) for d, _ in readings.aligned(source, [WTI], 40000)].index(_end) - 1][0]))),
-    ("record: the change taken on the end price, not the start", edited(rec, 2 * _n, f"/B1-1", f"/B{_n + 1}-1")),
-    ("record: the average of the changes, not their median", edited(rec, _med, "MEDIAN(", "AVERAGE(")),
-    ("record: the median over one episode fewer", edited(rec, _med, _rng, f"B{2 * _n + 2}:B{3 * _n}")),
-    ("record: the median left unrounded", edited(rec, _med, f"=ROUND(MEDIAN({_rng}),2)", f"=MEDIAN({_rng})")),
-    ("record: the share of falls given as the share of rises", edited(rec, _share, '">0"', '"<0"')),
-    ("record: the share over all the rows above, not the changes", edited(rec, _share, f"COUNT({_rng})", f"COUNT(B1:B{3 * _n})")),
-    ("record: the count of the prices, not of the changes", edited(rec, _count, f"COUNT({_rng})", f"COUNT(B1:B{3 * _n})")),
-    ("record: the gap taken the other way round", edited(rec, _gap, f"B{_med + 1}-B{_med + 2}", f"B{_med + 2}-B{_med + 1}")),
-    ("record: a formula that begins with two equals signs", edited(rec, _med + 1, "=", "==")),
-    ("record: a median that reads rows below it", edited(rec, _med, _rng, f"B{2 * _n + 1}:B{3 * _n + 3}")),
-    # In Excel COUNT and COUNTIF pass over an error or a text: unguarded, or guarded by a cell that does not rest on
-    # the changes, the share and the count would answer for fewer episodes and show a number.
-    ("record: the share with no guard", edited(rec, _share, rec.rows[_share].formula, "=" + rec.rows[_share].formula.split(",", 1)[1].rsplit(',""', 1)[0])),
-    ("record: the share guarded by the first price, not the median", edited(rec, _share, f"ISNUMBER(B{_med + 1})", "ISNUMBER(B1)")),
-    ("record: the count guarded by the first price", edited(rec, _count, f"ISNUMBER(B{_med + 1})", "ISNUMBER(B1)")),
+    ("record: the usual change read where the median belongs",
+     edited(rec, row_of(rec, "after_1m.median_change_pct"), '"after_1m.median_change_pct"', '"after_1m.usual_median_change_pct"')),
+    ("record: one month's median given for one week",
+     edited(rec, row_of(rec, "after_1w.median_change_pct"), '"after_1w.median_change_pct"', '"after_1m.median_change_pct"')),
+    ("record: the record of another condition", edited(rec, row_of(rec, "episode_count"), '"distillate_undersupplied"', '"crude_undersupplied"')),
+    ("record: the gap taken the other way round",
+     edited(rec, _gap_row, f"B{_gap_row - 1}-B{_gap_row}", f"B{_gap_row}-B{_gap_row - 1}")),
+    ("record: the gap off by less than a rounding step", edited(rec, _gap_row, f"=ROUND(B{_gap_row - 1}-B{_gap_row},2)", f"=B{_gap_row - 1}-B{_gap_row}+0.004")),
 ]
-# What the check cannot test is pinned to the reading here: the typed usual, the gap, and the days in the labels.
+# What the sheet says beyond the check: it is the reading's own figures, and its date is the date the record is taken as of.
 _reading = readings.compute(source, "record:distillate_undersupplied")
-_st = __import__("es_agent.record", fromlist=["x"]).stretches(source, "distillate_undersupplied", 21)
-if rec.rows[_med + 1].value != _reading.values["after_1m.usual_median_change_pct"] or rec.rows[_med + 1].formula != f"={_reading.values['after_1m.usual_median_change_pct']}":
-    failures.append("record: the typed usual change is not the reading's usual change for one month")
-if rec.rows[_gap].value != round(_reading.values["after_1m.median_change_pct"] - _reading.values["after_1m.usual_median_change_pct"], 2):
+_cut = str(__import__("es_agent.record", fromlist=["x"]).cut_date(source, "distillate_undersupplied"))
+if any(f'"{_cut}"' not in r.formula for r in rec.rows if excel._FN.match(r.formula)):
+    failures.append("record: a row does not ask for the record as of the date it is taken as of")
+if rec.rows[_gap_row].value != round(_reading.values["after_1m.median_change_pct"] - _reading.values["after_1m.usual_median_change_pct"], 2):
     failures.append("record: the gap is not the reading's median minus its usual")
-if rec.rows[_share].value != _reading.values["after_1m.higher_share_pct"] or "ended higher" not in rec.rows[_share].label:
-    failures.append("record: the share row is not the reading's share that ended higher")
-for _k, _e in enumerate(_st["rows"]):
-    _a, _b = rec.rows[_k], rec.rows[_n + _k]
-    if not (_e["episode"] in _a.label and _e["from"] in _a.label and f'"{_e["from"]}"' in _a.formula
-            and _e["to"] in _b.label and f'"{_e["to"]}"' in _b.formula and _e["from"] not in _b.label):
-        failures.append(f"record: episode {_k + 1}'s rows do not name the days they fetch")
-        break
-# The usual change is typed in: the check cannot test it, and the control says so by showing that it does not.
-_typed_usual = with_figure(rec, _med + 1, rec.rows[_med + 1].value)
-if excel.problems(_typed_usual, source):
-    failures.append("record: the typed usual change, typed as it is, does not reproduce")
-if "typed in, not computed here (Check cannot test it)" not in rec.rows[_med + 1].label:
-    failures.append("record: the usual change is not labelled as typed in")
-# Excel's MEDIAN of an even number of changes is the mean of the two middle ones: one episode fewer must give that
-_even = rec.model_copy(deep=True)
-_even.rows = _even.rows[:_med + 1]   # down to the median: the rows under it are guarded by it and read the whole run
-_even.rows[_med].formula = f"=MEDIAN(B{2 * _n + 2}:B{3 * _n})"
-_vals = sorted(r.value for r in rec.rows[2 * _n + 1:3 * _n])
-_want = (_vals[(len(_vals) - 1) // 2] + _vals[len(_vals) // 2]) / 2
-if abs(excel.evaluate(_even, source)[_med] - _want) > 1e-9 or len(_vals) % 2:
-    failures.append(f"record: the median of an even number of changes is not the mean of the middle two ({len(_vals)} changes)")
+if len(rec.rows) > 25 or not rec.title.startswith("ES.Record: "):
+    failures.append(f"record: the sheet is not the short one ({len(rec.rows)} rows)")
+
+
+# The structure of the two sheets, which the planted errors above do not pin (an independent review, 21 Dec 2026,
+# dropped a flow from the balance and a stretch from the record, broke the dollar branch and swapped the labels,
+# and every control stayed green): every figure of the reading is there, under its own name and words.
+def fields(sheet):
+    return [m[3] for r in sheet.rows if (m := excel._FN.match(r.formula))]
+
+
+from es_agent import balance_core as _bc  # noqa: E402
+from es_agent import record as _rec  # noqa: E402
+
+for _product in ("crude", "distillate"):
+    _r = readings.compute(source, f"balance:{_product}")
+    _s = excel.for_reading(_r, source)[0]
+    _flows = _bc.PRODUCTS[_product]["flows"]
+    _want = ["stock_change_4w", "usual_stock_change_4w"] + [f"{n}_{k}" for n, _, _, _ in _flows for k in ("4w", "usual")]
+    _diffs = ["=B1-B2"] + [f"=B{4 + 3 * i}-B{5 + 3 * i}" for i in range(len(_flows))]
+    if fields(_s) != _want or [r.formula for r in _s.rows if not excel._FN.match(r.formula)] != _diffs or len(_s.rows) != 15:
+        failures.append(f"balance {_product}: the sheet does not hold every flow's average and usual and the five differences: {fields(_s)}")
+    for i, (_n, _, _, _words) in enumerate(_flows):
+        _three = _s.rows[3 + 3 * i:6 + 3 * i]
+        if not all(r.label.lower().startswith(_words) for r in _three) or [r.value for r in _three] != [
+                _r.values[f"{_n}_4w"], _r.values[f"{_n}_usual"], _r.values[f"{_n}_vs_usual"]]:
+            failures.append(f"balance {_product}: the rows of {_words} do not carry its own words and figures")
+    if excel.problems(_s, source):
+        failures.append(f"balance {_product}: the true sheet does not reproduce")
+for _signal in ("distillate_undersupplied", "crude_undersupplied", "crack_extreme", "freight_extreme"):
+    _r = readings.compute(source, f"record:{_signal}")
+    _s = (excel.for_reading(_r, source) or [None])[0]
+    if _s is None or excel.problems(_s, source):
+        failures.append(f"record {_signal}: no sheet that reproduces")
+        continue
+    _stretches = [k for _, k, _ in _rec.HORIZONS if any(x.startswith(f"after_{k}.median_change") for x in _r.values)]
+    _pct = any(k.endswith("median_change_pct") for k in _r.values)
+    _way = "higher" if any(k.endswith("higher_share_pct") for k in _r.values) else "lower"
+    _want = ["episode_count", "holds_now"]
+    for k in _stretches:
+        _want += [f"after_{k}.median_change{'_pct' if _pct else ''}", f"after_{k}.usual_median_change{'_pct' if _pct else ''}",
+                  f"after_{k}.{_way}_share_pct", f"after_{k}.episode_count"]
+    if fields(_s) != _want or len(_s.rows) != 2 + 5 * len(_stretches) or not _stretches:
+        failures.append(f"record {_signal}: the sheet does not hold every stretch of the reading: {fields(_s)}")
+    _labels = " | ".join(r.label for r in _s.rows)
+    _unit, _other = ("percent", "dollars a barrel") if _pct else ("dollars a barrel", "percent")
+    _medians = [r.label for r in _s.rows if (m := excel._FN.match(r.formula)) and ".median_change" in m[3]]
+    if (not _medians or not all(f"the median change, {_unit} (" in x and f"the median change, {_other}" not in x for x in _medians)
+            or f"ended {_way}" not in _labels or f"ended {'lower' if _way == 'higher' else 'higher'}" in _labels):
+        failures.append(f"record {_signal}: the labels do not say the reading's unit and direction")
+    if [r.value for r in _s.rows if excel._FN.match(r.formula)] != [_r.values[k] for k in _want]:
+        failures.append(f"record {_signal}: a row does not carry the value of its own field")
+# One request for a sheet's rows: every row of a function sheet sends the same request, and a record takes the server
+# seconds. Asked once a row, a record's sheet of 18 fields was 18 computations before an answer could be shown.
+_calls, _real = [], source.action
+source.action = lambda name, request: (_calls.append(name), _real(name, request))[1]
+try:
+    for _name in ("record", "balance", "seasonal"):
+        _calls.clear()
+        excel.problems(good[_name], source)
+        if len(_calls) != 1:
+            failures.append(f"checking the {_name} sheet asked the server {len(_calls)} times: once is enough for all its rows")
+finally:
+    source.action = _real
+_versions = {"balance": "3.4.0", "record": "3.4.0", "seasonal": "3.3.0", "spread": "3.2.0", "curve": "3.2.0"}
+for _name, _v in _versions.items():
+    if excel.addin_version([good[_name]]) != _v:
+        failures.append(f"a workbook with only the {_name} sheet should ask for add-in {_v}, not {excel.addin_version([good[_name]])}")
 for what, sheet in planted:
     if not excel.problems(sheet, source):
         failures.append(f"NOT CAUGHT: {what}")

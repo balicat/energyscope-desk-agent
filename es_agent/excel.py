@@ -55,6 +55,7 @@ import ast
 import datetime as dt
 import decimal
 import io
+import json
 import operator
 import re
 import textwrap
@@ -70,6 +71,8 @@ from es_agent.sources import DataSource
 ADDIN_URL = "https://energyscope.io/excel"
 ADDIN_VERSION = "3.2.0"   # the first with ES.Value
 ADDIN_FIELD_VERSION = "3.3.0"   # the first whose analytics functions take a field as their last argument
+ADDIN_READING_VERSION = "3.4.0"   # the first with The Librarian's own readings as functions (ES.Balance, ES.Record)
+ADDIN_READING_FUNCTIONS = {"Balance", "Record"}
 TOLERANCE_ABS, TOLERANCE_REL = 5e-5, 1e-6   # a formula reproduces a reported value within the larger of these
 
 
@@ -162,6 +165,10 @@ FUNCTIONS = {
     "stats": ("Stats", "stats", ("series", "start", "end"), None),
     "spread_stats": ("Spread", "spread", ("series_a", "series_b", "start", "end"), 4),
     "rolling_correlation": ("RollingCorr", "rolling_correlation", ("series_a", "series_b", "window", "start", "end"), 4),
+    # The Librarian's own balance, which the server computes with the same file (flight/librarian_actions.py):
+    # ES.Balance(product, as_of, field), add-in 3.4.0. Its numbers are whole, so nothing is rounded.
+    "balance": ("Balance", "balance", ("product", "as_of"), None),
+    "record": ("Record", "record", ("signal", "as_of"), None),   # ES.Record(signal, as_of, field): its values are rounded already
 }
 # the fields a sheet shows, with the words for them; a value_in_YYYY field is the row the add-in labels YYYY
 SHOWN = {
@@ -214,8 +221,10 @@ def fn_formula(tool: str, body: dict, field: str) -> str:
 
 
 def addin_version(sheets: list) -> str:
-    """The add-in version a set of sheets needs: 3.3.0 when a row names a field of a function, 3.2.0 otherwise."""
-    return ADDIN_FIELD_VERSION if any(_FN.match(r.formula) for s in sheets for r in s.rows) else ADDIN_VERSION
+    """The add-in version a set of sheets needs: 3.4.0 when a row asks ES.Balance, 3.3.0 when a row names a field of
+    an older function, 3.2.0 otherwise."""
+    fns = {m[1] for s in sheets for r in s.rows if (m := _FN.match(r.formula))}
+    return ADDIN_READING_VERSION if fns & ADDIN_READING_FUNCTIONS else ADDIN_FIELD_VERSION if fns else ADDIN_VERSION
 
 
 def _function_sheet(r: Reading) -> Sheet | None:
@@ -242,6 +251,31 @@ def _function_sheet(r: Reading) -> Sheet | None:
     return Sheet(title=f"ES.{FUNCTIONS[tool][0]}: {r.title}", rows=rows)
 
 
+def _balance(r: Reading) -> Sheet:
+    """A balance as fifteen rows: each figure from the add-in's ES.Balance for the reading's own date, and the
+    differences worked out in the sheet (stocks against the usual change, each of the four flows against its usual). The
+    server computes ES.Balance with the file that wrote the reading (balance_core.py), so the two agree unless the
+    weekly reports have been revised since."""
+    from . import balance_core
+    product = r.key.split(":", 1)[1]
+    body = {"product": product, "as_of": str(r.period)}
+    fn = lambda field: fn_formula("balance", body, field)   # noqa: E731
+    v = r.values
+    rows = [Row(label="Stocks, change over the four weeks, thousand barrels (stock_change_4w)", formula=fn("stock_change_4w"),
+                value=v["stock_change_4w"]),
+            Row(label="The usual change for those weeks: the same four weeks of the previous five years (usual_stock_change_4w)",
+                formula=fn("usual_stock_change_4w"), value=v["usual_stock_change_4w"]),
+            Row(label="Stocks against the usual change", formula="=B1-B2", value=v["swing_vs_usual"])]
+    for name, _, _, words in balance_core.PRODUCTS[product]["flows"]:
+        what = words[0].upper() + words[1:]
+        n = len(rows)
+        rows += [Row(label=f"{what}, average of the four weeks, thousand barrels a day ({name}_4w)", formula=fn(f"{name}_4w"),
+                     value=v[f"{name}_4w"]),
+                 Row(label=f"{what}, usual for those weeks ({name}_usual)", formula=fn(f"{name}_usual"), value=v[f"{name}_usual"]),
+                 Row(label=f"{what} against usual", formula=f"=B{n + 1}-B{n + 2}", value=v[f"{name}_vs_usual"])]
+    return Sheet(title=f"ES.Balance: {r.title}", rows=rows)
+
+
 def _parse_args(text: str) -> list:
     """The arguments of an add-in call as written by `fn_call`: quoted text, numbers, or empty."""
     out, i, n = [], 0, len(text)
@@ -264,15 +298,24 @@ def _parse_args(text: str) -> list:
     return out
 
 
-def _function_value(name: str, args: str, field: str, source: DataSource) -> float:
+def _function_value(name: str, args: str, field: str, source: DataSource, asked: dict | None = None) -> float:
     """What the add-in shows for one field: the server's answer to the request the call sends, rounded as the
-    add-in rounds it."""
+    add-in rounds it. `asked` keeps the answers of one sheet's check by request: every row of a sheet sends the
+    same request (as the add-in answers every field of one call from one request), and a record takes the
+    server seconds. Without it a record's sheet of 18 fields was 18 computations of the record before the answer
+    could be shown (an independent review, 21 Dec 2026: 50 seconds)."""
     spec = next((v for v in FUNCTIONS.values() if v[0] == name), None)
     if spec is None:
         raise ValueError(f"ES.{name} is not a function this module writes")
     _, action, fields, places = spec
     body = {f: v for f, v in zip(fields, _parse_args(args)) if v is not None}
-    doc = source.action(action, body)
+    key = (action, json.dumps(body, sort_keys=True))
+    if asked is not None and key in asked:
+        doc = asked[key]
+    else:
+        doc = source.action(action, body)
+        if asked is not None:
+            asked[key] = doc
     if field.isdigit():
         raw = (doc.get("history_by_year") or {}).get(field)
     else:
@@ -625,53 +668,45 @@ def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
     return Sheet(title=SCORECARD_TITLE, rows=p.rows)
 
 
-# ---- the record (record:<signal>): each episode's stretch of one month, fetched, and the median of the changes.
-
-RECORD_DAYS, RECORD_NAME, RECORD_WORDS = 21, "1m", "one month"
-_RECORD_TYPED = "typed in, not computed here (Check cannot test it)"
+# ---- the record (record:<signal>): the add-in's ES.Record, one field a row.
+#
+# Until 21 Dec 2026 this sheet fetched every episode's start and end price with ES.Value and took the median in the
+# sheet: 80 rows for the distillate record, one month only, and nothing for a crack or freight record. The server
+# now computes the record with the file that writes the reading (record_core.py, the Flight action `record`), so a
+# row is one field of ES.Record for the date the record was taken as of, and every stretch is there.
 
 
 def _record(r: Reading, source: DataSource) -> Sheet | None:
-    """One stretch of a record, the month, rebuilt from prices: for every episode the study scored, the price on
-    the day the stretch starts, the price 21 trading days later, and the change; then their median and the share
-    that ended higher (or lower). The usual change is typed in: it is a median over every such stretch of the
-    price's history, thousands of them. Only for a record measured on one price series (not the cracks).
-
-    Three blocks of rows, so the changes sit together and MEDIAN, COUNT and COUNTIF read one range. If a price
-    cannot be fetched its change is an error, the median is an error with it, and the share and the count (which
-    would otherwise pass over the bad row and answer for fewer episodes) are blank unless the median is a number."""
     from . import record as rec
     signal = r.key.split(":", 1)[1]
-    pre = f"after_{RECORD_NAME}."
-    reported = r.values.get(pre + "median_change_pct")
-    usual = r.values.get(pre + "usual_median_change_pct")
-    got = rec.stretches(source, signal, RECORD_DAYS)
-    if got is None or reported is None or usual is None or len(got["rows"]) != r.values.get(pre + "episode_count"):
+    day = rec.cut_date(source, signal)
+    if day is None:
         return None
-    eps, n, target, words = got["rows"], len(got["rows"]), got["target"], got["target_words"]
-    way = "higher" if got["rising"] else "lower"
-    share = r.values.get(pre + f"{way}_share_pct")
-    if share is None:
-        return None
-    rows = [Row(label=f"Episode {k}, began {e['episode']}: {words} on {e['from']}, where the stretch starts",
-                formula=_get(target, dt.date.fromisoformat(e["from"])), value=e["price_from"]) for k, e in enumerate(eps, 1)]
-    rows += [Row(label=f"Episode {k}: {words} {RECORD_DAYS} trading days later, on {e['to']}",
-                 formula=_get(target, dt.date.fromisoformat(e["to"])), value=e["price_to"]) for k, e in enumerate(eps, 1)]
-    rows += [Row(label=f"Episode {k}: the change over the stretch, percent", formula=f"=(B{n + k}/B{k}-1)*100",
-                 value=(e["price_to"] / e["price_from"] - 1) * 100) for k, e in enumerate(eps, 1)]
-    first, last, median = 2 * n + 1, 3 * n, 3 * n + 1
-    rng = f"B{first}:B{last}"
-    rows.append(Row(label=f"Median change after {RECORD_WORDS}, percent: the middle of the {n} changes above",
-                    formula=f"=ROUND(MEDIAN({rng}),2)", value=reported))
-    rows.append(Row(label=f"Usual change over {RECORD_WORDS}, percent (the median of every such stretch of the price): "
-                          f"{_RECORD_TYPED}", formula=_typed_number(usual), value=usual))
-    rows.append(Row(label="Gap: the median change minus the usual change", formula=f"=ROUND(B{median}-B{median + 1},2)",
-                    value=round(reported - usual, 2)))
-    rows.append(Row(label=f"Share of the episodes in which the price ended {way}, percent",
-                    formula=f'=IF(ISNUMBER(B{median}),ROUND(COUNTIF({rng},"{">" if got["rising"] else "<"}0")/COUNT({rng})*100,0),"")',
-                    value=share))
-    rows.append(Row(label="Episodes scored", formula=f'=IF(ISNUMBER(B{median}),COUNT({rng}),"")', value=float(n)))
-    return Sheet(title=f"The record after {RECORD_WORDS}: {got['condition']}", rows=rows)
+    body = {"signal": signal, "as_of": str(day)}
+    fn = lambda field: fn_formula("record", body, field)   # noqa: E731
+    v = r.values
+    rows = [Row(label="Episodes: the earlier times the condition held (episode_count)", formula=fn("episode_count"),
+                value=v["episode_count"]),
+            Row(label="Does the condition hold on the latest figure: 1 yes, 0 no (holds_now)", formula=fn("holds_now"),
+                value=v["holds_now"])]
+    for _, key, words in rec.HORIZONS:
+        pre = f"after_{key}."
+        pct = pre + "median_change_pct" in v
+        med = pre + ("median_change_pct" if pct else "median_change")
+        usual = pre + ("usual_median_change_pct" if pct else "usual_median_change")
+        share = next((k for k in (pre + "higher_share_pct", pre + "lower_share_pct") if k in v), None)
+        if med not in v or usual not in v or share is None:
+            continue
+        unit, way, n = ("percent" if pct else "dollars a barrel"), ("higher" if "higher" in share else "lower"), len(rows)
+        rows += [Row(label=f"After {words}: the median change, {unit} ({med})", formula=fn(med), value=v[med]),
+                 Row(label=f"After {words}: the usual change over the same stretch ({usual})", formula=fn(usual), value=v[usual]),
+                 Row(label=f"After {words}: the median against the usual", formula=f"=ROUND(B{n + 1}-B{n + 2},2)",
+                     value=round(v[med] - v[usual], 2)),
+                 Row(label=f"After {words}: share of the episodes that ended {way}, percent ({share})", formula=fn(share),
+                     value=v[share]),
+                 Row(label=f"After {words}: episodes scored ({pre}episode_count)", formula=fn(pre + "episode_count"),
+                     value=v[pre + "episode_count"])]
+    return Sheet(title=f"ES.Record: {r.title}", rows=rows)
 
 
 def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
@@ -686,6 +721,8 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
     if kind == "record":
         sheet = _record(r, source)
         return [sheet] if sheet is not None else []
+    if kind == "balance":
+        return [_balance(r)]
     built = [_function_sheet(r)]
     if kind == "percentile":
         built.append(_percentile(r, source))
@@ -790,6 +827,7 @@ def window_values(sheet: Sheet, source: DataSource) -> list[float]:
 def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
     """What each formula gives, in order, as if the rows were pasted at A1 (so row i is cell B{i})."""
     out: list[float] = []
+    asked: dict = {}             # the server's answers in this check, by request: one request for a sheet's rows
     reads: list[set[int]] = []   # for each row, every row its result rests on (through the rows it reads)
     sample = window_values(sheet, source) if sheet.window is not None else None
     if sample is not None and not sample:
@@ -797,7 +835,7 @@ def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
     for row in sheet.rows:
         fn = _FN.match(row.formula)
         if fn:
-            out.append(_function_value(fn[1], fn[2], fn[3], source))
+            out.append(_function_value(fn[1], fn[2], fn[3], source, asked))
             reads.append(set())
             continue
         fetch = _GET.match(row.formula)

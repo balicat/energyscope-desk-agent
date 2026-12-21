@@ -102,6 +102,9 @@ def distillate():
             "PET.WDIUPUS2.W": flat(40.0, 45.0), "PET.WDIEXUS2.W": flat(10.0, 12.0)}
 
 
+BALANCE_CORE_SHA256 = "5673718653b14455c7257ae86da2823bb1d3401c50d62d3a0dfb06ff45947962"   # with LF line ends
+
+
 def figures(text: str) -> set[float]:
     """Every figure written in a text, its dates aside, without its sign."""
     return {float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d+)?", re.sub(r"\d{4}-\d\d-\d\d", " ", text))}
@@ -171,6 +174,11 @@ try:
               "the model is handed the flow rows and the columns that are values: no effect, no last-year figure, no reserve "
               "row; the reader's reading keeps the whole table and nothing else differs", str(seen.table))
         check("adjustment" not in r.context + r.note + str(r.table), "the remainder is not called EIA's adjustment: it is that figure against its own usual")
+        # The EnergyScope server carries es_agent/balance_core.py byte for byte (flight/balance_core.py, action
+        # `balance`, the add-in's ES.Balance) and pins the same hash in its own test. Change both or neither.
+        import hashlib
+        core = hashlib.sha256(open("es_agent/balance_core.py", "rb").read().replace(b"\r\n", b"\n")).hexdigest()
+        check(core == BALANCE_CORE_SHA256, "balance_core.py is the file the server carries (its hash is pinned there too)", core)
         check(not re.search(r"\d", r.title + r.note), "no number in the title or the note")
         check(r.key == "balance:crude" and r.period == END and r.look_further == [], "its key and date; it asks for no further look")
         again = balance.balance(Stub(crude()), "crude")
@@ -228,6 +236,11 @@ try:
         check(answer(d, "Demand ran 5 thousand barrels a day above usual and exports 2 above usual.") == []
               and answer(d, "Demand ran 5 thousand barrels a day below usual.") != [], "distillate: a small whole figure is held to its side too")
 
+    earlier, _ = balance.explain(Stub(crude()), "crude", as_of=END - dt.timedelta(days=7))
+    between, _ = balance.explain(Stub(crude()), "crude", as_of=END - dt.timedelta(days=3))
+    check(earlier is not None and earlier.period == END - dt.timedelta(days=7) and between is not None and between.period == END - dt.timedelta(days=7)
+          and r is not None and earlier.values["stock_change_4w"] != r.values["stock_change_4w"],
+          "as_of gives the balance that stood then: the four reports to the last one on or before that day", str(earlier and earlier.period))
     filling = balance.balance(Stub(crude(imports_bump=0.0, runs_bump=0.0, extra=0.0, reserve_out=-30.0)), "crude")
     check(filling is not None and filling.table[1] == ["Field production", "160", "130", "+30", "+10", "+840"]
           and filling.table[2] == ["The strategic reserve, barrels released (a minus: taken in)", "-30", "0", "-30", "-30", "-840"]

@@ -390,7 +390,23 @@ per field it reports, the field named as the function's last argument
 (`=ES.Seasonal("PET.WDISTUS1.W",5,,"seasonal_avg")`, add-in 3.3.0; a workbook with such a row says so in its
 notes), so the reader sees the add-in's answer beside The Librarian's. Until 19 Dec 2026 each such row picked its
 field out of the function's table with INDEX and MATCH, the function written twice in every formula; the owner,
-opening a workbook, called it "a lot of index... match", and the add-in was given the field argument for it. With the EnergyScope add-in loaded, the formulas fetch each
+opening a workbook, called it "a lot of index... match", and the add-in was given the field argument for it.
+
+Two of The Librarian's own readings are add-in functions too (add-in 3.4.0, 21 Dec 2026): `=ES.Balance("crude",
+"2026-12-11","production_vs_usual")` and `=ES.Record("distillate_undersupplied","2026-12-11",
+"after_1m.median_change_pct")`. The EnergyScope server computes them with the files that write the reading
+(`es_agent/balance_core.py`, `es_agent/record_core.py` and `backtest.py`, carried there byte for byte with the
+hashes pinned on both sides), so the page, the server and a workbook give one answer. A balance has a sheet of 15
+rows, each figure from ES.Balance and five differences worked out in the sheet (stocks against the usual change,
+each of the four flows against its usual). A record has about 22: the
+episodes, and for each of the four stretches the median change, the usual change, the gap between them worked out
+in the sheet, the share of episodes and the number scored. Until then a balance had no sheet, and a record's was
+80 rows that fetched every episode's two prices for one month only; that sheet let a reader take the median in
+Excel from fetched prices, which this one does not: it shows the server's answer beside the page's. For a workbook
+to ask for the same record again, a record is taken as of one date, the earliest of the last dates of the series
+it reads, and every series is cut there (`record_core.cut`). On 21 Dec 2026 that moved two usual changes of the
+stock records by 0.01; the freight record, whose price series lags its own, became the record of three days
+earlier (see "The record"). With the EnergyScope add-in loaded, the formulas fetch each
 input on a fixed date (`=ES.Value("PET.RWTC.D","2026-11-11")`) and do the arithmetic in plain Excel
 (`=(2*B2*42+B3*42)/3-B1`), so a reader can check a number without trusting the model or this service. The model
 writes none of it (`es_agent/excel.py`).
@@ -705,7 +721,7 @@ takes the second look itself before it answers (19 Dec 2026, `es_agent/second_lo
 - **Limits.** "Usual" is a five-year average: read it with the column against last year. For a product, EIA's
   product supplied (the demand line) is worked out by EIA from the other flows and the stock change, so a
   product's balance closes almost by construction. No gasoline balance: weekly gasoline stocks take in blending
-  components that the weekly flows do not. No Excel sheet for a balance yet. The looks follow the table's order,
+  components that the weekly flows do not. The looks follow the table's order,
   not the question: when several signals fire, the first two looks may be about another product than the one
   asked about. A watch list or a weekly report that mentions a signal calls for no look; nor does a
   contradiction. The validator checks that the looks were taken and cited, not that the answer speaks of them.
@@ -754,7 +770,17 @@ happened after the earlier times: `get_record` (19 Dec 2026, `es_agent/record.py
   (the stretches and the episode gap are in words there, and are values named with their noun), because a plain
   number in a reading's text may be quoted as any kind of figure: in the first draft "WTI had risen 21%" passed
   on "21 trading days". The gap and the quarter marks are not values, so a sentence cannot quote them.
-- **In Excel.** A record measured on one price (the stock records and freight, not the cracks) has a sheet for the month after each episode: the price where the stretch starts, the price 21 trading days later and the change, for every episode the study scored, then `=ROUND(MEDIAN(...),2)`, the share that ended higher and the count. The usual change is typed in and labelled so: it is a median over every such stretch of the price's history, thousands of them. The share and the count are blank unless the median is a number, so a price that cannot be fetched cannot leave them answering for fewer episodes.
+- **In Excel.** Every record has a sheet of about 22 rows: the episodes, whether the condition holds, and for each
+  of the four stretches the median change, the usual change, the gap between them worked out in the sheet, the
+  share of episodes and the number scored, each a field of the add-in's `ES.Record` for the date the record was
+  taken as of (add-in 3.4.0; the server computes it with this module's own file). Until 21 Dec 2026 the sheet
+  fetched each episode's two prices for one month and took the median in Excel: 80 rows, and none for a crack.
+- **One date.** A record is taken as of one date, the earliest of the last dates of the series it reads, and
+  every series is cut there (`record_core.cut`), so a workbook can ask for the same record again. For a record
+  of weekly stocks that is the date of the latest stock figure. The freight record is then a few days behind the
+  freight series itself, because the spot price it is measured on comes later: on the frozen data it is taken as
+  of 2026-11-17 while freight runs to 2026-11-20, an episode that began on 2026-11-19 is not in it, and its
+  text says so.
 - **Limits.** Four of the seven records are thin on today's data (the three cracks and
   freight: 3 to 9 episodes scored, most of them in 2026) and say so. A holiday week whose figure came out later
   than the Thursday is still dated the Thursday. The usual change is taken over every stretch, including those

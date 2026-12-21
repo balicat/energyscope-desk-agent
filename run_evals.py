@@ -190,9 +190,9 @@ class ExcelReproduces(Evaluator[str, DeskAnswer]):
         # the series' values where that can be done (a percentile or a history, except of a quarterly series,
         # which the workbook cannot serve)
         # (and the tightness scorecard: one sheet with every line, its thresholds and its verdict)
-        covered = sum(k in ("curve", "crack", "positioning", "evidence") for k in kinds)
-        # a record measured on one price (not a crack, whose price is three series) with episodes scored at a month
-        covered += sum(r.key.startswith("record:") and "after_1m.median_change_pct" in r.values for r in ctx.output.readings)
+        # (and a balance: the add-in's ES.Balance for each figure, the differences worked out in the sheet)
+        # (and a record: the add-in's ES.Record for each figure, the gap worked out in the sheet)
+        covered = sum(k in ("curve", "crack", "positioning", "evidence", "balance", "record") for k in kinds)
         covered += sum((r.request or {}).get("tool") in excel.FUNCTIONS for r in ctx.output.readings if not r.hypothetical)
         covered += sum(r.key.startswith(("percentile:", "history:")) and not r.series_ids[0].endswith(".Q")
                        for r in ctx.output.readings if not r.hypothetical)
