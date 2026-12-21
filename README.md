@@ -998,7 +998,11 @@ Since 21 Dec 2026 (`4d78ab2`).
   was held to its side by the words of that name, and a sentence says "the firms' average", "what the firms
   expect", "the price they saw": an independent reviewer wrote the gap the wrong way round in the reading's own
   words and six of seven sentences passed. Each side of a survey gap now has its words written out
-  (`prose._SIDE_WORDS`), none shared between the two sides of one gap.
+  (`prose._SIDE_WORDS`), none shared between the two sides of one gap. The people of the survey (firms,
+  executives, producers) are words of the side that is theirs. One phrase is read past: directly before "saw"
+  they are its subject ("below the price the firms saw"), and "saw" names the side. Making them a last resort
+  after every other word was tried first and loosened the check ("6.22 above the executives' view of the market"
+  passed for a contract that is below); the same reviewer caught that too.
 - A delivery month in a reading's own text is a name there too. The futures spread and the arbitrage write
   "the 2027-01 futures spread" in their text, and every number of such a text was quotable: with either cited,
   "WTI could reach 2027 dollars a barrel" passed. Found while writing this reading and closed with it.

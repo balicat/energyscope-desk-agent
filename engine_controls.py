@@ -1042,11 +1042,27 @@ _may += [
     (_sf, f"The firms' average of {_fv['forecast_average']:.2f} was {_gap_s:.2f} below WTI while the survey was collected."),
     (_sf, f"WTI while the survey was collected was {_gap_s:.2f} above the firms' average."),
     (_sf, f"The firms' average was {_gap_s:.2f} below where WTI stood when the firms answered."),
+    # the people of the survey are on both sides of this one: before "saw" they are its subject, and "saw" decides
+    # (the tester's review of 3240c12); everywhere else they are words of their own side (its review of e4e3062)
+    (_sf, f"The firms' average was {_gap_s:.2f} below the price the firms saw."),
+    (_sf, f"The firms' average was {_gap_s:.2f} below what the firms saw while answering."),
+    (_sf, f"The market prices the end of 2027 {_gap_c:.2f} below the firms."),
+    # ... and the forecast's own words come before a word of the other side later in the sentence
+    (_sf, f"WTI was {_gap_s:.2f} above what the firms expected when surveyed."),
+    (_sf, f"The 2027-12 contract is {_gap_c:.2f} below what producers expect."),
+    (_sf, f"The front month is {_gap_f:.2f} above the executives' call for the end of 2027."),
+    (_sf, f"WTI stood {_gap_s:.2f} above the producers' average when they answered."),
+    (_sf, f"The firms' average is {_gap_c:.2f} above what the futures market pays for the end of 2027."),
+    (_sb, f"Front-month WTI is {_bv['front_minus_new_well']:.2f} above what producers need to drill."),
+    # the forecast's own words, with no person in the phrase and a word of the other side after them
+    (_sf, f"WTI was {_gap_s:.2f} above the survey's average when it was collected."),
+    (_sf, f"The 2027-12 contract is {_gap_c:.2f} below what they expect of the market."),
+    (_sb, f"The price a year ahead is {_bv['year_ahead_minus_new_well']:.2f} above what firms need."),
     (_sb, f"The new-well price is {_bv['front_minus_new_well']:.2f} below the front month."),
     (_sb, f"The price a year ahead is {_bv['year_ahead_minus_existing_wells']:.2f} above what existing wells need for their operating expenses."),
 ]
 _stopped = [(t, _wrong(t, r)) for r, t in _may if _wrong(t, r)]
-checks.append(("what an answer may write of a survey reading: the year-end, the quarter, the contract month, the gaps with their side: 18 of 18",
+checks.append(("what an answer may write of a survey reading: the year-end, the quarter, the contract month, the gaps with their side: 30 of 30",
                not _stopped, str(_stopped)[:400]))
 _may_not = [
     (_sf, f"Firms expect {_fv['forecast_average']:.2f} dollars a barrel at the end of 2026."),          # the wrong year-end
@@ -1079,6 +1095,19 @@ _may_not = [
     (_sf, f"The firms' average of {_fv['forecast_average']:.2f} was {_gap_s:.2f} above WTI while the survey was collected."),
     (_sf, f"WTI while the survey was collected was {_gap_s:.2f} below the firms' average."),
     (_sf, f"The firms' average was {_gap_s:.2f} above where WTI stood when the firms answered."),
+    (_sf, f"The firms' average was {_gap_s:.2f} above the price the firms saw."),
+    (_sf, f"The market prices the end of 2027 {_gap_c:.2f} above the firms."),                           # no side word but the people
+    # a survey person and then a word of the OTHER side: the person decides (the tester's review of e4e3062)
+    (_sf, f"The 2027-12 contract trades {_gap_c:.2f} above the executives' view of the market."),
+    (_sf, f"The 2027-12 contract is {_gap_c:.2f} above what producers see in the futures market."),
+    (_sf, f"The front month is {_gap_f:.2f} below the firms' view of the futures price."),
+    (_sf, f"WTI was {_gap_s:.2f} below the executives' call when they answered."),
+    (_sf, f"The 2027-12 contract is {_gap_c:.2f} above what the firms saw."),                           # "saw" is no side of this gap
+    (_sb, f"Front-month WTI is {_bv['front_minus_new_well']:.2f} below what producers need."),
+    (_sb, f"The front month is {_bv['front_minus_new_well']:.2f} below what producers say they need for a new well."),
+    (_sf, f"The front month is {_gap_f:.2f} below the executives."),
+    (_sf, f"WTI stood {_gap_s:.2f} below the firms' average while they answered."),
+    (_sb, f"The price a year ahead is {_bv['year_ahead_minus_new_well']:.2f} below what firms need."),
     (_sb, f"The new-well price is {_bv['front_minus_new_well']:.2f} above the front month."),
     (_sb, f"The price a year ahead is {_bv['year_ahead_minus_new_well']:.2f} below what a new well needs."),
     (_sb, f"The front month is {_bv['front_minus_existing_wells']:.2f} below what existing wells need."),
@@ -1089,7 +1118,7 @@ _may_not = [
     (_sb, "The new-well price is 70.00 dollars a barrel."),                                              # a number no tool returned
 ]
 _let_by = [t for r, t in _may_not if not _wrong(t, r)]
-checks.append(("and what it may not: another year-end, a quarter in words, a month name, a count or a year as a price, a gap the wrong way round: 37 of 37",
+checks.append(("and what it may not: another year-end, a quarter in words, a month name, a count or a year as a price, a gap the wrong way round: 49 of 49",
                not _let_by, str(_let_by)))
 # "the 2027-12 contract" names a contract: until this change the word contract read as the unit of a position and the
 # phrase was refused for every futures reading, the Brent-WTI spread on futures among them

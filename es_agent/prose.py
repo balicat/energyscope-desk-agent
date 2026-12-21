@@ -1253,15 +1253,16 @@ def _words(text: str) -> set[str]:
 # The name's words also took in "year" and "end" for the contract, which describe the forecast as well ("the
 # year-end forecast"), so a true sentence could be refused. Each side therefore has its words written out: those
 # its text uses and the plain ones a reader would, none shared between the two sides of one gap.
+# The people of the survey are words of the side that is theirs: the forecast they gave, the price they need.
+_SURVEY_PEOPLE = frozenset({"firms", "firm", "executives", "producers"})
 _SIDE_WORDS = {
-    "forecast": {"forecast", "forecasts", "average", "firms", "firm", "executives", "producers", "expect", "expects",
-                 "expected", "expectation", "expectations"},
+    "forecast": {"forecast", "forecasts", "average", "expect", "expects", "expected", "expectation", "expectations"} | _SURVEY_PEOPLE,
     "year_end_contract": {"contract", "contracts", "future", "futures", "market", "curve"},
     "front": {"front", "month", "prompt", "nearby", "m1"},
     "spot_when_surveyed": {"spot", "when", "while", "saw", "stood", "collected", "surveyed", "answered", "reference", "then"},
     "year_ahead": {"year", "ahead", "out", "later", "m12"},
-    "new_well": {"new", "well", "wells", "drill", "drilling"},
-    "existing_wells": {"existing", "well", "wells", "operating", "expenses", "costs"},
+    "new_well": {"new", "well", "wells", "drill", "drilling"} | _SURVEY_PEOPLE,
+    "existing_wells": {"existing", "well", "wells", "operating", "expenses", "costs"} | _SURVEY_PEOPLE,
 }
 
 
@@ -1269,6 +1270,22 @@ def _side_words(part: str) -> set[str]:
     """The words one side of a gap is written with: written out above for a survey reading's sides, the words of
     the name for every other gap (brent, wti, M1, spot ...), as before."""
     return _SIDE_WORDS[part] if part in _SIDE_WORDS else _words(part.replace("_", " "))
+
+
+def _pointed_at(tail: list[str], sides: set[str]) -> str | None:
+    """The first side word among the six words after "above" or "below": the thing the level word points at.
+
+    One phrase is read past. The firms gave the forecast AND saw the price, so in "below the price the firms saw"
+    and "below what the firms saw" the people are the subject of "saw", and "saw" names the side (the price while
+    the survey was collected). With "firms" taken as the forecast there, those two true sentences were refused (the
+    tester's review of 3240c12). Only a survey person directly before "saw" is passed over, and only for a gap one
+    of whose sides "saw" is a word of. A first try made the people a last resort after every other side word, and
+    that loosened the check: "6.22 above the executives' view of the market" was then decided by "market" and
+    passed for a contract that is below (the tester's review of e4e3062). The people stay ordinary side words."""
+    for i, w in enumerate(tail[:6]):
+        if w in sides and not (w in _SURVEY_PEOPLE and "saw" in sides and tail[i + 1:i + 2] == ["saw"]):
+            return w
+    return None
 
 
 def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str], set[str]]], list[float]]:
@@ -1434,7 +1451,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     at = next((j for j, w in enumerate(scan[:4]) if w in ups | downs), None)
                     if at is not None:
                         word, tail = scan[at], scan[at + 1:]
-                target = next((w for w in tail[:6] if w in a | b), None) if word else None
+                target = _pointed_at(tail, a | b) if word else None
                 if target is not None:
                     expect_above = (v > 0) if target in b else (v < 0)
                     if (word in _LEVEL_UP | _USUAL_UP) != expect_above:
