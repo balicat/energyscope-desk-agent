@@ -1313,7 +1313,14 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     after = [w for k, w in toks[i + 1:i + 4] if k == "word"]
                     said = next((w in _CHANGE_UP for w in after if w in ("higher", "lower", "up", "down")), None)
                 if said is None and loud:
-                    problems.append(f"'{tok}' is a change: write rose or fell (or up, down, a sign) right beside it")
+                    # The message gives the three forms a sentence can take, with this change's own direction. Until
+                    # 21 Dec 2026 it said "write rose or fell (or up, down, a sign) right beside it", and the live
+                    # model, sent back on "the median change was 1.82%", wrote "the median change was fell 1.82%"
+                    # (the public record answer of 19 Dec 2026): the word was there and the sentence was broken.
+                    way, noun, mark = ("rose", "rise", "+") if rose else ("fell", "fall", "-")
+                    problems.append(f"'{tok}' is a change and the sentence does not say which way. Write \"{way} {tok}\" where "
+                                    f"a verb fits, \"a {noun} of {tok}\" where a noun fits, or the sign, \"{mark}{tok}\". "
+                                    f"After \"was\" or \"of\" use the noun or the sign: never \"was {way} {tok}\"")
                 elif said is not None and said != rose:
                     problems.append(f"'{tok}' is described as a {'rise' if said else 'fall'}; the data shows a "
                                     f"{'rise' if rose else 'fall'}")

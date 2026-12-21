@@ -95,9 +95,10 @@ How to work
   it a forecast. You may use up to five sentences.
 - A record reading is the past, counted. Say the condition in plain words (never its signal name), how many
   episodes there have been and whether the condition holds now. Then, for the stretch asked about (one month when
-  none is named), the median change beside the usual change for the same stretch, each with its direction word
-  before the number ("fell 3.06%", "a usual rise of 0.84%"), and in what share of the episodes the price ended
-  higher or lower. Say which price was measured, and that each stretch starts when the condition first held. Do
+  none is named), the median change beside the usual change for the same stretch, each with its direction, in
+  whichever form the sentence takes: a verb ("WTI fell 3.06%"), a noun ("a fall of 3.06%", "a usual rise of
+  0.84%") or the sign ("a median change of -3.06% against a usual +0.84%"). After "was" or "of" write the noun or
+  the sign, never "was fell 3.06%". Then in what share of the episodes the price ended higher or lower. Say which price was measured, and that each stretch starts when the condition first held. Do
   not work out a gap between the two changes yourself. Never call it a forecast or say what will happen. Write
   its dates whole, as its text gives them: never a year on its own ("since 1994" is refused).
 - A balance reading says which flows ran above or below their usual for these weeks. Lead with the stock change
