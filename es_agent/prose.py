@@ -798,6 +798,14 @@ def text_problems(text: str, pool: Pool) -> list[str]:
             prefix = whole[:whole.find(tok)] if whole.find(tok) >= 0 else ""
             if re.fullmatch(r"M(?:1[0-2]|[1-9])", whole):
                 continue
+            if re.fullmatch(r"\d{4}[Qq][1-4]", whole):
+                # A quarter no tool returned, or a returned one in another case. The general hint below ("write the
+                # number apart from its letters") points the wrong way here: "2026 Q3" is refused too (the tester).
+                why = (f"{whole} (write the quarter as the tool returned it: {whole.upper()})" if whole.upper() in pool.tokens
+                       else f"{whole} (no tool returned this quarter)")
+                if why not in bad:
+                    bad.append(why)
+                continue
             if (prefix and prefix.upper() not in _CURRENCY_PREFIX) or (suffix and suffix.lower() not in _SUFFIX):
                 bad.append(f"{whole} (write the number apart from its letters, and the unit as a word)")
                 continue

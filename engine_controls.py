@@ -788,6 +788,13 @@ _hint = _said("The activity index was 20.1 on 2026-10-01.", [_qr])
 checks.append(("the refusal of the first day names the quarter to write", any("2026-10-01" in h and "2026Q4" in h for h in _hint), str(_hint)))
 checks.append(("the refusal of Q4 says how a quarter is written",
                any(h.startswith("Q4 ") and "quarter" in h for h in _said("The index was 20.1 in Q4 2026.", [_qr])), str(_said("The index was 20.1 in Q4 2026.", [_qr]))))
+checks.append(("a quarter no tool returned is refused as that, once, and a returned one in lower case with the way to write it",
+               _said("The index was 20.1 in 2026Q3.", [_qr]) == ["2026Q3 (no tool returned this quarter)"]
+               and _said("The index was 20.1 in 2026q4.", [_qr]) == ["2026q4 (write the quarter as the tool returned it: 2026Q4)"],
+               str(_said("The index was 20.1 in 2026Q3.", [_qr]) + _said("The index was 20.1 in 2026q4.", [_qr]))))
+checks.append(("a contract month and another name with letters keep their own rules",
+               bool(_said("The index was 20.1 for M13.", [_qr])) and "quarter" not in str(_said("The index was 20.1 at 95.7MMbbl.", [_qr])),
+               str(_said("The index was 20.1 for M13.", [_qr]) + _said("The index was 20.1 at 95.7MMbbl.", [_qr]))))
 _qf = _Fact(series_id="DALLASFED.DES.FCST.WTI.AVG.Q", name="Dallas Fed Energy Survey: Survey average year-end WTI oil price", units="USD per barrel",
             latest_period=_dt.date(2026, 10, 1), latest_value=78.83, lookback_days=92, base_period=_dt.date(2026, 7, 1), base_value=88.38,
             change_abs=-9.55, change_pct=-10.805612)
