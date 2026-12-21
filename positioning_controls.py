@@ -118,6 +118,15 @@ expect("Monday and Wednesday reports: whatever the passed-over report of 14 Dec 
        readings.positioning(low, "wti").values["net_percentile"] == readings.positioning(high, "wti").values["net_percentile"] == r.values["net_percentile"],
        (readings.positioning(low, "wti").values["net_percentile"], readings.positioning(high, "wti").values["net_percentile"]))
 
+# the percentile lines and the spell are taken over the same weeks (the tester, 21 Dec 2026: taken over every report
+# they left this control green). A passed-over report at an extreme would move the 10th or the 90th percentile line.
+a, b = readings.positioning(low, "wti"), readings.positioning(high, "wti")
+expect("Monday and Wednesday reports: the passed-over report moves neither percentile line, nor the spell, nor any value",
+       a.values == b.values == r.values and a.context == b.context == r.context, (a.values.get("net_p10"), b.values.get("net_p90")))
+everything = sorted([-999999.0 if x == D("2026-12-14") else net_of(x) for x in TWICE if x > D("2026-12-16") - dt.timedelta(days=7 * 156)])
+expect("... and over every report it would have moved the 10th percentile line (so the line above tests it)",
+       everything[int(0.10 * (len(everything) - 1))] != r.values["net_p10"], (everything[int(0.10 * (len(everything) - 1))], r.values["net_p10"]))
+
 # 3. the Monday report as the latest: the change is against the Tuesday report six days before; the rank takes
 #    the position as last reported on each Monday before, so the Tuesday report of 8 Dec (inside the latest week)
 #    is not ranked and the one of 1 Dec is.

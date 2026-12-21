@@ -824,9 +824,13 @@ the last 156 rows, which stop being three years once there are two rows a week.
   add-in 3.5.0 on 21 Dec for all five markets: 40 Check cells, all "same".
 - The 10th and 90th percentile lines and the spell beyond them are taken over the same weeks, so a dip of five
   observations is five weeks again.
-- A report later in its week than the latest report's weekday, in a week that also has an earlier report on
-  that weekday or before, is not ranked (one a week is the rule). A report moved a day LATER by a holiday is
-  such a case when the week after has its report on the usual day: that week then repeats the report before.
+- When the latest report is on an earlier weekday than usual (the Monday report of the new calendar, or a
+  report moved to Monday by a holiday: 15 times for CFTC and 4 for ICE in the lake), the weeks are counted back
+  from that Monday, so each earlier week is the position as last reported on its Monday: the usual Tuesday
+  report of the week before the latest is the base of the change and is not ranked. The sample stays one a
+  week; against the old rule the percentile line and a spell's start can differ (WTI on 2025-11-10: the 10th
+  percentile line 52,147 against 48,865). A report moved LATER than usual would be passed over in the rank and
+  its week would repeat the one before; no report in the lake has been.
 - The value is still named `net_change_on_week` when the reports are 8 or 14 days apart. The tool's description
   tells the model to give the date instead; no rule on the sentences enforces it.
 - `percentile_weeks` is the weeks ranked: 156 for a full window, 60 for a market with 60 weekly reports.
