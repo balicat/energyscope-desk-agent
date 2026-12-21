@@ -450,3 +450,51 @@ class RecordingSource:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(doc, f, separators=(",", ":"))
             f.write("\n")
+
+    def merge_into(self, path: str) -> dict:
+        """Add what this run read to an existing recording, for cases recorded later on the recording's own day
+        (LIBRARIAN_TODAY set to it). Nothing already there changes: a series that is in the recording keeps exactly
+        its rows (the lake has since gained values dated before that day, and they were not known on it), a request
+        keeps the answer it has, the snapshot and the day stay. Only new series and new requests are added.
+
+        A request with no end date asks the server for "the latest", which on a later day is no longer the
+        recording's day. Where this run made the same request with an end date too, the undated one is given that
+        answer: on the recording's own day the two were one computation (ES.Seasonal's Excel tab reads the latest
+        value, and the reading is pinned to its day). Returns what was added."""
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+        if doc["as_of"] != clock.today().isoformat():
+            raise ValueError(f"the recording is of {doc['as_of']} and today reads {clock.today()}: set LIBRARIAN_TODAY to its day")
+        added = {"meta": 0, "series": 0, "rows": 0, "actions": 0, "dated_for_undated": 0, "series_left_as_recorded": 0}
+        dated: dict[str, list] = {}
+        for key, answer in self._actions.items():
+            name, _, body = key.partition(" ")
+            request = json.loads(body)
+            if isinstance(request, dict) and "end" in request:
+                dated.setdefault(request_key(name, {k: v for k, v in request.items() if k != "end"}), []).append(answer)
+        meta = {m["series_id"]: m for m in doc["meta"]}
+        for sid, m in self._meta.items():
+            if sid not in meta:
+                meta[sid] = m.model_dump()
+                added["meta"] += 1
+        for sid, rows in self._data.items():
+            if sid in doc["data"]:
+                added["series_left_as_recorded"] += 1
+                continue
+            doc["data"][sid] = [[d.isoformat(), v] for d, v in sorted(rows.items())]
+            added["series"] += 1
+            added["rows"] += len(rows)
+        for key, answer in self._actions.items():
+            if key not in doc.get("actions", {}):
+                if len(dated.get(key, [])) == 1:
+                    answer = dated[key][0]
+                    added["dated_for_undated"] += 1
+                doc.setdefault("actions", {})[key] = answer
+                added["actions"] += 1
+        doc["meta"] = [m for _, m in sorted(meta.items())]
+        doc["data"] = dict(sorted(doc["data"].items()))
+        doc["actions"] = dict(sorted(doc["actions"].items()))
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(doc, f, separators=(",", ":"))
+            f.write("\n")
+        return added

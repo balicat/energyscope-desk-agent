@@ -1937,6 +1937,148 @@
   "spreads": [],
   "summary": "European Union gas storage \u2014 storage fullness (gas in storage / working gas volume) was 69.59 % on 2026-11-19."
  },
+ "executives_wti": {
+  "caveats": [],
+  "cites": [
+   "curve:wti",
+   "history:DALLASFED.DES.FCST.WTI.AVG.Q:3"
+  ],
+  "facts": [
+   {
+    "also": {},
+    "base_period": null,
+    "base_value": null,
+    "change_abs": null,
+    "change_pct": null,
+    "latest_period": "2026-10-01",
+    "latest_value": 78.83,
+    "lookback_days": null,
+    "name": "Dallas Fed Energy Survey: Survey average year-end WTI oil price (survey year's year-end in Q1-Q3 surveys, next year's in Q4 surveys)",
+    "series_id": "DALLASFED.DES.FCST.WTI.AVG.Q",
+    "units": "USD per barrel"
+   },
+   {
+    "also": {},
+    "base_period": null,
+    "base_value": null,
+    "change_abs": null,
+    "change_pct": null,
+    "latest_period": "2026-10-01",
+    "latest_value": 118.0,
+    "lookback_days": null,
+    "name": "Dallas Fed Energy Survey: Survey number of forecasts for year-end WTI oil price (survey year's year-end in Q1-Q3 surveys, next year's in Q4 surveys)",
+    "series_id": "DALLASFED.DES.FCST.WTI.N.Q",
+    "units": "forecasts"
+   }
+  ],
+  "readings": [
+   {
+    "context": "M1 minus M12 was 12.77 on 2026-11-13 and is 11.01 now: the curve has flattened over the week.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "curve:wti",
+    "look_further": [],
+    "note": "backwardation (front above back)",
+    "period": "2026-11-20",
+    "request": null,
+    "series_ids": [
+     "NYMEX.WTI.M1.D",
+     "NYMEX.WTI.M2.D",
+     "NYMEX.WTI.M3.D",
+     "NYMEX.WTI.M4.D",
+     "NYMEX.WTI.M5.D",
+     "NYMEX.WTI.M6.D",
+     "NYMEX.WTI.M7.D",
+     "NYMEX.WTI.M8.D",
+     "NYMEX.WTI.M9.D",
+     "NYMEX.WTI.M10.D",
+     "NYMEX.WTI.M11.D",
+     "NYMEX.WTI.M12.D"
+    ],
+    "table": [],
+    "title": "WTI futures curve (NYMEX CL)",
+    "units": "USD/bbl",
+    "value_units": {
+     "M1": "USD/bbl",
+     "M10": "USD/bbl",
+     "M11": "USD/bbl",
+     "M12": "USD/bbl",
+     "M1_minus_M12": "USD/bbl",
+     "M1_minus_M12_a_week_earlier": "USD/bbl",
+     "M1_minus_M2": "USD/bbl",
+     "M2": "USD/bbl",
+     "M3": "USD/bbl",
+     "M4": "USD/bbl",
+     "M5": "USD/bbl",
+     "M6": "USD/bbl",
+     "M7": "USD/bbl",
+     "M8": "USD/bbl",
+     "M9": "USD/bbl"
+    },
+    "values": {
+     "M1": 84.09,
+     "M10": 74.67,
+     "M11": 73.94,
+     "M12": 73.08,
+     "M1_minus_M12": 11.01,
+     "M1_minus_M12_a_week_earlier": 12.77,
+     "M1_minus_M2": 0.47,
+     "M2": 83.62,
+     "M3": 82.4,
+     "M4": 81.1,
+     "M5": 79.84,
+     "M6": 78.68,
+     "M7": 77.56,
+     "M8": 76.54,
+     "M9": 75.61
+    }
+   },
+   {
+    "context": "From 2024Q1 to 2026Q4: 12 values. The low was in 2025Q4, the high in 2026Q3. Every value is in the chart on the page and in the Excel workbook's table.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "history:DALLASFED.DES.FCST.WTI.AVG.Q:3",
+    "look_further": [],
+    "note": "Quarterly series: the latest period is 2026Q4. first value 2024Q1",
+    "period": "2026-10-01",
+    "request": {
+     "action": "",
+     "body": {
+      "end": "2026-10-01",
+      "series": "DALLASFED.DES.FCST.WTI.AVG.Q",
+      "start": "2023-11-21"
+     },
+     "tool": "history"
+    },
+    "series_ids": [
+     "DALLASFED.DES.FCST.WTI.AVG.Q"
+    ],
+    "table": [],
+    "title": "Dallas Fed Energy Survey: Survey average year-end WTI oil price (survey year's year-end in Q1-Q3 surveys, next year's in Q4 surveys), last 3 years",
+    "units": "USD per barrel",
+    "value_units": {
+     "average": "USD per barrel",
+     "change": "USD per barrel",
+     "first": "USD per barrel",
+     "high": "USD per barrel",
+     "latest": "USD per barrel",
+     "low": "USD per barrel"
+    },
+    "values": {
+     "average": 73.860833,
+     "change": -1.28,
+     "change_pct": -1.597803,
+     "first": 80.11,
+     "high": 88.38,
+     "latest": 78.83,
+     "low": 62.41,
+     "observations": 12.0
+    }
+   }
+  ],
+  "spreads": [],
+  "summary": "Dallas Fed Energy Survey: Survey average year-end WTI oil price was 78.83 USD per barrel in 2026Q4. Dallas Fed Energy Survey: Survey number of forecasts for year-end WTI oil price was 118.00 forecasts in 2026Q4. WTI futures curve (NYMEX CL) on 2026-11-20: M1 84.09, M2 83.62, M3 82.40, M4 81.10, M5 79.84, M6 78.68, M7 77.56, M8 76.54, M9 75.61, M10 74.67, M11 73.94, M12 73.08, M1_minus_M2 0.47, M1_minus_M12 11.01, M1_minus_M12_a_week_earlier 12.77. The curve is in backwardation. Dallas Fed Energy Survey: Survey average year-end WTI oil price, last 3 years in 2026Q4: first 80.11, latest 78.83, low 62.41, high 88.38, average 73.86, observations 12.00, change down 1.28, change_pct down 1.60."
+ },
  "follow_up": {
   "caveats": [],
   "cites": [],
@@ -2271,6 +2413,102 @@
   "readings": [],
   "spreads": [],
   "summary": "Cushing, OK WTI Spot Price FOB, Daily was 89.53 Dollars per Barrel on 2026-11-17. U.S. Ending Stocks excluding SPR of Crude Oil, Weekly was 417797.00 Thousand Barrels on 2026-11-13."
+ },
+ "nuclear_offline": {
+  "caveats": [],
+  "cites": [
+   "seasonal:NUC_STATUS.OUT_PCT.US.D:5"
+  ],
+  "facts": [
+   {
+    "also": {},
+    "base_period": null,
+    "base_value": null,
+    "change_abs": null,
+    "change_pct": null,
+    "latest_period": "2026-11-21",
+    "latest_value": 10893.571,
+    "lookback_days": null,
+    "name": "U.S. nuclear capacity outage, daily",
+    "series_id": "NUC_STATUS.OUT.US.D",
+    "units": "Megawatts"
+   },
+   {
+    "also": {},
+    "base_period": null,
+    "base_value": null,
+    "change_abs": null,
+    "change_pct": null,
+    "latest_period": "2026-11-21",
+    "latest_value": 10.89,
+    "lookback_days": null,
+    "name": "U.S. nuclear capacity percent outage, daily",
+    "series_id": "NUC_STATUS.OUT_PCT.US.D",
+    "units": "percent"
+   }
+  ],
+  "readings": [
+   {
+    "context": "Same week (week=47) in each of 5 earlier years: 2021 5.73571, 2022 7.56714, 2023 6.92714, 2024 10.2029, 2025 10.5714. The latest value is above the range of those years. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "seasonal:NUC_STATUS.OUT_PCT.US.D:5",
+    "look_further": [],
+    "note": "above the range",
+    "period": "2026-11-21",
+    "request": {
+     "action": "seasonal",
+     "body": {
+      "end": "2026-11-21",
+      "lookback_years": 5,
+      "series": "NUC_STATUS.OUT_PCT.US.D"
+     },
+     "tool": "seasonal"
+    },
+    "series_ids": [
+     "NUC_STATUS.OUT_PCT.US.D"
+    ],
+    "table": [],
+    "title": "U.S. nuclear capacity percent outage, daily: latest against the same time of year, previous 5 years",
+    "units": "percent",
+    "value_units": {
+     "current_value": "percent",
+     "delta_vs_avg": "percent",
+     "range_position": "1",
+     "seasonal_avg": "percent",
+     "seasonal_max": "percent",
+     "seasonal_min": "percent",
+     "seasonal_std": "percent",
+     "value_in_2021": "percent",
+     "value_in_2022": "percent",
+     "value_in_2023": "percent",
+     "value_in_2024": "percent",
+     "value_in_2025": "percent",
+     "zscore": "1"
+    },
+    "values": {
+     "current_value": 10.89,
+     "delta_vs_avg": 2.689143,
+     "lookback_years": 5.0,
+     "pct_vs_avg": 32.790997,
+     "percentile": 100.0,
+     "range_position": 1.065879,
+     "seasonal_avg": 8.200857,
+     "seasonal_max": 10.571429,
+     "seasonal_min": 5.735714,
+     "seasonal_std": 2.10526,
+     "value_in_2021": 5.735714,
+     "value_in_2022": 7.567143,
+     "value_in_2023": 6.927143,
+     "value_in_2024": 10.202857,
+     "value_in_2025": 10.571429,
+     "years_of_history": 5.0,
+     "zscore": 1.277345
+    }
+   }
+  ],
+  "spreads": [],
+  "summary": "U.S. nuclear capacity outage, daily was 10893.57 Megawatts on 2026-11-21. U.S. nuclear capacity percent outage, daily was 10.89 percent on 2026-11-21. U.S. nuclear capacity percent outage, daily: latest against the same time of year, previous 5 years on 2026-11-21: current_value 10.89, lookback_years 5.00, years_of_history 5.00, seasonal_avg 8.20, seasonal_min 5.74, seasonal_max 10.57, seasonal_std 2.11, delta_vs_avg 2.69, pct_vs_avg 32.79, zscore 1.28, percentile 100.00, range_position 1.07, value_in_2021 5.74, value_in_2022 7.57, value_in_2023 6.93, value_in_2024 10.20, value_in_2025 10.57."
  },
  "oman_curve": {
   "caveats": [],
@@ -2884,6 +3122,54 @@
   ],
   "spreads": [],
   "summary": "The server's signals and contradictions, live on 2026-11-21: metric.crack_321_z 0.07, metric.brent_wti_zscore -0.45, metric.m1_m12 -15.26, metric.roll_yield_pct -16.49, metric.bwet_z 3.33, metric.wti_price_pctl 88.65, metric.brent_wti_spread 3.41, metric.cushing_7d_pct -4.05, metric.refinery_util 95.70, metric.crude_seasonal_pctl 0.00, metric.crack_diesel_z 1.70, metric.distillate_seasonal_pctl 0.00, metric.crack_gasoline_z -1.65, metric.wti_mm_pctl 6.78, metric.opec_world_demand_revision 0.10, metric.opec_call_qoq_change up 0.55, metric.opec_call_production_gap 4.41, metric.vix_corr 0.10, metric.brent_mm_pctl 41.03, metric.gasoline_seasonal_pctl 80.00, metric.production_seasonal_pctl 100.00, metric.eu_gas_seasonal_pctl 0.00, metric.hdd_anomaly_z -0.98, metric.cdd_anomaly_z 0.00, metric.hdd_oil_anomaly_z -0.97, metric.opec_compliance_gap_max_kbd 479.00, signals_evaluated 42.00, active_count 13.00, contradiction_count 1.00, contradiction_total 16.00, distillate_undersupplied.threshold 20.00, crude_undersupplied.threshold 20.00, production_at_seasonal_high.threshold 99.00, eu_gas_stocks_tight.threshold 20.00, opec_compliance_gap_extreme.threshold 200.00, opec_production_gap.threshold 2.00, refinery_strong.threshold 92.00, brent_positioning_median.low 30.00, brent_positioning_median.high 70.00, opec_call_rising.threshold 0.00, steep_backwardation.threshold -10.00, wti_specs_short.threshold 10.00, freight_extreme.threshold 3.00, punishing_carry.threshold -15.00, regime_curve_destruction.steep_backwardation.score 0.35, regime_curve_destruction.punishing_carry.score 0.10, contradictions_not_evaluated 7.00, signals_in_catalogue 55.00, signals_not_evaluated 13.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00."
+ },
+ "shale_breakeven": {
+  "caveats": [],
+  "cites": [],
+  "facts": [
+   {
+    "also": {},
+    "base_period": null,
+    "base_value": null,
+    "change_abs": null,
+    "change_pct": null,
+    "latest_period": "2026-11-17",
+    "latest_value": 89.53,
+    "lookback_days": null,
+    "name": "Cushing, OK WTI Spot Price FOB, Daily",
+    "series_id": "PET.RWTC.D",
+    "units": "Dollars per Barrel"
+   },
+   {
+    "also": {},
+    "base_period": null,
+    "base_value": null,
+    "change_abs": null,
+    "change_pct": null,
+    "latest_period": "2026-01-01",
+    "latest_value": 66.0,
+    "lookback_days": null,
+    "name": "Dallas Fed Energy Survey: WTI price needed to profitably drill a new well, all responses (average response)",
+    "series_id": "DALLASFED.BREAKEVEN.NEW.ALL.A",
+    "units": "USD per barrel"
+   },
+   {
+    "also": {},
+    "base_period": null,
+    "base_value": null,
+    "change_abs": null,
+    "change_pct": null,
+    "latest_period": "2026-01-01",
+    "latest_value": 67.0,
+    "lookback_days": null,
+    "name": "Dallas Fed Energy Survey: WTI price needed to profitably drill a new well, Permian, all responses (average response)",
+    "series_id": "DALLASFED.BREAKEVEN.NEW.PERMIAN_ALL.A",
+    "units": "USD per barrel"
+   }
+  ],
+  "readings": [],
+  "spreads": [],
+  "summary": "Cushing, OK WTI Spot Price FOB, Daily was 89.53 Dollars per Barrel on 2026-11-17. Dallas Fed Energy Survey: WTI price needed to profitably drill a new well, all responses (average response) was 66.00 USD per barrel on 2026-01-01. Dallas Fed Energy Survey: WTI price needed to profitably drill a new well, Permian, all responses (average response) was 67.00 USD per barrel on 2026-01-01."
  },
  "short_history_spread": {
   "caveats": [

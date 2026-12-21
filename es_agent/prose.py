@@ -780,6 +780,10 @@ def text_problems(text: str, pool: Pool) -> list[str]:
             bad.append(f"{d} (a quarterly series: write the quarter, {quarter})" if quarter else d)
     for m in _LOOSE_DATE.finditer(text):
         word = m.group().strip()
+        # A quarter in words is refused even when a returned NAME holds it (the Dallas Fed's forecast series is named
+        # "... in Q1-Q3 surveys, next year's in Q4 surveys"). Letting a name's quarter word pass was tried and taken
+        # back on 21 Dec 2026 (the tester): with that name in the answer, "the forecast was 78.83 in Q1" passed for a
+        # 2026Q4 value. Nothing ties the word to the name and not to a value; "the Q4 survey" is how a value is dated.
         bad.append(f"{word} (write a quarter as a tool returned it: the year, Q, the number)" if re.fullmatch(r"[Qq][1-4]", word)
                    else f"{word} (write dates as YYYY-MM-DD)")
     clean = _blank_dates(text)

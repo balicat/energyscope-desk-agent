@@ -840,6 +840,68 @@ checks.append(("an older quarter is flagged by its name and the days since it en
 checks.append(("a monthly series is flagged as before, by its date",
                _s_mon == "Not current as of 2026-12-21: X.MON.M ends on 2026-05-01 (234 days ago).", _s_mon))
 
+# 22. three questions on the new data went on the page (21 Dec 2026), each with a case in the suite.
+# (a) A quarter in words stays refused even when a returned NAME holds it. The Dallas Fed's forecast series is named
+# "(survey year's year-end in Q1-Q3 surveys, next year's in Q4 surveys)". Letting the name's word pass was tried
+# and taken back the same day (the tester): with that name in the answer, "78.83 in Q1" passed for a 2026Q4 value.
+# The stand-in model leaves such a remark out of the name it writes.
+from es_agent import scripted as _scr
+_name = _qf.name + " (survey year's year-end in Q1-Q3 surveys, next year's in Q4 surveys)"
+_nf = _qf.model_copy(update={"name": _name})
+_wrong_q = ["The average year-end forecast peaked at 88.38 dollars a barrel in Q4.", "The forecast was 78.83 dollars a barrel in Q1.",
+            "In Q3 the forecast was 88.38 dollars a barrel.", "The forecast was 78.83 dollars a barrel in the Q3 survey.",
+            "It was 88.38 dollars a barrel in Q4 surveys.", _name + " was 78.83 USD per barrel in 2026Q4."]
+_let = [x for x in _wrong_q if not _said(x, facts=[_nf])]
+checks.append(("a quarter word of a returned name dates nothing, and the name's own remark cannot be quoted: 6 of 6 refused", not _let, str(_let)))
+checks.append(("the quarter as the tool gave it still passes beside that name", not _said("The average was 78.83 USD per barrel in 2026Q4, down 9.55 from 88.38 in 2026Q3.", facts=[_nf]),
+               str(_said("The average was 78.83 USD per barrel in 2026Q4, down 9.55 from 88.38 in 2026Q3.", facts=[_nf]))))
+checks.append(("the stand-in writes such a name without its remark, and any other name whole",
+               _scr._said(_name) == _qf.name and _scr._said(_name + ", last 3 years") == _qf.name + ", last 3 years"
+               and _scr._said("WTI crude oil futures M1 (1st nearby, NYMEX CL)") == "WTI crude oil futures M1 (1st nearby, NYMEX CL)"
+               and _scr._said("U.S. Ending Stocks of Crude Oil (Q4 revision) and more (kept)") == "U.S. Ending Stocks of Crude Oil and more (kept)",
+               _scr._said(_name)))
+# (b) The cases were recorded a month after the recording's day, so what they read was ADDED to it
+# (RecordingSource.merge_into). Nothing that was there may change, and "the latest" must be the recording's day.
+import json as _json2, os as _os2, tempfile as _tmp
+from es_agent.sources import RecordingSource as _Rec, request_key as _rk
+_dir = _tmp.mkdtemp()
+_path = _os2.path.join(_dir, "series.json")
+_json2.dump({"as_of": "2026-11-21", "meta": [{"series_id": "OLD.A.D", "name": "old", "units": "u", "frequency": "D"}],
+             "data": {"OLD.A.D": [["2026-11-16", 1.0], ["2026-11-17", 2.0]]},
+             "actions": {_rk("seasonal", {"series": "OLD.A.D"}): {"current_value": 2.0}}, "snapshot": {"kept": True}}, open(_path, "w"))
+_rec = _Rec(None)
+_rec._meta = {"OLD.A.D": _Hit(series_id="OLD.A.D", name="CHANGED", units="u", frequency="D"), "NEW.B.D": _Hit(series_id="NEW.B.D", name="new", units="u", frequency="D")}
+_rec._data = {"OLD.A.D": {_dt.date(2026, 11, 17): 9.0, _dt.date(2026, 11, 20): 3.0}, "NEW.B.D": {_dt.date(2026, 11, 21): 10.89, _dt.date(2026, 11, 20): 10.5}}
+_rec._actions = {_rk("seasonal", {"series": "OLD.A.D"}): {"current_value": 99.0},
+                 _rk("seasonal", {"series": "NEW.B.D", "end": "2026-11-21"}): {"current_value": 10.89},
+                 _rk("seasonal", {"series": "NEW.B.D"}): {"current_value": 4.23},
+                 _rk("percentile", {"series": "NEW.B.D"}): {"percentile": 50.0}}
+_was = clock.today
+clock.today = lambda: _dt.date(2026, 11, 21)
+try:
+    _added = _rec.merge_into(_path)
+    clock.today = lambda: _dt.date(2026, 12, 21)
+    try:
+        _rec.merge_into(_path)
+        _late = "no refusal"
+    except ValueError as e:
+        _late = str(e)
+finally:
+    clock.today = _was
+_doc = _json2.load(open(_path))
+checks.append(("adding to a recording leaves what was there: the old series' rows, its name, its request's answer, the day, the snapshot",
+               _doc["data"]["OLD.A.D"] == [["2026-11-16", 1.0], ["2026-11-17", 2.0]] and _doc["meta"][1]["name"] == "old"
+               and _doc["actions"][_rk("seasonal", {"series": "OLD.A.D"})] == {"current_value": 2.0}
+               and _doc["as_of"] == "2026-11-21" and _doc["snapshot"] == {"kept": True}, str(_doc)[:300]))
+checks.append(("a new series and its requests are added, in order",
+               _doc["data"]["NEW.B.D"] == [["2026-11-20", 10.5], ["2026-11-21", 10.89]] and [m["series_id"] for m in _doc["meta"]] == ["NEW.B.D", "OLD.A.D"]
+               and _doc["actions"][_rk("percentile", {"series": "NEW.B.D"})] == {"percentile": 50.0}
+               and (_added["series"], _added["rows"], _added["meta"], _added["actions"], _added["series_left_as_recorded"]) == (1, 2, 1, 3, 1), str(_added)))
+checks.append(("a request for 'the latest' gets the answer of the recording's day, not of the day it was added",
+               _doc["actions"][_rk("seasonal", {"series": "NEW.B.D"})] == {"current_value": 10.89} and _added["dated_for_undated"] == 1,
+               str(_doc["actions"][_rk("seasonal", {"series": "NEW.B.D"})])))
+checks.append(("on another day than the recording's, nothing is added", "set LIBRARIAN_TODAY" in _late, _late))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

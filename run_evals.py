@@ -133,6 +133,22 @@ SUITE = [
     # The record (record.py): what followed the earlier times a condition held, beside what usually happens
     ("record_distillate", "What happened to the oil price after the earlier times US distillate stocks were this low for the season?",
      [["PET.WDISTUS1.W"], [WTI]], [("get_record", {"signal": "distillate_undersupplied"})], False),
+    # The datasets of 21 Dec 2026 (nuclear outages, the Dallas Fed Energy Survey): the three questions that the live
+    # model answered well in the trial before they went on the page. A yearly and a quarterly series are in them.
+    ("shale_breakeven", "Is WTI above what shale producers need to drill a new well?", [[WTI], ["DALLASFED.BREAKEVEN.NEW.*"]],
+     [("search_series", {"query": "WTI price needed to profitably drill a new well", "dataset": "DALLASFED"}),
+      ("get_latest", {"series_ids": [WTI, "DALLASFED.BREAKEVEN.NEW.ALL.A", "DALLASFED.BREAKEVEN.NEW.PERMIAN_ALL.A"]})], False),
+    ("executives_wti", "What do oil executives expect for WTI, and does the market agree?",
+     [["DALLASFED.DES.FCST.WTI.*"], ["NYMEX.WTI.*"]],
+     [("search_series", {"query": "year-end WTI", "dataset": "DALLASFED"}),
+      ("get_latest", {"series_ids": ["DALLASFED.DES.FCST.WTI.AVG.Q", "DALLASFED.DES.FCST.WTI.N.Q"]}),
+      ("get_curve", {"market": "wti"}),
+      # a reading of a quarterly series: its text, its note and the stand-in's sentence write quarters
+      ("get_history", {"series_id": "DALLASFED.DES.FCST.WTI.AVG.Q", "years": 3})], False),
+    ("nuclear_offline", "How much US nuclear capacity is offline, and is that normal for the time of year?", [["NUC_STATUS.*"]],
+     [("search_series", {"query": "nuclear capacity outage", "dataset": "NUC_STATUS"}),
+      ("get_latest", {"series_ids": ["NUC_STATUS.OUT.US.D", "NUC_STATUS.OUT_PCT.US.D"]}),
+      ("get_seasonal", {"series_id": "NUC_STATUS.OUT_PCT.US.D", "years": 5})], False),
     ("eia_weekly_brief", "What did the latest weekly EIA petroleum report show?", [["PET.WCESTUS1.W"]],
      [("get_report", {"preset": "eia_weekly"})], False),
     ("wti_five_years", "Show me five years of WTI spot prices.", [[WTI]],
@@ -270,8 +286,8 @@ class OwnWords(Evaluator[str, DeskAnswer]):
         return EvaluationReason(not bad, f"repeats the visitor's words: {bad}" if bad else "the answer is in its own words")
 
 
-def build_dataset() -> Dataset:
-    cases = [Case(name=n, inputs=q, metadata={"expect": e}) for n, q, e, _, _ in SUITE]
+def build_dataset(only: set[str] | None = None) -> Dataset:
+    cases = [Case(name=n, inputs=q, metadata={"expect": e}) for n, q, e, _, _ in SUITE if only is None or n in only]
     return Dataset(name="energyscope-desk", cases=cases, evaluators=[Grounded(), ExcelReproduces(), SummaryTraceable(), RightSeries(), ScenarioLabelled(), DirectionRight(), OwnWords(), MaxToolCalls(max_calls=6)])
 
 
@@ -374,6 +390,8 @@ def main() -> int:
     ap.add_argument("--expect-failures", type=int, help="exit 1 unless exactly this many assertions fail (control run)")
     ap.add_argument("--golden", choices=["write", "check"], help="write or compare the answers in results/golden.json")
     ap.add_argument("--record-fixture", action="store_true", help="save every series this run reads to --fixture")
+    ap.add_argument("--only", help="run these cases only (names, comma separated). With --record-fixture what they read is "
+                    "ADDED to the recording (set LIBRARIAN_TODAY to its day); with --golden write their answers are added")
     # Settings to measure (24 Nov 2026). Left out, each is what the service uses.
     ap.add_argument("--request-limit", type=int, default=MODEL_REQUESTS_PER_QUESTION,
                     help=f"model requests a question may make (the service's: {MODEL_REQUESTS_PER_QUESTION})")
@@ -410,7 +428,10 @@ def main() -> int:
     if args.record_fixture:
         SOURCE = RecordingSource(SOURCE)
 
-    report = build_dataset().evaluate_sync(make_task(args.model, not args.no_guard, run_opts), name=args.model + (" (guard off)" if args.no_guard else ""), max_concurrency=1, progress=False)
+    only = set(args.only.split(",")) if args.only else None
+    if only and only - {n for n, *_ in SUITE}:
+        ap.error(f"no such case: {sorted(only - {n for n, *_ in SUITE})}")
+    report = build_dataset(only).evaluate_sync(make_task(args.model, not args.no_guard, run_opts), name=args.model + (" (guard off)" if args.no_guard else ""), max_concurrency=1, progress=False)
     report.print(include_input=False, include_output=False, include_durations=True)
     passed, total, errored, failed = tally(report)
     for case, name, reason in failed:
@@ -448,12 +469,17 @@ def main() -> int:
           f"settings: " + ", ".join(f"{k}={v}" for k, v in settings.items()))
 
     code = 0
-    if args.record_fixture:
+    if args.record_fixture and only:
+        print(f"added to the recording {args.fixture}: {SOURCE.merge_into(args.fixture)}")
+    elif args.record_fixture:
         SOURCE.save(args.fixture)
         print(f"fixture written: {args.fixture}")
     if args.golden:
         answers = {c.name: c.output.model_dump(mode="json") for c in report.cases}
         if args.golden == "write":
+            if only:   # the other cases keep the answers they have
+                with open("results/golden.json", encoding="utf-8") as f:
+                    answers = {**json.load(f), **answers}
             with open("results/golden.json", "w", encoding="utf-8") as f:
                 json.dump(answers, f, indent=1, sort_keys=True)
                 f.write("\n")
@@ -461,7 +487,7 @@ def main() -> int:
         else:
             with open("results/golden.json", encoding="utf-8") as f:
                 golden = json.load(f)
-            changed = sorted(n for n in set(golden) | set(answers) if golden.get(n) != answers.get(n))
+            changed = sorted(n for n in (set(golden) | set(answers) if only is None else only) if golden.get(n) != answers.get(n))
             print("golden answers: " + ("all match" if not changed else f"DIFFER for {changed}"))
             code |= bool(changed)
     over = args.max_retries is not None and retries > args.max_retries

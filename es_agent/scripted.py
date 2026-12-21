@@ -11,10 +11,13 @@ opposite shape), so the run shows the output validator rejecting it and the retr
 
 from __future__ import annotations
 
+import datetime as dt
 import json
+import re
 
 from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, RetryPromptPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from .periods import all_quarterly, quarter_label
 
 
 def _plain(x):
@@ -28,6 +31,13 @@ def _plain(x):
         except ValueError:
             return x
     return x
+
+
+def _said(name: str) -> str:
+    """A series name or a title as the stand-in writes it: without a bracketed remark that holds a quarter in words
+    ("(survey year's year-end in Q1-Q3 surveys, next year's in Q4 surveys)"). The number check refuses a quarter
+    in words whoever wrote it first, so no model can quote such a remark; the stand-in does not try."""
+    return re.sub(r"\s*\([^()]*\b[Qq][1-4]\b[^()]*\)", "", name)
 
 
 def _answer(returns: list[ToolReturnPart], question: str) -> dict:
@@ -45,7 +55,8 @@ def _answer(returns: list[ToolReturnPart], question: str) -> dict:
                 facts.append({k: o[k] for k in ("series_id", "name", "units", "value", "period")})
                 facts[-1]["latest_value"] = facts[-1].pop("value")
                 facts[-1]["latest_period"] = facts[-1].pop("period")
-                lines.append(f"{o['name']} was {o['value']:.2f} {o['units']} on {o['period']}.")
+                when = f"in {o['period_label']}" if o.get("period_label") else f"on {o['period']}"   # a quarter is not a date
+                lines.append(f"{_said(o['name'])} was {o['value']:.2f} {o['units']} {when}.")
         elif r.tool_name == "get_change":
             c = body
             facts.append({k: c[k] for k in ("series_id", "name", "units", "latest_period", "latest_value",
@@ -54,10 +65,12 @@ def _answer(returns: list[ToolReturnPart], question: str) -> dict:
             # only the paid run could show what followed. So this stand-in rounds the percent the same way.
             facts[-1]["change_pct"] = round(facts[-1]["change_pct"], 2)
             way = "up" if c["change_abs"] >= 0 else "down"
+            when = f"in {c['latest_label']}" if c.get("latest_label") else f"on {c['latest_period']}"
+            base = f"in {c['base_label']}" if c.get("base_label") else f"on {c['base_period']}"
             lines.append(
-                f"{c['name']} was {c['latest_value']:.2f} {c['units']} on {c['latest_period']}, {way} "
+                f"{_said(c['name'])} was {c['latest_value']:.2f} {c['units']} {when}, {way} "
                 f"{abs(c['change_abs']):.2f} ({abs(c['change_pct']):.2f}%) from {c['base_value']:.2f} "
-                f"on {c['base_period']}, {c['lookback_days']} days earlier."
+                f"{base}, {c['lookback_days']} days earlier."
             )
         elif r.tool_name == "get_spread":
             spreads.append(body)
@@ -72,7 +85,9 @@ def _answer(returns: list[ToolReturnPart], question: str) -> dict:
                               for k, v in body["values"].items() if ("change" in k and v) or f"{abs(v):.2f}" not in moved)
             lead = "If the stated changes happened, hypothetically: " if body.get("hypothetical") else ""
             shape = f" The curve is in {body['note'].split(' ')[0].rstrip(':')}." if r.tool_name == "get_curve" else ""
-            lines.append(f"{lead}{body['title']} on {body['period']}: {shown}.{shape}")
+            when = (f"in {quarter_label(dt.date.fromisoformat(str(body['period'])))}" if all_quarterly(body.get("series_ids"))
+                    else f"on {body['period']}")
+            lines.append(f"{lead}{_said(body['title'])} {when}: {shown}.{shape}")
     if not facts and not spreads and not cites:
         return {"facts": [], "summary": "No EnergyScope series matched the question.",
                 "caveats": ["No series in the data answers this question."]}
