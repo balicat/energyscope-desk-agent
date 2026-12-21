@@ -87,9 +87,15 @@ class Window(BaseModel):
     """The run of observations a sheet's statistics are taken over: every value of one series from `start` to
     the sheet's date (the date most of its fetching rows use). Formulas name it W: COUNT(W), MIN(W), MAX(W),
     AVERAGE(W), STDEV.P(W) and COUNTIF(W,"<="&B1). A row-per-number sheet cannot hold 750 observations, so in
-    the workbook W is a column of the tab's history table, and such a sheet cannot be pasted at A1."""
+    the workbook W is a column of the tab's history table, and such a sheet cannot be pasted at A1.
+
+    With `step_days` (7 for positioning) W is one value a week instead: the last value on or before the sheet's
+    date and on or before every `step_days`-th day before it, back to `start` (readings.weekly). The tab's table
+    then shows on every day the last value reported, and the statistics count every `step_days`-th row from its
+    end. Only COUNT(W) and COUNTIF(W, ...) are written for such a window."""
     series_id: str
     start: dt.date
+    step_days: int | None = None
 
 
 class Sheet(BaseModel):
@@ -435,14 +441,15 @@ def _history(r: Reading, source: DataSource) -> Sheet | None:
 
 def _positioning(r: Reading, source: DataSource) -> Sheet | None:
     """Managed-money positioning: four figures of the latest report, the change since the report a week earlier,
-    and the net position ranked against every report of the window the reading used. The window and the
-    compared report come from readings.positioning_window, as the reading's own do: a market reported twice a
-    week has a report closer than a week, and the row before the latest is then not the one compared."""
+    and the net position ranked among one report a week. The window, its weekly pick and the compared report come
+    from readings.positioning_window, as the reading's own do: a market reported twice a week has a report
+    closer than a week, the row before the latest is then not the one compared, and ranking every report would
+    weigh its weeks twice."""
     net_id, long_id, short_id, oi_id = r.series_ids
     window = readings.positioning_window(source, net_id)
     if window is None or window[0][-1][0] != r.period:
         return None
-    net, (before, before_value) = window
+    _, start, (before, before_value) = window
     days = (r.period - before).days
     rows = [
         Row(label=f"Managed money, net position, {r.period} (contracts)", formula=_get(net_id, r.period),
@@ -453,12 +460,11 @@ def _positioning(r: Reading, source: DataSource) -> Sheet | None:
         Row(label=f"Net position in the report of {before}, {days} days earlier (the latest at least "
                   f"{readings.WEEK_AT_LEAST_DAYS} days older)", formula=_get(net_id, before), value=before_value),
         Row(label="Change in the net position since that report", formula="=B1-B5", value=r.values["net_change_on_week"]),
-        Row(label="Percentile: the share of the window's net positions at or below the latest", formula=RANK,
-            value=r.values["net_percentile"]),
-        Row(label=f"Reports in the window (the {readings.weeks_covered(net)} weeks to the latest)", formula="=COUNT(W)",
-            value=r.values["report_count"]),
+        Row(label="Percentile: the share of the weeks at or below the latest, one report a week (the position as last "
+                  "reported on the date in C1 and on every seventh day before it)", formula=RANK, value=r.values["net_percentile"]),
+        Row(label="Weeks ranked", formula="=COUNT(W)", value=r.values["percentile_weeks"]),
     ]
-    return Sheet(title=r.title, rows=rows, window=Window(series_id=net_id, start=net[0][0]))
+    return Sheet(title=r.title, rows=rows, window=Window(series_id=net_id, start=start, step_days=readings.WEEK_DAYS))
 
 
 # ---- the tightness scorecard (evidence:crude_tightness): every line of evidence with its thresholds and its
@@ -872,7 +878,10 @@ def _statistic(name: str, sample: list[float]) -> float:
 def window_values(sheet: Sheet, source: DataSource) -> list[float]:
     """The observations W stands for: the window's series from its start to the sheet's date."""
     end = dt.date.fromisoformat(tab_date(sheet))
-    return [float(v) for d, v in source.history(sheet.window.series_id, start=sheet.window.start) if d <= end]
+    hist = source.history(sheet.window.series_id, start=sheet.window.start)
+    if sheet.window.step_days:
+        return [float(v) for _, v in readings.weekly(hist, sheet.window.start, end, sheet.window.step_days)]
+    return [float(v) for d, v in hist if d <= end]
 
 
 def evaluate(sheet: Sheet, source: DataSource) -> list[float]:
@@ -1079,6 +1088,16 @@ WINDOW_NOTE = ("To the right: this sheet's series from the date in C2 to the dat
                "statistics and the charts follow; do not type inside the table. C2 must hold a date: emptied, the "
                "window becomes the whole history of the series and the charts show only its first eleven years. Without "
                "the add-in the statistics read #REF! or 0, not #NAME?. This part needs Excel 365 or Excel 2021.")
+# A sheet whose window is one value a week (positioning): the table shows on every day the last value reported,
+# and the rank takes the row of C1 and every seventh row above it.
+WINDOW_NOTE_WEEKLY = ("To the right: this sheet's series from the date in C2 to the date in C1, as charts (the first three "
+                      "series) and as a table from column R, filled by the one formula in R4. A report is not published "
+                      "every day: each row shows the last value reported by that day. The percentile and the count of "
+                      "weeks take one row a week from that table, the row of the date in C1 and every seventh row above "
+                      "it, so a week with two reports counts once: MOD(C1 - date, 7) = 0 picks those rows. Move C2 or C1 "
+                      "and the window, the statistics and the charts follow; do not type inside the table. C2 must hold "
+                      "a date. Without the add-in the statistics read #REF! or 0, not #NAME?. This part needs Excel 365 "
+                      "or Excel 2021.")
 _AGGREGATE = {"MIN": 5, "MAX": 4, "AVERAGE": 1, "STDEV.P": 8}
 HISTORY_NOTE = ("To the right: the history of this sheet's series over the year to the date in C1, as charts (the "
                 "first three series) and as a table from column R, filled by the one formula in R4. Both follow "
@@ -1122,15 +1141,16 @@ def _column(n: int) -> str:
     return s
 
 
-def history_formula(count: int, windowed: bool = False) -> str:
+def history_formula(count: int, windowed: bool = False, carried: bool = False) -> str:
     """The one formula of the history table, as the file stores it, for a tab with `count` series: the year to
-    C1, or from C2 to C1 on a tab whose statistics are taken over the table."""
+    C1, or from C2 to C1 on a tab whose statistics are taken over the table. `carried`: every day shows the last
+    value reported (fill "ffill") instead of #N/A between values, for a window of one value a week."""
     first, last = _column(HISTORY_COLUMN + 1), _column(HISTORY_COLUMN + count)
     start = "$C$2" if windowed else f"$C$1-{HISTORY_DAYS}"
     # The frequency is "D", a row for every day. Left to itself ES.Table puts a weekly series on a regular
     # weekly grid counted from its first date, and a report dated on another weekday (a holiday week) falls
     # off it: 155 of 156 weekly positioning reports, seen in Excel. On a daily grid nothing can fall off.
-    return f'_xll.ES.Table({first}{HEADER_ROW}:{last}{HEADER_ROW},{start},$C$1,"#N/A","D")'
+    return f'_xll.ES.Table({first}{HEADER_ROW}:{last}{HEADER_ROW},{start},$C$1,"{"ffill" if carried else "#N/A"}","D")'
 
 
 WINDOW_LAST_ROW = FIRST_ROW + 366 * 11       # the longest window a reading uses is ten years; one more to move C2
@@ -1162,7 +1182,19 @@ def _moved(formula: str, sheet: Sheet | None = None) -> str:
         # names an add-in function with the prefix _xll., as it does ES.Value and ES.Table. (Its numbers can still
         # change: ES.Seasonal has no end date and follows the latest value.)
         return re.sub(r"\bES\.", "_xll.ES.", text)
-    if sheet is not None and sheet.window is not None:
+    if sheet is not None and sheet.window is not None and sheet.window.step_days:
+        # one value a week: the rows whose date is the tab's date less a whole number of weeks, where the column
+        # holds a number (before a series' first value the table has an empty text). The table carries the last
+        # value forward, so each such row is the value as last reported that day. SUMPRODUCT, because COUNTIF
+        # takes one condition on one range and cannot test the date beside the value.
+        rng = window_range(sheet)
+        days = f"INDEX(_xlfn.ANCHORARRAY(${_column(HISTORY_COLUMN)}${FIRST_ROW}),0,1)"
+        pick = f"(MOD($C$1-{days},{sheet.window.step_days})=0)*ISNUMBER({rng})"
+        if re.search(r"\b(MIN|MAX|AVERAGE|STDEV\.P)\(W\)", text):
+            raise ValueError("a window of one value a week has COUNT and COUNTIF only")
+        text = re.sub(r'COUNTIF\(W,"(<=|<)"&(B\d+)\)', lambda m: f"SUMPRODUCT({pick}*({rng}{m[1]}{m[2]}))", text)
+        text = text.replace("COUNT(W)", f"SUMPRODUCT({pick})")
+    elif sheet is not None and sheet.window is not None:
         rng = window_range(sheet)
         text = re.sub(r"\b(MIN|MAX|AVERAGE|STDEV\.P)\(W\)", lambda m: f"_xlfn.AGGREGATE({_AGGREGATE[m[1]]},6,{rng})", text)
         text = text.replace("COUNT(W)", f"COUNT({rng})").replace("COUNTIF(W,", f"COUNTIF({rng},")
@@ -1197,7 +1229,7 @@ def _worksheet(sheet: Sheet, notes: list[str]) -> str:
     if sheet.window is not None:
         xml.append(f'<row r="2">{_text("A2", WINDOW_LABEL, _STYLE_HEAD)}'
                    f'<c r="C2" s="{_STYLE_DATE}"><v>{_serial(str(sheet.window.start))}</v></c></row>')
-        notes = [WINDOW_NOTE if note == HISTORY_NOTE else note for note in notes]
+        notes = [(WINDOW_NOTE_WEEKLY if sheet.window.step_days else WINDOW_NOTE) if note == HISTORY_NOTE else note for note in notes]
     # the history's header: each series cell REFERS to the Series cell of the first row that names it (the ID is
     # stored beside the reference, as the date is beside =$C$1, for Protected View). The reference is never
     # empty and never a number: =IF(B4="","(empty)",B4&""). A bare =B4 of an emptied cell is the NUMBER 0, and
@@ -1232,7 +1264,7 @@ def _worksheet(sheet: Sheet, notes: list[str]) -> str:
         else:
             inputs = f'<c r="D{r}" s="{_STYLE_NUMBER}"><f>{escape(_moved(row.formula, sheet))}</f></c>'
         # the history's one formula sits at the end of the first row; cm="1" and t="array" let it fill other cells
-        table = (f'<c r="{d}{r}" s="{_STYLE_DATE}" cm="1"><f t="array" ref="{d}{r}">{history_formula(len(series), sheet.window is not None)}</f></c>'
+        table = (f'<c r="{d}{r}" s="{_STYLE_DATE}" cm="1"><f t="array" ref="{d}{r}">{history_formula(len(series), sheet.window is not None, bool(sheet.window and sheet.window.step_days))}</f></c>'
                  if i == 0 and series else "")
         xml.append(f'<row r="{r}">{_text(f"A{r}", row.label)}{inputs}'
                    f'<c r="E{r}" s="{_STYLE_NUMBER}"><v>{row.value!r}</v></c>'
@@ -1470,6 +1502,11 @@ _FILE_RANGE = r"INDEX\(_xlfn\.ANCHORARRAY\(\$[A-Z]+\$\d+\),0,\d+\)"
 _FILE_AGGREGATE = re.compile(r"_xlfn\.AGGREGATE\((\d),6," + _FILE_RANGE + r"\)")
 _FILE_COUNT = re.compile(r"\b(COUNT|COUNTIF)\(" + _FILE_RANGE + r"([,)])")
 _AGGREGATE_NAME = {str(n): name for name, n in _AGGREGATE.items()}
+# a window of one value a week: the rank and the count as _moved writes them (the rows a whole number of weeks
+# before C1 that hold a number), back to COUNTIF(W, ...) and COUNT(W)
+_FILE_WEEKLY = r"\(MOD\(\$C\$1-" + _FILE_RANGE + r",\d+\)=0\)\*ISNUMBER\(" + _FILE_RANGE + r"\)"
+_FILE_WEEKLY_RANK = re.compile(r"SUMPRODUCT\(" + _FILE_WEEKLY + r"\*\(" + _FILE_RANGE + r"(<=|<)(D\d+)\)\)")
+_FILE_WEEKLY_COUNT = re.compile(r"SUMPRODUCT\(" + _FILE_WEEKLY + r"\)")
 
 
 def read_back(data: bytes) -> list[list[tuple[str, str, float]]]:
@@ -1498,6 +1535,8 @@ def read_back(data: bytes) -> list[list[tuple[str, str, float]]]:
                     # a statistic over the window comes back as the sheet writes it: AGGREGATE(5,6,range) is MIN(W)
                     text = _FILE_AGGREGATE.sub(lambda m: f"{_AGGREGATE_NAME[m[1]]}(W)", unescape(formula))
                     text = _FILE_COUNT.sub(lambda m: f"{m[1]}(W{m[2]}", text)
+                    text = _FILE_WEEKLY_RANK.sub(lambda m: f'COUNTIF(W,"{m[1]}"&{m[2]})', text)
+                    text = _FILE_WEEKLY_COUNT.sub("COUNT(W)", text)
                     if "_xll.ES." in text:   # an add-in function's row: nothing in it was moved
                         canonical = "=" + text.replace("_xll.ES.", "ES.")
                     else:

@@ -46,6 +46,10 @@ PERCENTILE_WEEKS = 156
 # over two days called "on the week" (+7,030 contracts for WTI on 16 Dec against +5,275 since 8 Dec), and the last
 # 156 ROWS were no longer 156 weeks. Six, not seven: a report moved a day by a holiday is still the week before.
 WEEK_AT_LEAST_DAYS = 6
+# The rank is over ONE report a week (David, 21 Dec 2026). Ranked over every report of the window, the weeks with
+# two reports weigh twice: an independent review measured the rank about 1 point off after four weeks, 3 after
+# half a year, 4 after a year and 16.6 at worst, until the window holds only such weeks (about December 2029).
+WEEK_DAYS = 7
 HISTORY_YEARS = 3
 BRENT_SPOT, FREIGHT = "PET.RBRTE.D", "SHIP.BWET.D"
 GASOIL, NYH_DIESEL = "ICE.GASOIL.M1.D", "PET.EER_EPD2DXL0_PF4_Y35NY_DPG.D"
@@ -459,29 +463,44 @@ def seasonal(source: DataSource, series_id: str, years: int = 5) -> Reading | No
                    note="above the range" if v1 > max(prior) else "below the range" if v1 < min(prior) else "inside the range")
 
 
+def weekly(hist: History, start: dt.date, end: dt.date, step: int = WEEK_DAYS) -> History:
+    """One observation a week: for `end` and every `step`-th day before it, back to `start`, the last observation
+    on or before that day (and not before `start`), oldest first, each with its own date. A week without a new
+    observation repeats the one before, as "the position as last reported" does. This is what a column of Excel
+    cells gives when each day shows the last value reported (ES.Table with fill "ffill") and every `step`-th row
+    counted back from the end is taken, which is how the sheet rebuilds the rank."""
+    rows = [(x, v) for x, v in hist if start <= x <= end]
+    out, day, i = [], end, len(rows) - 1
+    while day >= start:
+        while i >= 0 and rows[i][0] > day:
+            i -= 1
+        if i < 0:
+            break
+        out.append(rows[i])
+        day -= dt.timedelta(days=step)
+    return out[::-1]
+
+
 def positioning_window(source: DataSource, net_id: str):
-    """The net positions a positioning reading ranks and the report its weekly change is measured against:
-    (every report of the PERCENTILE_WEEKS weeks to the latest, oldest first; the latest report at least
-    WEEK_AT_LEAST_DAYS older than the latest, as (date, value)). None when there are too few reports or none that
-    old. Counted in weeks of the calendar, not in rows, so a market reported twice a week keeps a three-year
-    window; the reading and its Excel sheet both take the window from here."""
+    """What a positioning reading ranks and what its weekly change is measured against:
+    (one report a week over the PERCENTILE_WEEKS weeks to the latest, oldest first, by `weekly`; the date the
+    window starts on; the latest report at least WEEK_AT_LEAST_DAYS older than the latest, as (date, value)).
+    None when there are too few weeks. The window starts on the first report within a week of its far edge, so it
+    holds PERCENTILE_WEEKS weeks at most and its first day has a value. The reading and its Excel sheet both take
+    all three from here."""
     # read far enough back that a latest report some months old still has its whole window (the tester, 21 Dec
     # 2026: read from today, a report 30 days old had a window three weeks short and was labelled 156 weeks)
-    recent = source.history(net_id, start=_since(7 * PERCENTILE_WEEKS + 120))
+    recent = source.history(net_id, start=_since(WEEK_DAYS * PERCENTILE_WEEKS + 120))
     if len(recent) < 20:
         return None
     d = recent[-1][0]
-    net = [(x, v) for x, v in recent if x > d - dt.timedelta(days=7 * PERCENTILE_WEEKS)]
+    edge = d - dt.timedelta(days=WEEK_DAYS * (PERCENTILE_WEEKS - 1))        # the oldest day a week is counted for
+    start = next(x for x, _ in recent if x > edge - dt.timedelta(days=WEEK_DAYS))
+    sample = weekly(recent, start, d)
     earlier = [(x, v) for x, v in recent if x <= d - dt.timedelta(days=WEEK_AT_LEAST_DAYS)]
-    if len(net) < 20 or not earlier:
+    if len(sample) < 20 or not earlier:    # (20 dated reports cannot lie within five days: the second cannot happen)
         return None
-    return net, earlier[-1]
-
-
-def weeks_covered(net: History) -> int:
-    """The weeks from the first report of a positioning window to its last, both counted: PERCENTILE_WEEKS for a
-    full window, fewer when the series is younger than that or its latest report is long past."""
-    return min(PERCENTILE_WEEKS, round((net[-1][0] - net[0][0]).days / 7) + 1)
+    return sample, start, earlier[-1]
 
 
 def positioning(source: DataSource, market: str) -> Reading | None:
@@ -493,7 +512,7 @@ def positioning(source: DataSource, market: str) -> Reading | None:
     window = positioning_window(source, ids[0])
     if window is None:
         return None
-    net, (before, before_value) = window
+    net, _, (before, before_value) = window
     d, latest = net[-1]
     others = [dict(source.history(sid, start=d - dt.timedelta(days=7))).get(d) for sid in ids[1:]]
     if any(o is None for o in others):
@@ -508,24 +527,24 @@ def positioning(source: DataSource, market: str) -> Reading | None:
         "net_change_on_week": round(latest - before_value, 6),
         "days_to_compared_report": float(days),
         "net_percentile": _rank(sample, latest),
-        "percentile_weeks": float(weeks_covered(net)),
-        "report_count": float(len(sample)),
+        "percentile_weeks": float(len(sample)),
     }
     extra, context = spell(net, "net_", "The net position")
     values.update(extra)
     # what the change is measured against, with its date, and any report passed over because it is closer than a
     # week: without this a reader of a twice-weekly market takes the change for the move since the report before
     compared = f"The change in the net position is measured against the report of {before}, {days} days before the latest ({d})."
-    between = [x for x, _ in net if before < x < d]
+    between = [x for x, _ in source.history(ids[0], start=before) if before < x < d]
     if between:
         compared += (f" {_listed(between)} {'is' if len(between) == 1 else 'are'} closer than a week to the latest and "
                      f"{'is' if len(between) == 1 else 'are'} not what the change is measured against: this market has had "
                      "more than one report in a week.")
     return Reading(key=f"positioning:{market}", title=f"{label}: managed-money positioning", period=d, units="contracts",
                    series_ids=ids, values=values,
-                   note=("net_percentile ranks the latest net position against the report_count reports of the "
-                         "percentile_weeks weeks to its date; net_change_on_week is the latest minus the latest report "
-                         f"at least {WEEK_AT_LEAST_DAYS} days older, days_to_compared_report days before it"),
+                   note=("net_percentile ranks the latest net position among one report a week: the position as last "
+                         "reported on the latest report's date and on every seventh day before it, percentile_weeks weeks "
+                         "in all; net_change_on_week is the latest minus the latest report at least "
+                         f"{WEEK_AT_LEAST_DAYS} days older, days_to_compared_report days before it"),
                    context=f"{compared} {context}")
 
 

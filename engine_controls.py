@@ -115,6 +115,10 @@ for failure in ("unknown series: PET.RWTC.D", "missing gsadf fields", "Need at l
     head, _, tail = failed.counter.partition("the server looked and found nothing current:")
     checks.append((f"a metric that failed with '{failure}' is not computed: no all-clear, and the failure's text is not printed",
                    "bubble_detected" in head and "bubble_detected" not in tail and (not failure or failure not in failed.counter), failed.counter[:200]))
+checks.append(("a trough whose date the server could not read ('last trough ?, ? weeks') is not called quiet",
+               engine.quiet_reason("last trough ?, ? weeks before the latest observation 20261211") == ""
+               and engine.quiet_reason("a failure that says last trough 20261002, 10 weeks before the latest observation") == ""
+               and engine.quiet_reason("last trough 20261002, 10 weeks before the latest observation 20261211") != "", ""))
 for reason, sentence in (("last explosive episode ended 20261101, 45 days before the latest observation", "the last explosive episode the bubble test found has ended"),
                          ("episode 20261001..20261020 is a DOWNWARD move (95.10 -> 71.30) and so on", "the explosive episode the bubble test found is a fall, not a rise")):
     quiet = engine.signals(_Reasons(source, {**why, keys["bubble_detected"]: reason}))
@@ -141,8 +145,8 @@ checks.append(("a snapshot with no _meta has no reasons", snapshot_of({"metrics"
 class _Busy:
     """The frozen source on a day when `more` further signals fire and `combos` further contradictions."""
 
-    def __init__(self, inner, more, combos=0):
-        self.inner, self.more, self.combos = inner, more, combos
+    def __init__(self, inner, more, combos=0, long=False):
+        self.inner, self.more, self.combos, self.long = inner, more, combos, long
 
     def __getattr__(self, name):
         return getattr(self.inner, name)
@@ -158,7 +162,8 @@ class _Busy:
                 out["signals"][sid] = {"severity": "mild", "theme": "standin",
                                        "explanation": {"trigger": "a stand-in metric of 1 exceeds the 0 threshold, " + "and so on " * 6}}
             for i in range(self.combos):
-                out["contradictions"].append({"id": f"standin_contradiction_{i:02d}", "active": True, "severity": "mild",
+                out["contradictions"].append({"id": f"standin_contradiction_{i:02d}" + ("_" + "x" * 150 if self.long else ""),
+                                              "active": True, "severity": "mild",
                                               "explanation": {"narrative": "A stand-in story, " + "told at length " * 12,
                                                               "trigger": "it fires because one stand-in + another"}})
         return out
@@ -168,8 +173,9 @@ fired = [c.get("id") for c in doc.get("contradictions") or [] if c.get("active")
 CLOSING = "They describe the data and are not forecasts."
 for label, more, combos in (("forty more signals fire", 40, 0), ("forty more signals and nine more contradictions fire", 40, 9),
                             ("nine more contradictions fire", 0, 9), ("twenty more contradictions fire", 0, 20),
-                            ("forty more signals and thirty more contradictions fire", 40, 30)):
-    busy = engine.signals(_Busy(source, more, combos))
+                            ("forty more signals and thirty more contradictions fire", 40, 30),
+                            ("nine more contradictions with very long names fire", 0, 9), ("sixty such fire", 0, 60)):
+    busy = engine.signals(_Busy(source, more, combos, long="long names" in label or "such" in label))
     checks.append((f"{label}: the text is within its limit", len(busy.context) <= engine.SIGNALS_MAX_CONTEXT, len(busy.context)))
     checks.append((f"{label}: what was not evaluated and the closing line are whole, and the text ends with the closing line",
                    "is not an all-clear for what those cover." in busy.context and all(name in busy.context for name in skipped)
@@ -186,6 +192,16 @@ for label, more, combos in (("forty more signals fire", 40, 0), ("forty more sig
         checks.append((f"{label}: every contradiction that fires is still there, the real ones with their sentence",
                        all(f"Contradiction firing: {c}" in busy.context for c in fired)
                        and all(f"standin_contradiction_{i:02d}" in busy.context for i in range(combos)), fired))
+# the tester's third look: the one path where a signal is neither told nor named is the count alone, and nothing
+# reached it. On _whole itself, with room worked by hand:
+pair = [("a", "A sentence."), ("b", "B sentence.")]
+checks.append(("_whole: room for both sentences gives both", engine._whole(pair, 23) == "A sentence. B sentence.", engine._whole(pair, 23)))
+checks.append(("_whole: room for one sentence and a name gives the first sentence and the second's name",
+               engine._whole(pair, 27) == "A sentence. Also firing: b." and engine._whole(pair, 26) == "Also firing: a, b.",
+               (engine._whole(pair, 27), engine._whole(pair, 26))))
+checks.append(("_whole: room for the names alone gives the names, in order", engine._whole(pair, 18) == "Also firing: a, b.", engine._whole(pair, 18)))
+checks.append(("_whole: room for less than the names gives the count, never nothing", engine._whole(pair, 17) == "Also firing: 2."
+               and engine._whole(pair, 0) == "Also firing: 2." and engine._whole([], 0) == "", (engine._whole(pair, 17), engine._whole(pair, 0))))
 busy = engine.signals(_Busy(source, 40))
 named = busy.context.split("Also firing: ", 1)[1].split(".", 1)[0].split(", ")
 order = [x for x in doc.get("active") or []] + [f"standin_signal_{i:02d}" for i in range(40)]

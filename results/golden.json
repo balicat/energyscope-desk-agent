@@ -3477,7 +3477,7 @@
     "hypothetical": false,
     "key": "positioning:wti",
     "look_further": [],
-    "note": "net_percentile ranks the latest net position against the report_count reports of the percentile_weeks weeks to its date; net_change_on_week is the latest minus the latest report at least 6 days older, days_to_compared_report days before it",
+    "note": "net_percentile ranks the latest net position among one report a week: the position as last reported on the latest report's date and on every seventh day before it, percentile_weeks weeks in all; net_change_on_week is the latest minus the latest report at least 6 days older, days_to_compared_report days before it",
     "period": "2026-11-17",
     "request": null,
     "series_ids": [
@@ -3508,13 +3508,12 @@
      "net_p90": 191531.0,
      "net_percentile": 10.3,
      "open_interest": 1869789.0,
-     "percentile_weeks": 156.0,
-     "report_count": 156.0
+     "percentile_weeks": 156.0
     }
    }
   ],
   "spreads": [],
-  "summary": "WTI crude (NYMEX): managed-money positioning on 2026-11-17: managed_money_net 15814.00, managed_money_long 153611.00, managed_money_short 137797.00, open_interest 1869789.00, net_change_on_week down 9900.00, days_to_compared_report 7.00, net_percentile 10.30, percentile_weeks 156.00, report_count 156.00, net_p10 15814.00, net_p90 191531.00."
+  "summary": "WTI crude (NYMEX): managed-money positioning on 2026-11-17: managed_money_net 15814.00, managed_money_long 153611.00, managed_money_short 137797.00, open_interest 1869789.00, net_change_on_week down 9900.00, days_to_compared_report 7.00, net_percentile 10.30, percentile_weeks 156.00, net_p10 15814.00, net_p90 191531.00."
  },
  "wti_stats": {
   "caveats": [],

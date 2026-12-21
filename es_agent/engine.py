@@ -672,7 +672,8 @@ QUIET_REASONS = (
     ("no explosive episode in this window", "the bubble test found no explosive episode in its window"),
     ("last explosive episode ended ", "the last explosive episode the bubble test found has ended"),
     (re.compile(r"episode \S+ is a DOWNWARD move"), "the explosive episode the bubble test found is a fall, not a rise"),
-    ("last trough ", "the last trough in refinery runs is not recent"),
+    # with its date and its age read: the server writes "last trough ?, ? weeks" when it could not read them
+    (re.compile(r"last trough \d{8}, \d+ weeks before "), "the last trough in refinery runs is not recent"),
 )
 
 

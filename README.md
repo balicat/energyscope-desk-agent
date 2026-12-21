@@ -811,25 +811,32 @@ the last 156 rows, which stop being three years once there are two rows a week.
   "against the report of 2026-12-08, 8 days before the latest". A report closer than that is named as passed over.
   Six, not seven, so that a report moved a day by a holiday is still the week before. With two reports a week this
   compares Wednesday with Wednesday and Monday with Monday.
-- The rank is over **every report of the 156 weeks to the latest**, counted on the calendar. The reading gives the
-  number of reports (`report_count`). Known limit: while the window holds both kinds of week, the weeks with two
-  reports weigh twice in the rank. Ranking one report a week would avoid that; the sheet's `COUNTIF` over the
-  history table could then not rebuild the rank, so it was not done here.
+- The rank is over **one report a week**: the position as last reported on the latest report's date and on every
+  seventh day before it, 156 weeks in all (`readings.weekly`). A week with two reports counts once; a week
+  without a new report repeats the one before. Ranked over every report instead, the weeks with two reports
+  would weigh twice: an independent review measured the rank about 1 point off after four weeks, 3 after half a
+  year, 4 after a year and 16.6 at worst, until about December 2029.
 - The Excel sheet takes its window and its compared report from the same function as the reading
-  (`readings.positioning_window`), fetches the compared report by its date, and counts the reports.
-- A spell beyond the 10th or 90th percentile line still forgives a dip of five reports, which is five weeks of a
-  weekly market and two and a half of a twice-weekly one.
+  (`readings.positioning_window`) and fetches the compared report by its date. Its history table shows on every
+  day the last position reported (`ES.Table` with fill `ffill`; the other tabs show `#N/A` between values), and
+  the rank and the count of weeks take the row of the date in C1 and every seventh row above it:
+  `SUMPRODUCT((MOD(C1 - dates, 7) = 0) * ISNUMBER(values) * (values <= latest))`. Opened in Excel with the signed
+  add-in 3.5.0 on 21 Dec for all five markets: 40 Check cells, all "same".
+- The 10th and 90th percentile lines and the spell beyond them are taken over the same weeks, so a dip of five
+  observations is five weeks again.
+- A report later in its week than the latest report's weekday, in a week that also has an earlier report on
+  that weekday or before, is not ranked (one a week is the rule). A report moved a day LATER by a holiday is
+  such a case when the week after has its report on the usual day: that week then repeats the report before.
 - The value is still named `net_change_on_week` when the reports are 8 or 14 days apart. The tool's description
   tells the model to give the date instead; no rule on the sentences enforces it.
-- `percentile_weeks` is the weeks the window really covers: 156 for a full one, 60 for a market with 60 weekly
-  reports.
+- `percentile_weeks` is the weeks ranked: 156 for a full window, 60 for a market with 60 weekly reports.
 - Not changed here: the server's own `cot_weekly` report and its `wti_mm_pctl` metric, which have the same fault
   (the report's "w/w" for the rows of 16 Dec is the two-day change) and are the server's to fix.
 
 `positioning_controls.py` works each case by hand on stand-in report dates: weekly, the lake of 16 Dec, the Monday
 report alone, a report five days older, two a week for months, three years of two a week, a short history, a
-stale latest report, a missing week, the sheet, and a sheet and a reading built by the old rule, which the checks
-must refuse.
+stale latest report, a missing week, the sheet and its workbook formulas, and sheets and a reading built by the
+old rules (the row before the latest, every report ranked), which the checks must refuse.
 
 **Signals.** The server evaluates a signal only when its snapshot holds a value for the signal's metric. On 21 Dec
 it had none for 13 of 55 signals, so 7 of 16 contradictions were never tested. `get_signals` said "Not evaluated: 7

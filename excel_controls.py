@@ -35,7 +35,7 @@ def windowed(sheet: excel.Sheet, days: int = 0, series: str = "") -> excel.Sheet
     import datetime
     copy = sheet.model_copy(deep=True)
     copy.window = excel.Window(series_id=series or copy.window.series_id,
-                               start=copy.window.start + datetime.timedelta(days=days))
+                               start=copy.window.start + datetime.timedelta(days=days), step_days=copy.window.step_days)
     return copy
 
 
@@ -528,9 +528,17 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
                 # (the column of what R4 FILLS, R4# in Excel's notation, not a fixed range: the table grows when
                 # the reader moves C2 back or C1 forward, and a fixed range then left the newest rows out)
                 rng = f"INDEX(_xlfn.ANCHORARRAY($R${_FIRST}),0,{order.index(_sheet.window.series_id) + 2})"
-                for name, code in (("MIN", 5), ("MAX", 4), ("AVERAGE", 1), ("STDEV.P", 8)):
-                    moved = moved.replace(f"{name}(W)", f"_xlfn.AGGREGATE({code},6,{rng})")
-                moved = moved.replace("COUNT(W)", f"COUNT({rng})").replace("COUNTIF(W,", f"COUNTIF({rng},")
+                if _sheet.window.step_days:
+                    # a window of one value a week (positioning): the table carries the last value forward, and
+                    # the rank and the count take the rows whose date is C1 less a whole number of weeks and
+                    # whose value is a number. Stated here on its own, not taken from the module.
+                    _pick = f"(MOD($C$1-INDEX(_xlfn.ANCHORARRAY($R${_FIRST}),0,1),{_sheet.window.step_days})=0)*ISNUMBER({rng})"
+                    moved = _re.sub(r'COUNTIF\(W,"(<=|<)"&(B\d+)\)', lambda m: f"SUMPRODUCT({_pick}*({rng}{m[1]}{m[2]}))", moved)
+                    moved = moved.replace("COUNT(W)", f"SUMPRODUCT({_pick})")
+                else:
+                    for name, code in (("MIN", 5), ("MAX", 4), ("AVERAGE", 1), ("STDEV.P", 8)):
+                        moved = moved.replace(f"{name}(W)", f"_xlfn.AGGREGATE({code},6,{rng})")
+                    moved = moved.replace("COUNT(W)", f"COUNT({rng})").replace("COUNTIF(W,", f"COUNTIF({rng},")
                 # a rank over the window must show nothing when the value it ranks is not a number: unguarded,
                 # COUNTIF counts nothing and the cell shows 0.00, "the lowest of the window" (the reviewer moved
                 # the date thirty days on and read exactly that)
@@ -626,6 +634,14 @@ _WINDOW_NOTE = ("To the right: this sheet's series from the date in C2 to the da
                 "statistics and the charts follow; do not type inside the table. C2 must hold a date: emptied, the "
                 "window becomes the whole history of the series and the charts show only its first eleven years. Without "
                 "the add-in the statistics read #REF! or 0, not #NAME?. This part needs Excel 365 or Excel 2021.")
+_WINDOW_NOTE_WEEKLY = ("To the right: this sheet's series from the date in C2 to the date in C1, as charts (the first three "
+                       "series) and as a table from column R, filled by the one formula in R4. A report is not published "
+                       "every day: each row shows the last value reported by that day. The percentile and the count of "
+                       "weeks take one row a week from that table, the row of the date in C1 and every seventh row above "
+                       "it, so a week with two reports counts once: MOD(C1 - date, 7) = 0 picks those rows. Move C2 or C1 "
+                       "and the window, the statistics and the charts follow; do not type inside the table. C2 must hold "
+                       "a date. Without the add-in the statistics read #REF! or 0, not #NAME?. This part needs Excel 365 "
+                       "or Excel 2021.")
 _HISTORY_LABEL = ("History: the year to the date in C1. A chart for each of the first three series; "
                   "the table behind them starts in column R")
 _HISTORY_NOTE = ("To the right: the history of this sheet's series over the year to the date in C1, as charts (the "
@@ -669,7 +685,9 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
     _end = _FIRST + (366 * 11 if _sheet.window is not None else 365)
     stated = {("H", 1): ("text", _HISTORY_LABEL_WINDOW if _sheet.window is not None else _HISTORY_LABEL, True, None),
               ("R", _HEAD): ("text", "Date", True, None),
-              ("R", _FIRST): ("spill", f'R{_FIRST}: _xll.ES.Table(S{_HEAD}:{last}{_HEAD},{_from},$C$1,"#N/A","D")', False, "yyyy-mm-dd")}
+              # a window of one value a week reads a table in which every day shows the last value reported
+              ("R", _FIRST): ("spill", f'R{_FIRST}: _xll.ES.Table(S{_HEAD}:{last}{_HEAD},{_from},$C$1,'
+                                       f'"{"ffill" if _sheet.window is not None and _sheet.window.step_days else "#N/A"}","D")', False, "yyyy-mm-dd")}
     for k, sid in enumerate(ids):
         # never empty, never a number: an emptied Series cell must reach ES.Table as a name it does not know,
         # which keeps the column's place (a number is skipped, an empty text at either end is trimmed, and the
@@ -696,7 +714,8 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
             f'<formula>ISERROR(S{_FIRST})</formula></cfRule></conditionalFormatting>') not in _xml:
         layout.append(f"{where}: the history's days without a value are not shown in grey over S{_FIRST}:{last}{_end}")
     notes = _notes(c, _FIRST + len(_sheet.rows))[0]
-    if (_WINDOW_NOTE if _sheet.window is not None else _HISTORY_NOTE) not in notes or (_WINDOW_NOTE in notes and _HISTORY_NOTE in notes):
+    _note = _HISTORY_NOTE if _sheet.window is None else _WINDOW_NOTE_WEEKLY if _sheet.window.step_days else _WINDOW_NOTE
+    if _note not in notes or sum(n in notes for n in (_WINDOW_NOTE, _WINDOW_NOTE_WEEKLY, _HISTORY_NOTE)) != 1:
         layout.append(f"{where}: the note on the history is missing, reworded or the wrong one for this tab")
     # the charts
     name = _unx(_named[_t - 1][0]) if _t <= len(_named) else ""
