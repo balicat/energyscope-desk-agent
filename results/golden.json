@@ -1744,6 +1744,10 @@
      "WTI, Cushing.wow": "Dollars per Barrel",
      "WTI, Cushing.yoy": "Dollars per Barrel",
      "contradictions_not_evaluated_count": "1",
+     "crude_undersupplied.threshold": "percent",
+     "distillate_undersupplied.threshold": "percent",
+     "production_at_seasonal_high.threshold": "percent",
+     "refinery_strong.threshold": "percent",
      "signals_firing_count": "1"
     },
     "values": {
@@ -2564,6 +2568,16 @@
     "title": "The server's signals and contradictions, live",
     "units": "as each metric: 12-month curve, M12\u2212M1 ($/bbl; negative = backwardation \u2014 key name is legacy); 12-month roll yield (%, M12 vs M1); 3-2-1 crack z-score; BWET freight z-score; Brent managed money net positioning percentile; Brent-WTI spread ($/bbl); Brent-WTI spread z-score; Cushing 7-day percent change; Cushing inventory z-score; EU gas storage fullness seasonal percentile (AGSI+); OPEC call on DoC crude QoQ change (mb/d); OPEC call-vs-production gap (mb/d); OPEC world demand MoM revision (mb/d); US cooling degree days anomaly z-score (vs 10-yr avg); US crude production seasonal percentile; US heating degree days anomaly z-score (vs 10-yr avg); US oil-heating-weighted heating degree days anomaly z-score (vs same week, prior years); US refinery utilization (%); VIX-WTI correlation; WTI managed money net positioning percentile; WTI price historical percentile; crude stocks seasonal percentile; diesel crack z-score; distillate stocks seasonal percentile; gasoline crack z-score; gasoline stocks seasonal percentile; max OPEC direct-vs-secondary production gap (tb/d)",
     "value_units": {
+     "active_count": "1",
+     "brent_positioning_median.high": "percent",
+     "brent_positioning_median.low": "percent",
+     "contradiction_count": "1",
+     "contradiction_total": "1",
+     "contradictions_not_evaluated": "1",
+     "crude_undersupplied.threshold": "percent",
+     "distillate_undersupplied.threshold": "percent",
+     "eu_gas_stocks_tight.threshold": "percent",
+     "freight_extreme.threshold": "1",
      "metric.brent_mm_pctl": "percent",
      "metric.brent_wti_spread": "dollars per barrel",
      "metric.brent_wti_zscore": "1",
@@ -2589,7 +2603,18 @@
      "metric.roll_yield_pct": "percent",
      "metric.vix_corr": "1",
      "metric.wti_mm_pctl": "percent",
-     "metric.wti_price_pctl": "percent"
+     "metric.wti_price_pctl": "percent",
+     "opec_call_rising.threshold": "million barrel per day",
+     "opec_compliance_gap_extreme.threshold": "thousand barrel per day",
+     "opec_production_gap.threshold": "million barrel per day",
+     "production_at_seasonal_high.threshold": "percent",
+     "punishing_carry.threshold": "percent",
+     "refinery_strong.threshold": "percent",
+     "signals_evaluated": "1",
+     "signals_in_catalogue": "1",
+     "signals_not_evaluated": "1",
+     "steep_backwardation.threshold": "dollars per barrel",
+     "wti_specs_short.threshold": "percent"
     },
     "values": {
      "active_count": 13.0,

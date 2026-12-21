@@ -519,6 +519,12 @@ def changes(source: DataSource, series_ids: list[str], lookback_days: int = 7) -
     return _changes(source, {"series": list(series_ids), "lookback_days": int(lookback_days)})
 
 
+# a changes reading's value names, and the server's field for each (days_back: how many days before its latest
+# value a series' base is, since the server's lookback-is-what-it-says of 21 Dec 2026; absent before it)
+CHANGE_FIELDS = {"latest": "current_value", "previous": "prev_value", "change": "abs_change",
+                 "pct_change": "pct_change", "move_zscore": "move_zscore", "days_back": "days_back"}
+
+
 def _changes(source, body):
     for s in body["series"]:
         _name(source, s)
@@ -527,9 +533,13 @@ def _changes(source, body):
     values = {}
     for r in rows[:20]:
         sid = r.get("series_id", "")
-        for k in ("latest", "previous", "change", "pct_change", "move_zscore"):
-            if _num(r.get(k)) is not None:
-                values[f"{sid}.{k}"] = float(r[k])
+        # The server's row names its fields current_value, prev_value and abs_change. Until 21 Dec 2026 this read
+        # "latest", "previous" and "change", which the server never sent: a changes reading had the percent change
+        # and the z-score as values and no level and no change in the series' own unit (the tester's review).
+        for name, field in CHANGE_FIELDS.items():
+            got = r.get(field) if r.get(field) is not None else r.get(name)
+            if _num(got) is not None:
+                values[f"{sid}.{name}"] = float(got)
     vu = {}
     for k in values:
         sid, _, field = k.rpartition(".")
@@ -538,9 +548,14 @@ def _changes(source, body):
             vu[k] = hit.units
         elif field == "move_zscore":
             vu[k] = "1"
+        elif field == "days_back":
+            vu[k] = "days"
+    # the units its levels and changes are in, so that a number can be written with its own unit ("fell by 257
+    # thousand barrels"): the reading said "as each series" and every unit word was refused
+    in_units = sorted({u for k, u in vu.items() if k.rpartition(".")[2] in ("latest", "previous", "change") and u})
     return _reading("changes", "changes", body, f"changes:{','.join(body['series'])}:{body['lookback_days']}",
                     f"The largest moves over {body['lookback_days']} days, ranked by how unusual each is",
-                    clock.today(), "as each series", list(body["series"]), values,
+                    clock.today(), "; ".join(in_units) or "as each series", list(body["series"]), values,
                     _lines("Ranked", rows, 20) + " move_zscore = the move against that series' own moves.", value_units=vu)
 
 
@@ -582,6 +597,24 @@ def _thresholds(schema: dict, ids) -> dict[str, float]:
             if _num(spec.get(k)) is not None:
                 out[f"{sid}.{k}"] = float(spec[k])
     return out
+
+
+def _threshold_units(schema: dict, ids) -> dict[str, str]:
+    """The unit of each of those numbers: its signal's metric's, as the catalogue label names it (a percentile, a
+    z-score, dollars a barrel). A threshold with no unit was matched on its number alone: the 10 of a percentile
+    rule passed as "10 million barrels" (the tester's review of 21 Dec 2026)."""
+    out = {}
+    for sid in ids:
+        spec = schema.get(sid) or {}
+        unit = metric_unit(spec.get("label") or "")
+        if unit:
+            out.update({f"{sid}.{k}": unit for k in ("threshold", "low", "high") if _num(spec.get(k)) is not None})
+    return out
+
+
+# plain counts of a signals reading: how many signals, how many contradictions
+SIGNAL_COUNTS = ("signals_evaluated", "active_count", "contradiction_count", "contradiction_total",
+                 "contradictions_not_evaluated", "signals_in_catalogue", "signals_not_evaluated")
 
 
 def _report(source, body):
@@ -637,7 +670,9 @@ def _report(source, body):
         if _num(sig.get("contradictions_skipped")) is not None:
             values["contradictions_not_evaluated_count"] = float(sig["contradictions_skipped"])
             vu["contradictions_not_evaluated_count"] = "1"
-    values.update(_thresholds(_schema(source), [a.get("id") for a in (sig.get("active") or [])]))
+    _catalogue, _firing = _schema(source), [a.get("id") for a in (sig.get("active") or [])]
+    values.update(_thresholds(_catalogue, _firing))
+    vu.update(_threshold_units(_catalogue, _firing))
     units = sorted({u for r in rows for u in (r.get("units"), r.get("display_units")) if u})
     parts = [f"Headline: {n.get('headline', '')}"]
     # before the long lists, so that the cut at MAX_CONTEXT cannot take it
@@ -851,6 +886,8 @@ def _signals(source, body, fetched_at="", reasons=None):
             unit = metric_unit(spec["label"])
             if unit:
                 vu[f"metric.{key}"] = unit
+    vu.update(_threshold_units(schema, doc.get("active") or []))
+    vu.update({k: "1" for k in SIGNAL_COUNTS if k in values})
     return _reading("signals", "derived_signals", body, "signals:live", "The server's signals and contradictions, live",
                     clock.today(), "as each metric: " + "; ".join(labels), behind, values, context,
                     f"metric snapshot of {_iso(fetched_at)[:10]}" if fetched_at else "", counter=counter, value_units=vu,

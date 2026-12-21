@@ -602,6 +602,82 @@ a = DeskAnswer(facts=[], readings=[cot], cites=[cot.key], summary="WTI managed m
 checks.append(("the two-day change (7,030) is not a value of the report and is refused",
                bool(metrics.untraceable_numbers(a)), str(metrics.untraceable_numbers(a))[:120]))
 
+# 18. the changes reading reads the server's own field names (the tester, 21 Dec 2026). The server's row says
+# current_value, prev_value and abs_change; the reading asked for "latest", "previous" and "change" and so had the
+# percent change and the z-score as values and no level. A stand-in answer in the server's shape, with the Cushing
+# and crude figures of 11 Dec 2026 (Cushing 24,491 to 24,234 thousand barrels on the week).
+_CUSH, _CRUDE = "PET.W_EPC0_SAX_YCUOK_MBBL.W", "PET.WCESTUS1.W"
+_CHANGES = {"lookback_days": 7, "series_count": 2, "changes": [
+    {"series_id": _CUSH, "current_period": "20261211", "current_value": 24234.0, "prev_period": "20261204",
+     "prev_value": 24491.0, "abs_change": -257.0, "pct_change": -1.049365, "move_zscore": 0.41, "significance": 1.48,
+     "frequency": "W", "periods_back": 1, "days_back": 7},
+    {"series_id": _CRUDE, "current_period": "20261211", "current_value": 421840.0, "prev_period": "20261204",
+     "prev_value": 423914.0, "abs_change": -2074.0, "pct_change": -0.489250, "move_zscore": 0.33, "significance": 0.65,
+     "frequency": "W", "periods_back": 1, "days_back": 7}]}
+
+
+class _Changes:
+    """The frozen data's names and units, and the stand-in above for the changes action."""
+
+    def meta(self, sid):
+        return source.meta(sid)
+
+    def action(self, name, body):
+        return _CHANGES if name == "changes" else source.action(name, body)
+
+
+ch = engine.changes(_Changes(), [_CUSH, _CRUDE], 7)
+checks.append(("a changes reading has the level, the level before, the change and the days back of each series",
+               ch.values.get(f"{_CUSH}.latest") == 24234.0 and ch.values.get(f"{_CUSH}.previous") == 24491.0
+               and ch.values.get(f"{_CUSH}.change") == -257.0 and ch.values.get(f"{_CUSH}.days_back") == 7.0
+               and ch.values.get(f"{_CRUDE}.change") == -2074.0 and round(ch.values.get(f"{_CUSH}.pct_change"), 4) == -1.0494,
+               str({k: v for k, v in ch.values.items() if k.startswith(_CUSH)})))
+checks.append(("its levels and changes are in the series' unit, the days in days, the z-score a plain number",
+               ch.value_units.get(f"{_CUSH}.change") == "Thousand Barrels" and ch.value_units.get(f"{_CUSH}.latest") == "Thousand Barrels"
+               and ch.value_units.get(f"{_CUSH}.days_back") == "days" and ch.value_units.get(f"{_CUSH}.move_zscore") == "1",
+               str({k: v for k, v in ch.value_units.items() if k.startswith(_CUSH)})))
+_right = "Cushing stocks fell by 257 thousand barrels, 1.05%, to 24,234 thousand barrels from 24,491 on 2026-12-04, 7 days before."
+_wrong = {"the change with the wrong direction": "Cushing stocks rose by 257 thousand barrels on the week.",
+          "the days as barrels": "Cushing stocks fell by 7 thousand barrels on the week.",
+          "the level in another unit": "Cushing stocks stand at 24,234 million barrels."}
+a = DeskAnswer(facts=[], readings=[ch], cites=[ch.key], summary=_right)
+_found = metrics.untraceable_numbers(a) + metrics.direction_problems(a)
+checks.append(("a sentence with the change, its base and its date passes", not _found, str(_found)[:300]))
+_let = [k for k, x in _wrong.items()
+        if not (metrics.untraceable_numbers(DeskAnswer(facts=[], readings=[ch], cites=[ch.key], summary=x))
+                + metrics.direction_problems(DeskAnswer(facts=[], readings=[ch], cites=[ch.key], summary=x)))]
+checks.append((f"the change the wrong way, the days as barrels and the level in another unit are refused: {3 - len(_let)} of 3",
+               not _let, f"passed: {_let}"))
+
+# 19. the counts and the thresholds of the signals reading carry a unit (the tester, 21 Dec 2026): with none, a value
+# is matched on its number alone, and the 13 of "13 signals not evaluated" or the 10 of a percentile rule passed
+# as million barrels.
+_counts = {k: live.value_units.get(k) for k in engine.SIGNAL_COUNTS if k in live.values}
+_thr = {k: live.value_units.get(k) for k in live.values if k.endswith((".threshold", ".low", ".high"))}
+checks.append(("every count of the signals reading is a plain number, and every threshold has its metric's unit or none is left without",
+               _counts and set(_counts.values()) == {"1"} and _thr and sum(1 for v in _thr.values() if v) >= len(_thr) - 2,
+               f"counts {_counts}; thresholds without a unit: {[k for k, v in _thr.items() if not v]}"))
+_n = int(live.values["signals_not_evaluated"])
+_as_amount = [f"Crude stocks rose by {_n} million barrels on the week.", f"Gasoline stocks are {int(live.values['signals_in_catalogue'])} million barrels above last year."]
+_let = [x for x in _as_amount if not metrics.untraceable_numbers(DeskAnswer(facts=[], readings=[live], cites=[live.key], summary=x))]
+checks.append(("the signals reading's counts written as million barrels are refused: 2 of 2", not _let, f"passed: {_let}"))
+_pct = next((k for k, v in _thr.items() if v == "percent" and live.values[k] >= 5), None)
+if _pct:
+    x = f"Distillate stocks fell by {live.values[_pct]:g} million barrels."
+    found = metrics.untraceable_numbers(DeskAnswer(facts=[], readings=[live], cites=[live.key], summary=x))
+    checks.append((f"a percentile rule's threshold ({_pct} = {live.values[_pct]:g}) written as million barrels is refused", bool(found), x))
+# a threshold has the unit its metric's catalogue label names, and none where the label names none (on the frozen
+# day crude_building's metric had no label at all: the server's own gap, closed there on 21 Dec 2026)
+_cat = engine._schema(source)
+_rthr = {k: (weekly_report.value_units.get(k), engine.metric_unit((_cat.get(k.rsplit(".", 1)[0]) or {}).get("label") or ""))
+         for k in weekly_report.values if k.endswith((".threshold", ".low", ".high"))}
+checks.append(("a report's thresholds have their metric's unit too: 4 of its 5 on the frozen day",
+               len(_rthr) == 5 and all(got == want for got, want in _rthr.values()) and sum(1 for got, _ in _rthr.values() if got) == 4,
+               str(_rthr)))
+a = DeskAnswer(facts=[], readings=[live], cites=[live.key],
+               summary=f"{int(live.values['signals_evaluated'])} signals were evaluated and {_n} of the catalogue's {int(live.values['signals_in_catalogue'])} were not.")
+checks.append(("the counts written as counts pass", not metrics.untraceable_numbers(a), str(metrics.untraceable_numbers(a))[:200]))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
