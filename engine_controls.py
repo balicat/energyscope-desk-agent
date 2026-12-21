@@ -703,6 +703,47 @@ a = DeskAnswer(facts=[], readings=[live], cites=[live.key],
                summary=f"{int(live.values['signals_evaluated'])} signals were evaluated and {_n} of the catalogue's {int(live.values['signals_in_catalogue'])} were not.")
 checks.append(("the counts written as counts pass", not metrics.untraceable_numbers(a), str(metrics.untraceable_numbers(a))[:200]))
 
+# 20. the new datasets of 21 Dec 2026 and a quarter as a date. The Librarian has its own list of datasets (the model
+# is given one line about each, and a series outside it is "Unknown series_id"): nuclear outages, the Monthly Energy
+# Review and the Dallas Fed Energy Survey were served by Flight and invisible here. And a quarterly period
+# ("2026Q4") was not read at all, so the history of a quarterly series came back empty.
+import datetime as _dt
+from es_agent import sources as _src
+_new = ("NUC_STATUS", "TOTAL", "DALLASFED")
+checks.append(("the three new datasets are on the list, each with a line for the model",
+               all(len(_src.DATASETS.get(k, "")) > 40 for k in _new) and all(f"- {k}: " in _agent.INSTRUCTIONS for k in _new),
+               str({k: _src.DATASETS.get(k) for k in _new})))
+checks.append(("the list lost nothing: the 24 datasets of before are still there",
+               len(_src.DATASETS) == 27 and all(k in _src.DATASETS for k in ("PET", "NG", "CFTC", "ICE_COT", "AGSI", "INTL", "IEA", "OPEC", "PET_IMPORTS")),
+               str(list(_src.DATASETS))))
+
+
+def _read(x):
+    """The date a period is read as, or the refusal."""
+    try:
+        return _src.parse_period(x)
+    except ValueError as e:
+        return f"refused: {e}"
+
+
+def _refused(x):
+    return isinstance(_read(x), str)
+
+
+_q = {"2026Q4": _dt.date(2026, 10, 1), "2026Q1": _dt.date(2026, 1, 1), "2016Q2": _dt.date(2016, 4, 1), "1999Q3": _dt.date(1999, 7, 1)}
+checks.append(("a quarter is dated by its first day", {k: _read(k) for k in _q} == _q, str({k: _read(k) for k in _q})))
+_old = {"2026-12-16": _dt.date(2026, 12, 16), "20261216": _dt.date(2026, 12, 16), "202610": _dt.date(2026, 10, 1),
+        "2026-10": _dt.date(2026, 10, 1), "2026": _dt.date(2026, 1, 1)}
+checks.append(("the other forms of a period read as before", {k: _read(k) for k in _old} == _old, str({k: _read(k) for k in _old})))
+
+_not = ("2026Q5", "2026Q0", "2026 Q4", "Q4 2026", "2026Q", "2026Q44", "2026-Q4", "2026q4", "20261", "")
+checks.append(("what is not a period is still refused: 10 of 10", all(_refused(x) for x in _not), str([x for x in _not if not _refused(x)])))
+_rows = [("2026Q4", 20.1), ("2026Q3", 38.8), ("2031Q1", 5.0), ("2026Q2", None), ("bad", 1.0)]
+checks.append(("a quarterly series keeps its values, in order, without a quarter that has not begun",
+               _src._clean(_rows, None) == [(_dt.date(2026, 7, 1), 38.8), (_dt.date(2026, 10, 1), 20.1)], str(_src._clean(_rows, None))))
+checks.append(("and a start date cuts it like any other series",
+               _src._clean(_rows, _dt.date(2026, 8, 1)) == [(_dt.date(2026, 10, 1), 20.1)], str(_src._clean(_rows, _dt.date(2026, 8, 1)))))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

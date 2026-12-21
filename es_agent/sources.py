@@ -36,8 +36,13 @@ from .models import SeriesHit
 
 
 def parse_period(p: str) -> dt.date:
-    """EnergyScope periods arrive as YYYY-MM-DD, YYYYMMDD, YYYYMM or YYYY."""
+    """EnergyScope periods arrive as YYYY-MM-DD, YYYYMMDD, YYYYMM, YYYYQn or YYYY. A month, a quarter and a year
+    are dated by their first day. Until 21 Dec 2026 a quarter ("2026Q4") was not read at all, so every value of a
+    quarterly series was dropped as unreadable and its history came back empty."""
     s = str(p).strip()
+    quarter = re.fullmatch(r"(\d{4})Q([1-4])", s)
+    if quarter:
+        return dt.date(int(quarter.group(1)), 3 * int(quarter.group(2)) - 2, 1)
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
         return dt.date.fromisoformat(s)
     if re.fullmatch(r"\d{8}", s):
@@ -217,6 +222,9 @@ DATASETS = {
     "IEA": "IEA Oil Market Report balances by country",
     "INTL": "EIA international: production, consumption, reserves by country",
     "PET_IMPORTS": "EIA US crude imports by origin country, refinery and grade, monthly",
+    "NUC_STATUS": "EIA US nuclear outages, daily from 2007: capacity out of service (MW) and percent of capacity out, US total, by plant and by reactor",
+    "TOTAL": "EIA Monthly Energy Review: US energy production, consumption, trade, stocks, prices and emissions across all fuels, monthly and annual from 1973",
+    "DALLASFED": "Dallas Fed Energy Survey of oil and gas firms: quarterly indexes of activity, production, spending, costs and outlook; the firms' year-end WTI and Henry Hub price forecasts; yearly breakeven WTI prices to drill a new well and to run existing wells, by basin",
 }
 
 
