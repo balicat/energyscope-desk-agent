@@ -625,6 +625,14 @@ def _report(source, body):
     for k, v in (sig.get("metrics") or {}).items():
         if _num(v) is not None:
             values[f"metric.{k}"] = float(v)
+    # The headline counts what fires and what the panel could not evaluate ("2 signals firing: ... (no
+    # contradiction evaluated — 16 of the catalog's conjunctions need legs this panel does not measure)"). Both
+    # counts are values, so the headline can be quoted: on the lake of 21 Dec 2026 the 16 and, in the petroleum
+    # report, the 12 were refused (the frozen report's 5 and 12 passed only because other values happened to match).
+    if sig:
+        values["signals_firing_count"] = float(len(sig.get("active") or []))
+        if _num(sig.get("contradictions_skipped")) is not None:
+            values["contradictions_not_evaluated_count"] = float(sig["contradictions_skipped"])
     values.update(_thresholds(_schema(source), [a.get("id") for a in (sig.get("active") or [])]))
     units = sorted({u for r in rows for u in (r.get("units"), r.get("display_units")) if u})
     parts = [f"Headline: {n.get('headline', '')}"]

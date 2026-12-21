@@ -533,19 +533,22 @@ _COT = {"preset": "cot_weekly", "as_of": "latest", "latest_period": "2026-12-16"
     _row("Managed money net", "Brent crude (ICE)", "ICE_COT.BRENT.MM_Net", "2026-12-15", 89317.0, -39076.0, -96012.0, -0.95, -1.21, 21.1),
     _row("Open interest", "WTI crude", "CFTC.WTI.OI", "2026-12-16", 1832155.0, -27664.0, -84283.0, -0.56, 0.14, 63.2, "2026-12-08", 8),
     _row("Open interest", "Brent crude (ICE)", "ICE_COT.BRENT.OI", "2026-12-15", 2421473.0, 81516.0, -726286.0, 1.0, 0.03, 78.9)],
-    "narrative": {"headline": "1 signal firing: wti_specs_short", "quiet_week": False,
+    "narrative": {"headline": "2 signals firing: wti_specs_short, brent_specs_short (no contradiction evaluated — 16 of the catalog's conjunctions need legs this panel does not measure)",
+                  "quiet_week": False,
                   "lede": "Brent crude (ICE) (open interest) rose by 81,516, to 2,421,473 contracts, leaving it at the 79th percentile of the same-week window across 5 prior years.",
                   "supporting": ["Brent crude (ICE) (managed money net) fell by 39,076, to 89,317 contracts, leaving it at the 21st percentile of the same-week window across 5 prior years.",
                                  "WTI crude (open interest) fell by 27,664 since the report of 2026-12-08, to 1,832,155 contracts, leaving it at the 63rd percentile of the same-week window across 5 prior years.",
                                  "WTI crude (managed money net) rose by 5,275 since the report of 2026-12-08, to -645.0 contracts, leaving it at the 5th percentile of the same-week window across 5 prior years."],
-                  "extremes": [], "signals": {"metrics": {"wti_mm_pctl": 3.5}, "active": [], "contradictions": []}}}
+                  "extremes": [], "signals": {"metrics": {"wti_mm_pctl": 3.5, "brent_mm_pctl": 7.3}, "contradictions": [], "contradictions_skipped": 16, "active": [
+                      {"id": "wti_specs_short", "severity": "elevated", "trigger": "WTI managed money net positioning percentile of 3.5 is below the 10 threshold"},
+                      {"id": "brent_specs_short", "severity": "mild", "trigger": "Brent managed money net positioning percentile of 7.3 is below the 10 threshold"}]}}}
 
 
 class _Reports:
-    """A source that answers the report action with the stand-in above and has no signal catalogue."""
+    """A source that answers the report action with the stand-in above; its catalogue has the two signals' thresholds."""
 
     def action(self, name, body):
-        return _COT if name == "report" else {}
+        return _COT if name == "report" else {"schema": {"wti_specs_short": {"threshold": 10}, "brent_specs_short": {"threshold": 10}}}
 
 
 cot = engine.report(_Reports(), "cot_weekly")
@@ -570,15 +573,18 @@ checks.append(("a report whose labels are all different keeps its names and has 
                "Crude oil (excl. SPR).wow" in weekly_report.values and not [k for k in weekly_report.values if "days_to" in k]
                and "measured against" not in weekly_report.context, str([k for k in weekly_report.values if "Crude oil" in k][:4])))
 # the server's sentences of that report, quoted back, pass; and a sentence of ours with the date the change is from
-_own = [x.strip() for x in _re.split(r"(?<=[.])\s+(?=[A-Z])", cot.context) if "contracts" in x]
+checks.append(("the headline's counts are values: 2 signals firing, 16 contradictions not evaluated",
+               cot.values.get("signals_firing_count") == 2.0 and cot.values.get("contradictions_not_evaluated_count") == 16.0,
+               str({k: v for k, v in cot.values.items() if k.endswith("_count")})))
+_own = [x.strip() for x in _re.split(r"(?<=[.])\s+(?=[A-Z])", cot.context) if _re.search(r"\d", x) and not x.startswith("Rows:")]
 _refused = []
 for x in _own + [f"WTI managed money net rose by 5,275 contracts from the report of 2026-12-08, 8 days earlier, to a net short of 645 contracts."]:
     a = DeskAnswer(facts=[], readings=[cot], cites=[cot.key], summary=metrics.tidy(x))
     found = metrics.untraceable_numbers(a) + metrics.direction_problems(a)
     if found:
         _refused.append(f"{x[:70]} -> {found[:2]}")
-checks.append((f"the positioning report's own sentences quoted back, funds and open interest: {len(_own) + 1 - len(_refused)} of {len(_own) + 1} pass",
-               len(_own) == 4 and not _refused, "; ".join(_refused)[:600]))
+checks.append((f"the positioning report's text quoted back (headline, lede, funds, open interest, signals): {len(_own) + 1 - len(_refused)} of {len(_own) + 1} pass",
+               len(_own) == 7 and not _refused, "; ".join(_refused)[:600]))
 # a figure of neither row is still refused
 a = DeskAnswer(facts=[], readings=[cot], cites=[cot.key], summary="WTI managed money net rose by 7,030 contracts on the week.")
 checks.append(("the two-day change (7,030) is not a value of the report and is refused",

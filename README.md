@@ -852,9 +852,16 @@ had used that report.
   reports a week), the reading's text says so before the lede ("Change on the week measured against the report
   of 2026-12-08, 8 days before the row's latest ..."), and the days are a value of the row
   (`days_to_compared_report`). The tool's description tells the model to give that date with the change.
+- The headline's two counts are values of every report (`signals_firing_count`,
+  `contradictions_not_evaluated_count`): "2 signals firing ... 16 of the catalog's conjunctions need legs this
+  panel does not measure" could not be quoted on the lake of 21 Dec, in this report or the petroleum one (on the
+  frozen day its 5 and 12 passed only because other values happened to match). One frozen answer was re-recorded
+  for the two new values.
+- Checked against the server's new code before either is live: its four reports over the lake of 21 Dec, read by
+  this code, give every sentence of their text back (the released reading gave 2 of the positioning report's 8).
 - `engine_controls.py`, part 17: a stand-in report in the server's shape with the figures of 16 Dec; both rows
-  kept, the server's four sentences and one of ours quoted back, the old two-day change refused; six planted
-  breakages, six red.
+  kept, its whole text and one sentence of ours quoted back, the old two-day change refused; eight planted
+  breakages, eight red.
 
 `positioning_controls.py` works each case by hand on stand-in report dates: weekly, the lake of 16 Dec, the Monday
 report alone, a report five days older, two a week for months, three years of two a week, a short history, a
