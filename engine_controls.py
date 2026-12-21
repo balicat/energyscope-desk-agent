@@ -1030,8 +1030,23 @@ _may = [
     (_sb, f"The new-well price of {_bv['new_well']:.2f} is the highest of the survey's {_bv['survey_years']:.0f} yearly readings, up from {_bv['new_well_a_year_earlier']:.2f} a year "
           f"earlier; existing wells need {_bv['existing_wells']:.2f}, and the front month is {_bv['front_minus_existing_wells']:.2f} above that."),
 ]
+# every gap the right way round, in the reading's own words and in a reader's (the tester's S1: the check must know
+# the words a sentence uses for each side, or it judges none of them)
+_may += [
+    (_sf, f"The 2027-12 contract is {_gap_c:.2f} below the firms' average."),
+    (_sf, f"The 2027-12 contract, at {_fv['year_end_contract']:.2f}, is {_gap_c:.2f} below what the firms expect."),
+    (_sf, f"The contract is {_gap_c:.2f} below the year-end forecast of the firms."),
+    (_sf, f"The executives' average forecast of {_fv['forecast_average']:.2f} is {_gap_c:.2f} above the futures market's price for that year-end."),
+    (_sf, f"Front-month WTI is {_gap_f:.2f} above the firms' average."),
+    (_sf, f"The firms' average was {_gap_s:.2f} below the price they saw."),
+    (_sf, f"The firms' average of {_fv['forecast_average']:.2f} was {_gap_s:.2f} below WTI while the survey was collected."),
+    (_sf, f"WTI while the survey was collected was {_gap_s:.2f} above the firms' average."),
+    (_sf, f"The firms' average was {_gap_s:.2f} below where WTI stood when the firms answered."),
+    (_sb, f"The new-well price is {_bv['front_minus_new_well']:.2f} below the front month."),
+    (_sb, f"The price a year ahead is {_bv['year_ahead_minus_existing_wells']:.2f} above what existing wells need for their operating expenses."),
+]
 _stopped = [(t, _wrong(t, r)) for r, t in _may if _wrong(t, r)]
-checks.append(("what an answer may write of a survey reading: the year-end, the quarter, the contract month, the gaps with their side: 7 of 7",
+checks.append(("what an answer may write of a survey reading: the year-end, the quarter, the contract month, the gaps with their side: 18 of 18",
                not _stopped, str(_stopped)[:400]))
 _may_not = [
     (_sf, f"Firms expect {_fv['forecast_average']:.2f} dollars a barrel at the end of 2026."),          # the wrong year-end
@@ -1053,6 +1068,20 @@ _may_not = [
     (_sf, "WTI is at $2027-12 contract."),
     (_sf, "Funds hold 2027-12 million contracts."),                                                      # ... with a scale
     (_sf, "Funds trade 2027-12 contracts per day."),                                                     # ... as a rate
+    # each gap the wrong way round, in the words the reading's own text uses for its sides (the tester's S1)
+    (_sf, f"The 2027-12 contract is {_gap_c:.2f} above the firms' average."),
+    (_sf, f"The 2027-12 contract, at {_fv['year_end_contract']:.2f}, is {_gap_c:.2f} above what the firms expect."),
+    (_sf, f"The futures contract for that year-end is {_gap_c:.2f} above the executives' average forecast of {_fv['forecast_average']:.2f}."),
+    (_sf, f"The firms' average is {_gap_c:.2f} below the futures market."),
+    (_sf, f"Front-month WTI is {_gap_f:.2f} below the firms' average."),
+    (_sf, f"The firms' average is {_gap_f:.2f} above the front-month contract."),
+    (_sf, f"The firms' average was {_gap_s:.2f} above the price they saw."),
+    (_sf, f"The firms' average of {_fv['forecast_average']:.2f} was {_gap_s:.2f} above WTI while the survey was collected."),
+    (_sf, f"WTI while the survey was collected was {_gap_s:.2f} below the firms' average."),
+    (_sf, f"The firms' average was {_gap_s:.2f} above where WTI stood when the firms answered."),
+    (_sb, f"The new-well price is {_bv['front_minus_new_well']:.2f} above the front month."),
+    (_sb, f"The price a year ahead is {_bv['year_ahead_minus_new_well']:.2f} below what a new well needs."),
+    (_sb, f"The front month is {_bv['front_minus_existing_wells']:.2f} below what existing wells need."),
     (_sb, f"WTI is {_bv['front_minus_new_well']:.2f} below the new-well breakeven."),                    # the margin the wrong way
     (_sb, f"Firms in the 2025 survey need {_bv['new_well']:.2f} dollars."),                              # the wrong survey year
     (_sb, "WTI could fall to 2026 dollars."),                                                            # the survey year as a price
@@ -1060,7 +1089,7 @@ _may_not = [
     (_sb, "The new-well price is 70.00 dollars a barrel."),                                              # a number no tool returned
 ]
 _let_by = [t for r, t in _may_not if not _wrong(t, r)]
-checks.append(("and what it may not: another year-end, a quarter in words, a month name, a count or a year as a price, a gap the wrong way round: 24 of 24",
+checks.append(("and what it may not: another year-end, a quarter in words, a month name, a count or a year as a price, a gap the wrong way round: 37 of 37",
                not _let_by, str(_let_by)))
 # "the 2027-12 contract" names a contract: until this change the word contract read as the unit of a position and the
 # phrase was refused for every futures reading, the Brent-WTI spread on futures among them
@@ -1081,6 +1110,12 @@ checks.append(("the year of a delivery month written in a reading's text cannot 
                and all(bool(_wrong(t, r)) for r in (_fs, _arb) for t in (f"WTI could reach {_yr_of} dollars a barrel.", f"WTI could reach {_yr_of}."))
                and not _wrong(f"The {_ym} futures spread was {_fs.values['brent_minus_wti']:.2f}.", _fs),
                str([(t, _wrong(t, r)) for r in (_fs, _arb) for t in (f"WTI could reach {_yr_of} dollars a barrel.", f"The {_ym} futures spread was {_fs.values['brent_minus_wti']:.2f}.")])))
+# the note names the delivery month of the 12th nearby contract only when the data shows which it is
+_labelled = _rd.survey(_Changed(source, put={"NYMEX.WTI.2027-11.D": [(_day, _M12[_day])]}), "breakeven")
+checks.append(("the month of the contract a year ahead is named when a dated contract settled at its price that day, and not otherwise",
+               "the 12th nearby month (2027-11 delivery) as the price a year ahead" in _labelled.note
+               and "the 12th nearby month as the price a year ahead" in _rd.survey(_Changed(source, hide=["NYMEX.WTI.2027-11.D"]), "breakeven").note,
+               _labelled.note[-120:]))
 # no contract to compare with: the year-end contract has stopped trading, or is not in the data
 _gone = _Changed(source, cut={"NYMEX.WTI.2027-12.D": _fday - _dt.timedelta(days=20)})
 _absent = _Changed(source, hide=["NYMEX.WTI.2027-12.D"])

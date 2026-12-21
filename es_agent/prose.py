@@ -1245,6 +1245,32 @@ def _words(text: str) -> set[str]:
     return {w.lower() for w in re.findall(r"[A-Za-z][A-Za-z0-9]*", text)} - _SMALL
 
 
+# The words each side of a survey reading's gaps is written with (readings.survey_breakeven, survey_forecast). A gap
+# named a_minus_b is held to its side by the words of its name, and for these gaps the name's words are not the
+# words a sentence uses: the reading's own text says "the firms' average" and "the price they saw", so "the 2027-12
+# contract is 6.22 above the firms' average" (it is below) was never judged; only "above the firms' forecast" was
+# (the tester's S1, 21 Dec 2026: six of seven wrong sentences passed, and which way this gap points IS the answer).
+# The name's words also took in "year" and "end" for the contract, which describe the forecast as well ("the
+# year-end forecast"), so a true sentence could be refused. Each side therefore has its words written out: those
+# its text uses and the plain ones a reader would, none shared between the two sides of one gap.
+_SIDE_WORDS = {
+    "forecast": {"forecast", "forecasts", "average", "firms", "firm", "executives", "producers", "expect", "expects",
+                 "expected", "expectation", "expectations"},
+    "year_end_contract": {"contract", "contracts", "future", "futures", "market", "curve"},
+    "front": {"front", "month", "prompt", "nearby", "m1"},
+    "spot_when_surveyed": {"spot", "when", "while", "saw", "stood", "collected", "surveyed", "answered", "reference", "then"},
+    "year_ahead": {"year", "ahead", "out", "later", "m12"},
+    "new_well": {"new", "well", "wells", "drill", "drilling"},
+    "existing_wells": {"existing", "well", "wells", "operating", "expenses", "costs"},
+}
+
+
+def _side_words(part: str) -> set[str]:
+    """The words one side of a gap is written with: written out above for a survey reading's sides, the words of
+    the name for every other gap (brent, wti, M1, spot ...), as before."""
+    return _SIDE_WORDS[part] if part in _SIDE_WORDS else _words(part.replace("_", " "))
+
+
 def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str], set[str]]], list[float]]:
     """(changes, levels, quiet changes). A level is (value, words for the first thing, words for the second):
     positive means the first is above the second. A quiet change is a snapshot metric that is itself a change
@@ -1274,7 +1300,7 @@ def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str]
                 same_way = partner is not None and partner * v > 0
                 (quiet if k.startswith("metric.") or same_way else moves).extend(vals)
             elif "_minus_" in k:
-                a, b = (_words(part.replace("_", " ")) for part in k.split("_minus_", 1))
+                a, b = (_side_words(part) for part in k.split("_minus_", 1))
                 levels.append((v, a - b, b - a))
             elif k.endswith("_vs_usual"):
                 # a balance's flows and its stock swing against the usual for the same weeks (balance.py); the same

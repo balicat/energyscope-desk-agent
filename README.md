@@ -994,6 +994,11 @@ Since 21 Dec 2026 (`4d78ab2`).
   the word contract. That word had been read as the unit of a position ("12 contracts"), and a number written with
   a unit is never a name, so the phrase was refused. A month no tool returned, a currency, "million contracts" and
   "contracts per day" are judged as before.
+- Which way a gap points is checked in the words a sentence uses. A gap named `forecast_minus_year_end_contract`
+  was held to its side by the words of that name, and a sentence says "the firms' average", "what the firms
+  expect", "the price they saw": an independent reviewer wrote the gap the wrong way round in the reading's own
+  words and six of seven sentences passed. Each side of a survey gap now has its words written out
+  (`prose._SIDE_WORDS`), none shared between the two sides of one gap.
 - A delivery month in a reading's own text is a name there too. The futures spread and the arbitrage write
   "the 2027-01 futures spread" in their text, and every number of such a text was quotable: with either cited,
   "WTI could reach 2027 dollars a barrel" passed. Found while writing this reading and closed with it.
@@ -1001,7 +1006,7 @@ Since 21 Dec 2026 (`4d78ab2`).
   on its own date, and the gaps are plain differences. The futures rows come first, so the date at the top of a
   comparison is the futures day: move it and the gaps are those of another day, while the survey's figures stay
   the survey's. The forecast's own figures have a tab whose date is the survey's quarter.
-- Checked in `engine_controls.py`, part 23 (23 checks), and in `excel_controls.py` (three true sheets, eight planted
+- Checked in `engine_controls.py`, part 23 (24 checks), and in `excel_controls.py` (three true sheets, eight planted
   errors). `shale_breakeven` and `executives_wti` now take the tool and `shale_next_year` is new: 49 questions.
   What they read was added to the recording as before. Six series names in the frozen data (the survey's forecast
   series) were brought up to the lake's, which no longer write a quarter in words; no value changed, and the one
