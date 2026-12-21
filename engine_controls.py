@@ -196,9 +196,10 @@ for label, more, combos in (("forty more signals fire", 40, 0), ("forty more sig
 # reached it. On _whole itself, with room worked by hand:
 pair = [("a", "A sentence."), ("b", "B sentence.")]
 checks.append(("_whole: room for both sentences gives both", engine._whole(pair, 23) == "A sentence. B sentence.", engine._whole(pair, 23)))
-checks.append(("_whole: room for one sentence and a name gives the first sentence and the second's name",
-               engine._whole(pair, 27) == "A sentence. Also firing: b." and engine._whole(pair, 26) == "Also firing: a, b.",
-               (engine._whole(pair, 27), engine._whole(pair, 26))))
+longer = [("a", "A sentence."), ("b", "B sentence that is long.")]      # 11 and 24 characters: 36 together
+checks.append(("_whole: one character short of both sentences, the second keeps its name; short of that, both are named",
+               engine._whole(longer, 36) == "A sentence. B sentence that is long." and engine._whole(longer, 35) == "A sentence. Also firing: b."
+               and engine._whole(longer, 26) == "Also firing: a, b.", (engine._whole(longer, 35), engine._whole(longer, 26))))
 checks.append(("_whole: room for the names alone gives the names, in order", engine._whole(pair, 18) == "Also firing: a, b.", engine._whole(pair, 18)))
 checks.append(("_whole: room for less than the names gives the count, never nothing", engine._whole(pair, 17) == "Also firing: 2."
                and engine._whole(pair, 0) == "Also firing: 2." and engine._whole([], 0) == "", (engine._whole(pair, 17), engine._whole(pair, 0))))
