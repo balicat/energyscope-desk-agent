@@ -44,6 +44,62 @@ checks.append((f"a signals reading with {key} planted 0.5 off rebuilds with the 
                again is not None and abs(again.values[key] - live.values[key]) < 1e-9 and again.values[key] != planted.values[key], key))
 checks.append(("the true signals reading rebuilds unchanged", engine.rebuild(source, live).values == live.values, ""))
 
+# 3b. what the server could not evaluate is named, and the answer carries it whatever the model writes (21 Dec
+#     2026). The reading used to say "Not evaluated: 7 contradictions lack an input metric" and name none: the
+#     European oil stock metrics have never had a value, so no European headline never meant Europe was quiet.
+schema = engine._schema(source)
+doc = source.action("derived_signals", live.request["body"])
+missing = sorted(sid for sid in schema if sid not in (doc.get("signals") or {}))
+skipped = [c["name"] for c in doc.get("contradictions_skipped") or []]
+checks.append(("the frozen signals have signals and contradictions that were not evaluated (or this control tests nothing)",
+               len(missing) > 0 and len(skipped) > 0, (len(missing), len(skipped))))
+checks.append(("the signals reading's counter names every signal that was not evaluated",
+               all(sid in live.counter for sid in missing) and "not the same as quiet" in live.counter, live.counter[:120]))
+checks.append(("the signals reading's text names every contradiction that was not evaluated and says it is not an all-clear",
+               all(name in live.context for name in skipped) and "is not an all-clear" in live.context, live.context[-400:-200]))
+checks.append(("the counts of what was not evaluated are values of the reading",
+               live.values.get("signals_not_evaluated") == len(missing) and live.values.get("signals_in_catalogue") == len(schema)
+               and live.values.get("contradictions_not_evaluated") == len(skipped), ""))
+from es_agent import agent as _agent  # noqa: E402
+from es_agent.models import DeskAnswer  # noqa: E402
+caveats = _agent.code_caveats(source, DeskAnswer(summary="x", facts=[], readings=[live]))
+checks.append(("an answer that cites the signals reading gets the not-evaluated caveat from code",
+               any("eu_oil_stocks_tight" in c and "not the same as quiet" in c for c in caveats), caveats[:1]))
+checks.append(("when everything was evaluated there is no such text and no caveat", engine._not_evaluated([], 55, [], 16) == ("", ""), ""))
+
+
+class _Busy:
+    """The frozen source on a day when forty more signals fire: the text passes its limit."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def action(self, name, request):
+        out = self.inner.action(name, request)
+        if name == "derived_signals" and not request.get("schema"):
+            out = {**out, "active": list(out.get("active") or []), "signals": dict(out.get("signals") or {})}
+            for i in range(40):
+                sid = f"standin_signal_{i:02d}"
+                out["active"].append(sid)
+                out["signals"][sid] = {"severity": "mild", "theme": "standin",
+                                       "explanation": {"trigger": "a stand-in metric of 1 exceeds the 0 threshold, " + "and so on " * 6}}
+        return out
+
+
+busy = engine.signals(_Busy(source))
+fired = [c.get("id") for c in doc.get("contradictions") or [] if c.get("active")]
+checks.append(("on a day when the text passes its limit it is still within it", len(busy.context) <= engine.SIGNALS_MAX_CONTEXT, len(busy.context)))
+checks.append(("... the contradictions that fire are all still there",
+               all(f"Contradiction firing: {c}" in busy.context for c in fired), fired))
+checks.append(("... what was not evaluated is still there, whole", "is not an all-clear for what they cover." in busy.context
+               and all(name in busy.context for name in skipped), busy.context[-500:-300]))
+checks.append(("... no sentence is cut: the signals without room keep their names", " ..." not in busy.context
+               and "Also firing:" in busy.context and "standin_signal_39" in busy.context, busy.context[:0]))
+checks.append(("on the frozen day itself nothing is shortened", "Also firing:" not in live.context and " ..." not in live.context, ""))
+
 # 4. the seasonal reading is pinned to its day
 s = engine.seasonal(source, "PET.WCESTUS1.W", 5)
 checks.append(("the seasonal reading's request names its end date", "end" in s.request["body"], str(s.request["body"])))

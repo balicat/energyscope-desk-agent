@@ -434,24 +434,29 @@ def _history(r: Reading, source: DataSource) -> Sheet | None:
 
 
 def _positioning(r: Reading, source: DataSource) -> Sheet | None:
-    """Managed-money positioning: four figures of the latest report, the change on the week, and the net
-    position ranked against the weekly reports the reading used."""
+    """Managed-money positioning: four figures of the latest report, the change since the report a week earlier,
+    and the net position ranked against every report of the window the reading used. The window and the
+    compared report come from readings.positioning_window, as the reading's own do: a market reported twice a
+    week has a report closer than a week, and the row before the latest is then not the one compared."""
     net_id, long_id, short_id, oi_id = r.series_ids
-    net = source.history(net_id, start=readings._since(7 * readings.PERCENTILE_WEEKS + 30))[-readings.PERCENTILE_WEEKS:]
-    if len(net) < 20 or net[-1][0] != r.period:
+    window = readings.positioning_window(source, net_id)
+    if window is None or window[0][-1][0] != r.period:
         return None
-    before, before_value = net[-2]
+    net, (before, before_value) = window
+    days = (r.period - before).days
     rows = [
         Row(label=f"Managed money, net position, {r.period} (contracts)", formula=_get(net_id, r.period),
             value=r.values["managed_money_net"]),
         Row(label="Managed money, long", formula=_get(long_id, r.period), value=r.values["managed_money_long"]),
         Row(label="Managed money, short", formula=_get(short_id, r.period), value=r.values["managed_money_short"]),
         Row(label="Open interest", formula=_get(oi_id, r.period), value=r.values["open_interest"]),
-        Row(label=f"Net position in the report before, {before}", formula=_get(net_id, before), value=before_value),
-        Row(label="Change in the net position on the week", formula="=B1-B5", value=r.values["net_change_on_week"]),
-        Row(label="Percentile: the share of the window's weekly net positions at or below the latest", formula=RANK,
+        Row(label=f"Net position in the report of {before}, {days} days earlier (the latest at least "
+                  f"{readings.WEEK_AT_LEAST_DAYS} days older)", formula=_get(net_id, before), value=before_value),
+        Row(label="Change in the net position since that report", formula="=B1-B5", value=r.values["net_change_on_week"]),
+        Row(label="Percentile: the share of the window's net positions at or below the latest", formula=RANK,
             value=r.values["net_percentile"]),
-        Row(label="Weekly reports in the window", formula="=COUNT(W)", value=r.values["percentile_weeks"]),
+        Row(label=f"Reports in the window (the {readings.PERCENTILE_WEEKS} weeks to the latest)", formula="=COUNT(W)",
+            value=r.values["report_count"]),
     ]
     return Sheet(title=r.title, rows=rows, window=Window(series_id=net_id, start=net[0][0]))
 

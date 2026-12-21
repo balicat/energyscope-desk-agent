@@ -369,8 +369,11 @@ def get_seasonal(ctx: RunContext[Deps], series_id: str, years: int = 5) -> Readi
 
 @agent.tool
 def get_positioning(ctx: RunContext[Deps], market: Literal["wti", "brent", "gasoil", "natural_gas", "gasoline"]) -> Reading:
-    """Managed-money (fund) futures positioning from the weekly commitments of traders report: net, long, short,
-    change on the week, open interest, and where the net position ranks against the last three years."""
+    """Managed-money (fund) futures positioning from the commitments of traders reports: net, long, short, open
+    interest, the change against the report a week earlier, and where the net position ranks against the reports
+    of the last three years. The change is measured against the latest report at least six days older; the
+    reading's context gives that report's date and the days between. When that is not seven days, give the date
+    the change is measured from and do not call it a change on the week."""
     _emit(ctx, "get_positioning", {"market": market})
     return _keep(ctx, readings.positioning(ctx.deps.source, market), f"No positioning data for {market}.")
 
@@ -390,7 +393,10 @@ def get_signals(ctx: RunContext[Deps]) -> Reading:
     against their seasonal range, cracks, curve, Cushing, freight, positioning, refinery runs, OPEC, EU gas,
     weather), with the rule that fired each, and which contradictions (signals that fire together and tell a
     story, e.g. backwardation with punishing carry) are active. Use for 'what is the regime', 'what stands out',
-    'what matters now', 'give me the big picture'. Describes the data; not a forecast."""
+    'what matters now', 'give me the big picture'. Describes the data; not a forecast. The reading names the
+    signals and contradictions the server could not evaluate for want of data (European oil stocks among them):
+    not evaluated is not quiet, so never present their absence as an all-clear, and say so when the question is
+    about something they cover."""
     return _server(ctx, "get_signals", {}, lambda: engine.signals(ctx.deps.source))
 
 

@@ -40,6 +40,12 @@ POSITIONING = {
     "gasoline": ("RBOB gasoline (NYMEX)", "CFTC.RBOB"),
 }
 PERCENTILE_WEEKS = 156
+# A positioning report "a week earlier" is the latest one at least this many days older. CFTC dated its weekly
+# report by Tuesday's positions until December 2026 and has published two a week since (Monday's and Wednesday's
+# positions; the lake holds 2026-12-08, 12-14 and 12-16). The latest row minus the row before was then a change
+# over two days called "on the week" (+7,030 contracts for WTI on 16 Dec against +5,275 since 8 Dec), and the last
+# 156 ROWS were no longer 156 weeks. Six, not seven: a report moved a day by a holiday is still the week before.
+WEEK_AT_LEAST_DAYS = 6
 HISTORY_YEARS = 3
 BRENT_SPOT, FREIGHT = "PET.RBRTE.D", "SHIP.BWET.D"
 GASOIL, NYH_DIESEL = "ICE.GASOIL.M1.D", "PET.EER_EPD2DXL0_PF4_Y35NY_DPG.D"
@@ -453,36 +459,74 @@ def seasonal(source: DataSource, series_id: str, years: int = 5) -> Reading | No
                    note="above the range" if v1 > max(prior) else "below the range" if v1 < min(prior) else "inside the range")
 
 
+def positioning_window(source: DataSource, net_id: str):
+    """The net positions a positioning reading ranks and the report its weekly change is measured against:
+    (every report of the PERCENTILE_WEEKS weeks to the latest, oldest first; the latest report at least
+    WEEK_AT_LEAST_DAYS older than the latest, as (date, value)). None when there are too few reports or none that
+    old. Counted in weeks of the calendar, not in rows, so a market reported twice a week keeps a three-year
+    window; the reading and its Excel sheet both take the window from here."""
+    recent = source.history(net_id, start=_since(7 * PERCENTILE_WEEKS + 30))
+    if len(recent) < 20:
+        return None
+    d = recent[-1][0]
+    net = [(x, v) for x, v in recent if x > d - dt.timedelta(days=7 * PERCENTILE_WEEKS)]
+    earlier = [(x, v) for x, v in recent if x <= d - dt.timedelta(days=WEEK_AT_LEAST_DAYS)]
+    if len(net) < 20 or not earlier:
+        return None
+    return net, earlier[-1]
+
+
 def positioning(source: DataSource, market: str) -> Reading | None:
-    """Managed-money futures positioning from the weekly commitments of traders report."""
+    """Managed-money futures positioning from the commitments of traders reports."""
     if market not in POSITIONING:
         return None
     label, base = POSITIONING[market]
     ids = [f"{base}.MM_Net", f"{base}.MM_Long", f"{base}.MM_Short", f"{base}.OI"]
-    net = source.history(ids[0], start=_since(7 * PERCENTILE_WEEKS + 30))
-    if len(net) < 20:
+    window = positioning_window(source, ids[0])
+    if window is None:
         return None
-    net = net[-PERCENTILE_WEEKS:]
+    net, (before, before_value) = window
     d, latest = net[-1]
     others = [dict(source.history(sid, start=d - dt.timedelta(days=7))).get(d) for sid in ids[1:]]
     if any(o is None for o in others):
         return None
     sample = [v for _, v in net]
+    days = (d - before).days
     values = {
         "managed_money_net": latest,
         "managed_money_long": others[0],
         "managed_money_short": others[1],
         "open_interest": others[2],
-        "net_change_on_week": round(latest - net[-2][1], 6),
+        "net_change_on_week": round(latest - before_value, 6),
+        "days_to_compared_report": float(days),
         "net_percentile": _rank(sample, latest),
-        "percentile_weeks": len(sample),
+        "percentile_weeks": float(PERCENTILE_WEEKS),
+        "report_count": float(len(sample)),
     }
     extra, context = spell(net, "net_", "The net position")
     values.update(extra)
+    # what the change is measured against, with its date, and any report passed over because it is closer than a
+    # week: without this a reader of a twice-weekly market takes the change for the move since the report before
+    compared = f"The change in the net position is measured against the report of {before}, {days} days before the latest ({d})."
+    between = [x for x, _ in net if before < x < d]
+    if between:
+        compared += (f" {_listed(between)} {'is' if len(between) == 1 else 'are'} closer than a week to the latest and "
+                     f"{'is' if len(between) == 1 else 'are'} not what the change is measured against: this market has had "
+                     "more than one report in a week.")
     return Reading(key=f"positioning:{market}", title=f"{label}: managed-money positioning", period=d, units="contracts",
                    series_ids=ids, values=values,
-                   note="net_percentile ranks the latest net position against the last percentile_weeks weekly reports",
-                   context=context)
+                   note=("net_percentile ranks the latest net position against the report_count reports of the "
+                         "percentile_weeks weeks to its date; net_change_on_week is the latest minus the latest report "
+                         f"at least {WEEK_AT_LEAST_DAYS} days older, days_to_compared_report days before it"),
+                   context=f"{compared} {context}")
+
+
+def _listed(days: list[dt.date]) -> str:
+    """'The report of A', 'The reports of A and B', 'The reports of A, B and C'."""
+    names = [str(x) for x in days]
+    if len(names) == 1:
+        return f"The report of {names[0]}"
+    return f"The reports of {', '.join(names[:-1])} and {names[-1]}"
 
 
 def percentile(source: DataSource, series_id: str, years: int = 3) -> Reading | None:

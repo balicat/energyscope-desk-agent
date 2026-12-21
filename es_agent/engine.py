@@ -27,6 +27,9 @@ from .sources import DataSource, ServerError, parse_period
 # No cap on values: a cap cut in insertion order dropped 8 of a report's 20 rows, and the brief's own sentences
 # about them were then refused (the adversary, 21 Nov 2026). Long lists are bounded where they are read (MAX_LINES).
 MAX_CONTEXT = 2400       # characters of code-written text per reading
+# The signals reading has more room: its text is the firing signals, the firing contradictions and, since 21 Dec
+# 2026, what was not evaluated by name. On the frozen day (14 signals firing) the first two alone were 2,400.
+SIGNALS_MAX_CONTEXT = 3200
 MAX_LINES = 12           # list items (breakpoints, outliers, events, signals) written into the context
 
 
@@ -107,9 +110,9 @@ def _lines(label: str, items, most: int = MAX_LINES) -> str:
     return f"{label}: " + "; ".join(shown) + more + "."
 
 
-def _clip(text: str) -> str:
+def _clip(text: str, most: int = MAX_CONTEXT) -> str:
     text = " ".join(text.split())
-    return text if len(text) <= MAX_CONTEXT else text[:MAX_CONTEXT].rsplit(" ", 1)[0] + " ..."
+    return text if len(text) <= most else text[:max(most, 0)].rsplit(" ", 1)[0] + " ..."
 
 
 def _last_date(source: DataSource, ids: list[str]) -> dt.date:
@@ -192,9 +195,10 @@ def units_of(values: dict[str, float], unit: str | None, unitless_all: bool = Fa
 
 def _reading(tool: str, action: str, body: dict, key: str, title: str, period: dt.date, units: str,
              series_ids: list[str], values: dict[str, float], context: str = "", note: str = "",
-             counter: str = "", hypothetical: bool = False, value_units: dict[str, str] | None = None) -> Reading:
+             counter: str = "", hypothetical: bool = False, value_units: dict[str, str] | None = None,
+             most: int = MAX_CONTEXT) -> Reading:
     return Reading(key=key, title=title, period=period, units=units, series_ids=series_ids, values=values,
-                   context=_clip(context), note=note, counter=counter, hypothetical=hypothetical,
+                   context=_clip(context, most), note=note, counter=counter, hypothetical=hypothetical,
                    request={"tool": tool, "action": action, "body": body},
                    value_units=value_units if value_units is not None else {})
 
@@ -658,6 +662,41 @@ def metric_unit(label: str) -> str | None:
     return None
 
 
+def _not_evaluated(unevaluated: list[str], catalogue: int, skipped: list, contradictions) -> tuple[str, str]:
+    """What the server could not test, by name: (for the reading's text, for its `counter`, which code adds to the
+    answer's caveats whatever the model writes). Until 21 Dec 2026 the reading said "Not evaluated: 7
+    contradictions lack an input metric" and named none. The European oil stock metrics have had no value since
+    the catalogue was written (their producers are annual series), so the lack of a European headline had never
+    meant that Europe was quiet, and a reader could not tell."""
+    if not unevaluated and not skipped:
+        return "", ""
+    total = f" of the {int(contradictions)}" if _num(contradictions) is not None else ""
+    text, short = [], []
+    if unevaluated:
+        text.append(f"{len(unevaluated)} of the {catalogue} signals, because the snapshot holds no value for their "
+                    "metric (this reading's counter names them)")
+        short.append(f"{len(unevaluated)} of the server's {catalogue} signals ({', '.join(unevaluated)})")
+    if skipped:
+        text.append(f"{len(skipped)}{total} contradictions, each for want of one of its signals "
+                    f"({', '.join(str(c.get('name')) for c in skipped)})")
+        short.append(f"{len(skipped)}{total.replace(' of the', ' of its')} contradictions")
+    quiet = "Not evaluated is not quiet: their absence from what fires is not an all-clear for what they cover."
+    counter = (f"Not evaluated for want of data, which is not the same as quiet: {' and '.join(short)}. Their absence "
+               "from what fires is not an all-clear for what they cover.")
+    return f"Not evaluated: {'; and '.join(text)}. {quiet}", counter
+
+
+def _whole(firing: list[tuple[str, str]], room: int) -> str:
+    """The firing signals' sentences, as many whole ones as fit in `room` characters, then the rest by name."""
+    kept, rest = list(firing), []
+    def text():
+        also = f"Also firing: {', '.join(sid for sid, _ in rest)}." if rest else ""
+        return " ".join(x for x in (*(t for _, t in kept), also) if x)
+    while kept and len(text()) > room:
+        rest.insert(0, kept.pop())
+    return text()
+
+
 def _signals(source, body, fetched_at=""):
     doc = source.action("derived_signals", body)
     # the series behind each metric, from the server's own catalogue (its source hints), so the answer names the
@@ -677,11 +716,17 @@ def _signals(source, body, fetched_at=""):
                     values[f"{c.get('id')}.{leg.get('id')}.score"] = float(leg["score"])
     values["contradictions_not_evaluated"] = float(len(doc.get("contradictions_skipped") or []))
     allsig = doc.get("signals") or {}
-    parts = []
+    # The catalogue's signals the server did not evaluate: its snapshot held no value for their metric. Counted
+    # only when both the catalogue and the evaluated signals could be read.
+    unevaluated = sorted(sid for sid in schema if sid not in allsig) if schema and allsig else []
+    if schema and allsig:
+        values["signals_in_catalogue"] = float(len(schema))
+        values["signals_not_evaluated"] = float(len(unevaluated))
+    firing, parts = [], []
     for sid in doc.get("active") or []:
         s = allsig.get(sid) or {}
-        parts.append(f"Signal firing: {sid} ({s.get('severity', '')}, theme {s.get('theme', '')}): "
-                     f"{(s.get('explanation') or {}).get('trigger', '')}.")
+        firing.append((sid, f"Signal firing: {sid} ({s.get('severity', '')}, theme {s.get('theme', '')}): "
+                            f"{(s.get('explanation') or {}).get('trigger', '')}."))
     for c in doc.get("contradictions") or []:
         if c.get("active"):
             parts.append(f"Contradiction firing: {c.get('id')} ({c.get('severity')}): "
@@ -689,11 +734,16 @@ def _signals(source, body, fetched_at=""):
     dom = (doc.get("meta_signals") or {}).get("dominant_lens") or {}
     if dom.get("value"):
         parts.append(f"Dominant contradiction: {dom.get('value')}.")
-    skipped = doc.get("contradictions_skipped") or []
-    if skipped:
-        parts.append(f"Not evaluated: {len(skipped)} contradictions lack an input metric.")
-    parts.append("A signal is a fixed rule over one metric (a z-score, a seasonal percentile, a spread); a contradiction "
-                 "is two or more signals firing together. They describe the data and are not forecasts.")
+    untested, counter = _not_evaluated(unevaluated, len(schema), doc.get("contradictions_skipped") or [],
+                                       doc.get("contradiction_total"))
+    closing = ("A signal is a fixed rule over one metric (a z-score, a seasonal percentile, a spread); a contradiction "
+               "is two or more signals firing together. They describe the data and are not forecasts.")
+    # The contradictions that fire, what was not evaluated and the closing line are kept whole. On a day when so
+    # much fires that the text would pass SIGNALS_MAX_CONTEXT, the single signals at the end of the server's order (the
+    # mildest) keep their name and lose their sentence: the text used to be cut at its end, in mid-sentence, which
+    # took the not-evaluated line first and then the contradictions.
+    tail = " ".join(x for x in (*parts, untested, closing) if x)
+    context = f"{_whole(firing, SIGNALS_MAX_CONTEXT - len(tail) - 1)} {tail}".strip()
     # The units the metrics are in, as the server's catalogue labels them ("12-month curve, M12-M1 ($/bbl; ...)"),
     # so "15.26 dollars per barrel" for m1_m12 is not refused for want of a unit word (the live gate, 21 Nov 2026).
     # Each metric whose label names a unit carries it (value_units), so "15.26 million barrels" for it is refused
@@ -707,8 +757,9 @@ def _signals(source, body, fetched_at=""):
             if unit:
                 vu[f"metric.{key}"] = unit
     return _reading("signals", "derived_signals", body, "signals:live", "The server's signals and contradictions, live",
-                    clock.today(), "as each metric: " + "; ".join(labels), behind, values, " ".join(parts),
-                    f"metric snapshot of {_iso(fetched_at)[:10]}" if fetched_at else "", value_units=vu)
+                    clock.today(), "as each metric: " + "; ".join(labels), behind, values, context,
+                    f"metric snapshot of {_iso(fetched_at)[:10]}" if fetched_at else "", counter=counter, value_units=vu,
+                    most=SIGNALS_MAX_CONTEXT)
 
 
 def describe(source: DataSource, series_id: str) -> Reading:

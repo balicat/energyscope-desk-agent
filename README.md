@@ -241,7 +241,7 @@ cites it, and does not speculate.
 | `get_arbitrage_scenario`, `get_crack_scenario` | what-if: the arbitrage score or a crack spread recomputed with changed prices, marked hypothetical |
 | `get_surprises` | the five most unusual moves over a week or month across an 18-series watchlist, by z-score against each series' own two years |
 | `get_arbitrage` | a price indicator for a transatlantic route, not an executable arbitrage: the spread on futures of one delivery month and its percentile, a freight proxy, curve slope, a score, and the spot spread beside the futures spread |
-| `get_positioning` | managed-money net, long, short, change on the week, three-year percentile |
+| `get_positioning` | managed-money net, long, short, the change against the report a week earlier (named by its date), three-year percentile |
 
 The tools below are the EnergyScope server's own analytics (`es_agent/engine.py`): each sends one request to one
 of the Flight server's actions, the same actions the Excel add-in's functions and the EnergyScope MCP server call,
@@ -796,6 +796,46 @@ happened after the earlier times: `get_record` (19 Dec 2026, `es_agent/record.py
   (a stock, a crack and a freight record on stand-in data with hand-worked answers, 65 expectations; 22 deliberate
   breakages of the record module were tried against it and each turned it red).
 
+## Two reports a week, and what was not evaluated
+
+Two things an answer said that were not so, found on 21 Dec 2026 by a review of the signals against the literature
+and checked against the lake before they were changed.
+
+**Positioning.** CFTC dated its weekly report by Tuesday's positions until December 2026 and has published two a
+week since: Monday's positions and Wednesday's (the lake holds reports of 8, 14 and 16 Dec). `get_positioning` took
+the latest report minus the one before and called it the change on the week, so on 16 Dec it said +7,030 contracts
+for WTI over what were two days; since the report of 8 Dec the change was +5,275. It also ranked the latest against
+the last 156 rows, which stop being three years once there are two rows a week.
+
+- The change is measured against **the latest report at least six days older**, and the reading says which:
+  "against the report of 2026-12-08, 8 days before the latest". A report closer than that is named as passed over.
+  Six, not seven, so that a report moved a day by a holiday is still the week before. With two reports a week this
+  compares Wednesday with Wednesday and Monday with Monday.
+- The rank is over **every report of the 156 weeks to the latest**, counted on the calendar. The reading gives the
+  number of reports (`report_count`). Known limit: while the window holds both kinds of week, the weeks with two
+  reports weigh twice in the rank. Ranking one report a week would avoid that; the sheet's `COUNTIF` over the
+  history table could then not rebuild the rank, so it was not done here.
+- The Excel sheet takes its window and its compared report from the same function as the reading
+  (`readings.positioning_window`), fetches the compared report by its date, and counts the reports.
+- A spell beyond the 10th or 90th percentile line still forgives a dip of five reports, which is five weeks of a
+  weekly market and two and a half of a twice-weekly one.
+- Not changed here: the server's own `cot_weekly` report and its `wti_mm_pctl` metric, which have the same fault
+  (the report's "w/w" for the rows of 16 Dec is the two-day change) and are the server's to fix.
+
+`positioning_controls.py` works each case by hand on stand-in report dates: weekly, the lake of 16 Dec, the Monday
+report alone, a report five days older, two a week for months, three years of two a week, a missing week, the
+sheet, and a sheet and a reading built by the old rule, which the checks must refuse.
+
+**Signals.** The server evaluates a signal only when its snapshot holds a value for the signal's metric. On 21 Dec
+it had none for 13 of 55 signals, the European oil stock, import and export signals among them (their sources are
+annual series the seasonal calculation refuses), so 7 of 16 contradictions were never tested. `get_signals` said
+"Not evaluated: 7 contradictions lack an input metric" and named none: the lack of a European headline had never
+meant Europe was quiet. Now the reading names every contradiction that was not evaluated in its text and every
+signal in its `counter`, which code adds to the answer's caveats whatever the model writes, with the sentence that
+not evaluated is not quiet. Its text has room for this (3,200 characters, where other readings have 2,400); when
+even that is passed, the mildest firing signals keep their names and lose their sentences, and the firing
+contradictions and the not-evaluated lines are never the part cut. Checked in `engine_controls.py`.
+
 ## Files
 
 ```
@@ -818,6 +858,7 @@ librarian_mcp.py      an MCP server over the public API
 prose_controls.py     wrong sentences over true tables: the control for the prose checks
 record_controls.py    three records on stand-in data with hand-worked answers; the copy against the original's hash
 second_look_controls.py  the balance with a hand-worked answer; which readings call for a look; what an answer owes
+positioning_controls.py  a market reported twice a week, on stand-in report dates worked by hand
 probes_livefixes2b.py the reviewers' sentences for the 25 Nov rules on the frozen data; --against compares with d029c9c
 ops/watch_public.sh   is the public address answering? run every two minutes
 es_agent/sources.py   DataSource protocol: Parquet lake, Arrow Flight, frozen fixture, recorder; the server's actions
