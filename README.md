@@ -857,11 +857,18 @@ had used that report.
   panel does not measure" could not be quoted on the lake of 21 Dec, in this report or the petroleum one (on the
   frozen day its 5 and 12 passed only because other values happened to match). One frozen answer was re-recorded
   for the two new values.
+- The three new values carry a unit: the two counts are plain numbers (unit `1`) and the days are `days`. The
+  review of this change found why they must: a value with no unit is matched on its number alone, so with 7
+  signals firing "crude stocks rose by 7 million barrels" passed, and 8 days passed as "rose by 8 contracts".
+  The counts and thresholds the signals reading already had are still without a unit; that is on the list.
 - Checked against the server's new code before either is live: its four reports over the lake of 21 Dec, read by
   this code, give every sentence of their text back (the released reading gave 2 of the positioning report's 8).
 - `engine_controls.py`, part 17: a stand-in report in the server's shape with the figures of 16 Dec; both rows
-  kept, its whole text and one sentence of ours quoted back, the old two-day change refused; eight planted
-  breakages, eight red.
+  kept, its whole text and one sentence of ours quoted back, the old two-day change refused, the days and the
+  counts refused as contracts; eleven planted breakages, eleven red.
+- Not changed, and on the list: a report row's `wow` and `yoy` are not checked for direction (a value is read as
+  a move only when its name has "change" in it), so "open interest rose by 27,664" passes where it fell; and a
+  number is not tied to its subject, so the open-interest change written as the funds' change passes.
 
 `positioning_controls.py` works each case by hand on stand-in report dates: weekly, the lake of 16 Dec, the Monday
 report alone, a report five days older, two a week for months, three years of two a week, a short history, a

@@ -585,6 +585,18 @@ for x in _own + [f"WTI managed money net rose by 5,275 contracts from the report
         _refused.append(f"{x[:70]} -> {found[:2]}")
 checks.append((f"the positioning report's text quoted back (headline, lede, funds, open interest, signals): {len(_own) + 1 - len(_refused)} of {len(_own) + 1} pass",
                len(_own) == 7 and not _refused, "; ".join(_refused)[:600]))
+# the new values are a count of days and two plain counts: none of them is an amount of the report (the tester's
+# review, 21 Dec 2026: with no unit, 8 days passed as "8 contracts" and a count of signals as million barrels)
+_as_amounts = ["Funds' net position in WTI crude rose by 8 contracts.",
+               "Open interest in Brent crude rose by 16 contracts on the week.",
+               "Funds' net position in Brent crude fell by 2 contracts on the week."]
+_let = [x for x in _as_amounts if not metrics.untraceable_numbers(DeskAnswer(facts=[], readings=[cot], cites=[cot.key], summary=x))]
+checks.append(("the days to the compared report and the two counts are refused as contracts: 3 of 3",
+               not _let and cot.value_units.get(f"{funds}.days_to_compared_report") == "days"
+               and cot.value_units.get("signals_firing_count") == "1"
+               and cot.value_units.get("contradictions_not_evaluated_count") == "1", f"passed: {_let}"))
+a = DeskAnswer(facts=[], readings=[cot], cites=[cot.key], summary="2 signals are firing and 16 contradictions could not be evaluated.")
+checks.append(("the two counts written as counts pass", not metrics.untraceable_numbers(a), str(metrics.untraceable_numbers(a))[:120]))
 # a figure of neither row is still refused
 a = DeskAnswer(facts=[], readings=[cot], cites=[cot.key], summary="WTI managed money net rose by 7,030 contracts on the week.")
 checks.append(("the two-day change (7,030) is not a value of the report and is refused",

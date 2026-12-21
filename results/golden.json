@@ -1742,7 +1742,9 @@
      "WTI, Cushing.move_z": "1",
      "WTI, Cushing.value": "Dollars per Barrel",
      "WTI, Cushing.wow": "Dollars per Barrel",
-     "WTI, Cushing.yoy": "Dollars per Barrel"
+     "WTI, Cushing.yoy": "Dollars per Barrel",
+     "contradictions_not_evaluated_count": "1",
+     "signals_firing_count": "1"
     },
     "values": {
      "Brent.level_z": 0.06,

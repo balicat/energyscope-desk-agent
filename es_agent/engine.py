@@ -605,6 +605,7 @@ def _report(source, body):
         # the latest report at least six days older and names it (flight, two-reports-a-week-2026-12-21)
         if r.get("delta_from") and _num(r.get("delta_days")) is not None:
             values[f"{label}.days_to_compared_report"] = float(r["delta_days"])
+            vu[f"{label}.days_to_compared_report"] = "days"   # with no unit, "rose by 8 contracts" passed on it
             measured.setdefault((_iso(str(r["delta_from"])), int(r["delta_days"])), []).append(label)
         for k in ("value", "wow", "yoy", "move_z", "seasonal_pctl", "level_z"):
             if _num(r.get(k)) is not None:
@@ -629,10 +630,13 @@ def _report(source, body):
     # contradiction evaluated — 16 of the catalog's conjunctions need legs this panel does not measure)"). Both
     # counts are values, so the headline can be quoted: on the lake of 21 Dec 2026 the 16 and, in the petroleum
     # report, the 12 were refused (the frozen report's 5 and 12 passed only because other values happened to match).
+    # They are plain counts (unit "1"): a value with no unit is matched on its number alone, and with 7 signals
+    # firing "crude stocks rose by 7 million barrels" passed (the tester's review of this change, 21 Dec 2026).
     if sig:
-        values["signals_firing_count"] = float(len(sig.get("active") or []))
+        values["signals_firing_count"], vu["signals_firing_count"] = float(len(sig.get("active") or [])), "1"
         if _num(sig.get("contradictions_skipped")) is not None:
             values["contradictions_not_evaluated_count"] = float(sig["contradictions_skipped"])
+            vu["contradictions_not_evaluated_count"] = "1"
     values.update(_thresholds(_schema(source), [a.get("id") for a in (sig.get("active") or [])]))
     units = sorted({u for r in rows for u in (r.get("units"), r.get("display_units")) if u})
     parts = [f"Headline: {n.get('headline', '')}"]
