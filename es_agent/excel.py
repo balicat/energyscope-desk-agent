@@ -71,8 +71,9 @@ from es_agent.sources import DataSource
 ADDIN_URL = "https://energyscope.io/excel"
 ADDIN_VERSION = "3.2.0"   # the first with ES.Value
 ADDIN_FIELD_VERSION = "3.3.0"   # the first whose analytics functions take a field as their last argument
-ADDIN_READING_VERSION = "3.4.0"   # the first with The Librarian's own readings as functions (ES.Balance, ES.Record)
-ADDIN_READING_FUNCTIONS = {"Balance", "Record"}
+# the first add-in a function's field needs, where it is later than ADDIN_FIELD_VERSION: The Librarian's own readings
+# as functions (3.4.0), a field as a path into the answer (3.5.0)
+ADDIN_NEEDS = {"Balance": "3.4.0", "Record": "3.4.0", "Volatility": "3.5.0", "Breakpoints": "3.5.0"}
 TOLERANCE_ABS, TOLERANCE_REL = 5e-5, 1e-6   # a formula reproduces a reported value within the larger of these
 
 
@@ -169,6 +170,10 @@ FUNCTIONS = {
     # ES.Balance(product, as_of, field), add-in 3.4.0. Its numbers are whole, so nothing is rounded.
     "balance": ("Balance", "balance", ("product", "as_of"), None),
     "record": ("Record", "record", ("signal", "as_of"), None),   # ES.Record(signal, as_of, field): its values are rounded already
+    # Two whose table is not "name | value": their field is a path into the server's answer, as the reading names
+    # its values ("current.rolling_vol", "breakpoints.3.shift"; lists count from 1). Add-in 3.5.0.
+    "volatility": ("Volatility", "volatility", ("series", "window", "start", "end"), None),
+    "breakpoints": ("Breakpoints", "breakpoints", ("series", "n_bkps", "start", "end", "min_shift"), None),
 }
 # the fields a sheet shows, with the words for them; a value_in_YYYY field is the row the add-in labels YYYY
 SHOWN = {
@@ -186,6 +191,9 @@ SHOWN = {
                      ("std", "Standard deviation"), ("min", "Lowest"), ("max", "Highest"), ("zscore", "z-score now"),
                      ("percentile", "Percentile now"), ("half_life", "Half-life, observations"),
                      ("observations", "Common dates in the window")],
+    "volatility": [("current.rolling_vol", "Rolling volatility over the window, annualised, as a fraction"),
+                   ("current.garch_vol", "GARCH(1,1) volatility, annualised, as a fraction")],
+    "breakpoints": [("n_breakpoints", "Breaks found in the window")],
     "rolling_correlation": [("overall_correlation", "Correlation over the whole window"),
                             ("current_correlation", "Correlation now (the last window)"),
                             ("min_correlation", "Lowest"), ("max_correlation", "Highest"),
@@ -221,10 +229,12 @@ def fn_formula(tool: str, body: dict, field: str) -> str:
 
 
 def addin_version(sheets: list) -> str:
-    """The add-in version a set of sheets needs: 3.4.0 when a row asks ES.Balance, 3.3.0 when a row names a field of
-    an older function, 3.2.0 otherwise."""
+    """The add-in version a set of sheets needs: the latest that any of its functions needs (ADDIN_NEEDS), 3.3.0 when
+    a row names a field of an older function, 3.2.0 otherwise."""
     fns = {m[1] for s in sheets for r in s.rows if (m := _FN.match(r.formula))}
-    return ADDIN_READING_VERSION if fns & ADDIN_READING_FUNCTIONS else ADDIN_FIELD_VERSION if fns else ADDIN_VERSION
+    if not fns:
+        return ADDIN_VERSION
+    return max((ADDIN_NEEDS.get(f, ADDIN_FIELD_VERSION) for f in fns), key=lambda v: tuple(int(x) for x in v.split(".")))
 
 
 def _function_sheet(r: Reading) -> Sheet | None:
@@ -245,6 +255,22 @@ def _function_sheet(r: Reading) -> Sheet | None:
             if k.startswith("value_in_"):
                 year = k.removeprefix("value_in_")
                 rows.append(Row(label=f"The value in {year}", formula=fn_formula(tool, body, year), value=v))
+    if tool == "volatility":
+        # the same in percent, worked out in the sheet as the reading works it out (the value times a hundred)
+        for n, (field, words) in enumerate([x for x in SHOWN[tool] if x[0] in r.values], start=1):
+            if field + "_pct" in r.values:
+                rows.append(Row(label=words.replace("as a fraction", "in percent"), formula=f"=ROUND(B{n}*100,6)",
+                                value=r.values[field + "_pct"]))
+    if tool == "breakpoints":
+        # the latest breaks, newest last: the level before, the level after and the shift, each as the server gives it
+        found = sorted({int(k.split(".")[1]) for k in r.values if k.startswith("breakpoints.") and k.endswith(".shift")})
+        for k in found[-BREAKS_SHOWN:]:
+            which = f"Break {k} of {len(found)}" + (" (the latest)" if k == found[-1] else "")
+            for name, words in (("mean_before", "the average level before it"), ("mean_after", "the average level after it"),
+                                ("shift", "the shift")):
+                field = f"breakpoints.{k}.{name}"
+                if field in r.values:
+                    rows.append(Row(label=f"{which}: {words} ({field})", formula=fn_formula(tool, body, field), value=r.values[field]))
     if not rows:
         return None
     # the function first: a tab name is cut at 31 characters, and several tabs of one answer share a series name
@@ -274,6 +300,26 @@ def _balance(r: Reading) -> Sheet:
                  Row(label=f"{what}, usual for those weeks ({name}_usual)", formula=fn(f"{name}_usual"), value=v[f"{name}_usual"]),
                  Row(label=f"{what} against usual", formula=f"=B{n + 1}-B{n + 2}", value=v[f"{name}_vs_usual"])]
     return Sheet(title=f"ES.Balance: {r.title}", rows=rows)
+
+
+BREAKS_SHOWN = 3   # a three-year window of a daily price has twenty breaks or more: the sheet shows the latest
+
+
+def _answer_field(doc, field: str):
+    """One value of a server answer: a key of its top level (a record's "after_1m.median_change_pct" is one key), or
+    a path into it as the reading names its values ("current.rolling_vol", "breakpoints.3.shift": lists count from
+    1). None when the answer has no such value. The add-in's JsonField reads a path the same way."""
+    if isinstance(doc, dict) and field in doc:
+        return doc[field]
+    at = doc
+    for step in field.split("."):
+        if isinstance(at, dict) and step in at:
+            at = at[step]
+        elif isinstance(at, list) and step.isdigit() and 1 <= int(step) <= len(at):
+            at = at[int(step) - 1]
+        else:
+            return None
+    return at
 
 
 def _parse_args(text: str) -> list:
@@ -319,7 +365,7 @@ def _function_value(name: str, args: str, field: str, source: DataSource, asked:
     if field.isdigit():
         raw = (doc.get("history_by_year") or {}).get(field)
     else:
-        raw = doc.get(field)
+        raw = _answer_field(doc, field)
     if raw is None or isinstance(raw, bool) or not isinstance(raw, (int, float)):
         raise ValueError(f"ES.{name} has no number for {field}")
     return float(raw) if places is None else round(float(raw), places)

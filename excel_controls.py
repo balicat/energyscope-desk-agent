@@ -78,6 +78,10 @@ good = {
     "record": (excel.for_reading(readings.compute(source, "record:distillate_undersupplied"), source) or [None])[0],
     # the balance: each figure from the add-in's ES.Balance at the reading's date, the three differences in the sheet
     "balance": (excel.for_reading(readings.compute(source, "balance:crude"), source) or [None])[0],
+    # two whose field is a path into the server's answer: volatility (and the same in percent, worked out in the
+    # sheet) and the latest structural breaks
+    "volatility": one(excel.for_reading(engine.volatility(source, "PET.RWTC.D", 3, window=20), source), add_in=True),
+    "breaks": one(excel.for_reading(engine.breakpoints(source, "PET.RWTC.D", 3, n_bkps=3), source), add_in=True),
 }
 failures = []
 for name, sheet in good.items():
@@ -98,6 +102,7 @@ def row_of(sheet: excel.Sheet, field: str) -> int:
 
 _years = [m[3] for r in good["seasonal"].rows if (m := excel._FN.match(r.formula)) and m[3].isdigit()]
 hist_first = good["history"].rows[1].formula.split('"')[3]
+_last_break = int(excel._FN.match(good["breaks"].rows[-1].formula)[3].split(".")[1])
 planted = [
     ("the other series", edited(good["spread"], 0, BRENT, WTI)),
     # Brent, not WTI: on the frozen data WTI has the same price on both days (a US holiday), and a wrong date
@@ -120,6 +125,21 @@ planted = [
     ("the correlation now given as over the whole window",
      edited(good["rollcorr"], row_of(good["rollcorr"], "current_correlation"), '"current_correlation"', '"overall_correlation"')),
     ("a date with no observation", edited(good["spread"], 0, f'"{day}")', '"2026-01-01")')),
+    # a path into the answer: the GARCH figure where the rolling one belongs, a percent that is not a hundred times
+    # the fraction, the break before the one named, a level before a break given as the level after it, a path the
+    # answer does not have
+    ("volatility: the GARCH figure given as the rolling one",
+     edited(good["volatility"], row_of(good["volatility"], "current.rolling_vol"), '"current.rolling_vol"', '"current.garch_vol"')),
+    ("volatility: the percent taken from the other figure", edited(good["volatility"], 2, "=ROUND(B1*100,6)", "=ROUND(B2*100,6)")),
+    ("volatility: a percent that is a thousand times the fraction", edited(good["volatility"], 2, "B1*100", "B1*1000")),
+    ("breaks: the break before the one named",
+     edited(good["breaks"], len(good["breaks"].rows) - 1, f".{_last_break}.shift", f".{_last_break - 1}.shift")),
+    ("breaks: the level before the break given as the level after it",
+     edited(good["breaks"], len(good["breaks"].rows) - 2, ".mean_after", ".mean_before")),
+    ("breaks: a break the answer does not have",
+     edited(good["breaks"], len(good["breaks"].rows) - 1, f".{_last_break}.shift", f".{_last_break + 5}.shift")),
+    ("breaks: the breaks of a request for another number of them",
+     edited(good["breaks"], 0, ',3,"', ',4,"')),
     # the balance: a flow's usual read where its average belongs, the distillate balance in a crude sheet, a
     # difference taken the wrong way round or from another flow's rows
     ("a flow's usual given as its four-week average",
@@ -294,14 +314,45 @@ for _signal in ("distillate_undersupplied", "crude_undersupplied", "crack_extrem
 _calls, _real = [], source.action
 source.action = lambda name, request: (_calls.append(name), _real(name, request))[1]
 try:
-    for _name in ("record", "balance", "seasonal"):
+    for _name in ("record", "balance", "seasonal", "volatility", "breaks"):
         _calls.clear()
         excel.problems(good[_name], source)
         if len(_calls) != 1:
             failures.append(f"checking the {_name} sheet asked the server {len(_calls)} times: once is enough for all its rows")
 finally:
     source.action = _real
-_versions = {"balance": "3.4.0", "record": "3.4.0", "seasonal": "3.3.0", "spread": "3.2.0", "curve": "3.2.0"}
+# volatility and the breaks: every figure the sheet shows is the reading's, under its own path
+_vol = engine.volatility(source, "PET.RWTC.D", 3, window=20)
+if (fields(good["volatility"]) != ["current.rolling_vol", "current.garch_vol"] or len(good["volatility"].rows) != 4
+        or [r.value for r in good["volatility"].rows] != [_vol.values[k] for k in ("current.rolling_vol", "current.garch_vol",
+                                                                                 "current.rolling_vol_pct", "current.garch_vol_pct")]
+        or not all("in percent" in r.label for r in good["volatility"].rows[2:]) or any("in percent" in r.label for r in good["volatility"].rows[:2])):
+    failures.append(f"volatility: the sheet is not the two figures and each in percent: {fields(good['volatility'])}")
+_brk = engine.breakpoints(source, "PET.RWTC.D", 3, n_bkps=3)
+_shown = [_last_break - 2, _last_break - 1, _last_break]
+_want = ["n_breakpoints"] + [f"breakpoints.{k}.{n}" for k in _shown for n in ("mean_before", "mean_after", "shift")]
+if (fields(good["breaks"]) != _want or [r.value for r in good["breaks"].rows] != [_brk.values[k] for k in _want]
+        or _last_break != int(_brk.values["n_breakpoints"]) or "(the latest)" not in good["breaks"].rows[-1].label
+        or any("(the latest)" in r.label for r in good["breaks"].rows[:-3])):
+    failures.append(f"breaks: the sheet is not the count and the latest three breaks of the reading: {fields(good['breaks'])}")
+# with more breaks than the sheet shows, it is the LATEST three (the frozen request asks for three, so it cannot tell)
+_many = _brk.model_copy(update={"values": {"n_breakpoints": 5.0, **{f"breakpoints.{k}.{n}": float(10 * k + i) for k in range(1, 6)
+                                                                    for i, n in enumerate(("mean_before", "mean_after", "shift"))}}})
+_five = excel._function_sheet(_many)
+if (fields(_five) != ["n_breakpoints"] + [f"breakpoints.{k}.{n}" for k in (3, 4, 5) for n in ("mean_before", "mean_after", "shift")]
+        or "Break 5 of 5 (the latest)" not in _five.rows[-1].label or "Break 3 of 5:" not in _five.rows[1].label):
+    failures.append(f"breaks: of five breaks the sheet does not show the latest three: {fields(_five)}")
+# a path is read as the add-in reads it: a top-level key first (a record's dotted names), lists from 1, nothing for
+# a path the answer does not have
+_doc = {"n": 2, "after_1m.median_change_pct": -1.82, "current": {"rolling_vol": 0.42}, "breakpoints": [{"shift": 1.5}, {"shift": -2.5}]}
+if [excel._answer_field(_doc, f) for f in ("n", "after_1m.median_change_pct", "current.rolling_vol", "breakpoints.1.shift", "breakpoints.2.shift",
+                                           "breakpoints.0.shift", "breakpoints.3.shift", "current.nothing", "current")] != [
+        2, -1.82, 0.42, 1.5, -2.5, None, None, None, {"rolling_vol": 0.42}]:
+    failures.append("a path into the server's answer is not read as the add-in reads it")
+_versions = {"balance": "3.4.0", "record": "3.4.0", "volatility": "3.5.0", "breaks": "3.5.0", "seasonal": "3.3.0", "spread": "3.2.0",
+             "curve": "3.2.0"}
+if excel.addin_version([good["seasonal"], good["balance"], good["breaks"], good["spread"]]) != "3.5.0":
+    failures.append("a workbook asks for the latest add-in any of its sheets needs")
 for _name, _v in _versions.items():
     if excel.addin_version([good[_name]]) != _v:
         failures.append(f"a workbook with only the {_name} sheet should ask for add-in {_v}, not {excel.addin_version([good[_name]])}")

@@ -407,7 +407,13 @@ Excel from fetched prices, which this one does not: it shows the server's answer
 to ask for the same record again, a record is taken as of one date, the earliest of the last dates of the series
 it reads, and every series is cut there (`record_core.cut`). On 21 Dec 2026 that moved two usual changes of the
 stock records by 0.01; the freight record, whose price series lags its own, became the record of three days
-earlier (see "The record"). With the EnergyScope add-in loaded, the formulas fetch each
+earlier (see "The record").
+
+Two more readings have a sheet since add-in 3.5.0 (21 Dec 2026), which lets a field be a path into the server's
+answer, named as the reading names its values: volatility (`=ES.Volatility("PET.RWTC.D",20,"2023-12-21",
+"2026-12-15","current.rolling_vol")`, the GARCH figure, and each in percent worked out in the sheet) and structural
+breaks (how many, and for the latest three the level before, the level after and the shift:
+`"breakpoints.21.shift"`, lists counting from 1). With the EnergyScope add-in loaded, the formulas fetch each
 input on a fixed date (`=ES.Value("PET.RWTC.D","2026-11-11")`) and do the arithmetic in plain Excel
 (`=(2*B2*42+B3*42)/3-B1`), so a reader can check a number without trusting the model or this service. The model
 writes none of it (`es_agent/excel.py`).
