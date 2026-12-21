@@ -409,6 +409,9 @@ def get_report(ctx: RunContext[Deps], preset: Literal["eia_weekly", "gas_weekly"
     ICE); rig_count: Baker Hughes rigs. Each row has the latest value, the change on the week and on the year,
     how unusual the move is and where the level sits against the same week of earlier years; the context has
     the headline, lede, extremes and the signals firing. `as_of` gives the report as it read on that date.
+    In cot_weekly every market has two rows, named "<market> (managed money net)" and "<market> (open interest)":
+    a fund's position and its change are the first, never the second. Where the context says a change on the week
+    is measured against a named report, give that date with the change.
     Use for 'what happened in this week's EIA report', 'give me the weekly', 'summarise the COT report'."""
     return _server(ctx, "get_report", {"preset": preset, "as_of": str(as_of) if as_of else None},
                    lambda: engine.report(ctx.deps.source, preset, str(as_of) if as_of else None))

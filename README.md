@@ -835,8 +835,26 @@ the last 156 rows, which stop being three years once there are two rows a week.
 - The value is still named `net_change_on_week` when the reports are 8 or 14 days apart. The tool's description
   tells the model to give the date instead; no rule on the sentences enforces it.
 - `percentile_weeks` is the weeks ranked: 156 for a full window, 60 for a market with 60 weekly reports.
-- Not changed here: the server's own `cot_weekly` report and its `wti_mm_pctl` metric, which have the same fault
-  (the report's "w/w" for the rows of 16 Dec is the two-day change) and are the server's to fix.
+- The server's own `cot_weekly` report and its `wti_mm_pctl` metric had the same fault (the report's "w/w" for
+  the rows of 16 Dec was the two-day change). The server's fix is in its own repository (Flight, branch
+  `two-reports-a-week`): the same rule for the change, and one report a week for its z-scores and percentiles.
+
+**The weekly positioning report (`get_report("cot_weekly")`).** Found by the review of the server's fix, and older
+than it: the report lists every market twice, under "Managed money net" and under "Open interest", and the
+reading named a row by its market alone. The second row replaced the first, so "WTI crude.wow" was the change in
+open interest and the funds' position was not a value of the reading at all: the server's own sentence about the
+funds could not be quoted, and a change in open interest could be given as the funds'. No question on the site
+had used that report.
+
+- A label that repeats takes its section, as the server's sentences write it: `WTI crude (managed money net)`
+  and `WTI crude (open interest)`. A report whose labels are all different (the other three) keeps its names.
+- Where the server says which report a change is measured from (`delta_from`, `delta_days`: a series with two
+  reports a week), the reading's text says so before the lede ("Change on the week measured against the report
+  of 2026-12-08, 8 days before the row's latest ..."), and the days are a value of the row
+  (`days_to_compared_report`). The tool's description tells the model to give that date with the change.
+- `engine_controls.py`, part 17: a stand-in report in the server's shape with the figures of 16 Dec; both rows
+  kept, the server's four sentences and one of ours quoted back, the old two-day change refused; six planted
+  breakages, six red.
 
 `positioning_controls.py` works each case by hand on stand-in report dates: weekly, the lake of 16 Dec, the Monday
 report alone, a report five days older, two a week for months, three years of two a week, a short history, a

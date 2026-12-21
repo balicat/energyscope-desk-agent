@@ -588,8 +588,24 @@ def _report(source, body):
     doc = source.action("report", body)
     rows = doc.get("rows") or []
     values, vu = {}, {}
-    for r in rows:
+    # A label is unique only inside its section: cot_weekly lists every market twice, under "Managed money net" and
+    # under "Open interest". Named by label alone, the open-interest rows replaced the funds' rows (21 Dec 2026, the
+    # tester: "WTI crude.wow" was the change in open interest and the funds' change was no value at all). A repeated
+    # label takes its section, as the server's own sentences write it: "WTI crude (managed money net)".
+    labels = [r.get("label") or r.get("series_id", "") for r in rows]
+
+    def row_name(r):
         label = r.get("label") or r.get("series_id", "")
+        return f"{label} ({str(r['section']).lower()})" if labels.count(label) > 1 and r.get("section") else label
+
+    measured = {}   # (the report a change is measured from, days before the row's own date) -> row names
+    for r in rows:
+        label = row_name(r)
+        # a series with two reports a week (the CFTC since 16 Dec 2026): the server measures its change against
+        # the latest report at least six days older and names it (flight, two-reports-a-week-2026-12-21)
+        if r.get("delta_from") and _num(r.get("delta_days")) is not None:
+            values[f"{label}.days_to_compared_report"] = float(r["delta_days"])
+            measured.setdefault((_iso(str(r["delta_from"])), int(r["delta_days"])), []).append(label)
         for k in ("value", "wow", "yoy", "move_z", "seasonal_pctl", "level_z"):
             if _num(r.get(k)) is not None:
                 values[f"{label}.{'seasonal_percentile' if k == 'seasonal_pctl' else k}"] = float(r[k])
@@ -611,7 +627,12 @@ def _report(source, body):
             values[f"metric.{k}"] = float(v)
     values.update(_thresholds(_schema(source), [a.get("id") for a in (sig.get("active") or [])]))
     units = sorted({u for r in rows for u in (r.get("units"), r.get("display_units")) if u})
-    parts = [f"Headline: {n.get('headline', '')}", f"Lede: {n.get('lede', '')}"]
+    parts = [f"Headline: {n.get('headline', '')}"]
+    # before the long lists, so that the cut at MAX_CONTEXT cannot take it
+    parts += [f"Change on the week measured against the report of {before}, {days} days before the row's latest "
+              f"(more than one report a week), for: {', '.join(names)}."
+              for (before, days), names in measured.items()]
+    parts += [f"Lede: {n.get('lede', '')}"]
     parts += [f"Also: {s}" for s in (n.get("supporting") or [])]
     parts += [f"Extreme: {s}" for s in (n.get("extremes") or [])]
     parts += [f"Signal firing: {a.get('id')} ({a.get('severity')}): {a.get('trigger')}." for a in (sig.get("active") or [])]
@@ -619,7 +640,9 @@ def _report(source, body):
     if n.get("quiet_week"):
         parts.append(f"Quiet week: {n.get('quiet_note', '')}")
     parts.append("Rows: value is the latest; wow and yoy are the change on the week and on the year in the row's unit; "
-                 "move_z is how unusual this week's move is; seasonal_percentile ranks the level against the same week of earlier years.")
+                 "move_z is how unusual this week's move is; seasonal_percentile ranks the level against the same week of earlier years."
+                 + (" days_to_compared_report is how many days before a row's latest report the report its wow is measured from was."
+                    if measured else ""))
     period = _period(doc, "latest_period")
     return _reading("report", "report", body, f"report:{body['preset']}" + (f":{body['as_of']}" if body.get("as_of") else ""),
                     f"{PRESETS[body['preset']].split(':')[0]}, standing report as of {period}", period,

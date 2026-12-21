@@ -514,6 +514,76 @@ finally:
     _sources.LOGIN_TIMEOUT_S = _saved
     _flight.connect = _orig_connect
 
+# 17. a report whose labels repeat keeps both rows (the tester, 21 Dec 2026). cot_weekly lists every market under
+# "Managed money net" and under "Open interest"; named by label alone, the open-interest rows replaced the funds'
+# rows and "WTI crude.wow" was the change in open interest. A stand-in report in the server's shape, with the
+# server's figures of 16 Dec 2026; WTI has two reports a week and names the report its change is measured from.
+def _row(section, label, sid, period, value, wow, yoy, move_z, level_z, pctl, before=None, days=None):
+    r = {"section": section, "label": label, "series_id": sid, "period": period, "value": value, "wow": wow,
+         "yoy": yoy, "units": "contracts", "display_value": value, "display_wow": wow, "display_yoy": yoy,
+         "display_units": "contracts", "move_z": move_z, "level_z": level_z, "seasonal_pctl": pctl,
+         "seasonal_years": 5, "freq": "W", "delta_label": "w/w"}
+    if before:
+        r.update({"delta_from": before, "delta_days": days})
+    return r
+
+
+_COT = {"preset": "cot_weekly", "as_of": "latest", "latest_period": "2026-12-16", "rows": [
+    _row("Managed money net", "WTI crude", "CFTC.WTI.MM_Net", "2026-12-16", -645.0, 5275.0, -150112.0, 0.34, -1.79, 5.3, "2026-12-08", 8),
+    _row("Managed money net", "Brent crude (ICE)", "ICE_COT.BRENT.MM_Net", "2026-12-15", 89317.0, -39076.0, -96012.0, -0.95, -1.21, 21.1),
+    _row("Open interest", "WTI crude", "CFTC.WTI.OI", "2026-12-16", 1832155.0, -27664.0, -84283.0, -0.56, 0.14, 63.2, "2026-12-08", 8),
+    _row("Open interest", "Brent crude (ICE)", "ICE_COT.BRENT.OI", "2026-12-15", 2421473.0, 81516.0, -726286.0, 1.0, 0.03, 78.9)],
+    "narrative": {"headline": "1 signal firing: wti_specs_short", "quiet_week": False,
+                  "lede": "Brent crude (ICE) (open interest) rose by 81,516, to 2,421,473 contracts, leaving it at the 79th percentile of the same-week window across 5 prior years.",
+                  "supporting": ["Brent crude (ICE) (managed money net) fell by 39,076, to 89,317 contracts, leaving it at the 21st percentile of the same-week window across 5 prior years.",
+                                 "WTI crude (open interest) fell by 27,664 since the report of 2026-12-08, to 1,832,155 contracts, leaving it at the 63rd percentile of the same-week window across 5 prior years.",
+                                 "WTI crude (managed money net) rose by 5,275 since the report of 2026-12-08, to -645.0 contracts, leaving it at the 5th percentile of the same-week window across 5 prior years."],
+                  "extremes": [], "signals": {"metrics": {"wti_mm_pctl": 3.5}, "active": [], "contradictions": []}}}
+
+
+class _Reports:
+    """A source that answers the report action with the stand-in above and has no signal catalogue."""
+
+    def action(self, name, body):
+        return _COT if name == "report" else {}
+
+
+cot = engine.report(_Reports(), "cot_weekly")
+funds, oi = "WTI crude (managed money net)", "WTI crude (open interest)"
+checks.append(("a report with a label in two sections keeps both rows, each named with its section",
+               cot.values.get(f"{funds}.wow") == 5275.0 and cot.values.get(f"{oi}.wow") == -27664.0
+               and cot.values.get(f"{funds}.value") == -645.0 and cot.values.get(f"{oi}.value") == 1832155.0
+               and cot.values.get("Brent crude (ICE) (managed money net).wow") == -39076.0
+               and not [k for k in cot.values if k.startswith("WTI crude.") or k.startswith("Brent crude (ICE).")],
+               str(sorted(k for k in cot.values if "wow" in k))))
+checks.append(("its 4 rows give 24 row values and the days to the compared report of the two WTI rows",
+               sum(1 for k in cot.values if k.rsplit(".", 1)[-1] in ("value", "wow", "yoy", "move_z", "seasonal_percentile", "level_z")) == 24
+               and cot.values.get(f"{funds}.days_to_compared_report") == 8.0 and cot.values.get(f"{oi}.days_to_compared_report") == 8.0
+               and not [k for k in cot.values if k.startswith("Brent") and "days_to" in k],
+               str(sorted(k for k in cot.values if "days_to" in k))))
+said = ("Change on the week measured against the report of 2026-12-08, 8 days before the row's latest (more than one "
+        f"report a week), for: {funds}, {oi}.")
+checks.append(("the report's text names the report a change is measured from, before the lede",
+               said in cot.context and cot.context.index(said) < cot.context.index("Lede:"), cot.context[:260]))
+weekly_report = engine.report(source, "eia_weekly")
+checks.append(("a report whose labels are all different keeps its names and has no compared report",
+               "Crude oil (excl. SPR).wow" in weekly_report.values and not [k for k in weekly_report.values if "days_to" in k]
+               and "measured against" not in weekly_report.context, str([k for k in weekly_report.values if "Crude oil" in k][:4])))
+# the server's sentences of that report, quoted back, pass; and a sentence of ours with the date the change is from
+_own = [x.strip() for x in _re.split(r"(?<=[.])\s+(?=[A-Z])", cot.context) if "contracts" in x]
+_refused = []
+for x in _own + [f"WTI managed money net rose by 5,275 contracts from the report of 2026-12-08, 8 days earlier, to a net short of 645 contracts."]:
+    a = DeskAnswer(facts=[], readings=[cot], cites=[cot.key], summary=metrics.tidy(x))
+    found = metrics.untraceable_numbers(a) + metrics.direction_problems(a)
+    if found:
+        _refused.append(f"{x[:70]} -> {found[:2]}")
+checks.append((f"the positioning report's own sentences quoted back, funds and open interest: {len(_own) + 1 - len(_refused)} of {len(_own) + 1} pass",
+               len(_own) == 4 and not _refused, "; ".join(_refused)[:600]))
+# a figure of neither row is still refused
+a = DeskAnswer(facts=[], readings=[cot], cites=[cot.key], summary="WTI managed money net rose by 7,030 contracts on the week.")
+checks.append(("the two-day change (7,030) is not a value of the report and is refused",
+               bool(metrics.untraceable_numbers(a)), str(metrics.untraceable_numbers(a))[:120]))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
