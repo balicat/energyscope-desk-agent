@@ -465,7 +465,9 @@ def positioning_window(source: DataSource, net_id: str):
     WEEK_AT_LEAST_DAYS older than the latest, as (date, value)). None when there are too few reports or none that
     old. Counted in weeks of the calendar, not in rows, so a market reported twice a week keeps a three-year
     window; the reading and its Excel sheet both take the window from here."""
-    recent = source.history(net_id, start=_since(7 * PERCENTILE_WEEKS + 30))
+    # read far enough back that a latest report some months old still has its whole window (the tester, 21 Dec
+    # 2026: read from today, a report 30 days old had a window three weeks short and was labelled 156 weeks)
+    recent = source.history(net_id, start=_since(7 * PERCENTILE_WEEKS + 120))
     if len(recent) < 20:
         return None
     d = recent[-1][0]
@@ -474,6 +476,12 @@ def positioning_window(source: DataSource, net_id: str):
     if len(net) < 20 or not earlier:
         return None
     return net, earlier[-1]
+
+
+def weeks_covered(net: History) -> int:
+    """The weeks from the first report of a positioning window to its last, both counted: PERCENTILE_WEEKS for a
+    full window, fewer when the series is younger than that or its latest report is long past."""
+    return min(PERCENTILE_WEEKS, round((net[-1][0] - net[0][0]).days / 7) + 1)
 
 
 def positioning(source: DataSource, market: str) -> Reading | None:
@@ -500,7 +508,7 @@ def positioning(source: DataSource, market: str) -> Reading | None:
         "net_change_on_week": round(latest - before_value, 6),
         "days_to_compared_report": float(days),
         "net_percentile": _rank(sample, latest),
-        "percentile_weeks": float(PERCENTILE_WEEKS),
+        "percentile_weeks": float(weeks_covered(net)),
         "report_count": float(len(sample)),
     }
     extra, context = spell(net, "net_", "The net position")

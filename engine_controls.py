@@ -54,9 +54,9 @@ skipped = [c["name"] for c in doc.get("contradictions_skipped") or []]
 checks.append(("the frozen signals have signals and contradictions that were not evaluated (or this control tests nothing)",
                len(missing) > 0 and len(skipped) > 0, (len(missing), len(skipped))))
 checks.append(("the signals reading's counter names every signal that was not evaluated",
-               all(sid in live.counter for sid in missing) and "not the same as quiet" in live.counter, live.counter[:120]))
+               all(sid in live.counter for sid in missing) and live.counter.startswith("Not evaluated: "), live.counter[:120]))
 checks.append(("the signals reading's text names every contradiction that was not evaluated and says it is not an all-clear",
-               all(name in live.context for name in skipped) and "is not an all-clear" in live.context, live.context[-400:-200]))
+               all(name in live.context for name in skipped) and "is not an all-clear" in live.context, live.context[-500:-300]))
 checks.append(("the counts of what was not evaluated are values of the reading",
                live.values.get("signals_not_evaluated") == len(missing) and live.values.get("signals_in_catalogue") == len(schema)
                and live.values.get("contradictions_not_evaluated") == len(skipped), ""))
@@ -64,15 +64,53 @@ from es_agent import agent as _agent  # noqa: E402
 from es_agent.models import DeskAnswer  # noqa: E402
 caveats = _agent.code_caveats(source, DeskAnswer(summary="x", facts=[], readings=[live]))
 checks.append(("an answer that cites the signals reading gets the not-evaluated caveat from code",
-               any("eu_oil_stocks_tight" in c and "not the same as quiet" in c for c in caveats), caveats[:1]))
-checks.append(("when everything was evaluated there is no such text and no caveat", engine._not_evaluated([], 55, [], 16) == ("", ""), ""))
+               any("eu_oil_stocks_tight" in c and "is not an all-clear" in c for c in caveats), caveats[:1]))
+checks.append(("when everything was evaluated there is no such text and no caveat", engine._not_evaluated([], {}, 55, [], 16) == ("", ""), ""))
+checks.append(("the frozen snapshot gives no reasons, so every signal without a value is called no all-clear",
+               "The server gives its reason" not in live.counter and "For the rest the server gives" not in live.counter, live.counter[-160:]))
+
+
+class _Reasons:
+    """The frozen source with the server's reasons as the live snapshot gave them on 21 Dec 2026: a code for the
+    data it does not read, a sentence where it looked and found nothing current."""
+
+    def __init__(self, inner, reasons):
+        self.inner, self.reasons = inner, reasons
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def snapshot(self):
+        return {**self.inner.snapshot(), "reasons": self.reasons}
+
+
+keys = {sid: schema[sid].get("key") for sid in missing}
+why = {keys[sid]: "skipped_slow_dataset" for sid in missing if sid.startswith(("eu_", "nl_"))}
+if "bubble_detected" in keys:
+    why[keys["bubble_detected"]] = "no explosive episode in this window"
+if "maintenance_detected" in keys:
+    why[keys["maintenance_detected"]] = "last trough 20261002, 10 weeks before the latest observation 20261211, so this is not a statement about now"
+told = engine.signals(_Reasons(source, why))
+compute, _, rest = told.counter.partition("the server gives its reason:")
+checks.append(("the frozen catalogue has the bubble and maintenance signals without a value (or the next four test nothing)",
+               "bubble_detected" in keys and "maintenance_detected" in keys, sorted(keys)))
+checks.append(("a signal the server looked at and found nothing current for is quoted with the server's reason",
+               "bubble_detected: no explosive episode in this window" in rest and "maintenance_detected: last trough 2026-10-02, 10 weeks before the latest observation 2026-12-11" in rest,
+               rest[:200]))
+checks.append(("... and is not in the list called no all-clear", "bubble_detected" not in compute and "maintenance_detected" not in compute, compute[-200:]))
+checks.append(("a signal whose data the snapshot does not read (a bare code as its reason) is in the list called no all-clear",
+               "eu_oil_stocks_tight" in compute and "is not an all-clear" in compute and "skipped_slow_dataset" not in told.counter, compute[:200]))
+checks.append(("a signal with no reason at all is in that list too",
+               all(sid in compute for sid in missing if keys[sid] not in why), [sid for sid in missing if keys[sid] not in why]))
+checks.append(("every signal without a value is still named once, in one list or the other",
+               all(told.counter.count(sid + ",") + told.counter.count(sid + ":") + told.counter.count(sid + ".") >= 1 for sid in missing), told.counter[:160]))
 
 
 class _Busy:
-    """The frozen source on a day when forty more signals fire: the text passes its limit."""
+    """The frozen source on a day when `more` further signals fire and `combos` further contradictions."""
 
-    def __init__(self, inner):
-        self.inner = inner
+    def __init__(self, inner, more, combos=0):
+        self.inner, self.more, self.combos = inner, more, combos
 
     def __getattr__(self, name):
         return getattr(self.inner, name)
@@ -80,25 +118,45 @@ class _Busy:
     def action(self, name, request):
         out = self.inner.action(name, request)
         if name == "derived_signals" and not request.get("schema"):
-            out = {**out, "active": list(out.get("active") or []), "signals": dict(out.get("signals") or {})}
-            for i in range(40):
+            out = {**out, "active": list(out.get("active") or []), "signals": dict(out.get("signals") or {}),
+                   "contradictions": list(out.get("contradictions") or [])}
+            for i in range(self.more):
                 sid = f"standin_signal_{i:02d}"
                 out["active"].append(sid)
                 out["signals"][sid] = {"severity": "mild", "theme": "standin",
                                        "explanation": {"trigger": "a stand-in metric of 1 exceeds the 0 threshold, " + "and so on " * 6}}
+            for i in range(self.combos):
+                out["contradictions"].append({"id": f"standin_contradiction_{i:02d}", "active": True, "severity": "mild",
+                                              "explanation": {"narrative": "A stand-in story, " + "told at length " * 12,
+                                                              "trigger": "it fires because one stand-in + another"}})
         return out
 
 
-busy = engine.signals(_Busy(source))
 fired = [c.get("id") for c in doc.get("contradictions") or [] if c.get("active")]
-checks.append(("on a day when the text passes its limit it is still within it", len(busy.context) <= engine.SIGNALS_MAX_CONTEXT, len(busy.context)))
-checks.append(("... the contradictions that fire are all still there",
-               all(f"Contradiction firing: {c}" in busy.context for c in fired), fired))
-checks.append(("... what was not evaluated is still there, whole", "is not an all-clear for what they cover." in busy.context
-               and all(name in busy.context for name in skipped), busy.context[-500:-300]))
-checks.append(("... no sentence is cut: the signals without room keep their names", " ..." not in busy.context
-               and "Also firing:" in busy.context and "standin_signal_39" in busy.context, busy.context[:0]))
-checks.append(("on the frozen day itself nothing is shortened", "Also firing:" not in live.context and " ..." not in live.context, ""))
+CLOSING = "They describe the data and are not forecasts."
+for label, more, combos in (("forty more signals fire", 40, 0), ("forty more signals and nine more contradictions fire", 40, 9),
+                            ("nine more contradictions fire", 0, 9), ("forty more signals and thirty more contradictions fire", 40, 30)):
+    busy = engine.signals(_Busy(source, more, combos))
+    checks.append((f"{label}: the text is within its limit", len(busy.context) <= engine.SIGNALS_MAX_CONTEXT, len(busy.context)))
+    checks.append((f"{label}: what was not evaluated and the closing line are whole, and the text ends with the closing line",
+                   "is not an all-clear for what those cover." in busy.context and all(name in busy.context for name in skipped)
+                   and busy.context.endswith(CLOSING), busy.context[-120:]))
+    checks.append((f"{label}: no sentence is cut", " ..." not in busy.context, busy.context[:0]))
+    if combos <= 9:
+        checks.append((f"{label}: every contradiction that fires is still there, the real ones with their sentence",
+                       all(f"Contradiction firing: {c}" in busy.context for c in fired)
+                       and all(f"standin_contradiction_{i:02d}" in busy.context for i in range(combos)), fired))
+busy = engine.signals(_Busy(source, 40))
+named = busy.context.split("Also firing: ", 1)[1].split(".", 1)[0].split(", ")
+order = [x for x in doc.get("active") or []] + [f"standin_signal_{i:02d}" for i in range(40)]
+checks.append(("the signals without room keep their names, in the server's order",
+               "Also firing:" in busy.context and named == order[-len(named):] and named[-1] == "standin_signal_39", named[:3]))
+both = engine.signals(_Busy(source, 0, 9))
+checks.append(("between a contradiction's trigger and the next sentence there is a full stop",
+               "one stand-in + another. " in both.context and "another Dominant" not in both.context and "another Not evaluated" not in both.context,
+               both.context[both.context.find("another"):][:60]))
+checks.append(("on the frozen day itself nothing is shortened", "Also firing:" not in live.context and "also firing:" not in live.context
+               and " ..." not in live.context, ""))
 
 # 4. the seasonal reading is pinned to its day
 s = engine.seasonal(source, "PET.WCESTUS1.W", 5)

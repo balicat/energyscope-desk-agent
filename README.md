@@ -819,23 +819,41 @@ the last 156 rows, which stop being three years once there are two rows a week.
   (`readings.positioning_window`), fetches the compared report by its date, and counts the reports.
 - A spell beyond the 10th or 90th percentile line still forgives a dip of five reports, which is five weeks of a
   weekly market and two and a half of a twice-weekly one.
+- The value is still named `net_change_on_week` when the reports are 8 or 14 days apart. The tool's description
+  tells the model to give the date instead; no rule on the sentences enforces it.
+- `percentile_weeks` is the weeks the window really covers: 156 for a full one, 60 for a market with 60 weekly
+  reports.
 - Not changed here: the server's own `cot_weekly` report and its `wti_mm_pctl` metric, which have the same fault
   (the report's "w/w" for the rows of 16 Dec is the two-day change) and are the server's to fix.
 
 `positioning_controls.py` works each case by hand on stand-in report dates: weekly, the lake of 16 Dec, the Monday
-report alone, a report five days older, two a week for months, three years of two a week, a missing week, the
-sheet, and a sheet and a reading built by the old rule, which the checks must refuse.
+report alone, a report five days older, two a week for months, three years of two a week, a short history, a
+stale latest report, a missing week, the sheet, and a sheet and a reading built by the old rule, which the checks
+must refuse.
 
 **Signals.** The server evaluates a signal only when its snapshot holds a value for the signal's metric. On 21 Dec
-it had none for 13 of 55 signals, the European oil stock, import and export signals among them (their sources are
-annual series the seasonal calculation refuses), so 7 of 16 contradictions were never tested. `get_signals` said
-"Not evaluated: 7 contradictions lack an input metric" and named none: the lack of a European headline had never
-meant Europe was quiet. Now the reading names every contradiction that was not evaluated in its text and every
-signal in its `counter`, which code adds to the answer's caveats whatever the model writes, with the sentence that
-not evaluated is not quiet. Its text has room for this (3,200 characters, where other readings have 2,400); when
-even that is passed, the mildest firing signals keep their names and lose their sentences, and the firing
-contradictions and the not-evaluated lines are never the part cut. Checked in `engine_controls.py`.
+it had none for 13 of 55 signals, so 7 of 16 contradictions were never tested. `get_signals` said "Not evaluated: 7
+contradictions lack an input metric" and named none, so the lack of a European headline could be read as Europe
+being quiet. It is not that: the live snapshot does not read the European oil stock, import and export data at all
+(it skips that dataset as slow to load).
 
+- The reading names every contradiction that was not tested in its text, and every signal without a value in its
+  `counter`, which code adds to the answer's caveats whatever the model writes.
+- Not every missing value is missing data (an independent review, 21 Dec). The snapshot leaves the bubble and
+  refinery-maintenance metrics empty when it looked and found nothing current, and says so ("no explosive episode
+  in this window"). The reading takes the snapshot's own reason for each metric (`_meta.tool_results`): a reason
+  in words is quoted as the server's; no reason, or a bare code such as `skipped_slow_dataset`, puts the signal in
+  the list for which absence from what fires is called no all-clear. A snapshot that gives no reasons (the frozen
+  one) puts every signal in that list.
+- The text has room for this (3,200 characters, where other readings have 2,400). Room is given in the order of
+  what must not be lost: the not-evaluated lines and the closing line whole, then the contradictions that fire,
+  then the single signals. What does not fit keeps its name and loses its sentence, from the mildest back; no
+  sentence is cut. The text used to be cut at its end in mid-sentence, which on the frozen day took the closing
+  line and would next have taken the not-evaluated line.
+- Checked in `engine_controls.py` (stand-in reasons, and days when forty more signals and up to thirty more
+  contradictions fire).
+
+## Files
 ## Files
 
 ```

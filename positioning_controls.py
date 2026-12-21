@@ -135,6 +135,22 @@ r = readings.positioning(s, "wti")
 w = readings.positioning_window(s, IDS[0])[0]
 expect("three years of two reports a week: 312 reports are ranked and the first is within 156 weeks of the latest",
        r.values["report_count"] == 312 and 7 * 155 <= (w[-1][0] - w[0][0]).days < 7 * 156, (r.values["report_count"], w[0][0], w[-1][0]))
+ordered = sorted(v for _, v in w)
+expect("three years of two reports a week: the 10th and 90th percentile lines are those of the same 312 reports (not of the last 156 rows)",
+       r.values["net_p10"] == ordered[int(0.10 * 311)] and r.values["net_p90"] == ordered[int(0.90 * 311)]
+       and sorted(v for _, v in w[-156:])[int(0.10 * 155)] != ordered[int(0.10 * 311)], (r.values["net_p10"], ordered[int(0.10 * 311)]))
+expect("three years of two reports a week: the window is said to be 156 weeks", r.values["percentile_weeks"] == 156, r.values["percentile_weeks"])
+
+# 6b. the weeks the window covers are the weeks it covers (the tester, 21 Dec 2026)
+s = StandIn(OLD[-60:])
+r = readings.positioning(s, "wti")
+expect("a market with 60 weekly reports: 60 reports over 60 weeks, not 156", r.values["report_count"] == 60 and r.values["percentile_weeks"] == 60,
+       (r.values["report_count"], r.values["percentile_weeks"]))
+s = StandIn(OLD)
+os.environ["LIBRARIAN_TODAY"] = "2027-02-15"      # the latest report is ten weeks old
+r = readings.positioning(s, "wti")
+expect("a latest report ten weeks old still has its whole window: 156 reports over 156 weeks",
+       r.values["report_count"] == 156 and r.values["percentile_weeks"] == 156, (r.values["report_count"], r.values["percentile_weeks"]))
 
 # 7. a missing week: the change says how many days it spans
 s = StandIn([x for x in OLD if x != D("2026-12-01")])
@@ -150,6 +166,9 @@ got = excel.evaluate(sheet, s)
 expect("the sheet of 16 Dec reproduces every figure of the reading", excel.problems(sheet, s) == [], excel.problems(sheet, s))
 expect("the sheet fetches the report of 8 Dec for the change, not the row before the latest",
        sheet.rows[4].formula == f'=ES.Value("{IDS[0]}","2026-12-08")' and got[5] == week, (sheet.rows[4].formula, got[5]))
+expect("the sheet's label names that report and the 8 days, and the weeks of the window",
+       "report of 2026-12-08, 8 days earlier" in sheet.rows[4].label and "the 156 weeks to the latest" in sheet.rows[7].label,
+       (sheet.rows[4].label, sheet.rows[7].label))
 w_start = readings.positioning_window(s, IDS[0])[0][0][0]
 expect("the sheet counts 157 reports from the first date of the window", got[7] == 157 and sheet.window.start == w_start,
        (got[7], sheet.window.start, w_start))

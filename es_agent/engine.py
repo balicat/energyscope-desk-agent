@@ -640,7 +640,7 @@ def signals(source: DataSource) -> Reading:
     """The server's whole signal catalogue over its live metric snapshot: what fires and which contradictions."""
     snap = source.snapshot()
     return _signals(source, {"metrics": {k: v for k, v in snap["metrics"].items() if _num(v) is not None}},
-                    snap.get("fetched_at", ""))
+                    snap.get("fetched_at", ""), snap.get("reasons") or {})
 
 
 def metric_unit(label: str) -> str | None:
@@ -662,42 +662,73 @@ def metric_unit(label: str) -> str | None:
     return None
 
 
-def _not_evaluated(unevaluated: list[str], catalogue: int, skipped: list, contradictions) -> tuple[str, str]:
-    """What the server could not test, by name: (for the reading's text, for its `counter`, which code adds to the
-    answer's caveats whatever the model writes). Until 21 Dec 2026 the reading said "Not evaluated: 7
-    contradictions lack an input metric" and named none. The European oil stock metrics have had no value since
-    the catalogue was written (their producers are annual series), so the lack of a European headline had never
-    meant that Europe was quiet, and a reader could not tell."""
+_DAY8 = re.compile(r"\b((?:19|20)\d{2})(0[1-9]|1[0-2])([0-3]\d)\b")
+
+
+def _not_evaluated(unevaluated: list[tuple[str, str]], reasons: dict, catalogue: int, skipped: list,
+                   contradictions) -> tuple[str, str]:
+    """What the server did not evaluate, by name: (for the reading's text, for its `counter`, which code adds to
+    the answer's caveats whatever the model writes). `unevaluated` is (signal, its metric's key).
+
+    Until 21 Dec 2026 the reading said "Not evaluated: 7 contradictions lack an input metric" and named none, so
+    the lack of a European headline could be read as Europe being quiet: the live snapshot does not read the
+    European oil data at all (it skips that dataset as slow to load).
+
+    Not every missing metric is missing data (the tester's review, 21 Dec 2026). The snapshot leaves the bubble and
+    maintenance metrics empty when it looked and found nothing current, and says so: "no explosive episode in
+    this window". So a signal is put in one of two lists by what the snapshot says about its metric. A reason in
+    words (it has a space in it) is the server's own account and is quoted. No reason, or a bare code
+    ("skipped_slow_dataset", "status=virtual"), means the metric was not computed: only for those is absence from
+    what fires called no all-clear."""
     if not unevaluated and not skipped:
         return "", ""
+    said = [(sid, _DAY8.sub(r"\1-\2-\3", reasons[key])) for sid, key in unevaluated if " " in str(reasons.get(key) or "")]
+    told = {sid for sid, _ in said}
+    bare = [sid for sid, _ in unevaluated if sid not in told]
     total = f" of the {int(contradictions)}" if _num(contradictions) is not None else ""
     text, short = [], []
     if unevaluated:
-        text.append(f"{len(unevaluated)} of the {catalogue} signals, because the snapshot holds no value for their "
-                    "metric (this reading's counter names them)")
-        short.append(f"{len(unevaluated)} of the server's {catalogue} signals ({', '.join(unevaluated)})")
+        text.append(f"{len(unevaluated)} of the {catalogue} signals had no value for their metric in the snapshot (this "
+                    "reading's counter names them, with the server's reason where it gives one)")
+        short.append(f"{len(unevaluated)} of the server's {catalogue} signals had no value for their metric in its snapshot.")
+        if bare:
+            short.append(f"The snapshot did not compute the metric of {', '.join(bare)}: for these, absence from what "
+                         "fires is not an all-clear.")
+        if said:
+            short.append(("For the rest the server gives its reason: " if bare else "The server gives its reason: ")
+                         + "; ".join(f"{sid}: {why.rstrip('.')}" for sid, why in said) + ".")
     if skipped:
-        text.append(f"{len(skipped)}{total} contradictions, each for want of one of its signals "
+        text.append(f"{len(skipped)}{total} contradictions were not tested, each for want of one of those signals "
                     f"({', '.join(str(c.get('name')) for c in skipped)})")
-        short.append(f"{len(skipped)}{total.replace(' of the', ' of its')} contradictions")
-    quiet = "Not evaluated is not quiet: their absence from what fires is not an all-clear for what they cover."
-    counter = (f"Not evaluated for want of data, which is not the same as quiet: {' and '.join(short)}. Their absence "
-               "from what fires is not an all-clear for what they cover.")
-    return f"Not evaluated: {'; and '.join(text)}. {quiet}", counter
+        short.append(f"{len(skipped)}{total.replace(' of the', ' of its')} contradictions need one of these signals and "
+                     "were not tested.")
+    quiet = ("Where the counter shows no reason from the server, not evaluated is not quiet: absence from what fires is "
+             "not an all-clear for what those cover.")
+    return f"Not evaluated: {'; and '.join(text)}. {quiet}", "Not evaluated: " + " ".join(short)
 
 
-def _whole(firing: list[tuple[str, str]], room: int) -> str:
-    """The firing signals' sentences, as many whole ones as fit in `room` characters, then the rest by name."""
-    kept, rest = list(firing), []
-    def text():
-        also = f"Also firing: {', '.join(sid for sid, _ in rest)}." if rest else ""
-        return " ".join(x for x in (*(t for _, t in kept), also) if x)
+def _whole(items: list[tuple[str, str]], room: int, also: str = "Also firing") -> str:
+    """The sentences of `items` (name, sentence), as many whole ones as fit in `room` characters in their order,
+    then the rest by name in the same order; when even the names do not fit, as many names as do and a count of
+    the others. Never longer than `room`, never a sentence cut."""
+    kept, rest = list(items), []
+
+    def text(names: int | None = None) -> str:
+        shown = [sid for sid, _ in rest][:names]
+        more = f" and {len(rest) - len(shown)} more" if len(shown) < len(rest) else ""
+        tail = f"{also}: {', '.join(shown)}{more}." if shown else (f"{also}: {len(rest)} more." if rest else "")
+        return " ".join(x for x in (*(t for _, t in kept), tail) if x)
+
     while kept and len(text()) > room:
         rest.insert(0, kept.pop())
-    return text()
+    names = len(rest)
+    while names and len(text(names)) > room:
+        names -= 1
+    out = text(names)
+    return out if len(out) <= room else ""
 
 
-def _signals(source, body, fetched_at=""):
+def _signals(source, body, fetched_at="", reasons=None):
     doc = source.action("derived_signals", body)
     # the series behind each metric, from the server's own catalogue (its source hints), so the answer names the
     # data the signals were computed from and the staleness check can look at it
@@ -718,32 +749,34 @@ def _signals(source, body, fetched_at=""):
     allsig = doc.get("signals") or {}
     # The catalogue's signals the server did not evaluate: its snapshot held no value for their metric. Counted
     # only when both the catalogue and the evaluated signals could be read.
-    unevaluated = sorted(sid for sid in schema if sid not in allsig) if schema and allsig else []
+    unevaluated = sorted((sid, str(spec.get("key") or "")) for sid, spec in schema.items() if sid not in allsig) if schema and allsig else []
     if schema and allsig:
         values["signals_in_catalogue"] = float(len(schema))
         values["signals_not_evaluated"] = float(len(unevaluated))
-    firing, parts = [], []
+    firing, combos = [], []
     for sid in doc.get("active") or []:
         s = allsig.get(sid) or {}
         firing.append((sid, f"Signal firing: {sid} ({s.get('severity', '')}, theme {s.get('theme', '')}): "
                             f"{(s.get('explanation') or {}).get('trigger', '')}."))
     for c in doc.get("contradictions") or []:
         if c.get("active"):
-            parts.append(f"Contradiction firing: {c.get('id')} ({c.get('severity')}): "
-                         f"{(c.get('explanation') or {}).get('narrative', '')} {(c.get('explanation') or {}).get('trigger', '')}")
+            said = (f"Contradiction firing: {c.get('id')} ({c.get('severity')}): "
+                    f"{(c.get('explanation') or {}).get('narrative', '')} {(c.get('explanation') or {}).get('trigger', '')}").rstrip()
+            combos.append((str(c.get("id")), said if said.endswith(".") else said + "."))
     dom = (doc.get("meta_signals") or {}).get("dominant_lens") or {}
-    if dom.get("value"):
-        parts.append(f"Dominant contradiction: {dom.get('value')}.")
-    untested, counter = _not_evaluated(unevaluated, len(schema), doc.get("contradictions_skipped") or [],
+    dominant = f"Dominant contradiction: {dom.get('value')}." if dom.get("value") else ""
+    untested, counter = _not_evaluated(unevaluated, reasons or {}, len(schema), doc.get("contradictions_skipped") or [],
                                        doc.get("contradiction_total"))
     closing = ("A signal is a fixed rule over one metric (a z-score, a seasonal percentile, a spread); a contradiction "
                "is two or more signals firing together. They describe the data and are not forecasts.")
-    # The contradictions that fire, what was not evaluated and the closing line are kept whole. On a day when so
-    # much fires that the text would pass SIGNALS_MAX_CONTEXT, the single signals at the end of the server's order (the
-    # mildest) keep their name and lose their sentence: the text used to be cut at its end, in mid-sentence, which
-    # took the not-evaluated line first and then the contradictions.
-    tail = " ".join(x for x in (*parts, untested, closing) if x)
-    context = f"{_whole(firing, SIGNALS_MAX_CONTEXT - len(tail) - 1)} {tail}".strip()
+    # Room is given in the order of what must not be lost: what was not evaluated and the closing line are kept
+    # whole; then the contradictions that fire; then the single signals. Whatever does not fit keeps its name and
+    # loses its sentence, from the end of the server's order (the mildest) back. The text used to be cut at its
+    # end, in mid-sentence, which took the not-evaluated line first and then the contradictions.
+    fixed = " ".join(x for x in (dominant, untested, closing) if x)
+    together = _whole(combos, SIGNALS_MAX_CONTEXT - len(fixed) - 1, "Contradictions also firing")
+    single = _whole(firing, SIGNALS_MAX_CONTEXT - len(fixed) - len(together) - 2)
+    context = " ".join(x for x in (single, together, fixed) if x)
     # The units the metrics are in, as the server's catalogue labels them ("12-month curve, M12-M1 ($/bbl; ...)"),
     # so "15.26 dollars per barrel" for m1_m12 is not refused for want of a unit word (the live gate, 21 Nov 2026).
     # Each metric whose label names a unit carries it (value_units), so "15.26 million barrels" for it is refused

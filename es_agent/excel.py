@@ -455,7 +455,7 @@ def _positioning(r: Reading, source: DataSource) -> Sheet | None:
         Row(label="Change in the net position since that report", formula="=B1-B5", value=r.values["net_change_on_week"]),
         Row(label="Percentile: the share of the window's net positions at or below the latest", formula=RANK,
             value=r.values["net_percentile"]),
-        Row(label=f"Reports in the window (the {readings.PERCENTILE_WEEKS} weeks to the latest)", formula="=COUNT(W)",
+        Row(label=f"Reports in the window (the {readings.weeks_covered(net)} weeks to the latest)", formula="=COUNT(W)",
             value=r.values["report_count"]),
     ]
     return Sheet(title=r.title, rows=rows, window=Window(series_id=net_id, start=net[0][0]))

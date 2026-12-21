@@ -177,7 +177,12 @@ class Server:
         metrics = doc.get("metrics") or {}
         if not metrics:
             raise ServerError("the live metric snapshot is empty")
-        return {"metrics": metrics, "fetched_at": (doc.get("_meta") or {}).get("fetched_at", "")}
+        meta = doc.get("_meta") or {}
+        # why a metric has no value, in the server's words: "skipped_slow_dataset", "no explosive episode in this
+        # window", "last trough ..., beyond the 3-week recency limit". The signals reading says which is which.
+        reasons = {k: str(v.get("error")) for k, v in (meta.get("tool_results") or {}).items()
+                   if isinstance(v, dict) and not v.get("ok") and v.get("error")}
+        return {"metrics": metrics, "fetched_at": meta.get("fetched_at", ""), "reasons": reasons}
 
 
 # Datasets the agent may search, with the one line the model is given about each.
