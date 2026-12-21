@@ -841,17 +841,20 @@ being quiet. It is not that: the live snapshot does not read the European oil st
   `counter`, which code adds to the answer's caveats whatever the model writes.
 - Not every missing value is missing data (an independent review, 21 Dec). The snapshot leaves the bubble and
   refinery-maintenance metrics empty when it looked and found nothing current, and says so ("no explosive episode
-  in this window"). The reading takes the snapshot's own reason for each metric (`_meta.tool_results`): a reason
-  in words is quoted as the server's; no reason, or a bare code such as `skipped_slow_dataset`, puts the signal in
-  the list for which absence from what fires is called no all-clear. A snapshot that gives no reasons (the frozen
-  one) puts every signal in that list.
+  in this window"). The reading takes the snapshot's own reason for each metric (`_meta.tool_results`). Four
+  reasons mean "looked, nothing current" (`engine.QUIET_REASONS`); a signal with one of them is listed with a
+  sentence written here, which carries none of the server's numbers or dates. Every other signal without a
+  value is listed as not computed, and only for those is absence from what fires called no all-clear. The
+  server has about 25 other reasons, all failures, several worded as sentences ("unknown series: X", an
+  exception's message): none is quoted. A snapshot that gives no reasons (the frozen one) puts every signal in
+  the not-computed list.
 - The text has room for this (3,200 characters, where other readings have 2,400). Room is given in the order of
   what must not be lost: the not-evaluated lines and the closing line whole, then the contradictions that fire,
-  then the single signals. What does not fit keeps its name and loses its sentence, from the mildest back; no
-  sentence is cut. The text used to be cut at its end in mid-sentence, which on the frozen day took the closing
+  then the single signals. What does not fit keeps its name and loses its sentence, from the mildest back; what
+  has no room for its name is counted; no sentence is cut and nothing that fires goes unsaid. The text used to be cut at its end in mid-sentence, which on the frozen day took the closing
   line and would next have taken the not-evaluated line.
-- Checked in `engine_controls.py` (stand-in reasons, and days when forty more signals and up to thirty more
-  contradictions fire).
+- Checked in `engine_controls.py` (stand-in reasons, ten kinds of failure, the snapshot's parse on a document of
+  the live shape, and days when forty more signals and up to thirty more contradictions fire).
 
 ## Files
 ## Files

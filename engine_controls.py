@@ -4,6 +4,7 @@
 
 From the adversary's review of 21 Nov 2026. No model, no server: the fixture replays the server's answers.
 """
+import re
 import sys
 
 from es_agent import engine
@@ -91,19 +92,50 @@ if "bubble_detected" in keys:
 if "maintenance_detected" in keys:
     why[keys["maintenance_detected"]] = "last trough 20261002, 10 weeks before the latest observation 20261211, so this is not a statement about now"
 told = engine.signals(_Reasons(source, why))
-compute, _, rest = told.counter.partition("the server gives its reason:")
-checks.append(("the frozen catalogue has the bubble and maintenance signals without a value (or the next four test nothing)",
+compute, _, rest = told.counter.partition("the server looked and found nothing current:")
+checks.append(("the frozen catalogue has the bubble and maintenance signals without a value (or the next ones test nothing)",
                "bubble_detected" in keys and "maintenance_detected" in keys, sorted(keys)))
-checks.append(("a signal the server looked at and found nothing current for is quoted with the server's reason",
-               "bubble_detected: no explosive episode in this window" in rest and "maintenance_detected: last trough 2026-10-02, 10 weeks before the latest observation 2026-12-11" in rest,
-               rest[:200]))
+checks.append(("a signal the server looked at and found nothing current for is listed as that, in a sentence of our own",
+               "bubble_detected (the bubble test found no explosive episode in its window)" in rest
+               and "maintenance_detected (the last trough in refinery runs is not recent)" in rest, rest[:200]))
 checks.append(("... and is not in the list called no all-clear", "bubble_detected" not in compute and "maintenance_detected" not in compute, compute[-200:]))
+checks.append(("... and none of the server's own numbers or dates is in the caveat", not any(x in told.counter for x in ("20261002", "2026-10-02", "10 weeks", "20261211")),
+               told.counter[-200:]))
 checks.append(("a signal whose data the snapshot does not read (a bare code as its reason) is in the list called no all-clear",
                "eu_oil_stocks_tight" in compute and "is not an all-clear" in compute and "skipped_slow_dataset" not in told.counter, compute[:200]))
 checks.append(("a signal with no reason at all is in that list too",
                all(sid in compute for sid in missing if keys[sid] not in why), [sid for sid in missing if keys[sid] not in why]))
-checks.append(("every signal without a value is still named once, in one list or the other",
-               all(told.counter.count(sid + ",") + told.counter.count(sid + ":") + told.counter.count(sid + ".") >= 1 for sid in missing), told.counter[:160]))
+checks.append(("every signal without a value is named once, in one list or the other",
+               all((sid in compute) != (sid in rest) for sid in missing), told.counter[:160]))
+# a failure worded as a sentence is not "looked and found nothing": every reason the server can give but the four
+for failure in ("unknown series: PET.RWTC.D", "missing gsadf fields", "Need at least 10 data points, got 3",
+                "computed transform not implemented for bubble_test", "exception: ValueError: could not convert string to float",
+                "no data in window", "last observation is stale", "status=virtual", "skipped_slow_dataset", ""):
+    failed = engine.signals(_Reasons(source, {**why, keys["bubble_detected"]: failure}))
+    head, _, tail = failed.counter.partition("the server looked and found nothing current:")
+    checks.append((f"a metric that failed with '{failure}' is not computed: no all-clear, and the failure's text is not printed",
+                   "bubble_detected" in head and "bubble_detected" not in tail and (not failure or failure not in failed.counter), failed.counter[:200]))
+for reason, sentence in (("last explosive episode ended 20261101, 45 days before the latest observation", "the last explosive episode the bubble test found has ended"),
+                         ("episode 20261001..20261020 is a DOWNWARD move (95.10 -> 71.30) and so on", "the explosive episode the bubble test found is a fall, not a rise")):
+    quiet = engine.signals(_Reasons(source, {**why, keys["bubble_detected"]: reason}))
+    checks.append((f"the reason '{reason[:38]}...' means looked and found nothing", f"bubble_detected ({sentence})" in quiet.counter
+                   and "20261" not in quiet.counter and "95.10" not in quiet.counter, quiet.counter[-200:]))
+
+# the parse of the snapshot itself, on a document of the live shape (the tester's second look: nothing pinned it)
+from es_agent.sources import snapshot_of  # noqa: E402
+canned = {"metrics": {"refinery_util": 96.9, "bwet_z": 2.486885},
+          "_meta": {"fetched_at": "2026-12-21T14:23:22Z", "tool_results": {
+              "refinery_util": {"ok": True, "value": 96.9, "error": None},
+              "bwet_z": {"ok": False, "value": 2.486885, "error": "a stale note beside a metric that has a value"},
+              "eu_oil_seasonal_pctl": {"ok": False, "value": None, "error": "skipped_slow_dataset"},
+              "bubble_gsadf_excess": {"ok": False, "value": None, "error": "no explosive episode in this window"},
+              "opec_iea_demand_spread_2026": {"ok": False, "value": None, "error": None},
+              "odd": "not a dict"}}}
+parsed = snapshot_of(canned)
+checks.append(("the snapshot's reasons are those of the metrics without a value, by the metric's own key, and no others",
+               parsed["reasons"] == {"eu_oil_seasonal_pctl": "skipped_slow_dataset", "bubble_gsadf_excess": "no explosive episode in this window"}
+               and parsed["metrics"] == canned["metrics"] and parsed["fetched_at"] == "2026-12-21T14:23:22Z", parsed["reasons"]))
+checks.append(("a snapshot with no _meta has no reasons", snapshot_of({"metrics": {"a": 1.0}})["reasons"] == {}, ""))
 
 
 class _Busy:
@@ -135,13 +167,21 @@ class _Busy:
 fired = [c.get("id") for c in doc.get("contradictions") or [] if c.get("active")]
 CLOSING = "They describe the data and are not forecasts."
 for label, more, combos in (("forty more signals fire", 40, 0), ("forty more signals and nine more contradictions fire", 40, 9),
-                            ("nine more contradictions fire", 0, 9), ("forty more signals and thirty more contradictions fire", 40, 30)):
+                            ("nine more contradictions fire", 0, 9), ("twenty more contradictions fire", 0, 20),
+                            ("forty more signals and thirty more contradictions fire", 40, 30)):
     busy = engine.signals(_Busy(source, more, combos))
     checks.append((f"{label}: the text is within its limit", len(busy.context) <= engine.SIGNALS_MAX_CONTEXT, len(busy.context)))
     checks.append((f"{label}: what was not evaluated and the closing line are whole, and the text ends with the closing line",
                    "is not an all-clear for what those cover." in busy.context and all(name in busy.context for name in skipped)
                    and busy.context.endswith(CLOSING), busy.context[-120:]))
     checks.append((f"{label}: no sentence is cut", " ..." not in busy.context, busy.context[:0]))
+    # everything that fires has its sentence, or its name, or is in a count: nothing drops out unsaid
+    front = busy.context.split(" Not evaluated: ")[0]
+    singles = list(doc.get("active") or []) + [f"standin_signal_{i:02d}" for i in range(more)]
+    said_or_named = sum(f"Signal firing: {x} " in front or f" {x}," in front or f" {x}." in front or f" {x} and " in front for x in singles)
+    counted = re.search(r"Also firing: (?:[^.]*? and )?(\d+)(?: more)?\.", front)
+    checks.append((f"{label}: every one of the {len(singles)} firing signals has its sentence or its name, or is counted",
+                   said_or_named + (int(counted[1]) if counted else 0) == len(singles), (said_or_named, counted and counted[0])))
     if combos <= 9:
         checks.append((f"{label}: every contradiction that fires is still there, the real ones with their sentence",
                        all(f"Contradiction firing: {c}" in busy.context for c in fired)

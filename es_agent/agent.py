@@ -394,10 +394,9 @@ def get_signals(ctx: RunContext[Deps]) -> Reading:
     weather), with the rule that fired each, and which contradictions (signals that fire together and tell a
     story, e.g. backwardation with punishing carry) are active. Use for 'what is the regime', 'what stands out',
     'what matters now', 'give me the big picture'. Describes the data; not a forecast. The reading names the
-    signals and contradictions the server did not evaluate, with the server's reason where it gives one. Where
-    it gives none (the European oil stock, import and export signals: their data is not read), not evaluated is
-    not quiet: never present their absence as an all-clear, and say so when the question is about something
-    they cover."""
+    signals and contradictions the server did not evaluate. For those it lists as not computed (the European oil
+    stock, import and export signals: their data is not read), not evaluated is not quiet: never present their
+    absence as an all-clear, and say so when the question is about something they cover."""
     return _server(ctx, "get_signals", {}, lambda: engine.signals(ctx.deps.source))
 
 

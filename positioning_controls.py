@@ -146,6 +146,15 @@ s = StandIn(OLD[-60:])
 r = readings.positioning(s, "wti")
 expect("a market with 60 weekly reports: 60 reports over 60 weeks, not 156", r.values["report_count"] == 60 and r.values["percentile_weeks"] == 60,
        (r.values["report_count"], r.values["percentile_weeks"]))
+sheet60 = excel.for_reading(r, s)[0]
+expect("... and its sheet says the 60 weeks", "the 60 weeks to the latest" in sheet60.rows[7].label and excel.problems(sheet60, s) == [], sheet60.rows[7].label)
+# a report a day inside the far edge of the window (a holiday week, three years back): 157 reports, still 156 weeks
+edge = D("2026-12-08") - dt.timedelta(days=7 * 156 - 1)
+s = StandIn(sorted(OLD + [edge]))
+r = readings.positioning(s, "wti")
+expect("a report at the far edge of the window: it is ranked, and the window is still said to be 156 weeks, not 157",
+       r.values["report_count"] == 157 and r.values["percentile_weeks"] == 156 and readings.positioning_window(s, IDS[0])[0][0][0] == edge,
+       (r.values["report_count"], r.values["percentile_weeks"]))
 s = StandIn(OLD)
 os.environ["LIBRARIAN_TODAY"] = "2027-02-15"      # the latest report is ten weeks old
 r = readings.positioning(s, "wti")

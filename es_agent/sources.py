@@ -88,6 +88,20 @@ def _checked(result):
     return result
 
 
+def snapshot_of(doc: dict) -> dict:
+    """The parts of the server's live snapshot the agent uses: its metrics, when it was taken, and why each metric
+    that has no value has none, in the server's words (`_meta.tool_results`: "skipped_slow_dataset", "no explosive
+    episode in this window", "last trough ..."). A metric that has a value has no reason, whatever the server
+    wrote beside it. The signals reading says which reasons mean the server looked and found nothing."""
+    metrics = doc.get("metrics") or {}
+    if not metrics:
+        raise ServerError("the live metric snapshot is empty")
+    meta = doc.get("_meta") or {}
+    reasons = {k: str(v.get("error")) for k, v in (meta.get("tool_results") or {}).items()
+               if isinstance(v, dict) and not v.get("ok") and v.get("error") and k not in metrics}
+    return {"metrics": metrics, "fetched_at": meta.get("fetched_at", ""), "reasons": reasons}
+
+
 class Server:
     """The EnergyScope Flight server's actions, over pyarrow.flight (no other dependency).
 
@@ -174,15 +188,7 @@ class Server:
                 doc = json.loads(r.read())
         except (OSError, ValueError) as e:
             raise ServerError(f"the live metric snapshot could not be read: {e}") from None
-        metrics = doc.get("metrics") or {}
-        if not metrics:
-            raise ServerError("the live metric snapshot is empty")
-        meta = doc.get("_meta") or {}
-        # why a metric has no value, in the server's words: "skipped_slow_dataset", "no explosive episode in this
-        # window", "last trough ..., beyond the 3-week recency limit". The signals reading says which is which.
-        reasons = {k: str(v.get("error")) for k, v in (meta.get("tool_results") or {}).items()
-                   if isinstance(v, dict) and not v.get("ok") and v.get("error")}
-        return {"metrics": metrics, "fetched_at": meta.get("fetched_at", ""), "reasons": reasons}
+        return snapshot_of(doc)
 
 
 # Datasets the agent may search, with the one line the model is given about each.

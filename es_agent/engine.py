@@ -662,7 +662,27 @@ def metric_unit(label: str) -> str | None:
     return None
 
 
-_DAY8 = re.compile(r"\b((?:19|20)\d{2})(0[1-9]|1[0-2])([0-3]\d)\b")
+# The server's reasons that mean it LOOKED and found nothing current, each with the sentence written for it. All
+# else is a metric that was not computed: about 25 other reasons are failures worded as sentences ("unknown
+# series: X", "Need at least 10 data points, got N", "exception: <Type>: <message>"), and quoting those as "the
+# server's reason" would drop the no-all-clear line for them and print a raw error on a public page (the tester's
+# second look, 21 Dec 2026, from every reason flight's workspace_routes._compute_hint can return). The sentences
+# carry no number and no date of the server's: a caveat the model may repeat must not hold figures no value backs.
+QUIET_REASONS = (
+    ("no explosive episode in this window", "the bubble test found no explosive episode in its window"),
+    ("last explosive episode ended ", "the last explosive episode the bubble test found has ended"),
+    (re.compile(r"episode \S+ is a DOWNWARD move"), "the explosive episode the bubble test found is a fall, not a rise"),
+    ("last trough ", "the last trough in refinery runs is not recent"),
+)
+
+
+def quiet_reason(reason) -> str:
+    """The sentence for a reason that means the server looked and found nothing current; "" for any other."""
+    text = str(reason or "")
+    for start, sentence in QUIET_REASONS:
+        if (start.match(text) if isinstance(start, re.Pattern) else text.startswith(start)):
+            return sentence
+    return ""
 
 
 def _not_evaluated(unevaluated: list[tuple[str, str]], reasons: dict, catalogue: int, skipped: list,
@@ -675,57 +695,62 @@ def _not_evaluated(unevaluated: list[tuple[str, str]], reasons: dict, catalogue:
     European oil data at all (it skips that dataset as slow to load).
 
     Not every missing metric is missing data (the tester's review, 21 Dec 2026). The snapshot leaves the bubble and
-    maintenance metrics empty when it looked and found nothing current, and says so: "no explosive episode in
-    this window". So a signal is put in one of two lists by what the snapshot says about its metric. A reason in
-    words (it has a space in it) is the server's own account and is quoted. No reason, or a bare code
-    ("skipped_slow_dataset", "status=virtual"), means the metric was not computed: only for those is absence from
-    what fires called no all-clear."""
+    maintenance metrics empty when it looked and found nothing current, and says so. A signal whose metric has one
+    of those reasons (QUIET_REASONS) is listed with it. Every other signal without a value, whatever the snapshot
+    says or does not say about it, is listed as not computed, and only for those is absence from what fires called
+    no all-clear."""
     if not unevaluated and not skipped:
         return "", ""
-    said = [(sid, _DAY8.sub(r"\1-\2-\3", reasons[key])) for sid, key in unevaluated if " " in str(reasons.get(key) or "")]
+    said = [(sid, quiet_reason(reasons.get(key))) for sid, key in unevaluated if quiet_reason(reasons.get(key))]
     told = {sid for sid, _ in said}
     bare = [sid for sid, _ in unevaluated if sid not in told]
     total = f" of the {int(contradictions)}" if _num(contradictions) is not None else ""
     text, short = [], []
     if unevaluated:
         text.append(f"{len(unevaluated)} of the {catalogue} signals had no value for their metric in the snapshot (this "
-                    "reading's counter names them, with the server's reason where it gives one)")
+                    "reading's counter names them, and says which the server looked at and found nothing current for)")
         short.append(f"{len(unevaluated)} of the server's {catalogue} signals had no value for their metric in its snapshot.")
         if bare:
             short.append(f"The snapshot did not compute the metric of {', '.join(bare)}: for these, absence from what "
                          "fires is not an all-clear.")
         if said:
-            short.append(("For the rest the server gives its reason: " if bare else "The server gives its reason: ")
-                         + "; ".join(f"{sid}: {why.rstrip('.')}" for sid, why in said) + ".")
+            short.append(("For the rest the server looked and found nothing current: " if bare else
+                          "The server looked and found nothing current: ")
+                         + "; ".join(f"{sid} ({why})" for sid, why in said) + ".")
     if skipped:
         text.append(f"{len(skipped)}{total} contradictions were not tested, each for want of one of those signals "
                     f"({', '.join(str(c.get('name')) for c in skipped)})")
         short.append(f"{len(skipped)}{total.replace(' of the', ' of its')} contradictions need one of these signals and "
                      "were not tested.")
-    quiet = ("Where the counter shows no reason from the server, not evaluated is not quiet: absence from what fires is "
+    quiet = ("For the signals the counter lists as not computed, not evaluated is not quiet: absence from what fires is "
              "not an all-clear for what those cover.")
     return f"Not evaluated: {'; and '.join(text)}. {quiet}", "Not evaluated: " + " ".join(short)
+
+
+def _counted(items: list, also: str) -> str:
+    """The shortest thing that can stand for `items`: how many there are."""
+    return f"{also}: {len(items)}." if items else ""
 
 
 def _whole(items: list[tuple[str, str]], room: int, also: str = "Also firing") -> str:
     """The sentences of `items` (name, sentence), as many whole ones as fit in `room` characters in their order,
     then the rest by name in the same order; when even the names do not fit, as many names as do and a count of
-    the others. Never longer than `room`, never a sentence cut."""
+    the others; when not even one name fits, the count alone (_counted, for which the caller keeps room). So
+    nothing that fires goes unnamed and uncounted, and no sentence is cut."""
     kept, rest = list(items), []
 
-    def text(names: int | None = None) -> str:
+    def text(names: int) -> str:
         shown = [sid for sid, _ in rest][:names]
         more = f" and {len(rest) - len(shown)} more" if len(shown) < len(rest) else ""
-        tail = f"{also}: {', '.join(shown)}{more}." if shown else (f"{also}: {len(rest)} more." if rest else "")
+        tail = f"{also}: {', '.join(shown)}{more}." if shown else _counted(rest, also)
         return " ".join(x for x in (*(t for _, t in kept), tail) if x)
 
-    while kept and len(text()) > room:
+    while kept and len(text(len(rest))) > room:
         rest.insert(0, kept.pop())
     names = len(rest)
     while names and len(text(names)) > room:
         names -= 1
-    out = text(names)
-    return out if len(out) <= room else ""
+    return text(names)
 
 
 def _signals(source, body, fetched_at="", reasons=None):
@@ -774,7 +799,8 @@ def _signals(source, body, fetched_at="", reasons=None):
     # loses its sentence, from the end of the server's order (the mildest) back. The text used to be cut at its
     # end, in mid-sentence, which took the not-evaluated line first and then the contradictions.
     fixed = " ".join(x for x in (dominant, untested, closing) if x)
-    together = _whole(combos, SIGNALS_MAX_CONTEXT - len(fixed) - 1, "Contradictions also firing")
+    least = len(_counted(firing, "Also firing")) + 1    # kept back, so the single signals are at least counted
+    together = _whole(combos, SIGNALS_MAX_CONTEXT - len(fixed) - least - 1, "Contradictions also firing")
     single = _whole(firing, SIGNALS_MAX_CONTEXT - len(fixed) - len(together) - 2)
     context = " ".join(x for x in (single, together, fixed) if x)
     # The units the metrics are in, as the server's catalogue labels them ("12-month curve, M12-M1 ($/bbl; ...)"),
