@@ -649,6 +649,31 @@ _let = [k for k, x in _wrong.items()
 checks.append((f"the change the wrong way, the days as barrels and the level in another unit are refused: {3 - len(_let)} of 3",
                not _let, f"passed: {_let}"))
 
+# 18b. series that do not end on the same day: the server cuts them to their common end and says so; the reading
+# must say so too, in a caveat that code adds (the tester, 21 Dec 2026: funds' positions beside weekly stocks were
+# compared to 11 Dec while a report of 16 Dec existed, and the older change read as the latest)
+_NOTE = "Computed through 2026-12-11 to align series \u2014 CFTC.WTI.MM_Net dropped 2 trailing rows (was through 2026-12-16)."
+_want = ("These series do not end on the same day, so the server compared them only up to 2026-12-11: CFTC.WTI.MM_Net "
+         "has later values, to 2026-12-16, which are not in this comparison. For the latest change of such a series ask "
+         "for it with series of its own days.")
+checks.append(("the server's alignment note becomes a sentence with its two dates", engine.alignment_caveat(_NOTE) == _want
+               and engine.alignment_caveat(None) == "" and engine.alignment_caveat("") == ""
+               and engine.alignment_caveat("some other wording") == "The server's note on this comparison: some other wording",
+               engine.alignment_caveat(_NOTE)))
+
+
+class _Cut(_Changes):
+    def action(self, name, body):
+        return dict(_CHANGES, alignment_note=_NOTE) if name == "changes" else source.action(name, body)
+
+
+cutr = engine.changes(_Cut(), [_CUSH, _CRUDE], 7)
+checks.append(("a changes reading cut to a common end says so first in its text and in the caveat code adds",
+               cutr.counter == _want and cutr.context.startswith(_want) and ch.counter == "" and "do not end on the same day" not in ch.context,
+               f"counter {cutr.counter[:80]!r}; context {cutr.context[:80]!r}"))
+a = DeskAnswer(facts=[], readings=[cutr], cites=[cutr.key], summary="The comparison runs to 2026-12-11; funds' positions have a later report, of 2026-12-16, that is not in it.")
+checks.append(("its two dates can be written", not metrics.untraceable_numbers(a), str(metrics.untraceable_numbers(a))[:200]))
+
 # 19. the counts and the thresholds of the signals reading carry a unit (the tester, 21 Dec 2026): with none, a value
 # is matched on its number alone, and the 13 of "13 signals not evaluated" or the 10 of a percentile rule passed
 # as million barrels.

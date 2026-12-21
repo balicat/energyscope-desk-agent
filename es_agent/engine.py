@@ -525,6 +525,26 @@ CHANGE_FIELDS = {"latest": "current_value", "previous": "prev_value", "change": 
                  "pct_change": "pct_change", "move_zscore": "move_zscore", "days_back": "days_back"}
 
 
+_CUT = re.compile(r"Computed through (\d{4}-\d{2}-\d{2})")
+_CUT_SERIES = re.compile(r"(\S+) dropped \d+ trailing rows? \(was through (\d{4}-\d{2}-\d{2})\)")
+
+
+def alignment_caveat(note: str | None) -> str:
+    """The server's alignment note in a reader's words, with dates only. Asked for series that do not end on the
+    same day, the changes action cuts them all to their common end and says so in `alignment_note`: funds'
+    positions beside weekly stocks were compared to 11 Dec while a report of 16 Dec existed, and the reading gave
+    the older change as the latest (the tester, 21 Dec 2026). A note in another form is passed on as it is."""
+    if not note:
+        return ""
+    cut, late = _CUT.search(note), _CUT_SERIES.findall(note)
+    if not (cut and late):
+        return f"The server's note on this comparison: {note}"
+    held = "; ".join(f"{sid} has later values, to {end}" for sid, end in late)
+    return (f"These series do not end on the same day, so the server compared them only up to {cut[1]}: {held}, "
+            "which are not in this comparison. For the latest change of such a series ask for it with series of its "
+            "own days.")
+
+
 def _changes(source, body):
     for s in body["series"]:
         _name(source, s)
@@ -553,10 +573,12 @@ def _changes(source, body):
     # the units its levels and changes are in, so that a number can be written with its own unit ("fell by 257
     # thousand barrels"): the reading said "as each series" and every unit word was refused
     in_units = sorted({u for k, u in vu.items() if k.rpartition(".")[2] in ("latest", "previous", "change") and u})
+    cut = alignment_caveat(doc.get("alignment_note"))
     return _reading("changes", "changes", body, f"changes:{','.join(body['series'])}:{body['lookback_days']}",
                     f"The largest moves over {body['lookback_days']} days, ranked by how unusual each is",
                     clock.today(), "; ".join(in_units) or "as each series", list(body["series"]), values,
-                    _lines("Ranked", rows, 20) + " move_zscore = the move against that series' own moves.", value_units=vu)
+                    (cut + " " if cut else "") + _lines("Ranked", rows, 20)
+                    + " move_zscore = the move against that series' own moves.", counter=cut, value_units=vu)
 
 
 # ---- the server's narrative layer --------------------------------------------------------------------------

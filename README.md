@@ -884,14 +884,19 @@ same kind, found by the same review.
   label names (a percentile, a z-score, barrels a day), in the signals reading and in a report. With no unit a
   value is matched on its number alone: the 13 of "13 signals not evaluated" and the 20 of a percentile rule
   passed as million barrels.
+- Series that do not end on the same day: the server's changes action cuts them all to their common end and says
+  so in `alignment_note`, which the reading did not pass on. Funds' positions for WTI (reports to 16 Dec) beside
+  Brent's (to 15 Dec) were compared to 15 Dec, and the WTI change shown was the one to the report of 14 Dec, as if
+  it were the latest. The reading now says so first in its text and in a caveat that code adds
+  (`engine.alignment_caveat`): the common end, and which series has later values and to when.
 - Tried and taken back: reading a report row's `wow` and `yoy` as moves, so that their direction word is checked.
   The direction rule matches a number, not a subject, and a report has about forty such changes: the server's own
   sentences were refused ("12 of the catalog's conjunctions" met a row whose change was 12; "a 1.6-sigma move" met
   a change of 1.6), and the scripted suite ran out of retries. It needs a number tied to its subject first.
 - `engine_controls.py`, parts 18 and 19: a stand-in changes answer in the server's shape with the Cushing figures
   of 11 Dec; the change the wrong way, the days as barrels and the level in another unit refused; the counts and
-  a percentile threshold written as million barrels refused. Nine planted breakages, nine red. Two frozen answers
-  re-recorded: only units were added.
+  a percentile threshold written as million barrels refused; a cut comparison says so. Fourteen planted
+  breakages, fourteen red. Two frozen answers re-recorded: only units were added.
 
 `positioning_controls.py` works each case by hand on stand-in report dates: weekly, the lake of 16 Dec, the Monday
 report alone, a report five days older, two a week for months, three years of two a week, a short history, a
