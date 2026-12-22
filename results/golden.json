@@ -1978,7 +1978,7 @@
     "hypothetical": false,
     "key": "survey:forecast:2026Q4:2027",
     "look_further": [],
-    "note": "The Dallas Fed Energy Survey asks oil and gas firms each quarter for the WTI price they expect at the end of a year: the survey's own year in the first three surveys of a year, the next year in the fourth. This is the 2026Q4 survey, so its forecast is for the end of 2027 (year-end 2027). The market's price for that time is taken as the 2027-12 NYMEX contract, the one delivered in the last month of 2027; it stops trading about a month before the year ends. A forecast and a futures price are different things: the firms said what they expect, and a futures price is where buyers and sellers trade now. The forecasts were collected earlier than the futures date; the survey's own reference price shows where WTI stood then. The futures prices of the reading's day were read in the evening, before the exchange's final settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected at the next weekday evening's reading (a Friday's on the Monday).",
+    "note": "The Dallas Fed Energy Survey asks oil and gas firms each quarter for the WTI price they expect at the end of a year: the survey's own year in the first three surveys of a year, the next year in the fourth. This is the 2026Q4 survey, so its forecast is for the end of 2027 (year-end 2027). The market's price for that time is taken as the 2027-12 NYMEX contract, the one delivered in the last month of 2027; it stops trading about a month before the year ends. A forecast and a futures price are different things: the firms said what they expect, and a futures price is where buyers and sellers trade now. The forecasts were collected earlier than the futures date; the survey's own reference price shows where WTI stood then. The futures prices of the reading's day may have been read before the exchange's final settlement: until the data is read again they can differ from it, usually by a few tenths of a dollar.",
     "period": "2026-11-20",
     "request": null,
     "series_ids": [
@@ -3371,7 +3371,7 @@
     "hypothetical": false,
     "key": "survey:breakeven:2026",
     "look_further": [],
-    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead. The futures prices of the reading's day were read in the evening, before the exchange's final settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected at the next weekday evening's reading (a Friday's on the Monday).",
+    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead. The futures prices of the reading's day may have been read before the exchange's final settlement: until the data is read again they can differ from it, usually by a few tenths of a dollar.",
     "period": "2026-11-20",
     "request": null,
     "series_ids": [
@@ -3425,7 +3425,7 @@
     "hypothetical": false,
     "key": "survey:breakeven:2026",
     "look_further": [],
-    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead. The futures prices of the reading's day were read in the evening, before the exchange's final settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected at the next weekday evening's reading (a Friday's on the Monday).",
+    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead. The futures prices of the reading's day may have been read before the exchange's final settlement: until the data is read again they can differ from it, usually by a few tenths of a dollar.",
     "period": "2026-11-20",
     "request": null,
     "series_ids": [

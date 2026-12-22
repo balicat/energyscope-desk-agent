@@ -1332,9 +1332,10 @@ FUTURES_FRESH_DAYS = 10   # as futures_spread: a settlement older than this is n
 # 22 Nov to 21 Dec 2026, by 0.21 at the median and 0.54 at most (found by the OpenBB session from the nightly
 # copies; confirmed by the tester, who also saw that this reading's first text said "settled at": on 21 Dec it gave
 # 82.02 where WTI settled at 81.94). The text says "was at", and the note says what the price is.
-NOT_FINAL = ("The futures prices of the reading's day were read in the evening, before the exchange's final "
-             "settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected at the next "
-             "weekday evening's reading (a Friday's on the Monday).")
+# When they are corrected is the pipeline's matter and is changing (a morning run was being added on 22 Dec 2026), so
+# the sentence names no hour: the price is preliminary until the data is read again.
+NOT_FINAL = ("The futures prices of the reading's day may have been read before the exchange's final settlement: "
+             "until the data is read again they can differ from it, usually by a few tenths of a dollar.")
 RANK_AT_LEAST_YEARS = 3   # "the highest of the survey's readings" needs a few of them
 
 
