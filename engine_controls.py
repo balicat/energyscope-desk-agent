@@ -1592,10 +1592,11 @@ checks.append(("the frozen signals reading has a table under its firing contradi
 checks.append(("the table is rebuilt with the reading, so the check after the answer compares it", engine.rebuild(source, live).table == _tab, ""))
 _sd = _agent.Deps(source=source)
 _handed = _agent.get_signals(_NS24(deps=_sd, tool_call_id="t", prompt="Which signals are firing?"))
-checks.append(("the model is handed the signals reading without the table; the reading kept for the reader has it; nothing else differs",
+checks.append(("the model is handed the signals reading without the table and with a note at the end of its text that says so; the reading kept for the reader has the table and no note; nothing else differs",
                _handed.table == [] and _sd.readings["signals:live"].table == _tab
-               and _handed.model_dump(exclude={"table"}) == _sd.readings["signals:live"].model_dump(exclude={"table"}) and len(_handed.look_further) == 2,
-               str(len(_handed.table))))
+               and _handed.model_dump(exclude={"table", "context"}) == _sd.readings["signals:live"].model_dump(exclude={"table", "context"})
+               and _handed.context == _sd.readings["signals:live"].context + " " + _con.FOR_MODEL and "To the model" not in _sd.readings["signals:live"].context
+               and len(_handed.look_further) == 2, str(len(_handed.table))))
 _evald = source.action("derived_signals", live.request["body"])
 
 
@@ -1757,7 +1758,16 @@ _dm_bad = ["The curve flattened over the 31 days.", "The gap rose 1.46 to 14.74,
            "The larger move was in the first-month contract.", "The gap rose 1.46, so the curve steepened at the far end rather than the front.",
            "The gap rose 1.46, mostly because the first-month contract rose.", "Only the front of the curve moved.", "Only the twelfth-month contract moved.",
            "The twelfth-month contract did not move.", "The first-month contract was unchanged.", "The gap rose 1.46 from 14.74 to 13.28.",
-           "The first-month contract rose 0.66, from 90.61 to 89.95."]
+           "The first-month contract rose 0.66, from 90.61 to 89.95.",
+           "The steepening came from the back end falling, not the front rising.", "The move came from the far end, not from the front.",
+           "The curve steepened because the far end fell, not because the front rose.", "The curve steepened at the far end, not at the front.",
+           "It was the far end that moved, not the front.", "The move came from the far end alone.", "The move came entirely from the far end.",
+           "The whole move was at the far end.", "Neither end moved.", "The move was driven by the front.",
+           "The smaller move was at the far end.", "The front did most of the work.", "Both contracts rose.", "The curve is flatter than a month ago.",
+           "The curve did not steepen.", "The gap has not widened.", "The curve shifted up in parallel.",
+           "The first-month contract rose faster than the twelfth-month contract.", "The twelfth-month contract fell more than the first-month contract.",
+           "The far end did not move as much as the front.", "The gap widened because the first-month contract fell and the twelfth-month contract rose.",
+           "The twelfth-month contract rose.", "The front fell while the far end fell.", "The gap narrowed and is no wider than before."]
 _dm_ok = ["The curve steepened over the 31 days.", "The backwardation deepened over the 31 days.", "The gap widened, from 13.28 to 14.74.",
           "The two ends moved in opposite directions; the twelfth-month contract moved more.",
           "The front rose 0.66 and the far end fell 0.80, so the gap between them rose 1.46 to 14.74.", "The first-month contract (2027-02) rose 0.66 to 90.61.",
@@ -1765,15 +1775,31 @@ _dm_ok = ["The curve steepened over the 31 days.", "The backwardation deepened o
           "The gasoline crack narrowed while the Brent curve stayed in backwardation.", "The first-month and second-month contracts moved the same way.",
           "Both ends moved: the front rose 0.66 and the far end fell 0.80.", "The second-month contract moved more than the first-month contract.",
           "The twelfth-month contract moved more than the first-month contract.", "The first-month contract moved less than the twelfth-month contract.",
-          "The two ends did not move the same way.", "The gap rose 1.46, from 13.28 to 14.74.", "The first-month contract rose 0.66, from 89.95 to 90.61.",
+          "The two ends did not move the same way.", "The twelfth-month contract, not the first-month contract, moved more.",
+          "These are changes of contracts, not of the M1 and M12 series.", "Not only the front moved: the far end fell 0.80.",
+          "This does not mean the front is tight.", "The far end moved more, not the front.", "The larger move was at the far end, not the front.",
+          "The twelfth-month contract fell, not rose.", "The front rose, though not as much as the far end fell.", "The steepening came from the far end.",
+          "The gap rose because of the front rising and the far end falling.", "The move was not entirely at the far end.",
+          "The gap between Brent and WTI narrowed.", "The front-month Brent contract was unchanged on the day.",
+          "The curve is in backwardation and the crack spread narrowed.", "The smaller move was in the first-month contract.",
+          "The front did not move as much as the far end.", "The curve is steeper than a month ago.", "The curve did not flatten.",
+          "The curve is steeper at the front than further out.", "The curve is flatter at the back than at the front.", "The far end fell more than the front rose.",
+          "The gap widened because the first-month contract rose and the twelfth-month contract fell.",
+          "The gap between the front and the far end rose.", "The premium of the front over the far end rose.",
+          "The nearby-month series M1 fell over the same days, because it stepped to the next contract.", "The gap rose 1.46, from 13.28 to 14.74.", "The first-month contract rose 0.66, from 89.95 to 90.61.",
           _dm.context]
 checks.append(("a clause with no number that says the opposite of the reading is refused: the gap's direction (flattened, eased, narrowed), the ends together (same way, both rose), which moved more, which alone, which not at all, and 'from A to B' the wrong way round; the true ones and the reading's own text pass",
                not _all_bad(_dm_bad, _dm) and not _all_ok(_dm_ok, _dm), str((_all_bad(_dm_bad, _dm), _all_ok(_dm_ok, _dm)))))
 # the recording's reading says the other of each: the gap fell from 18.30 to 15.26, both ends fell, the first-month contract moved more
 _cm_bad2 = ["The curve steepened.", "The backwardation deepened over the 30 days.", "The gap widened.", "The two ends moved in opposite directions.", "Both ends rose.",
-            "The twelfth-month contract moved more.", "Only the first-month contract moved.", "The change came mainly from the far end of the curve."]
+            "The twelfth-month contract moved more.", "Only the first-month contract moved.", "The change came mainly from the far end of the curve.",
+            "The front did not move as much as the far end.", "The curve did not flatten.", "The curve is steeper than it was 30 days before.",
+            "The twelfth-month contract fell more than the first-month contract.", "The first-month contract rose."]
 _cm_ok2 = ["The curve flattened.", "The backwardation eased over the 30 days.", "The gap narrowed, from 18.30 to 15.26.", "Both ends fell.",
-           "Both ends moved the same way; the first-month contract moved more.", "The first-month contract moved more than the twelfth-month contract.", _cm.context]
+           "Both ends moved the same way; the first-month contract moved more.", "The first-month contract moved more than the twelfth-month contract.",
+           "WTI and Brent front-month futures moved in opposite directions over the week.", "The move was driven by the front.",
+           "The first-month contract fell more than the twelfth-month contract.", "The twelfth-month contract fell less than the first-month contract.",
+           "The curve did not steepen.", "The curve is steeper at the front than further out.", _cm.context]
 checks.append(("held the other way on the recording's reading, whose gap fell with both ends falling and the first-month contract moving more",
                not _all_bad(_cm_bad2, _cm) and not _all_ok(_cm_ok2, _cm), str((_all_bad(_cm_bad2, _cm), _all_ok(_cm_ok2, _cm)))))
 # one known limit, kept in sight: a clause of another kind still passes
@@ -1803,6 +1829,38 @@ checks.append(("a contract that did not move reads 'did not move, at' its price,
                "the first-month contract (2027-02) did not move, at 90.61, the second-month contract (2027-03) rose 0.86 to 88.59" in _still.context
                and "did not move to" not in _still.context and "Only the twelfth-month contract moved." in _still.context and not _judged(_still.context, _still)
                and not _cmp("The first-month contract did not move.", _still) and _cmp("The twelfth-month contract did not move.", _still), str(_still.context)))
+checks.append(("'not the front' and 'the far end alone' are refused of a curve whose other end moved, and pass when it did not; 'neither end moved' passes when neither did",
+               _cmp("The gap fell because the far end rose, not the front.", _cont) and not _cmp("The gap rose because the far end fell, not the front.", _still)
+               and not _cmp("The move came from the far end alone.", _still) and not _cmp("The whole move was at the far end.", _still)
+               and _cmp("The whole move was at the front.", _still) and not _cmp("Neither end moved.", _rd.curve_move(_Curve(_but(_dec, **{"2027_02": [(_d20, 90.61), (_d21, 90.61)], "2028_01": [(_d20, 75.87), (_d21, 75.87)]})), "brent", 30)), ""))
+# The adviser's public answers of 22 Dec 2026 (questions 129 to 131) said the table under the firing contradiction "was
+# not in this result", "was not returned", "is empty", with the table printed under them: the model is handed the
+# reading without the table. Its copy now ends with a note that says so, and a sentence that calls the table missing
+# is refused in the summary and dropped as a caveat.
+_lm = _con.for_model(live)
+_denied = ["The contradiction firing is regime_curve_destruction; the server's table for it was not in this result.",
+           "The server's draft table of explanations for this contradiction was not returned, so I cannot name the competing explanations.",
+           "The server's explanations for this contradiction are not in the reading I received (its explanation table is empty).",
+           "The table of explanations is missing.", "The explanation table is empty."]
+_pointed = ["The table under the answer lists what could explain it, what would end it and how often it has fired.",
+            "The data shows which end of the curve moved, not which explanation is right.",
+            "The contradiction is marked as a draft not reviewed by an analyst."]
+
+
+def _tp(s, r):
+    return metrics.direction_problems(DeskAnswer(facts=[], readings=[r], cites=[r.key], summary=s))
+
+
+_bare = live.model_copy(update={"table": []})
+_cav = DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The contradiction regime_curve_destruction fires.", caveats=[_denied[1], _pointed[0]])
+checks.append(("the model's copy of the signals reading has no table and ends with a note that it is not handed it and must not call it missing; the reader's reading keeps the table and has no such note; the instructions say the same",
+               live.table and _lm.table == [] and _lm.context == f"{live.context} {_con.FOR_MODEL}" and "To the model" not in live.context
+               and "Never say that it is missing, empty or not returned" in _con.FOR_MODEL and _lm.values == live.values
+               and "never say that\n  table is missing, empty or not returned" in _agent.INSTRUCTIONS, str(_lm.context[-300:])))
+checks.append(("a sentence that says the table of explanations is missing, empty or not returned is refused in the summary and dropped as a caveat; one that points to the table passes; with no table under the reading nothing is held",
+               all(_tp(s, live) for s in _denied) and not any(_tp(s, live) for s in _pointed) and not any(_tp(s, _bare) for s in _denied)
+               and _prose_b.clean_caveats(_cav) == [_pointed[0]],
+               str(([s for s in _denied if not _tp(s, live)], [(s, _tp(s, live)) for s in _pointed if _tp(s, live)], _prose_b.clean_caveats(_cav)))))
 # (5) the other market and a longer stretch: WTI's own contracts under WTI's name, 90 days back to a day 100 days before
 _s12, _a03 = _dt.date(2026, 9, 12), _dt.date(2026, 8, 3)
 _wti_rows = {"NYMEX.WTI.M1.D": [(_d21, 80.0)], "NYMEX.WTI.M2.D": [(_d21, 79.5)], "NYMEX.WTI.M12.D": [(_d21, 72.0)],
@@ -1825,6 +1883,25 @@ checks.append(("WTI is read from WTI's own contracts under WTI's name, and Brent
                and _rd.curve_move(_Curve({**_wti_rows, **{k: v[2:] for k, v in _wti_rows.items() if "20" in k}}), "wti", 90) is None
                and _handed_w.key == "curve_move:wti:90" and _handed_w.values == _w90.values and _wd.looked == {"curve_move:wti:90"}
                and _rd.compute(_both, "curve_move:wti:90") == _w90, str(_w90 and (_w90.key, _w90.title, _w90.values))))
+# equal moves, one end still, a parallel shift, and the rule on a caveat's own text (the tester's planted mistakes that stayed green on a7c8b7d)
+_eq = _rd.curve_move(_Curve(_but(_dec, **{"2027_02": [(_d20, 90.11), (_d21, 90.61)], "2028_01": [(_d20, 76.37), (_d21, 75.87)]})), "brent", 30)
+_par = _rd.curve_move(_Curve(_but(_dec, **{"2027_02": [(_d20, 88.61), (_d21, 90.61)], "2028_01": [(_d20, 73.87), (_d21, 75.87)]})), "brent", 30)
+_cav_wrong = DeskAnswer(facts=[], readings=[_dm], cites=[_dm.key], summary="The gap rose 1.46, from 13.28 to 14.74.",
+                        caveats=["The curve flattened over the 31 days.", "The two ends moved in opposite directions."])
+_cav_right = DeskAnswer(facts=[], readings=[_dm], cites=[_dm.key], summary="The curve flattened over the 31 days.", caveats=["The two ends moved in opposite directions."])
+checks.append(("with equal moves neither end moved more; of an end that did not move 'rather than', 'from 90.61 to 90.61' and 'moved less' pass and 'both ends moved' does not; a sentence with a figure that is not the reading's is not held for an end's direction; a parallel shift may be called one; in a caveat the caveat's own text is read, not the summary",
+               _cmp("The first-month contract moved more.", _eq) and _cmp("The twelfth-month contract moved more.", _eq) and not _cmp("The two ends moved by the same amount.", _eq)
+               and not _cmp("The gap rose at the far end rather than the front.", _still) and not _cmp("The first-month contract stayed, from 90.61 to 90.61.", _still)
+               and not _cmp("The first-month contract moved less than the twelfth-month contract.", _still) and _cmp("Both ends moved.", _still)
+               and _cmp("The front moved while the far end fell.", _still) and _cmp("The first-month contract rose.", _still)
+               and not _cmp("M1 fell 1.96 over the same days.", _dm) and _cmp("M1 fell over the same days.", _dm)
+               and not _cmp("The curve shifted up in parallel.", _par) and _cmp("The curve shifted down in parallel.", _par) == [] and _cmp("Both ends fell.", _par)
+               and _prose_b.clean_caveats(_cav_wrong) == ["The two ends moved in opposite directions."]
+               and _prose_b.clean_caveats(_cav_right) == ["The two ends moved in opposite directions."] and metrics.direction_problems(_cav_right),
+               str((_prose_b.clean_caveats(_cav_wrong), _prose_b.clean_caveats(_cav_right), _eq and _eq.context[-200:]))))
+checks.append(("a sentence that names another market than the reading's is left alone: a WTI reading holds 'the WTI curve flattened' and not 'the Brent curve flattened', a Brent reading the reverse",
+               _cmp("The WTI curve flattened.", _w90) and not _cmp("The Brent curve flattened.", _w90) and not _cmp("The WTI curve flattened.", _dm)
+               and _cmp("The Brent curve flattened.", _dm), ""))
 # (4) a reading that cannot be built: the refusal tells the model not to try other stretches
 try:
     _agent.get_curve_move(_NS24(deps=_agent.Deps(source=_Curve(_wti_rows)), tool_call_id="t", prompt=None), "brent")

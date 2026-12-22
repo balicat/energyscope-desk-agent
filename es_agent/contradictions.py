@@ -17,7 +17,8 @@ listing competing explanations did not make analysts more accurate (Mandel, Karv
 
 The table is for the reader. The model is handed the reading without it (`for_model`), as with the balance: a
 sentence or a figure in a table is not a value, so nothing would hold what the model wrote about it to its number
-or its side. The reading's text says the table is there.
+or its side. The reading's text says the table is there, and the model's copy ends with a note that it is not
+handed it and must not call it missing (`FOR_MODEL`); a sentence that does is refused (`prose._table_problems`).
 
 When the server's catalogue gains a contradiction this module has no entry for, the table says so in that row
 and nothing else changes: engine_controls.py checks that every contradiction of the recorded catalogue has one.
@@ -465,6 +466,16 @@ POINTER = ("For each contradiction firing, the page shows a table with this read
            "reviewed by an analyst.")
 
 
+# Said to the model only, at the end of its copy of the reading's text. Without it the model saw an empty `table`
+# beside a text that says a table is shown, and told the reader the table "was not returned" or "is empty" (three
+# public answers of 22 Dec 2026, the adviser), with the table printed under those words.
+FOR_MODEL = ("To the model: you are not handed that table (this reading's `table` is empty on purpose); the reader sees it "
+             "under your answer. Never say that it is missing, empty or not returned, and do not write its content yourself. "
+             "Where the question asks what could explain a contradiction, what separates the explanations, what would end it "
+             "or how often it has fired, say that the table under the answer gives it, then say what the readings you hold show.")
+
+
 def for_model(reading: Reading) -> Reading:
-    """The signals reading as the model is handed it: without the table. The reader's reading keeps it."""
-    return reading.model_copy(update={"table": []}) if reading.table else reading
+    """The signals reading as the model is handed it: without the table, and with a note that says so. The reader's
+    reading keeps the table and has no such note."""
+    return reading.model_copy(update={"table": [], "context": f"{reading.context} {FOR_MODEL}"}) if reading.table else reading

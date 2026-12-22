@@ -1405,6 +1405,10 @@ _GAP_OTHER = {"crack", "cracks", "spread", "spreads", "margin", "margins", "diff
               "premium", "arbitrage", "stocks", "inventories", "range"}
 _IF = {"if", "would", "until", "unless", "should", "could", "may", "might", "when", "whether", "once"}
 _MOSTLY = {"mostly", "mainly", "largely", "primarily", "chiefly", "predominantly"}
+# a sentence that names another market than the reading's is about two markets, or about the other one
+_CURVE_MARKETS = {"brent", "wti", "oman", "dubai", "rbob", "gasoline", "heating", "gasoil", "diesel", "ttf", "nbp", "jkm", "henry"}
+_FROM_AN_END = {("driven", "by"), ("led", "by"), ("caused", "by"), ("came", "from"), ("comes", "from"), ("coming", "from"), ("due", "to"), ("because", "of")}
+_ONE_END_ONLY = {"entirely", "solely", "wholly", "exclusively", "purely"}
 _END_NAME = {"front": "first-month", "far": "twelfth-month"}
 _OTHER_END = {"front": "far", "far": "front"}
 
@@ -1422,6 +1426,30 @@ def _ends_named(toks: list[str]) -> list[tuple[int, str]]:
         elif t in ("second-month", "m2") or (t == "second" and nxt in ("month", "contract")):
             out.append((i, "second"))
     return out
+
+
+_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
+_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
+_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
+_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
+
+
+_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
+_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
+_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
+_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
+
+
+_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
+_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
+_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
+_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
+
+
+_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
+_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
+_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
+_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
 
 
 def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
@@ -1442,11 +1470,13 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
     # the gap as a width: a contango that grows is a wider gap too. Not held when the curve changed sides, or when
     # a curve reading in the same answer says the other word of its own (one week against this stretch)
     width = round(abs(v["gap"]) - abs(v["gap_before"]), 2)
+    side = (width > 0) - (width < 0)  # 1 wider, -1 narrower, 0 as wide as it was
     slope = {w for w in ("steepened", "flattened") for r in answer.readings if r.key.startswith("curve:") and f"has {w}" in r.context}
-    agree = {"steepened"} if width > 0 else {"flattened"} if width < 0 else set()
+    agree = {"steepened"} if side > 0 else {"flattened"} if side < 0 else set()
     hold_gap = v["gap"] * v["gap_before"] >= 0 and (not slope or slope == agree)
-    wrong, right = (_GAP_NARROWER, _GAP_WIDER) if width > 0 else (_GAP_WIDER, _GAP_NARROWER) if width < 0 else (_GAP_WIDER | _GAP_NARROWER, set())
-    width_said = "wider than it was" if width > 0 else "narrower than it was" if width < 0 else "as wide as it was"
+    width_said = "wider than it was" if side > 0 else "narrower than it was" if side < 0 else "as wide as it was"
+    gap_said = (f"the gap between the first-month and twelfth-month contracts is {width_said} "
+                f"({v['gap_before']:.2f} before, {v['gap']:.2f} now): {says}")
     problems: list[str] = []
 
     def add(p: str) -> None:
@@ -1458,36 +1488,67 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
         if not toks:
             continue
         said = set(toks)
+        # Left alone: a sentence that names another market ("WTI and Brent front-month futures moved in opposite
+        # directions", "the gap between Brent and WTI narrowed") and one about a single day ("unchanged on the day"):
+        # both were refused, true, over a reading of one curve and one stretch (the tester, 22 Dec 2026)
+        if said & (_CURVE_MARKETS - {moved[0].key.split(":")[1]}) or " on the day " in f" {' '.join(toks)} ":
+            continue
         ends = _ends_named(toks)
+        # a sentence that says which end moved more is judged on that; its "not the front" only names the other end
+        more_claim = any((t == "moved" and set(toks[i + 1:i + 3]) & {"more", "most", "further", "less", "least"})
+                         or (t in ("larger", "bigger", "greater", "smaller") and toks[i + 1:i + 2] in (["move"], ["moves"], ["change"]))
+                         for i, t in enumerate(toks))
+        # a figure that is not one of this reading's: the sentence is about something else as well
+        # (the 1 of "M1" is a name's, not a figure)
+        written = [_parse(n.rstrip(",")) for n in re.findall(r"(?<![a-z0-9.])\d[\d,]*(?:\.\d+)?(?![a-z])", _DELIVERY_MONTH.sub(" ", sentence))]
+        foreign = any(not any(_quotes(x, n, dp) for x in v.values()) for n, dp in written)
 
         def nearest(i: int, back: int, ahead: int) -> str | None:
             """The contract named nearest before position i (within `back` words), else the first after it."""
-            before = [w for j, w in ends if 0 < i - j <= back]
+            before = [w for j, w in ends if 0 < i - j <= back and "not" not in toks[max(0, j - 2):j]]
             after = [w for j, w in ends if 0 < j - i <= ahead]
             return before[-1] if before else after[0] if after else None
+
+        def negated(i: int, back: int = 3) -> bool:
+            return bool(set(toks[max(0, i - back):i]) & _NEGATION)
 
         # the gap's direction
         if hold_gap and not said & _IF:
             about = _GAP_SUBJECT | ({"spread"} if said & {"twelfth-month", "twelfth", "first-month", "contracts", "m12"} else set())
-            for i, t in enumerate(toks):
-                if t not in wrong or said & right or set(toks[max(0, i - 3):i]) & _NEGATION:
-                    continue
+
+            def of_the_gap(i: int) -> bool:
                 last = next((w for w in reversed(toks[:i]) if w in about | _GAP_OTHER), None)
-                if last in about or (last is None and set(toks[i + 1:i + 4]) & about):
-                    add(f"the summary says '{t}'; the gap between the first-month and twelfth-month contracts is {width_said} "
-                        f"({v['gap_before']:.2f} before, {v['gap']:.2f} now): {says}")
+                return last in about or (last is None and bool(set(toks[i + 1:i + 4]) & about))
+
+            def family(i: int) -> int:
+                """1 for a word of a wider gap, -1 of a narrower one. "Steeper" and "flatter" only against an earlier
+                time ("steeper than a month ago"): alone they also describe one part of a curve against another."""
+                timed = toks[i + 1:i + 2] == ["than"] and bool(set(toks[i + 2:i + 8]) & {"ago", "before", "earlier", "was", "then"})
+                return (1 if toks[i] in _GAP_WIDER or (toks[i] in ("steeper", "deeper") and timed) else
+                        -1 if toks[i] in _GAP_NARROWER or (toks[i] in ("flatter", "shallower") and timed) else 0)
+
+            right_said = any(side and family(i) == side and not negated(i) for i in range(len(toks)))
+            for i, t in enumerate(toks):
+                if family(i) and family(i) != side and not negated(i) and not right_said and of_the_gap(i):
+                    add(f"the summary says '{t}'; {gap_said}")
+                # the true direction denied: "the curve did not flatten", "the gap has not widened"
+                denied = (1 if t in _GAP_WIDENED or (t in _GAP_WIDEN and toks[max(0, i - 1):i] in (["not"], ["t"])) else
+                          -1 if t in _GAP_NARROWED or (t in _GAP_NARROW and toks[max(0, i - 1):i] in (["not"], ["t"])) else 0)
+                if denied and denied == side and "not" in toks[max(0, i - 3):i] and of_the_gap(i):
+                    add(f"the summary says 'not {t}'; {gap_said}")
         # the two ends together
         if not any(w == "second" for _, w in ends):
             for i, t in enumerate(toks):
-                if set(toks[max(0, i - 4):i]) & _NEGATION:
+                if negated(i, 4):
                     continue
-                if t == "same" and toks[i + 1:i + 2] in (["way"], ["direction"]) and (ends or said & {"ends", "contracts", "curve"}) \
-                        and not front * far > 0:
+                curve_talk = bool(ends) or bool(said & {"ends", "contracts", "curve"})
+                if t == "same" and toks[i + 1:i + 2] in (["way"], ["direction"]) and curve_talk and not front * far > 0:
                     add(f"the summary says the ends moved the same way; {says}")
-                if t == "opposite" and toks[i + 1:i + 2] in (["directions"], ["direction"], ["ways"]) and (ends or said & {"ends", "contracts", "curve"}) \
-                        and not front * far < 0:
+                if t == "opposite" and toks[i + 1:i + 2] in (["directions"], ["direction"], ["ways"]) and curve_talk and not front * far < 0:
                     add(f"the summary says the ends moved in opposite directions; {says}")
-                if t == "both" and toks[i + 1:i + 2] == ["ends"]:
+                if t == "parallel" and curve_talk and not (front * far > 0 and abs(front - far) <= 0.1 * max(abs(front), abs(far))):
+                    add(f"the summary says the curve moved in parallel; {says}")
+                if t == "both" and toks[i + 1:i + 2] in (["ends"], ["contracts"]):
                     stop = min([j for j, _ in ends if j > i + 1], default=len(toks))
                     after = toks[i + 2:min(stop, i + 9)]
                     way = next((w for w in after if w in _CHANGE_UP | _CHANGE_DOWN), None)
@@ -1495,11 +1556,20 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
                         add(f"the summary says both ends {way}; {says}")
                     elif not way and "moved" in after and not (front and far):
                         add(f"the summary says both ends moved; {says}")
-        # which end moved more, which alone, which not at all
+                if t == "neither" and toks[i + 1:i + 2] == ["end"] and (front or far):
+                    add(f"the summary says neither end moved; {says}")
+        # which end moved more, which alone
         for i, t in enumerate(toks):
-            if set(toks[max(0, i - 3):i]) & _NEGATION:
-                continue
             claim = None  # the end the sentence says moved more
+            if t == "much" and toks[max(0, i - 1):i] == ["as"] and toks[i + 1:i + 2] == ["as"] and "not" in toks[max(0, i - 5):i]:
+                # "the front did not move as much as the far end", "though not as much as the far end fell"
+                end = nearest(i + 1, 0, 4)
+                claim = end if end in _OTHER_END else None
+                if claim and claim != more:
+                    add(f"the summary says the {_END_NAME[claim]} contract moved more; {says}")
+                continue
+            if negated(i):
+                continue
             if t == "moved" and set(toks[i + 1:i + 3]) & {"more", "most", "further", "less", "least"}:
                 end = nearest(i, 6, 8)
                 if end in _OTHER_END:
@@ -1511,34 +1581,103 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
             elif t in _MOSTLY:
                 end = nearest(i, 0, 8)
                 claim = end if end in _OTHER_END else None
+            elif t == "most" and toks[i + 1:i + 2] == ["of"]:
+                end = nearest(i, 4, 6)  # "the front did most of the work", "most of that came from the far end"
+                claim = end if end in _OTHER_END else None
+            elif (t, toks[i + 1] if i + 1 < len(toks) else "") in _FROM_AN_END and len({w for _, w in ends if w in _OTHER_END}) == 1:
+                # "the move was driven by the front": said of one end alone, it is the end that moved more. With both
+                # ends named the sentence lists them ("because of the front rising and the far end falling")
+                end = nearest(i + 1, 0, 4)
+                claim = end if end in _OTHER_END else None
             if claim and claim != more:
                 add(f"the summary says the {_END_NAME[claim]} contract moved more; {says}")
+            if t in _ROSE | _FELL and toks[i + 1:i + 2] and toks[i + 1] in ("more", "faster", "further", "harder", "less", "slower") and toks[i + 2:i + 3] == ["than"]:
+                # "the first-month contract rose faster than the twelfth-month contract": the other end went the same
+                # way and less far, unless a verb of its own follows it ("fell more than the front rose")
+                subject = next((w for j, w in reversed(ends) if 0 < i - j <= 4), None)
+                other = next(((j, w) for j, w in ends if 0 < j - (i + 2) <= 4), None)
+                if subject in _OTHER_END and other and other[1] == _OTHER_END[subject]:
+                    own_verb = set(toks[other[0] + 1:other[0] + 4]) & (_ROSE | _FELL)
+                    same_way = bool(own_verb) or change[other[1]] * change[subject] > 0
+                    bigger = abs(change[subject]) > abs(change[other[1]])
+                    if not (same_way and bigger == (toks[i + 1] not in ("less", "slower")) and abs(change[subject]) != abs(change[other[1]])):
+                        add(f"the summary compares how far the two ends moved, and not as the reading has it; {says}")
             if t == "rather" and toks[i + 1:i + 2] == ["than"]:
                 end = nearest(i, 0, 5)
                 if end in _OTHER_END and change[end] != 0:
                     add(f"the summary says 'rather than' of the {_END_NAME[end]} contract, which moved too; {says}")
+            if t == "not" and not more_claim and not said & (_IF | {"series", "nearby", "nearby-month"}):
+                # "the steepening came from the back end falling, not the front rising" (a public answer of 22 Dec 2026,
+                # with +0.66 at the front): "not" straight before an end that moved. Not "not only the front", not a
+                # sentence about the nearby-month series (the reading's own "not of the nearby-month series M1 and
+                # M12"), not "the far end moved more, not the front"
+                first = next(((j, w) for j, w in ends if 0 < j - i <= 3), None)
+                if first and first[1] in _OTHER_END and change[first[1]] != 0 \
+                        and set(toks[i + 1:first[0]]) <= {"the", "from", "at", "in", "of", "because", "by", "to", "on", "a"}:
+                    add(f"the summary says 'not' of the {_END_NAME[first[1]]} contract, which moved too; {says}")
+            # "from the far end alone", "entirely from the far end", "the whole move was at the far end"
+            alone = (nearest(i, 3, 0) if t == "alone" else nearest(i, 0, 6) if t in _ONE_END_ONLY
+                     or (t == "whole" and toks[i + 1:i + 2] in (["move"], ["change"], ["steepening"], ["flattening"])) else None)
+            if alone in _OTHER_END and not (change[alone] != 0 and change[_OTHER_END[alone]] == 0):
+                add(f"the summary says only the {_END_NAME[alone]} contract moved; {says}")
             if t == "only":
                 first = next(((j, w) for j, w in ends if 0 < j - i <= 4), None)
                 if first and first[1] in _OTHER_END and set(toks[first[0] + 1:first[0] + 7]) & {"moved", "move", "rose", "fell", "changed", "shifted"} \
                         and not (change[first[1]] != 0 and change[_OTHER_END[first[1]]] == 0):
                     add(f"the summary says only the {_END_NAME[first[1]]} contract moved; {says}")
+        # each end by itself: that it did not move, or which way it moved, said with no figure
         for n, (j, w) in enumerate(ends):
-            if w not in _OTHER_END or change[w] == 0:
+            if w not in _OTHER_END:
                 continue
             stop = ends[n + 1][0] if n + 1 < len(ends) else len(toks)
-            tail = " ".join(toks[j + 1:min(stop, j + 7)])
-            if re.search(r"\b(?:did not|didn t) move\b(?! (?:as|more|much|by|far))|\bunchanged\b|\bno change\b", tail):
+            tail = toks[j + 1:min(stop, j + 7)]
+            if change[w] != 0 and re.search(r"\b(?:did not|didn t) move\b(?! (?:as|more|much|by|far))|\bunchanged\b|\bno change\b", " ".join(tail)):
                 add(f"the summary says the {_END_NAME[w]} contract did not move; {says}")
+            # "the first-month contract fell" when it rose. Not when the verb may be the gap's ("the gap between the
+            # front and the far end rose", "the front's premium over the far end rose"), nor in a sentence with a
+            # figure of something else or about the nearby-month series, whose own change is another number
+            k = 0
+            while k < len(tail) and tail[k] in ("contract", "end", "month", "of", "the", "curve", "price"):
+                k += 1
+            verb = tail[k] if k < len(tail) else ""
+            if foreign or said & (_IF | {"series", "nearby", "nearby-month"}) or "between" in toks[max(0, j - 8):j] \
+                    or set(toks[max(0, j - 2):j]) & {"over", "minus", "versus", "vs", "to", "against", "than"}:
+                continue
+            if (verb in _ROSE and not change[w] > 0) or (verb in _FELL and not change[w] < 0):
+                add(f"the summary says the {_END_NAME[w]} contract {verb}; {says}")
+            elif verb in ("moved", "changed", "shifted") and change[w] == 0 and not set(tail[k + 1:k + 3]) & {"less", "least"}:
+                add(f"the summary says the {_END_NAME[w]} contract moved; {says}")
         # "from A to B" the wrong way round
         for m in re.finditer(r"\bfrom (\d[\d,]*(?:\.\d+)?) to (\d[\d,]*(?:\.\d+)?)", sentence):
             (a, da), (b, db) = _parse(m.group(1)), _parse(m.group(2))
             for k in ("gap", "first_month", "second_month", "twelfth_month"):
                 now, was = v.get(k), v.get(f"{k}_before")
-                if now is None or was is None or round(now, 2) == round(was, 2):
+                if now is None or was is None:
                     continue
                 if _quotes(now, a, da) and _quotes(was, b, db) and not (_quotes(was, a, da) and _quotes(now, b, db)):
                     add(f"'from {m.group(1)} to {m.group(2)}' is the wrong way round: it was {abs(was):.2f} before and is {abs(now):.2f} now")
     return problems
+
+
+# ---- the table under a signals reading ----
+# Under a contradiction that fires the page shows a table written by code; the model is handed the reading without
+# it (contradictions.for_model). Three public answers of 22 Dec 2026 then told the reader that the table "was not in
+# this result", "was not returned, so I cannot name the competing explanations", "is empty", with the table printed
+# right under them. A sentence that says so is refused (in a caveat: dropped).
+_TABLE_DENIED = re.compile(r"\bnot\b.{0,40}?\b(?:returned|included|provided|received|handed|available|supplied|given|shown|present)\b"
+                           r"|\bnot in (?:this|the|my) (?:result|reading|answer|response|output|data)\b|\bempty\b|\bmissing\b"
+                           r"|\bno (?:such )?table\b|\bwithout (?:the|a|its|that) table\b|\b(?:cannot|can t|unable to) (?:see|read|access)\b")
+
+
+def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
+    if not any(r.key.startswith("signals") and r.table for r in answer.readings):
+        return []
+    for sentence in re.split(r"(?<=[.!?;:])\s+", text.lower()):
+        plain = re.sub(r"[^a-z0-9 ]+", " ", sentence)
+        if re.search(r"\btable\b|\bexplanations?\b", plain) and _TABLE_DENIED.search(plain):
+            return ["the text says the table of explanations is missing, empty or not returned; the page shows it under the answer. "
+                    "Say that the table under the answer gives it, or leave the sentence out"]
+    return []
 
 
 def direction_problems(answer: DeskAnswer, text: str | None = None) -> list[str]:
@@ -1555,7 +1694,8 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     text = answer.summary if text is None else text
     lowered = [w.lower() for w in re.findall(r"[A-Za-z]+", text)]
     all_words = set(lowered)
-    problems = _shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
+    problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
+                + _table_problems(answer, text))
     changes = [c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     if len(signs) == 1:

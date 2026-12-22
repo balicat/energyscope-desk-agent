@@ -1099,6 +1099,14 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   It claims transparency only: listing competing explanations has not been shown to make a reader more accurate
   (Mandel, Karvetski and Dhami 2018). The model is handed the reading without the table and is told the table is
   there. It is told to report what its look showed and not to choose between the explanations.
+  In the first hours after the release the model saw an empty `table` beside a text that says a table is shown,
+  and three public answers told the reader that the table "was not in this result", "was not returned, so I
+  cannot name the competing explanations", "is empty", with the table printed right under those words (the
+  second session's 25 questions of 22 Dec, 16:29 to 16:43 UTC). The model's copy of the reading now ends with a
+  note to the model (`contradictions.FOR_MODEL`): it is not handed the table, must not call it missing, and
+  where the question asks for what the table holds it says that the table under the answer gives it. A sentence
+  that says the table or its explanations are missing, empty or not returned is refused in the summary and
+  dropped as a caveat (`prose._table_problems`). The model still cannot discuss what the table says.
 - **How often it has fired** is a sentence written by code from counted figures, all counted one way: the weeks
   in which the contradiction held, and episodes, where an episode is a firing after four weeks without one. Six of
   the 18 have a history long enough to count: `gasoline_overhang` has not fired once in 1,793 weeks from 1992,
@@ -1135,7 +1143,18 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   contract had moved by the number of its month ("(2027-02) rose 2.00": the 02 was read as a change of 2.00), in
   7 of 525 readings; a delivery month is now a name in the direction check, as a date is. A contract that did
   not move reads "did not move, at 76.31". When the contracts cannot be followed the refusal tells the model not
-  to ask again with other days.
+  to ask again with other days. A public answer of the same afternoon, still on the second form, wrote "the
+  steepening came from the back end falling, not the front rising", with +0.66 at the front: "not" straight
+  before an end that moved is refused too. The reviewer then widened the family, and the rule took it: an end
+  said to have moved alone ("from the far end alone", "entirely", "the whole move"), "neither end moved", the
+  move "driven by" one end, "most of" it, "not as much as", "rose faster than" and "fell more than" between the
+  two ends, "in parallel", "both contracts rose", an end's direction said with no figure ("the twelfth-month
+  contract rose"), "steeper / flatter than a month ago", and the true direction denied ("the curve did not
+  steepen"). Left alone as well: a sentence that names another market than the reading's ("WTI and Brent
+  front-month futures moved in opposite directions", refused at first, and true), a sentence about one day ("on
+  the day"), one with a figure that is not the reading's, one about the nearby-month series, and a verb that may
+  be the gap's ("the gap between the front and the far end rose"). On the reviewer's twelve made-up curves, 142
+  true sentences all pass and 303 wrong ones are all refused (111 of them passed before this round).
   One contradiction's look at most, before the looks of the single signals, and only when the question is about
   the signals or about what the contradiction itself is about (the curve, a build, a margin) and names no market
   other than oil. "Is crude short?" keeps the record and the balance of crude stocks. A call to a tool that a look
@@ -1160,7 +1179,7 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   span asked for, the server's `changes` gives `move_zscore` 0, which reads as the most ordinary move there could
   be. Beside a move that is not zero, such a 0 is left out and the text says for which series (the second Brent
   month, whose history begins on 1 October 2026).
-- Checked by 51 checks at the end of `engine_controls.py`, and by 120 mistakes planted one at a time in the new
+- Checked by 56 checks at the end of `engine_controls.py`, and by 173 mistakes planted one at a time in the new
   code: each turns that file red. The recording gained two dated Brent contracts (the second and twelfth month of
   its day; the lake's rows, with the recording's own price for its last day, which was preliminary): the reading
   of which end moved is computed from them. Two golden answers changed: `regime_signals`, whose looks are now
