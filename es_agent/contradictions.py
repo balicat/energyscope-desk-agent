@@ -11,7 +11,7 @@ server's catalogue this module holds, and code puts under the signals reading wh
     look (second_look.py) puts it before the looks of the single signals.
 
 The text of NOTES is the adviser's draft of 22 Dec 2026 for the build list's step 9 (the EnergyScope notes hold
-it as `competing-explanations-draft.md`), with four changes listed where it was taken in. It is A DRAFT, NOT
+it as `competing-explanations-draft.md`), with three changes listed where it was taken in. It is A DRAFT, NOT
 REVIEWED BY AN ANALYST, and the table says so in its last row. It claims transparency only: in experiments,
 listing competing explanations did not make analysts more accurate (Mandel, Karvetski and Dhami 2018).
 
@@ -32,8 +32,9 @@ STATUS = ("A draft, not reviewed by an analyst. It is here so the reading can be
 
 NOTES: dict[str, dict] = {
     "crude_build_products_at_lows": {
-        "reads": ("Crude built on the week while gasoline and distillate stocks are both low for "
-                  "the season."),
+        "reads": ("Crude built by much more than is usual for the week while gasoline and "
+                  "distillate stocks are both low for the season. (Its crude leg since 22 Dec "
+                  "2026: a build more than 1.5 standard deviations above the usual change.)"),
         "explanations": [
             "Refiners ran less, so crude backed up and products were not made.",
             "Refiners ran normally and product demand or exports took the barrels.",
@@ -147,16 +148,23 @@ NOTES: dict[str, dict] = {
                       "the front price."),
     },
     "supply_shock_signature": {
-        "reads": "The VIX and WTI are moving together while tanker freight is extreme.",
+        "reads": ("Oil and equity volatility have been rising together while tanker freight is "
+                  "extreme. (Its first leg since 22 Dec 2026: the 60-day correlation of daily "
+                  "changes, counted while WTI is rising.)"),
         "explanations": [
             "A supply disruption: oil up, risk up, ships rerouted.",
             ("A demand or risk-off move that happens to coincide with a freight spike that has its "
              "own cause."),
+            ("A freight extreme that has lasted for months, so that the pattern rests on the first "
+             "leg alone: the freight fund's z-score was above 3 on about three trading days in "
+             "four during 2026."),
         ],
         "separates": ("Tanker transits through Hormuz, Bab el-Mandeb and Suez tell (a) from (b): a "
                       "disruption shows as lost transits. Oil and equities moving in opposite "
                       "directions points to scarcity; together, to demand."),
-        "ends_when": "The correlation falls below its threshold, or freight falls below 3.",
+        "ends_when": ("The correlation of daily changes falls to 0.2 or below, or WTI is no longer "
+                      "above its level of 20 trading days before, or the freight z-score falls to "
+                      "3 or below."),
     },
     "opec_revision_vs_price": {
         "reads": "OPEC cut its demand forecast while the WTI price is high against its history.",
