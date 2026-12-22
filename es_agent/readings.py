@@ -1326,6 +1326,13 @@ SURVEY_FORECAST = {"forecast_average": "DALLASFED.DES.FCST.WTI.AVG.Q", "forecast
                    "forecast_low": "DALLASFED.DES.FCST.WTI.MIN.Q", "forecast_high": "DALLASFED.DES.FCST.WTI.MAX.Q",
                    "spot_when_surveyed": "DALLASFED.DES.FCST.WTI.REF.Q"}
 FUTURES_FRESH_DAYS = 10   # as futures_spread: a settlement older than this is not the price now
+# The futures prices of the newest day are not settlements. The evening run reads them before the exchange has
+# settled, and the next weekday's run corrects them: WTI's front month changed afterwards on 17 of 21 evenings from
+# 22 Nov to 21 Dec 2026, by 0.21 at the median and 0.54 at most (found by the OpenBB session from the nightly
+# copies; confirmed by the tester, who also saw that this reading's first text said "settled at": on 21 Dec it gave
+# 82.02 where WTI settled at 81.94). The text says "was at", and the note says what the price is.
+NOT_FINAL = ("The futures prices of the reading's day were read in the evening, before the exchange's final "
+             "settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected a day later.")
 RANK_AT_LEAST_YEARS = 3   # "the highest of the survey's readings" needs a few of them
 
 
@@ -1383,7 +1390,7 @@ def survey_breakeven(source: DataSource) -> Reading | None:
         "front_minus_existing_wells": round(front - existing, 6),
         "year_ahead_minus_existing_wells": round(ahead - existing, 6),
     }
-    context = (f"On {d} front-month WTI settled at {front:.2f} dollars a barrel, {_gap(front - new_well)} the "
+    context = (f"On {d} front-month WTI was at {front:.2f} dollars a barrel, {_gap(front - new_well)} the "
                f"{new_well:.2f} that firms said they need to profitably drill a new well, and the contract a year ahead "
                f"at {ahead:.2f}, {_gap(ahead - new_well)} that price. Existing wells need {existing:.2f} to cover their "
                f"operating expenses: the front month is {_gap(front - existing)} that.")
@@ -1413,7 +1420,8 @@ def survey_breakeven(source: DataSource) -> Reading | None:
         note=("The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of "
               f"the year: these are the averages of the {year.year} survey, and they stay as surveyed until the next "
               "year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here "
-              f"is the NYMEX futures price: the front month, and the 12th nearby month{which} as the price a year ahead."))
+              f"is the NYMEX futures price: the front month, and the 12th nearby month{which} as the price a year ahead. "
+              + NOT_FINAL))
 
 
 def survey_forecast(source: DataSource) -> Reading | None:
@@ -1445,7 +1453,7 @@ def survey_forecast(source: DataSource) -> Reading | None:
     if legs:
         d, (front, contract) = legs
         values.update({"year_end_contract": contract, "forecast_minus_year_end_contract": round(average - contract, 6)})
-        context += (f" On {d} the futures contract for that year-end settled at {contract:.2f}: the firms' average is "
+        context += (f" On {d} the futures contract for that year-end was at {contract:.2f}: the firms' average is "
                     f"{_gap(average - contract)} it.")
         against, ids = f"the {target}-12 futures contract", [contract_id, WTI_FRONT]
         market = (f"The market's price for that time is taken as the {target}-12 NYMEX contract, the one delivered in "
@@ -1459,7 +1467,7 @@ def survey_forecast(source: DataSource) -> Reading | None:
                   + (f"last settled on {last[-1][0]} and no longer trades" if last else "is not in the data")
                   + ": the front month is the nearest price to the year's end.")
     values.update({"wti_front": front, "forecast_minus_front": round(average - front, 6)})
-    context += f" The front-month contract settled at {front:.2f} on {d}: the firms' average is {_gap(average - front)} it."
+    context += f" The front-month contract was at {front:.2f} on {d}: the firms' average is {_gap(average - front)} it."
     return Reading(
         key=f"survey:forecast:{label}:{target}", period=d, units=SURVEY_UNITS,
         title=f"WTI at the end of {target}: the Dallas Fed Energy Survey's forecast ({label} survey) against {against}",
@@ -1469,7 +1477,7 @@ def survey_forecast(source: DataSource) -> Reading | None:
               f"This is the {label} survey, so its forecast is for the end of {target} (year-end {target}). {market} "
               "A forecast and a futures price are different things: the firms said what they expect, and a futures "
               "price is where buyers and sellers trade now. The forecasts were collected earlier than the futures date; "
-              "the survey's own reference price shows where WTI stood then."))
+              "the survey's own reference price shows where WTI stood then. " + NOT_FINAL))
 
 
 def survey(source: DataSource, view: str) -> Reading | None:

@@ -1973,12 +1973,12 @@
   ],
   "readings": [
    {
-    "context": "The 2026Q4 survey asked firms what they expect the WTI price to be at the end of the next year. The 118 forecasts average 78.83 dollars a barrel and run from 60.00 to 100.00. WTI was at 84.67 while the survey was collected: the firms' average was 5.84 below the price they saw. On 2026-11-20 the futures contract for that year-end settled at 72.61: the firms' average is 6.22 above it. The front-month contract settled at 84.09 on 2026-11-20: the firms' average is 5.26 below it.",
+    "context": "The 2026Q4 survey asked firms what they expect the WTI price to be at the end of the next year. The 118 forecasts average 78.83 dollars a barrel and run from 60.00 to 100.00. WTI was at 84.67 while the survey was collected: the firms' average was 5.84 below the price they saw. On 2026-11-20 the futures contract for that year-end was at 72.61: the firms' average is 6.22 above it. The front-month contract was at 84.09 on 2026-11-20: the firms' average is 5.26 below it.",
     "counter": "",
     "hypothetical": false,
     "key": "survey:forecast:2026Q4:2027",
     "look_further": [],
-    "note": "The Dallas Fed Energy Survey asks oil and gas firms each quarter for the WTI price they expect at the end of a year: the survey's own year in the first three surveys of a year, the next year in the fourth. This is the 2026Q4 survey, so its forecast is for the end of 2027 (year-end 2027). The market's price for that time is taken as the 2027-12 NYMEX contract, the one delivered in the last month of 2027; it stops trading about a month before the year ends. A forecast and a futures price are different things: the firms said what they expect, and a futures price is where buyers and sellers trade now. The forecasts were collected earlier than the futures date; the survey's own reference price shows where WTI stood then.",
+    "note": "The Dallas Fed Energy Survey asks oil and gas firms each quarter for the WTI price they expect at the end of a year: the survey's own year in the first three surveys of a year, the next year in the fourth. This is the 2026Q4 survey, so its forecast is for the end of 2027 (year-end 2027). The market's price for that time is taken as the 2027-12 NYMEX contract, the one delivered in the last month of 2027; it stops trading about a month before the year ends. A forecast and a futures price are different things: the firms said what they expect, and a futures price is where buyers and sellers trade now. The forecasts were collected earlier than the futures date; the survey's own reference price shows where WTI stood then. The futures prices of the reading's day were read in the evening, before the exchange's final settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected a day later.",
     "period": "2026-11-20",
     "request": null,
     "series_ids": [
@@ -3366,12 +3366,12 @@
   ],
   "readings": [
    {
-    "context": "On 2026-11-20 front-month WTI settled at 84.09 dollars a barrel, 18.09 above the 66.00 that firms said they need to profitably drill a new well, and the contract a year ahead at 73.08, 7.08 above that price. Existing wells need 43.00 to cover their operating expenses: the front month is 41.09 above that. The new-well price is the highest of the survey's 11 yearly readings. A year earlier the new-well price was 65.00.",
+    "context": "On 2026-11-20 front-month WTI was at 84.09 dollars a barrel, 18.09 above the 66.00 that firms said they need to profitably drill a new well, and the contract a year ahead at 73.08, 7.08 above that price. Existing wells need 43.00 to cover their operating expenses: the front month is 41.09 above that. The new-well price is the highest of the survey's 11 yearly readings. A year earlier the new-well price was 65.00.",
     "counter": "",
     "hypothetical": false,
     "key": "survey:breakeven:2026",
     "look_further": [],
-    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead.",
+    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead. The futures prices of the reading's day were read in the evening, before the exchange's final settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected a day later.",
     "period": "2026-11-20",
     "request": null,
     "series_ids": [
@@ -3420,12 +3420,12 @@
   "facts": [],
   "readings": [
    {
-    "context": "On 2026-11-20 front-month WTI settled at 84.09 dollars a barrel, 18.09 above the 66.00 that firms said they need to profitably drill a new well, and the contract a year ahead at 73.08, 7.08 above that price. Existing wells need 43.00 to cover their operating expenses: the front month is 41.09 above that. The new-well price is the highest of the survey's 11 yearly readings. A year earlier the new-well price was 65.00.",
+    "context": "On 2026-11-20 front-month WTI was at 84.09 dollars a barrel, 18.09 above the 66.00 that firms said they need to profitably drill a new well, and the contract a year ahead at 73.08, 7.08 above that price. Existing wells need 43.00 to cover their operating expenses: the front month is 41.09 above that. The new-well price is the highest of the survey's 11 yearly readings. A year earlier the new-well price was 65.00.",
     "counter": "",
     "hypothetical": false,
     "key": "survey:breakeven:2026",
     "look_further": [],
-    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead.",
+    "note": "The Dallas Fed asks oil and gas firms for their breakeven prices once a year, in the first survey of the year: these are the averages of the 2026 survey, and they stay as surveyed until the next year's. A breakeven differs by basin and by the size of the firm; the survey gives those too. WTI here is the NYMEX futures price: the front month, and the 12th nearby month as the price a year ahead. The futures prices of the reading's day were read in the evening, before the exchange's final settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected a day later.",
     "period": "2026-11-20",
     "request": null,
     "series_ids": [

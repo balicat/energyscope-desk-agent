@@ -976,6 +976,11 @@ checks.append(("the title says which year-end and which contract; the text write
                and "the end of 2027" in _sf.note and "the end of the next year" in _sf.context
                and not _re.search(r"(?<![\d-])20\d\d(?![\d-]|Q)", _sf.context) and "the 2026 survey" in _sb.title
                and not _re.search(r"(?<![\d-])20\d\d(?![\d-])", _sb.context), f"{_sf.title!r} | {_sf.context!r} | {_sb.context!r}"))
+checks.append(("the text does not call the newest day's futures prices settlements, and the note says they are not final",
+               "settled" not in _sb.context and "settled" not in _sf.context and "front-month WTI was at" in _sb.context
+               and "the futures contract for that year-end was at" in _sf.context and "The front-month contract was at" in _sf.context
+               and _sb.note.endswith(_rd.NOT_FINAL) and _sf.note.endswith(_rd.NOT_FINAL) and "before the exchange's final settlement" in _rd.NOT_FINAL,
+               f"{_sb.context!r} | {_sf.note[-200:]!r}"))
 _again = [_rd.compute(source, r.key) for r in (_sb, _sf)]
 checks.append(("each view rebuilds from its key: the same values, text and day",
                all(a is not None and a.values == r.values and a.context == r.context and a.period == r.period and a.note == r.note

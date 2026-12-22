@@ -1042,6 +1042,11 @@ reviewer checked the rest against the data and the code, and the owner chose fiv
 - **The national degree-day series were not found** (a search for "US" matches "Massachusetts"). They are on the
   benchmark list. Recording the first weather question showed that a number inside a unit ("degree days (°F, base
   65)") was refused when written with the unit; it is now part of the unit's name, written only beside its words.
+- The survey reading no longer says "settled at" for the newest day's futures. Those prices are read in the
+  evening before the exchange's final settlement and corrected a day later (found by another session from the
+  nightly copies: WTI's front month changed afterwards on 17 of 21 evenings, by 0.21 at the median). The text
+  says "was at", and the note says the price is not final. Every futures reading has such a newest day; only
+  this one had claimed a settlement.
 - Checked in `engine_controls.py` part 24 (15 checks) and `second_look_controls.py` (6 checks); `mild_winter` is the new case.
 
 ## Files
