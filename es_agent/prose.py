@@ -1452,6 +1452,18 @@ _GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed",
 _GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
 
 
+_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
+_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
+_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
+_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
+
+
+_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
+_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
+_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
+_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
+
+
 def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
     """What the prose says of the gap between a curve's two ends, and of how the ends moved, against the one reading
     of it (readings.curve_move). With no such reading, or two of them (two markets or two stretches, which may
@@ -1561,6 +1573,7 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
         # which end moved more, which alone
         for i, t in enumerate(toks):
             claim = None  # the end the sentence says moved more
+            mostly = False  # ... and that the move was mostly that end's ("mostly", "most of", "driven by")
             if t == "much" and toks[max(0, i - 1):i] == ["as"] and toks[i + 1:i + 2] == ["as"] and "not" in toks[max(0, i - 5):i]:
                 # "the front did not move as much as the far end", "though not as much as the far end fell"
                 end = nearest(i + 1, 0, 4)
@@ -1580,17 +1593,22 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
                     claim = end if t != "smaller" else _OTHER_END[end]
             elif t in _MOSTLY:
                 end = nearest(i, 0, 8)
-                claim = end if end in _OTHER_END else None
+                claim, mostly = (end if end in _OTHER_END else None), True
             elif t == "most" and toks[i + 1:i + 2] == ["of"]:
-                end = nearest(i, 4, 6)  # "the front did most of the work", "most of that came from the far end"
-                claim = end if end in _OTHER_END else None
+                end = nearest(i, 4, 8)  # "the front did most of the work", "most of the move was at the far end"
+                claim, mostly = (end if end in _OTHER_END else None), True
             elif (t, toks[i + 1] if i + 1 < len(toks) else "") in _FROM_AN_END and len({w for _, w in ends if w in _OTHER_END}) == 1:
                 # "the move was driven by the front": said of one end alone, it is the end that moved more. With both
                 # ends named the sentence lists them ("because of the front rising and the far end falling")
                 end = nearest(i + 1, 0, 4)
-                claim = end if end in _OTHER_END else None
+                claim, mostly = (end if end in _OTHER_END else None), True
             if claim and claim != more:
                 add(f"the summary says the {_END_NAME[claim]} contract moved more; {says}")
+            elif claim and mostly and abs(change[claim]) < 2 * abs(change[_OTHER_END[claim]]):
+                # "the move came mostly from the back of the curve", with 0.80 at the back and 0.66 at the front (a
+                # paid check of 22 Dec 2026): the end that moved more, and not by enough for "mostly"
+                add(f"the summary gives the move mostly to the {_END_NAME[claim]} contract; the two ends moved {abs(front):.2f} and "
+                    f"{abs(far):.2f}, so say only which moved more; {says}")
             if t in _ROSE | _FELL and toks[i + 1:i + 2] and toks[i + 1] in ("more", "faster", "further", "harder", "less", "slower") and toks[i + 2:i + 3] == ["than"]:
                 # "the first-month contract rose faster than the twelfth-month contract": the other end went the same
                 # way and less far, unless a verb of its own follows it ("fell more than the front rose")
@@ -1680,6 +1698,20 @@ def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
     return []
 
 
+def _gap_words(answer: DeskAnswer) -> tuple[set[str], set[str], float] | None:
+    """(the words that say the gap's change is a rise, those that say it is a fall, the change) for the one
+    curve_move reading of an answer. The gap is first minus twelfth: in backwardation a wider gap is a rise, in
+    contango (a negative gap) a wider gap is a fall. None when the curve changed sides or the gap did not move."""
+    moved = [r for r in answer.readings if r.key.startswith("curve_move:")]
+    if len(moved) != 1:
+        return None
+    gap, before, change = (moved[0].values.get(k) for k in ("gap", "gap_before", "gap_change"))
+    if gap is None or before is None or change is None or gap * before <= 0 or round(change, 2) == 0:
+        return None
+    wider, narrower = {"widened", "widening", "wider"}, {"narrowed", "narrowing", "narrower"}
+    return (wider, narrower, change) if gap > 0 else (narrower, wider, change)
+
+
 def direction_problems(answer: DeskAnswer, text: str | None = None) -> list[str]:
     """Direction words that contradict the data, and quoted changes with no direction at all.
     Reads the summary, or `text` when one of the model's caveats is being checked, as it is shown (`normal`): the
@@ -1707,6 +1739,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     if changes and "unchanged" in all_words:
         problems.append("the summary says unchanged; the facts show a change")
     moves, levels, quiet = _signed(answer)
+    gap_words = _gap_words(answer)
     pool = pool_of(answer)
     # A delivery month is a name here as a date is: the 12 of "(2027-12)" was read as a quotation of a change of
     # 12.00 and the 02 of "(2027-02)" as one of 2.00, so the reading's own sentence was refused whenever a contract
@@ -1732,10 +1765,14 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 lead = sentence[:found[i].start()].rstrip()
                 sign = lead[-1:] if lead[-1:] in "+-−" and not lead[-2:-1].isalnum() else ""
                 before = [w for k, w in reversed(toks[max(0, i - 8):i]) if k == "word"]
-                said = (sign == "+") if sign else next((w in _CHANGE_UP for w in before if w in _CHANGE_UP | _CHANGE_DOWN), None)
+                # the change of a curve's gap may be said with widened / narrowed: "the gap widened by 1.46" is the
+                # sentence the live model writes first, and it was sent back in 4 of 6 answers (a paid check, 22 Dec 2026)
+                wide = gap_words if gap_words and _quotes(gap_words[2], n, dp) else None
+                up, down = (_CHANGE_UP | wide[0], _CHANGE_DOWN | wide[1]) if wide else (_CHANGE_UP, _CHANGE_DOWN)
+                said = (sign == "+") if sign else next((w in up for w in before if w in up | down), None)
                 if said is None:
                     after = [w for k, w in toks[i + 1:i + 4] if k == "word"]
-                    said = next((w in _CHANGE_UP for w in after if w in ("higher", "lower", "up", "down")), None)
+                    said = next((w in up for w in after if w in ("higher", "lower", "up", "down") or (wide and w in wide[0] | wide[1])), None)
                 if said is None and loud:
                     # The message gives the three forms a sentence can take, with this change's own direction. Until
                     # 21 Dec 2026 it said "write rose or fell (or up, down, a sign) right beside it", and the live

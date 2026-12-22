@@ -1767,7 +1767,10 @@ _dm_bad = ["The curve flattened over the 31 days.", "The gap rose 1.46 to 14.74,
            "The curve did not steepen.", "The gap has not widened.", "The curve shifted up in parallel.",
            "The first-month contract rose faster than the twelfth-month contract.", "The twelfth-month contract fell more than the first-month contract.",
            "The far end did not move as much as the front.", "The gap widened because the first-month contract fell and the twelfth-month contract rose.",
-           "The twelfth-month contract rose.", "The front fell while the far end fell.", "The gap narrowed and is no wider than before."]
+           "The twelfth-month contract rose.", "The front fell while the far end fell.", "The gap narrowed and is no wider than before.",
+           "The steepening came from the far end.", "The move came mostly from the back of the curve.", "Most of the move was at the far end.",
+           "The change was driven by the far end.", "The gap narrowed by 1.46 to 14.74.",
+           "The curve steepened, mostly because the twelfth-month contract fell.", "The far end did most of the work."]
 _dm_ok = ["The curve steepened over the 31 days.", "The backwardation deepened over the 31 days.", "The gap widened, from 13.28 to 14.74.",
           "The two ends moved in opposite directions; the twelfth-month contract moved more.",
           "The front rose 0.66 and the far end fell 0.80, so the gap between them rose 1.46 to 14.74.", "The first-month contract (2027-02) rose 0.66 to 90.61.",
@@ -1778,7 +1781,9 @@ _dm_ok = ["The curve steepened over the 31 days.", "The backwardation deepened o
           "The two ends did not move the same way.", "The twelfth-month contract, not the first-month contract, moved more.",
           "These are changes of contracts, not of the M1 and M12 series.", "Not only the front moved: the far end fell 0.80.",
           "This does not mean the front is tight.", "The far end moved more, not the front.", "The larger move was at the far end, not the front.",
-          "The twelfth-month contract fell, not rose.", "The front rose, though not as much as the far end fell.", "The steepening came from the far end.",
+          "The twelfth-month contract fell, not rose.", "The front rose, though not as much as the far end fell.",
+          "The gap between the first-month and twelfth-month contracts widened by 1.46, from 13.28 to 14.74.", "The gap is 1.46 wider than 31 days before.",
+          "The gap widened 1.46 to 14.74; the twelfth-month contract moved more.",
           "The gap rose because of the front rising and the far end falling.", "The move was not entirely at the far end.",
           "The gap between Brent and WTI narrowed.", "The front-month Brent contract was unchanged on the day.",
           "The curve is in backwardation and the crack spread narrowed.", "The smaller move was in the first-month contract.",
@@ -1794,10 +1799,11 @@ checks.append(("a clause with no number that says the opposite of the reading is
 _cm_bad2 = ["The curve steepened.", "The backwardation deepened over the 30 days.", "The gap widened.", "The two ends moved in opposite directions.", "Both ends rose.",
             "The twelfth-month contract moved more.", "Only the first-month contract moved.", "The change came mainly from the far end of the curve.",
             "The front did not move as much as the far end.", "The curve did not flatten.", "The curve is steeper than it was 30 days before.",
-            "The twelfth-month contract fell more than the first-month contract.", "The first-month contract rose."]
+            "The twelfth-month contract fell more than the first-month contract.", "The first-month contract rose.", "The move was driven by the front.",
+            "The gap widened by 3.04, from 18.30 to 15.26."]
 _cm_ok2 = ["The curve flattened.", "The backwardation eased over the 30 days.", "The gap narrowed, from 18.30 to 15.26.", "Both ends fell.",
            "Both ends moved the same way; the first-month contract moved more.", "The first-month contract moved more than the twelfth-month contract.",
-           "WTI and Brent front-month futures moved in opposite directions over the week.", "The move was driven by the front.",
+           "WTI and Brent front-month futures moved in opposite directions over the week.", "The gap narrowed by 3.04, from 18.30 to 15.26.",
            "The first-month contract fell more than the twelfth-month contract.", "The twelfth-month contract fell less than the first-month contract.",
            "The curve did not steepen.", "The curve is steeper at the front than further out.", _cm.context]
 checks.append(("held the other way on the recording's reading, whose gap fell with both ends falling and the first-month contract moving more",
@@ -1883,6 +1889,15 @@ checks.append(("WTI is read from WTI's own contracts under WTI's name, and Brent
                and _rd.curve_move(_Curve({**_wti_rows, **{k: v[2:] for k, v in _wti_rows.items() if "20" in k}}), "wti", 90) is None
                and _handed_w.key == "curve_move:wti:90" and _handed_w.values == _w90.values and _wd.looked == {"curve_move:wti:90"}
                and _rd.compute(_both, "curve_move:wti:90") == _w90, str(_w90 and (_w90.key, _w90.title, _w90.values))))
+# "mostly" needs the end to have moved at least twice as far as the other; a contango's gap widens as it falls
+checks.append(("the move is 'mostly' one end's, 'driven by' it or 'most of' it only when that end moved at least twice as far as the other (2.00 against 0.80; not 0.80 against 0.66); the gap's change may be said with widened or narrowed, by the gap's side",
+               not _cmp("The move came mostly from the front.", _two) and not _cmp("The move was driven by the front.", _two) and not _cmp("The front did most of the work.", _two)
+               and _cmp("The move came mostly from the far end.", _two) and _cmp("The move came mostly from the back of the curve.", _dm)
+               and _cmp("The move came from the front alone.", _two) and _cmp("The move came entirely from the front.", _two)
+               and not _judged("The gap widened by 0.34, from -2.66 to -3.00.", _cont) and _judged("The gap narrowed by 0.34, from -2.66 to -3.00.", _cont)
+               and not _judged("The gap fell 0.34, from -2.66 to -3.00.", _cont) and _judged("The gap widened by 0.66 to 90.61.", _dm)
+               and _prose_b._gap_words(DeskAnswer(facts=[], readings=[_flip], cites=[_flip.key], summary="")) is None
+               and _judged("The gap widened by 1.34.", _flip), str((_judged("The gap widened by 0.34, from -2.66 to -3.00.", _cont), _cmp("The move came mostly from the front.", _two)))))
 # equal moves, one end still, a parallel shift, and the rule on a caveat's own text (the tester's planted mistakes that stayed green on a7c8b7d)
 _eq = _rd.curve_move(_Curve(_but(_dec, **{"2027_02": [(_d20, 90.11), (_d21, 90.61)], "2028_01": [(_d20, 76.37), (_d21, 75.87)]})), "brent", 30)
 _par = _rd.curve_move(_Curve(_but(_dec, **{"2027_02": [(_d20, 88.61), (_d21, 90.61)], "2028_01": [(_d20, 73.87), (_d21, 75.87)]})), "brent", 30)

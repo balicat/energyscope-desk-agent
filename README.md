@@ -1155,6 +1155,15 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   the day"), one with a figure that is not the reading's, one about the nearby-month series, and a verb that may
   be the gap's ("the gap between the front and the far end rose"). On the reviewer's twelve made-up curves, 142
   true sentences all pass and 303 wrong ones are all refused (111 of them passed before this round).
+  A paid check of six questions followed (22 Dec 17:29 UTC, 2.6 cents). No answer called the table missing: all
+  five answers about the signals point to it. The curve sentence was the code's in five of six ("the gap between
+  them rose 1.46; the twelfth-month contract moved more"). The sixth said "the move came mostly from the back of
+  the curve", with 0.80 at the back and 0.66 at the front: the end that moved more, and not by enough for
+  "mostly". So "mostly", "most of", "driven by" and "came from" one end now need that end to have moved at least
+  twice as far as the other (three of the reviewer's sentences that it counts as true are refused by this, on
+  purpose). Four of the six answers had been sent back once for the same reason: the model's first sentence says
+  the gap "widened by 1.46", and a change needed rose or fell beside it. For the gap's own change, widened and
+  narrowed are now read as its direction, by the gap's side (a contango's gap widens as it falls).
   One contradiction's look at most, before the looks of the single signals, and only when the question is about
   the signals or about what the contradiction itself is about (the curve, a build, a margin) and names no market
   other than oil. "Is crude short?" keeps the record and the balance of crude stocks. A call to a tool that a look
@@ -1179,7 +1188,7 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   span asked for, the server's `changes` gives `move_zscore` 0, which reads as the most ordinary move there could
   be. Beside a move that is not zero, such a 0 is left out and the text says for which series (the second Brent
   month, whose history begins on 1 October 2026).
-- Checked by 56 checks at the end of `engine_controls.py`, and by 173 mistakes planted one at a time in the new
+- Checked by 57 checks at the end of `engine_controls.py`, and by 183 mistakes planted one at a time in the new
   code: each turns that file red. The recording gained two dated Brent contracts (the second and twelfth month of
   its day; the lake's rows, with the recording's own price for its last day, which was preliminary): the reading
   of which end moved is computed from them. Two golden answers changed: `regime_signals`, whose looks are now
