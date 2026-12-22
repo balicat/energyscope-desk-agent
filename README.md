@@ -1029,25 +1029,31 @@ reviewer checked the rest against the data and the code, and the owner chose fiv
   each break `level_change` (the average of the stretch after it less the average of the stretch before); its note
   says what each figure is, and the workbook's labels say "the average of the 10 observations before it". The
   number check still cannot tie a number to its subject: this makes the right number available and named.
-- **The Oman curve's shape is Brent's.** The exchange settles Oman's months at one difference to the Brent future
-  of the same month. The curve reading says so in a caveat written by code ("Follows Brent: ..."), when that held
-  on at least four of the last five days on which both curves have every month. Not from the curve's own latest
-  day: Brent's prices of that day are often not final. No figure is given.
+- **The Oman curve's shape is Brent's.** From October to December 2026 Oman's months from the second on settled
+  at one difference to the Brent future of the same month on 52 of 56 days. The curve reading says what was seen,
+  in a caveat written by code ("Follows Brent: ..."), when that held on at least four of the last five days on
+  which both curves have every month. Not from the curve's own latest day: Brent's prices of that day are often
+  not final. No figure is given, and no reason: the exchange's bulletin does not say how the prices are set.
 - **An answer with no summary gave the wrong reason.** A run that used up its eight model requests was told "none
-  that was written passed every check". There are now two sentences, in the answer and on the page.
+  that was written passed every check". There are now two sentences, in the answer, on the page and in the text
+  a visitor copies for their own agent (which had carried the raw error).
 - **The second look follows the question.** The server's signals reading lists what fires in the whole market, and
   a gas question that read it was sent to the distillate record and balance. A look that comes from that reading
   is owed only when the question is about the signal's subject or about the signals themselves
-  (`second_look.asked_about`); a stock against its season and the scorecard keep their looks.
+  (`second_look.asked_about`); a stock against its season and the scorecard keep their looks. The first form was
+  sent back by the reviewer: "heating" counted as distillate, so a question about heating degree days still owed
+  the distillate looks, and a question about stocks that named no product owed none. Only "heating oil" is
+  distillate now, the words for stocks count for every stock signal, and the question is read without the
+  earlier turns of the conversation.
 - **The national degree-day series were not found** (a search for "US" matches "Massachusetts"). They are on the
   benchmark list. Recording the first weather question showed that a number inside a unit ("degree days (°F, base
   65)") was refused when written with the unit; it is now part of the unit's name, written only beside its words.
 - The survey reading no longer says "settled at" for the newest day's futures. Those prices are read in the
-  evening before the exchange's final settlement and corrected a day later (found by another session from the
+  evening before the exchange's final settlement and corrected at the next weekday's reading (found by another session from the
   nightly copies: WTI's front month changed afterwards on 17 of 21 evenings, by 0.21 at the median). The text
   says "was at", and the note says the price is not final. Every futures reading has such a newest day; only
   this one had claimed a settlement.
-- Checked in `engine_controls.py` part 24 (15 checks) and `second_look_controls.py` (6 checks); `mild_winter` is the new case.
+- Checked in `engine_controls.py` part 24 (18 checks) and `second_look_controls.py` (9 checks); `mild_winter` is the new case.
 
 ## Files
 ## Files

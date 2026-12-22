@@ -1282,7 +1282,8 @@ _common = [(d, [b - o for b, o in zip(_brows[d], v)]) for d, v in _orows if d in
 checks.append(("on the frozen data the Oman curve followed Brent from M2 on in each of the last five days both curves are whole, and its caveat says so, with the days and without a figure",
                len(_common) == 5 and all(max(x[1:]) - min(x[1:]) < 0.011 for _, x in _common) and any(abs(x[0] - x[-1]) > 0.011 for _, x in _common)
                and _oc.counter.startswith(f"Follows Brent: on 5 of the last 5 days on which both curves have every month (the latest {_common[-1][0]}), each month of this curve from M2 to M12 settled")
-               and _oc.counter.endswith("Only the front month is priced on its own.") and not _re.search(r"\d\.\d", _oc.counter)
+               and _oc.counter.endswith("Only the front month differed by another amount.") and not _re.search(r"\d\.\d", _oc.counter)
+               and "exchange" not in _oc.counter and "On those days the shape and the slope of this curve were the Brent curve's" in _oc.counter
                and _oc.counter in _agent.code_caveats(source, _answer_of([_oc])) and "brent_minus_oman" not in _oc.values, _oc.counter))
 checks.append(("no other curve has that caveat, and the Oman reading still rebuilds and passes the independent check",
                all(_rd.curve(source, m).counter == "" for m in ("brent", "wti")) and _verify(_answer_of([_oc]), source) == []
@@ -1333,13 +1334,20 @@ from pydantic_ai.messages import ModelResponse as _MR24, ToolCallPart as _TC24
 from pydantic_ai.models.function import FunctionModel as _FM24
 
 
-def _never_done(messages, info):      # asks for the WTI price again and again: the run ends on its limit of model requests
+def _called(messages, tool):
+    return any(getattr(p, "tool_name", "") == tool and getattr(p, "part_kind", "") == "tool-return" for m in messages for p in m.parts)
+
+
+def _never_done(messages, info):      # reads the futures spread, then the WTI price again and again: the run ends on its limit of model requests
+    if not _called(messages, "get_futures_spread"):
+        return _MR24(parts=[_TC24("get_futures_spread", {})])
     return _MR24(parts=[_TC24("get_latest", {"series_ids": ["PET.RWTC.D"]})])
 
 
-def _never_right(messages, info):     # reads the price once, then answers with a number no tool returned, every time
-    asked = any(getattr(p, "tool_name", "") == "get_latest" for m in messages for p in m.parts)
-    if not asked:
+def _never_right(messages, info):     # reads the spread and the price, then answers with a number no tool returned, every time
+    if not _called(messages, "get_futures_spread"):
+        return _MR24(parts=[_TC24("get_futures_spread", {})])
+    if not _called(messages, "get_latest"):
         return _MR24(parts=[_TC24("get_latest", {"series_ids": ["PET.RWTC.D"]})])
     return _MR24(parts=[_TC24(info.output_tools[0].name, {"facts": [], "summary": "WTI is at 999.99 dollars a barrel.", "caveats": []})])
 
@@ -1357,6 +1365,31 @@ checks.append(("a run that uses up its model requests and a run whose every summ
                and _serve.public_reason(_ends["checks"]["degraded_reason"]) == "No summary passed every check."
                and bool(_ends["steps"]["facts"]) and bool(_ends["checks"]["facts"]),
                str({k: (v["summary"], v["degraded_reason"]) for k, v in _ends.items()})))
+checks.append(("the text a visitor copies for their own agent gives the fixed reason, never the raw error",
+               "NOT fully checked: The question needed more steps than one answer is allowed." in str(_ends["steps"].get("deeper"))
+               and "NOT fully checked: No summary passed every check." in str(_ends["checks"].get("deeper"))
+               and not any(x in str(v.get("deeper")) for v in _ends.values() for x in ("UsageLimitExceeded", "request_limit", "UnexpectedModelBehavior")),
+               str(_ends["steps"].get("deeper"))[:400]))
+checks.append(("a value in a note is written in full, with thousands apart and no exponent",
+               [engine._plain(x) for x in (1612340.0, 77.73, 0.5, 100.0, 1234.5, 414417.0)] == ["1,612,340", "77.73", "0.5", "100", "1,234.5", "414,417"],
+               str([engine._plain(x) for x in (1612340.0, 77.73, 0.5, 100.0, 1234.5, 414417.0)])))
+# the second look reads the question of THIS turn, not the turns before it
+from es_agent.memory import Turn as _Turn, new_question as _newq, with_context as _withc
+_gasq = "Is it a mild winter for gas demand?"
+_after = _withc(_gasq, [_Turn("Is crude short?", "US crude stocks are low for the season.")])
+
+
+def _looks_for(prompt):
+    r = _agent.get_signals(_NS24(deps=_agent.Deps(source=source), tool_call_id="t", prompt=prompt))
+    return [x["key"] for x in r.look_further]
+
+
+checks.append(("the question is read without the earlier turns: a gas question after a crude one owes no look; the crude question, asked now, owes crude's",
+               _newq(_after) == _gasq and _newq(_gasq) == _gasq and "Is crude short?" in _after
+               and _looks_for(_after) == [] and _looks_for(_gasq) == [] and _looks_for("Is crude short?") == ["record:crude_undersupplied", "balance:crude"]
+               and _looks_for(_withc("Is crude short?", [_Turn(_gasq, "It was mild.")])) == ["record:crude_undersupplied", "balance:crude"]
+               and _looks_for(None) == ["record:crude_undersupplied", "balance:crude"],
+               str((_looks_for(_after), _looks_for("Is crude short?"), _looks_for(None)))))
 # a unit's own number is part of the unit
 _hdd = _Fact(series_id="WEATHER.HDD.GAS.US.TOTAL.W", name="United States heating degree days, gas-heating-customer-weighted, week total",
              units="degree days (°F, base 65)", latest_period=_dt.date(2026, 11, 14), latest_value=137.0)

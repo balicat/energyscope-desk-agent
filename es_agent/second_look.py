@@ -102,25 +102,41 @@ def fired(reading) -> list[str]:
 # of model requests (the adviser's public questions, 21 Dec 2026). So a look that comes from the SIGNALS reading is
 # owed only when the question is about that signal's subject, or about the signals themselves. A reading asked for
 # on purpose (a seasonal comparison of a stock, the tightness scorecard) keeps its looks whatever the question says.
-_ABOUT_SIGNALS = {"signal", "signals", "contradiction", "contradictions", "firing", "fire", "fires", "regime", "flags"}
-_CRUDE = {"crude", "oil", "wti", "brent", "cushing"}
-_DISTILLATE = {"distillate", "distillates", "diesel", "heating", "gasoil", "ulsd"}
-_GASOLINE = {"gasoline", "petrol", "rbob"}
+#
+# The tester's review of the first form (22 Dec 2026) is in the lists below. "heating" was a distillate word, so
+# "How many heating degree days did the US have this week?" still owed both distillate looks: only "heating oil" is.
+# "fire" was a word about the signals, so "Did the refinery fire matter for gas?" owed them. And a question about
+# stocks that names no product ("Which US inventories are tight?", "Are US fuel stocks low?") owed nothing while
+# distillate stocks were the lowest of five years: the words for stocks and for oil products count for every stock
+# signal.
+_ABOUT_SIGNALS = {"signal", "signals", "contradiction", "contradictions", "firing", "regime", "flags"}
+_STOCKS = {"stocks", "inventories", "inventory", "fuel", "fuels", "products", "petroleum"}
+_CRUDE = {"crude", "oil", "wti", "brent", "cushing"} | _STOCKS
+_DISTILLATE = {"distillate", "distillates", "diesel", "gasoil", "ulsd"} | _STOCKS
+_GASOLINE = {"gasoline", "petrol", "rbob"} | _STOCKS
 _MARGIN = {"crack", "cracks", "margin", "margins", "refining", "refiner", "refiners", "refinery", "refineries"}
 _FREIGHT = {"freight", "tanker", "tankers", "shipping"}
 SIGNAL_SUBJECT: dict[str, set[str]] = {
     "crude_undersupplied": _CRUDE, "crude_oversupplied": _CRUDE,
     "distillate_undersupplied": _DISTILLATE, "distillate_oversupplied": _DISTILLATE,
     "gasoline_undersupplied": _GASOLINE,
-    "crack_extreme": _MARGIN, "gasoline_crack_extreme": _MARGIN | _GASOLINE, "diesel_crack_extreme": _MARGIN | _DISTILLATE,
+    "crack_extreme": _MARGIN, "gasoline_crack_extreme": _MARGIN | (_GASOLINE - _STOCKS),
+    "diesel_crack_extreme": _MARGIN | (_DISTILLATE - _STOCKS),
     "freight_extreme": _FREIGHT,
+}
+# A subject named in two words. "heating oil" is distillate; "heating" alone is the weather's word.
+SIGNAL_PHRASE: dict[str, tuple[str, ...]] = {
+    "distillate_undersupplied": ("heating oil",), "distillate_oversupplied": ("heating oil",),
+    "diesel_crack_extreme": ("heating oil",),
 }
 
 
 def asked_about(signal: str, question: str) -> bool:
-    """Is the question about this signal's subject, or about the signals themselves?"""
-    words = {w.lower() for w in re.findall(r"[A-Za-z]+", question)}
-    return bool(words & _ABOUT_SIGNALS) or bool(words & SIGNAL_SUBJECT.get(signal, set()))
+    """Is the question about this signal's subject, or about the signals themselves? By whole words."""
+    found = [w.lower() for w in re.findall(r"[A-Za-z]+", question)]
+    words, text = set(found), " ".join(found)
+    return (bool(words & _ABOUT_SIGNALS) or bool(words & SIGNAL_SUBJECT.get(signal, set()))
+            or any(f" {p} " in f" {text} " for p in SIGNAL_PHRASE.get(signal, ())))
 
 
 def looks(reading, question: str | None = None) -> list[dict]:

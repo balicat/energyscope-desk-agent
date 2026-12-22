@@ -362,6 +362,13 @@ def _ctx_breakpoints(doc):
 BREAK_NEIGHBOURS = 10
 
 
+def _plain(x: float) -> str:
+    """A value in a note: every digit that matters, thousands apart, never an exponent (":g" wrote 1.61234e+06 for
+    a stock level: the tester, 22 Dec 2026)."""
+    text = f"{x:,.2f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def _more_breakpoints(source: DataSource, body: dict, doc: dict, values: dict) -> tuple[dict[str, float], str]:
     """What the breaks reading did not say, and a live answer got wrong for it (the adviser's 52 public questions
     and the tester's check of them, 22 Dec 2026). "The latest 2026-12-15 value is 88.80 dollars per barrel" was the
@@ -384,7 +391,7 @@ def _more_breakpoints(source: DataSource, body: dict, doc: dict, values: dict) -
         out["latest"] = last[0][1]
     note = ("How to read it. A segment is the stretch between two breaks, and segments.N.mean is the average over that "
             "whole stretch: it is not the value on any day, and the last segment's mean is not the latest value."
-            + (f" The latest value is {last[0][1]:g}, on {last[0][0]} (latest)." if last else "")
+            + (f" The latest value is {_plain(last[0][1])}, on {last[0][0]} (latest)." if last else "")
             + f" For each break, mean_before and mean_after are the averages of the {BREAK_NEIGHBOURS} observations just "
             f"before it and the {BREAK_NEIGHBOURS} from it on, so shift is the jump at the break itself. level_change is "
             "the average of the stretch after the break minus the average of the stretch before it: how far the level "

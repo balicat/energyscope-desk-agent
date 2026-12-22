@@ -371,10 +371,25 @@ check(asked(_both, "Which of the market signals and contradictions are firing ri
       "a question about the signals themselves, or no question (a control, a check), gets every look as before")
 check(asked(_both, "Is diesel tight, and is freight high?") == ["record:distillate_undersupplied", "balance:distillate"],
       "two subjects in one question: the table's order and its limit of two looks still hold", str(asked(_both, "Is diesel tight, and is freight high?")))
+# The tester's sentences (its review of the first form, 22 Dec 2026), with only distillate stocks low, as on that day.
+_d_only = reading("signals:live", values={"distillate_undersupplied.threshold": 20.0})
+_wide = ["How many heating degree days did the US have this week?", "Is gas heating demand weak this winter?",
+         "Is it colder than normal, and what does it do to heating demand?", "Did the refinery fire matter for gas?"]
+check(all(asked(_d_only, q) == [] for q in _wide), "the weather's heating and a refinery fire are not distillate stocks and not the signals: no look, 4 of 4",
+      str([q for q in _wide if asked(_d_only, q)]))
+_narrow = ["Which US inventories are tight?", "Are US fuel stocks low?", "Are product stocks tight going into winter?", "Are US petroleum stocks low?",
+           "Are refining margins good, and are gasoline stocks low?", "Is heating oil short?", "Are oil products tight?"]
+check(all(asked(_d_only, q) == _dist for q in _narrow), "a question about stocks or oil products that names no product, and heating oil in two words, get the distillate looks: 7 of 7",
+      str([q for q in _narrow if asked(_d_only, q) != _dist]))
+check(not second_look.asked_about("diesel_crack_extreme", "Are US fuel stocks low?") and second_look.asked_about("diesel_crack_extreme", "Is the heating oil crack wide?")
+      and not second_look.asked_about("freight_extreme", "Which US inventories are tight?"),
+      "the words for stocks count for the stock signals only")
 _seasonal = reading("seasonal:PET.WDISTUS1.W:5", note="below the range of the previous five years")
-_evidence = reading("evidence:crude_tightness", values={"crude_undersupplied.threshold": 20.0})
+# the scorecard's stand-in must have a line that FIRED (a verdict), or it owes no look and the check compares nothing
+# with nothing: it did until the tester narrowed the scorecard too and saw this stay green (22 Dec 2026)
+_evidence = reading("evidence:crude_tightness", values={"us_stocks_verdict": 1.0})
 check(asked(_seasonal, "Is it a mild winter for gas demand?") == keys(_seasonal) != []
-      and asked(_evidence, "Is it a mild winter for gas demand?") == keys(_evidence),
+      and asked(_evidence, "Is it a mild winter for gas demand?") == keys(_evidence) != [],
       "a reading asked for on purpose (a stock against its season, the scorecard) keeps its looks whatever the question says",
       str((asked(_seasonal, "x"), keys(_seasonal), asked(_evidence, "x"), keys(_evidence))))
 check(not second_look.asked_about("distillate_undersupplied", "Is gasoline short?") and second_look.asked_about("gasoline_crack_extreme", "Is gasoline short?")

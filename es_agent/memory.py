@@ -31,7 +31,18 @@ def with_context(question: str, turns: list[Turn]) -> str:
     lines = ["Earlier in this conversation (context only; fetch any number again before quoting it):"]
     for t in turns[-MAX_TURNS:]:
         lines += [f"Q: {t.question}", f"A: {t.answer[:MAX_CHARS]}"]
-    return "\n".join(lines) + f"\n\nNew question: {question}"
+    return "\n".join(lines) + f"\n\n{NEW_QUESTION}{question}"
+
+
+NEW_QUESTION = "New question: "
+
+
+def new_question(prompt: str) -> str:
+    """The question itself out of a prompt `with_context` built: what follows its last marker, or the whole
+    prompt when it has no earlier turns. A rule that reads the question (which second look a signals reading
+    owes) must not read the earlier turns: after a diesel question, "Is it a mild winter for gas demand?" is still
+    a gas question (the tester, 22 Dec 2026)."""
+    return prompt.rsplit(f"\n\n{NEW_QUESTION}", 1)[-1]
 
 
 @dataclass

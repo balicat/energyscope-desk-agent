@@ -18,7 +18,7 @@ from typing import Callable, Literal
 
 from pydantic_ai import Agent, ModelRetry, RunContext
 
-from . import balance, engine, metrics, prose, readings, record, second_look, trail
+from . import balance, engine, memory, metrics, prose, readings, record, second_look, trail
 from .models import Change, DeskAnswer, Observation, Reading, SeriesFact, SeriesHit, Spread
 from . import clock
 from .sources import DATASETS, DataSource, ServerError
@@ -315,7 +315,8 @@ def _keep(ctx: RunContext[Deps], reading: Reading | None, why: str) -> Reading:
         reading.value_units = readings.default_units(reading)
     # a signal fired: the looks to take before answering. Of the server's whole list of signals, only those the
     # question is about (second_look.looks): the question is the run's own prompt, never a tool argument
-    reading.look_further = second_look.looks(reading, question=ctx.prompt if isinstance(ctx.prompt, str) else None)
+    reading.look_further = second_look.looks(
+        reading, question=memory.new_question(ctx.prompt) if isinstance(ctx.prompt, str) else None)
     ctx.deps.readings[reading.key] = reading
     return reading
 
@@ -743,8 +744,8 @@ def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
 
 # Why an answer is shown as tables with no summary. Two different things end a run that way, and until 22 Dec 2026
 # both were given the first reason: a gas question that used up its eight model requests on searches and second
-# looks was told "none that was written passed every check" when no summary had been written at all (the adviser's
-# public questions, confirmed by the tester).
+# looks was told "none that was written passed every check", when what ended it was the limit on requests (the
+# adviser's public questions; the tester found the true ending: one summary had been sent back, then the limit).
 NO_SUMMARY_PASSED = "none that was written passed every check"
 OUT_OF_STEPS = "the question needed more steps than one answer is allowed"
 

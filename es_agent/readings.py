@@ -268,12 +268,13 @@ FOLLOW_DAYS, FOLLOW_AT_LEAST = 5, 4
 def oman_against_brent(source: DataSource, rows: list[tuple[dt.date, list[float]]]) -> str:
     """A caveat for the Oman curve when it is the Brent curve less one difference, or "".
 
-    The exchange settles Oman's months at a difference to the Brent future of the same month (both curves count
-    their front month two months ahead). From 1 Oct to 18 Dec 2026 every month from the second on had ONE
-    difference to Brent on every day, and on 29 of those 56 days the front month had it too (found by the adviser's
-    public questions; the OpenBB session read it in the exchange's own bulletin: it is the settlement, not our
-    cook). On such days "is the Oman curve in backwardation?" is answered by Brent's shape, and the answer must
-    say so: David, 22 Dec 2026, "keep with a note".
+    What was seen, not how the exchange sets its prices (its bulletin does not say): from 1 Oct to 18 Dec 2026
+    every month from the second on had ONE difference to the Brent future of the same month on 52 of the 56 days
+    (not on 5, 23, 26 and 27 October), and on 29 of them the front month had it too; both curves count their front
+    month two months ahead. Found by the adviser's public questions; the OpenBB session read the same figures in
+    the exchange's own bulletin, so it is the settlement and not our cook. On such days "is the Oman curve in
+    backwardation?" is answered by Brent's shape, and the answer must say so: David, 22 Dec 2026, "keep with a
+    note". The caveat says what the data showed and claims no reason for it.
 
     Read from the data each time, over the last FOLLOW_DAYS days on which BOTH curves have every month, and said
     only when it held on FOLLOW_AT_LEAST of them. Not on the curve's own latest day alone: that day's Brent prices
@@ -290,10 +291,10 @@ def oman_against_brent(source: DataSource, rows: list[tuple[dt.date, list[float]
     front_too = all(abs(diffs[0] - diffs[-1]) <= SAME_DIFFERENCE for _, diffs in held)
     months = "each month of this curve" if front_too else f"each month of this curve from M2 to M{n}"
     return (f"Follows Brent: on {len(held)} of the last {len(both)} days on which both curves have every month (the latest "
-            f"{held[-1][0]}), {months} settled at one and the same difference to the Brent future of that month. The "
-            "exchange settles Oman at a difference to Brent, so the shape and the slope of this curve are the Brent "
-            "curve's: it shows nothing of its own about Oman crude beyond that difference."
-            + ("" if front_too else " Only the front month is priced on its own."))
+            f"{held[-1][0]}), {months} settled at one and the same difference to the Brent future of that month. On "
+            "those days the shape and the slope of this curve were the Brent curve's: it showed nothing of its own "
+            "about Oman crude beyond that difference."
+            + ("" if front_too else " Only the front month differed by another amount."))
 
 
 def crack(source: DataSource, kind: str) -> Reading | None:
@@ -1332,7 +1333,8 @@ FUTURES_FRESH_DAYS = 10   # as futures_spread: a settlement older than this is n
 # copies; confirmed by the tester, who also saw that this reading's first text said "settled at": on 21 Dec it gave
 # 82.02 where WTI settled at 81.94). The text says "was at", and the note says what the price is.
 NOT_FINAL = ("The futures prices of the reading's day were read in the evening, before the exchange's final "
-             "settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected a day later.")
+             "settlement: they can differ from it, usually by a few tenths of a dollar, and are corrected at the next "
+             "weekday evening's reading (a Friday's on the Monday).")
 RANK_AT_LEAST_YEARS = 3   # "the highest of the survey's readings" needs a few of them
 
 

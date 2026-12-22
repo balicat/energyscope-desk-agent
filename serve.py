@@ -280,7 +280,10 @@ def answer(question: str, session: str | None = None, emit=lambda tool, args: No
         usd=round(usd, 5),
     )
     try:  # built after checked/degraded are final (its text says how far the answer was checked); by code, never by the model
-        d = deeper(out, question)
+        # the text a visitor copies for their own agent says why an answer was not fully checked: the fixed public
+        # phrase, never the raw error (it carried "UsageLimitExceeded: The next request would exceed the
+        # request_limit of 8" until the tester read it, 22 Dec 2026)
+        d = deeper(dict(out, degraded_reason=public_reason(degraded)) if degraded else out, question)
         if d:
             out["deeper"] = d
     except Exception as e:
