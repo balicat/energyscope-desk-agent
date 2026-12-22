@@ -462,7 +462,7 @@ else:
         question, plan = "Are US distillate stocks low for this time of year?", [("get_seasonal", {"series_id": "PET.WDISTUS1.W", "years": 5})]
         lazy = Deps(source=src)
         out = agent.run_sync(question, deps=lazy, model=scripted(plan, looks=False)).output
-        check(len(lazy.rejections) == 1 and lazy.rejections[0].startswith("A signal fired in a reading you cite.")
+        check(len(lazy.rejections) == 1 and lazy.rejections[0].startswith("A signal or a contradiction fired in a reading you cite.")
               and "get_record(signal='distillate_undersupplied')" in lazy.rejections[0] and "get_balance(product='distillate')" in lazy.rejections[0],
               "a model that answers from low distillate stocks without looking is sent back once, with the two calls to make",
               str(lazy.rejections)[:300])

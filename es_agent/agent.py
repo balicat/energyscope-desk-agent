@@ -18,7 +18,7 @@ from typing import Callable, Literal
 
 from pydantic_ai import Agent, ModelRetry, RunContext
 
-from . import balance, engine, memory, metrics, prose, readings, record, second_look, trail
+from . import balance, contradictions, engine, memory, metrics, prose, readings, record, releases, second_look, trail
 from .models import Change, DeskAnswer, Observation, Reading, SeriesFact, SeriesHit, Spread
 from . import clock
 from .sources import DATASETS, DataSource, ServerError
@@ -37,7 +37,7 @@ class Deps:
     # built from these, never from the arguments as the model wrote them.
     calls: dict[str, dict] = field(default_factory=dict)
     enforce: bool = True  # False = validator off, to prove the evals catch what it would have caught
-    looked: set[str] = field(default_factory=set)  # second looks made in this run (a record or a balance asked for), by key
+    looked: set[str] = field(default_factory=set)  # second looks made in this run (asked for: answered or refused), by key
     rejections: list[str] = field(default_factory=list)  # what the validator sent back in this run
     repeats: list[str] = field(default_factory=list)  # facts that repeated a cited reading: fetched by code, or dropped
     # Ledger entries the VALIDATOR read from the data for such a fact, not a tool: on the next attempt the same typed
@@ -111,10 +111,13 @@ How to work
   values: put none of them in facts. Where its text says a flow is on the same side of last year "by less", say part of the difference is
   the flow's trend over the years and not something of this year. It does not say why a flow moved: do not supply a reason.
 - The second look. A signal or a contradiction is a reason to look again, not a conclusion. When a reading comes
-  back with `look_further`, a signal fired in it: make the calls it lists (one or two) before you answer, in the
-  same turn if you can. Then answer the question asked, cite those readings too, and add one sentence for each
-  on what it showed: how often this has happened and what followed, or which flows put the barrels there. If a
-  call is refused, go on without it. You may then use up to six sentences.
+  back with `look_further`, a signal or a contradiction fired in it: make the calls it lists (one or two) before
+  you answer, in the same turn if you can. Then answer the question asked, cite those readings too, and add one
+  sentence for each on what it showed: how often this has happened and what followed, which flows put the barrels
+  there, or, for a contradiction, the observation its `why` names (which end of the curve moved, which crack is
+  wide). Report that observation. Do not say which explanation of the contradiction is the right one: the data
+  shows what moved, not why, and the page lists the explanations beside your answer. If a call is refused, go on
+  without it. You may then use up to six sentences.
 - A reading marked hypothetical is a what-if. Open with the condition ("If Brent rose 5 dollars ...") and keep
   what would happen apart from what is observed. Never state a scenario_ number as a fact about the market.
 - Otherwise take the series ID from the benchmark list below, or find it with search_series when it is not
@@ -206,6 +209,11 @@ def _emit(ctx: RunContext[Deps], tool: str, args: dict, hits=None) -> None:
     """Record one call for the trail and send its progress event, with only the values the tool validated
     (es_agent/trail.py): never a sentence the model wrote into an argument."""
     fn = globals().get(tool)
+    # A call that is one of the looks a reading can ask for is a look taken from the moment it is asked for: if
+    # the data then refuses it, the answer does not owe it again (second_look.owed).
+    look = second_look.key_of(tool, args)
+    if look:
+        ctx.deps.looked.add(look)
     shown = trail.clean(fn, args, ctx.deps.source, hits=hits, datasets=DATASETS)
     if getattr(ctx, "tool_call_id", None):
         ctx.deps.calls[ctx.tool_call_id] = {"tool": tool, "args": shown}
@@ -429,8 +437,11 @@ def get_signals(ctx: RunContext[Deps]) -> Reading:
     'what matters now', 'give me the big picture'. Describes the data; not a forecast. The reading names the
     signals and contradictions the server did not evaluate. For those it lists as not computed (the European oil
     stock, import and export signals: their data is not read), not evaluated is not quiet: never present their
-    absence as an all-clear, and say so when the question is about something they cover."""
-    return _server(ctx, "get_signals", {}, lambda: engine.signals(ctx.deps.source))
+    absence as an all-clear, and say so when the question is about something they cover. Under a contradiction
+    that fires the page shows a table written by code (what could explain it, what separates the explanations,
+    how often it has fired): point to it, and do not choose between its explanations."""
+    # the reader's reading keeps the table; the model is handed the reading without it (contradictions.for_model)
+    return contradictions.for_model(_server(ctx, "get_signals", {}, lambda: engine.signals(ctx.deps.source)))
 
 
 @agent.tool
@@ -725,7 +736,8 @@ def get_arbitrage(ctx: RunContext[Deps], route: Literal["us_crude_to_europe", "d
 
 def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
     """The caveats code writes, so the model cannot leave them out: the evidence against the balance,
-    a pairing that is not like for like, an average-price contract, and anything that is not current."""
+    a pairing that is not like for like, an average-price contract, anything that is not current, and, last,
+    the next scheduled release of the reports that update the series used (releases.py)."""
     used = [f.series_id for f in answer.facts] + [x for s in answer.spreads for x in (s.series_a, s.series_b)]
     used += [x for r in answer.readings for x in r.series_ids]
     out = [r.counter for r in answer.readings if r.counter]
@@ -740,7 +752,8 @@ def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
         if limit and (today - s.period).days > limit and str(s.period) not in stale:
             out.append(f"Not current as of {today}: the spread {s.series_a} minus {s.series_b} is for {s.period} "
                        f"({(today - s.period).days} days ago), the latest date both series have.")
-    return out + ([stale] if stale else [])
+    coming = releases.line(source, list(dict.fromkeys(used)))
+    return out + ([stale] if stale else []) + ([coming] if coming else [])
 
 
 # Why an answer is shown as tables with no summary. Two different things end a run that way, and until 22 Dec 2026
@@ -888,7 +901,7 @@ def grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
     # answer written without them is sent back to take them, and one that took them must report them.
     not_made, not_told = second_look.owed(answer.readings, ctx.deps.looked, ctx.deps.readings, answer.cites)
     if not_made:
-        problems.append("A signal fired in a reading you cite. That is a reason to look again before answering, not a "
+        problems.append("A signal or a contradiction fired in a reading you cite. That is a reason to look again before answering, not a "
                         "conclusion. Make these calls first, then answer and say what they showed: "
                         + "; ".join(f"{lk['tool']}({', '.join(f'{k}={v!r}' for k, v in lk['args'].items())}): {lk['why']}"
                                     for lk in not_made) + ".")

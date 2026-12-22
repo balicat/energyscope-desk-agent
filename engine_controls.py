@@ -1409,7 +1409,7 @@ checks.append(("the question is read without the earlier turns: a gas question a
                _newq(_after) == _gasq and _newq(_gasq) == _gasq and "Is crude short?" in _after
                and _looks_for(_after) == [] and _looks_for(_gasq) == [] and _looks_for("Is crude short?") == ["record:crude_undersupplied", "balance:crude"]
                and _looks_for(_withc("Is crude short?", [_Turn(_gasq, "It was mild.")])) == ["record:crude_undersupplied", "balance:crude"]
-               and _looks_for(None) == ["record:crude_undersupplied", "balance:crude"],
+               and _looks_for(None) == ["changes:ICE.BRENT.M1.D,ICE.BRENT.M2.D,ICE.BRENT.M12.D:30", "record:crude_undersupplied"],
                str((_looks_for(_after), _looks_for("Is crude short?"), _looks_for(None)))))
 # a unit's own number is part of the unit
 _hdd = _Fact(series_id="WEATHER.HDD.GAS.US.TOTAL.W", name="United States heating degree days, gas-heating-customer-weighted, week total",
@@ -1522,6 +1522,246 @@ checks.append(("a gasoline or distillate crack's note says it is that product al
 checks.append(("the balance's instruction speaks of the flow's trend and not of a surprise; the word stays only with the tool that ranks unusual moves",
                "not a surprise" not in _agent.INSTRUCTIONS and "the flow's trend over the years and not something of this year" in _agent.INSTRUCTIONS
                and _agent.INSTRUCTIONS.count("surprise") == 1 and "get_surprises" in _agent.INSTRUCTIONS, str(_agent.INSTRUCTIONS.count("surprise"))))
+
+# ---- part B of the build list of 22 Dec 2026 -----------------------------------------------------------------
+# Under a contradiction that fires: what could explain it, what separates the explanations, how often it has fired
+# (contradictions.py), and the one look that fetches what separates them. The next scheduled release of the reports
+# behind an answer (releases.py). The maintenance reading's true baseline. A move score that was not computed.
+import inspect as _inspect  # noqa: E402
+from pydantic_ai import ModelRetry as _Retry  # noqa: E402
+from es_agent import contradictions as _con, prose as _prose_b, releases as _rel, second_look as _sl  # noqa: E402
+
+
+class _Over:
+    """The frozen source with some actions answered by hand: {action: the answer, a function of the request, or
+    an error to raise}. It notes what it was asked."""
+
+    def __init__(self, answers, metas=None):
+        self.answers, self.metas, self.asked = answers, metas or {}, []
+
+    def __getattr__(self, name):
+        return getattr(source, name)
+
+    def meta(self, sid):
+        return self.metas.get(sid) or source.meta(sid)
+
+    def action(self, name, request):
+        if name not in self.answers:
+            return source.action(name, request)
+        self.asked.append((name, request))
+        a = self.answers[name]
+        if isinstance(a, Exception):
+            raise a
+        return a(request) if callable(a) else a
+
+
+_cat = [c["name"] for c in source.action("derived_signals", {"schema": True}).get("contradictions") or []]
+checks.append(("every contradiction of the recorded catalogue has its explanations, what separates them, what would end it and a record sentence",
+               len(_cat) == 16 and all(n in _con.NOTES and len(_con.NOTES[n]["explanations"]) >= 2 and _con.NOTES[n]["separates"]
+                                       and _con.NOTES[n]["ends_when"] and _con.NOTES[n]["reads"] and _con.record(n) for n in _cat),
+               str([n for n in _cat if n not in _con.NOTES])))
+checks.append(("the notes are for the 18 contradictions of the live catalogue of 22 Dec 2026; the record names the same 18, and every look has its question words",
+               len(_con.NOTES) == 18 and set(_con.RECORD) == set(_con.NOTES) and set(_con.LOOKS) <= set(_con.NOTES)
+               and set(_sl.CONTRADICTION_SUBJECT) == set(_con.LOOKS), str(sorted(set(_con.RECORD) ^ set(_con.NOTES)))))
+_rec = {"gasoline_overhang": "It has not fired once in 1,793 weeks of data from 1992-01-24 to 2026-12-11.",
+        "fundamental_rally": "In 966 weeks of data from 2008-06-06 to 2026-12-11 it was true in 15 of them, in 7 separate episodes (an episode is a "
+                             "firing after four weeks without one); the last began in the week of 2026-09-11.",
+        "cold_snap_low_distillate": "In 1,431 weeks of data from 1999-06-18 to 2026-12-11 it was true in 1 percent of them, in 7 separate episodes (an "
+                                    "episode is a firing after four weeks without one); the last began in October 2022.",
+        "crude_build_products_at_lows": "In 1,814 weeks of data from 1992-01-03 to 2026-12-11 it was true in 12 of them, in 10 separate episodes (an "
+                                        "episode is a firing after four weeks without one); the last began in the week of 2026-08-07. Counted with "
+                                        "the rule as it is since 2026-12-22: the crude leg is a build larger than usual for the week.",
+        "regime_curve_destruction": "History too short to say how often it fires: both its legs need the Brent twelve-month price, which the data "
+                                    "holds from 2025-12-01.",
+        "nothing_of_this_name": ""}
+checks.append(("the record sentence is written from the counted figures: never fired, counted in weeks, counted in percent, with its rule, too short; nothing for an unknown name",
+               all(_con.record(n) == s for n, s in _rec.items()), str({n: _con.record(n) for n in _rec if _con.record(n) != _rec[n]})))
+_tab = live.table
+checks.append(("the frozen signals reading has a table under its firing contradiction: what it reads, three explanations, what separates them, what would end it, how often it has fired, and that the text is a draft",
+               _con.firing(live) == ["regime_curve_destruction"] and _tab[0] == _con.HEADER
+               and [r[0] for r in _tab[1:]] == ["regime_curve_destruction", "Explanation (a)", "Explanation (b)", "Explanation (c)", "What separates them",
+                                                 "It would end when", "How often it has fired", "Status of this table"]
+               and _tab[-2][1] == _con.record("regime_curve_destruction") and "not reviewed by an analyst" in _tab[-1][1]
+               and all(len(r) == 2 and r[0] and r[1] for r in _tab) and _con.POINTER in live.context, str([r[0] for r in _tab])))
+checks.append(("the table is rebuilt with the reading, so the check after the answer compares it", engine.rebuild(source, live).table == _tab, ""))
+_sd = _agent.Deps(source=source)
+_handed = _agent.get_signals(_NS24(deps=_sd, tool_call_id="t", prompt="Which signals are firing?"))
+checks.append(("the model is handed the signals reading without the table; the reading kept for the reader has it; nothing else differs",
+               _handed.table == [] and _sd.readings["signals:live"].table == _tab
+               and _handed.model_dump(exclude={"table"}) == _sd.readings["signals:live"].model_dump(exclude={"table"}) and len(_handed.look_further) == 2,
+               str(len(_handed.table))))
+_evald = source.action("derived_signals", live.request["body"])
+
+
+def _with_contradictions(change):
+    doc = _json.loads(_json.dumps(_evald))
+    doc["contradictions"] = [change(c) for c in doc.get("contradictions") or []]
+    return _Over({"derived_signals": lambda req: source.action("derived_signals", req) if req.get("schema") else doc})
+
+
+_quiet = engine.signals(_with_contradictions(lambda c: {**c, "active": False}))
+_unknown = engine.signals(_with_contradictions(lambda c: {**c, "id": "one_written_tomorrow"} if c.get("active") else c))
+checks.append(("with no contradiction firing there is no table, and the text does not point to one",
+               _quiet.table == [] and _con.POINTER not in _quiet.context and _con.firing(_quiet) == [] and _con.for_model(_quiet) is _quiet, str(_quiet.table)))
+checks.append(("a firing contradiction with no note gets a row that says so, and no look of its own",
+               [r[0] for r in _unknown.table] == ["Contradiction firing", "one_written_tomorrow", "Status of this table"]
+               and "No explanations have been written" in _unknown.table[1][1] and _con.firing(_unknown) == ["one_written_tomorrow"]
+               and [x["key"] for x in _sl.looks(_unknown)] == ["record:crude_undersupplied", "balance:crude"], str(_unknown.table[:2])))
+_ck = _con.LOOKS["regime_curve_destruction"]["key"]
+# two contradictions firing: the second is crude_build_products_at_lows, whose look is the crude balance
+_two_doc = _json.loads(_json.dumps(_evald))
+_two_doc["contradictions"] = _two_doc["contradictions"] + [
+    {"id": "crude_build_products_at_lows", "active": True, "severity": "mild", "score": 0.2,
+     "basis": {"requires": [{"id": "crude_build_above_usual", "score": 0.2}, {"id": "gasoline_undersupplied", "score": 0.2},
+                            {"id": "distillate_undersupplied", "score": 0.2}]},
+     "explanation": {"narrative": "Crude built while both products are low.", "trigger": "three signals fire"}}]
+_two = engine.signals(_Over({"derived_signals": lambda req: source.action("derived_signals", req) if req.get("schema") else _two_doc}))
+checks.append(("with two contradictions firing the table has both, and only the first one's look is taken: the rest of the room is the single signals'",
+               _con.firing(_two) == ["regime_curve_destruction", "crude_build_products_at_lows"]
+               and [r[0] for r in _two.table].count("How often it has fired") == 2 and [r[0] for r in _two.table][-1] == "Status of this table"
+               and [x["key"] for x in _sl.looks(_two)] == [_ck, "record:crude_undersupplied"], str([x["key"] for x in _sl.looks(_two)])))
+_mine = _sl.looks(live)
+_mine[0]["args"]["series_ids"].append("PET.RWTC.D")
+checks.append(("the looks handed out are copies: changing one changes neither the table of looks nor the next reading's",
+               _con.LOOKS["regime_curve_destruction"]["args"]["series_ids"] == ["ICE.BRENT.M1.D", "ICE.BRENT.M2.D", "ICE.BRENT.M12.D"]
+               and _sl.looks(live)[0]["args"]["series_ids"] == ["ICE.BRENT.M1.D", "ICE.BRENT.M2.D", "ICE.BRENT.M12.D"], str(_con.LOOKS["regime_curve_destruction"]["args"])))
+checks.append(("a firing contradiction's look comes first, once, and the single signals keep the rest; a question about crude stocks keeps crude's two looks; a gas question owes none",
+               _looks_for("Which signals are firing?") == [_ck, "record:crude_undersupplied"] and _looks_for("How steep is the curve?") == [_ck]
+               and _looks_for("Is crude short?") == ["record:crude_undersupplied", "balance:crude"] and _looks_for(_gasq) == []
+               and _looks_for(None) == [_ck, "record:crude_undersupplied"],
+               str((_looks_for("Which signals are firing?"), _looks_for("How steep is the curve?"), _looks_for("Is crude short?")))))
+_prefix = {"get_changes": "changes:", "get_balance": "balance:", "get_crack_spread": "crack:", "get_curve": "curve:",
+           "get_positioning": "positioning:", "get_maintenance": "maintenance:"}
+_chg = engine.changes(source, list(_con._CURVE), 30)
+checks.append(("each look's call is a tool of the agent with those arguments, and its key is the key that tool's reading has",
+               all(callable(getattr(_agent, lk["tool"], None)) and set(lk["args"]) <= set(_inspect.signature(getattr(_agent, lk["tool"])).parameters)
+                   and lk["key"].startswith(_prefix[lk["tool"]]) and len(lk["why"]) > 80 for lk in _con.LOOKS.values())
+               and _chg.key == _ck and _con.LOOKS["crude_build_products_at_lows"]["key"] == "balance:crude"
+               and _con.LOOKS["forced_storage_build"]["key"] == _rd.curve(source, "wti").key, _chg.key))
+checks.append(("a call is known as a look by its tool and its exact arguments",
+               _sl.key_of("get_changes", {"series_ids": list(_con._CURVE), "lookback_days": 30}) == _ck
+               and _sl.key_of("get_changes", {"series_ids": list(reversed(_con._CURVE)), "lookback_days": 30}) is None
+               and _sl.key_of("get_changes", {"series_ids": list(_con._CURVE), "lookback_days": 7}) is None
+               and _sl.key_of("get_record", {"signal": "crack_extreme"}) == "record:crack_extreme"
+               and _sl.key_of("get_balance", {"product": "crude"}) == "balance:crude" and _sl.key_of("get_latest", {"series_ids": ["PET.RWTC.D"]}) is None, ""))
+_busy = _agent.Deps(source=_Over({"changes": ServerError("the server is busy")}))
+try:
+    _agent.get_changes(_NS24(deps=_busy, tool_call_id="t", prompt=None), list(_con._CURVE), 30)
+    _was_refused = False
+except _Retry:
+    _was_refused = True
+_asked = live.model_copy(update={"look_further": _sl.looks(live)})
+checks.append(("a look the data refuses is a look taken: the answer does not owe it again, and still owes the other",
+               _was_refused and _busy.looked == {_ck} and [x["key"] for x in _sl.owed([_asked], _busy.looked, {}, [])[0]] == ["record:crude_undersupplied"]
+               and [x["key"] for x in _sl.owed([_asked], set(), {}, [])[0]] == [_ck, "record:crude_undersupplied"], str(_busy.looked)))
+checks.append(("a move score the server could not compute (0 beside a move that is not 0) is left out, and the text says for which series",
+               "ICE.BRENT.M2.D.move_zscore" not in _chg.values and "ICE.BRENT.M1.D.move_zscore" in _chg.values and "ICE.BRENT.M12.D.move_zscore" in _chg.values
+               and "ICE.BRENT.M2.D.pct_change" in _chg.values and "No move_zscore for ICE.BRENT.M2.D: too few earlier moves" in _chg.context
+               and "move_zscore 0," not in _chg.context and "move_zscore 0;" not in _chg.context, _chg.context[-420:]))
+_flat_rows = [{"series_id": "ICE.BRENT.M1.D", "current_period": "20261120", "current_value": 92.56, "prev_period": "20261021", "prev_value": 92.56,
+               "abs_change": 0.0, "pct_change": 0.0, "move_zscore": 0, "days_back": 30},
+              {"series_id": "ICE.BRENT.M12.D", "current_period": "20261120", "current_value": 77.3, "prev_period": "20261021", "prev_value": 87.73,
+               "abs_change": -10.43, "pct_change": -11.88875, "move_zscore": 1.633148, "days_back": 30}]
+_flat = engine.changes(_Over({"changes": {"lookback_days": 30, "changes": _flat_rows}}), ["ICE.BRENT.M1.D", "ICE.BRENT.M12.D"], 30)
+checks.append(("a score of 0 beside a move of 0 is the server's figure and stays",
+               _flat.values.get("ICE.BRENT.M1.D.move_zscore") == 0.0 and "No move_zscore" not in _flat.context, _flat.context[-200:]))
+_which_end = "Over 30 days the front month fell 14.94 percent and the twelfth month fell 11.89 percent."
+checks.append(("a sentence on which end of the curve moved passes over the look's reading", not _said(_which_end, [_chg]), str(_said(_which_end, [_chg]))))
+checks.append(("the instructions say to report what a contradiction's look showed and not to choose between its explanations",
+               "Do not say which explanation of the contradiction is the right one" in _agent.INSTRUCTIONS
+               and "a signal or a contradiction fired in it" in _agent.INSTRUCTIONS, ""))
+
+# the maintenance reading: what each week is compared with, and the gap under its true name only
+_util = _Hit(series_id="PET.WPULEUS3.W", name="U.S. Percent Utilization of Refinery Operable Capacity", units="Percent", frequency="W")
+_mdoc = {"series_id": "PET.WPULEUS3.W", "mode": "trend", "frequency": "W", "baseline": "the mean of the 12 observations before each one",
+         "scan_weeks": 52, "threshold_z": -1.5, "lookback_years": 5, "trend_window": 12, "flagged_count": 1, "event_count": 1,
+         "events": [{"start": "20260918", "end": "20261002", "weeks": 3, "trough_zscore": -3.999154, "trough_period": "20260918",
+                     "avg_delta_vs_baseline": -3.513889, "avg_delta_vs_seasonal": -3.513889}],
+         "flagged_weeks": [{"period": "20260918", "value": 94.0, "trend_mean": 96.816667, "trend_std": 0.704316, "delta": -2.816667,
+                            "zscore": -3.999154, "flagged": True}]}
+_mold_doc = {**{k: v for k, v in _mdoc.items() if k != "baseline"},
+             "events": [{k: v for k, v in _mdoc["events"][0].items() if k != "avg_delta_vs_baseline"}]}
+_mnew = engine.maintenance(_Over({"maintenance_signal": _mdoc}, {"PET.WPULEUS3.W": _util}))
+_mold = engine.maintenance(_Over({"maintenance_signal": _mold_doc}, {"PET.WPULEUS3.W": _util}))
+checks.append(("the maintenance reading says what each week is compared with and gives the gap under its true name only; an answer of the old form is passed on as it came",
+               _mnew.values.get("events.1.avg_delta_vs_baseline") == -3.513889 and not any("seasonal" in k for k in _mnew.values)
+               and "seasonal" not in _mnew.context
+               and _mnew.context.startswith("Each week's value is compared with the mean of the 12 observations before each one. Maintenance events: start 2026-09-18")
+               and _mnew.value_units.get("trend_window") == "1" and _mnew.value_units.get("events.1.avg_delta_vs_baseline") == "Percent"
+               and _mnew.values.get("baseline_observations") == 12.0 and "baseline_observations" not in _mold.values
+               and _mold.values.get("events.1.avg_delta_vs_seasonal") == -3.513889 and _mold.context.startswith("Maintenance events: start 2026-09-18"),
+               _mnew.context[:200] + " | " + str(sorted(_mnew.values))))
+_base_said = ["Each week is compared with the mean of the 12 weeks before it.",
+              "In the event from 2026-09-18 to 2026-10-02 utilisation averaged 3.51 percent below that mean."]
+checks.append(("a sentence that states the baseline, and one that states the gap, pass over it",
+               not any(_said(s, [_mnew]) for s in _base_said), str([(s, _said(s, [_mnew])) for s in _base_said if _said(s, [_mnew])])))
+
+# the next scheduled release
+_D = _dt.date
+_h26, _h21 = _rel.us_federal_holidays(2026), _rel.us_federal_holidays(2021)
+checks.append(("US federal holidays: the fixed days, the Monday and Thursday ones, and a weekend day observed on the working day beside it",
+               _h26.get(_D(2026, 12, 25)) == "Christmas Day" and _h26.get(_D(2026, 11, 26)) == "Thanksgiving Day" and _h26.get(_D(2026, 5, 25)) == "Memorial Day"
+               and _h26.get(_D(2026, 7, 3)) == "Independence Day" and _D(2026, 7, 4) not in _h26 and _h26.get(_D(2026, 1, 19)) == "Martin Luther King Jr. Day"
+               and _h26.get(_D(2026, 9, 7)) == "Labor Day" and _h26.get(_D(2026, 10, 12)) == "Columbus Day" and _h26.get(_D(2026, 2, 16)) == "Washington's Birthday"
+               and _h21.get(_D(2021, 12, 31)) == "New Year's Day" and _h21.get(_D(2021, 12, 24)) == "Christmas Day" and _h21.get(_D(2021, 7, 5)) == "Independence Day"
+               and len(_h26) == 11 and all(d.weekday() < 5 for d in list(_h26) + list(_h21)), str(sorted(_h26.items()))))
+checks.append(("a holiday is in a release's way when it falls on its day or earlier in its week, and not when it comes later",
+               _rel.holiday_in_the_way(_D(2026, 12, 23)) is None and _rel.holiday_in_the_way(_D(2026, 12, 25)) == (_D(2026, 12, 25), "Christmas Day")
+               and _rel.holiday_in_the_way(_D(2027, 1, 20)) == (_D(2027, 1, 18), "Martin Luther King Jr. Day")
+               and _rel.holiday_in_the_way(_D(2026, 11, 25)) is None and _rel.holiday_in_the_way(_D(2026, 11, 27)) == (_D(2026, 11, 26), "Thanksgiving Day")
+               and _rel.holiday_in_the_way(_D(2027, 1, 1)) == (_D(2027, 1, 1), "New Year's Day"), ""))
+_cal = [{"date": "2026-11-24 20:30 UTC", "date_short": "Tue Nov 24", "label": "API Weekly Oil Stocks", "category": "API", "days_out": 3.4},
+        {"date": "2026-11-25 14:30 UTC", "date_short": "Wed Nov 25", "label": "EIA Weekly Petroleum Status Report", "category": "EIA", "days_out": 4.0},
+        {"date": "2026-11-25 19:30 UTC", "date_short": "Wed Nov 25", "label": "CFTC Commitments of Traders (Monday positions)", "category": "CFTC", "days_out": 4.2},
+        {"date": "2026-11-27 19:30 UTC", "date_short": "Fri Nov 27", "label": "CFTC Commitments of Traders", "category": "CFTC", "days_out": 6.2},
+        {"date": "2026-12-02 14:30 UTC", "date_short": "Wed Dec 02", "label": "EIA Weekly Petroleum Status Report", "category": "EIA", "days_out": 11.0},
+        {"date": "2026-12-10 12:00 UTC", "date_short": "Thu Dec 10", "label": "OPEC Monthly Oil Market Report", "category": "OPEC", "days_out": 19.0}]
+_nx = _rel.next_for(["PET.WCESTUS1.W", "PET.RWTC.D", "CFTC.WTI.MM_Net", "PET.WDISTUS1.W", "ICE.BRENT.M1.D", "PET.WCESTUS1.W", "OPEC.X.A"], _cal, _D(2026, 11, 21))
+checks.append(("the next release of each report, earliest first, with the series it updates, each once; a daily price and a futures month have none",
+               _nx == [("CFTC Commitments of Traders (Monday positions)", _D(2026, 11, 25), ["CFTC.WTI.MM_Net"]),
+                       ("EIA Weekly Petroleum Status Report", _D(2026, 11, 25), ["PET.WCESTUS1.W", "PET.WDISTUS1.W"]),
+                       ("OPEC Monthly Oil Market Report", _D(2026, 12, 10), ["OPEC.X.A"])], str(_nx)))
+checks.append(("asked on the day of a release it is still the next one; the day after, the one that follows is; with none left on the calendar, none",
+               _rel.next_for(["CFTC.WTI.MM_Net"], _cal, _D(2026, 11, 25))[0][:2] == ("CFTC Commitments of Traders (Monday positions)", _D(2026, 11, 25))
+               and _rel.next_for(["CFTC.WTI.MM_Net"], _cal, _D(2026, 11, 26))[0][:2] == ("CFTC Commitments of Traders", _D(2026, 11, 27))
+               and _rel.next_for(["PET.WCESTUS1.W"], _cal, _D(2026, 12, 3)) == [], ""))
+_ruled = {s: any(ids.match(s) for ids, _ in _rel.RULES) for s in (
+    "PET.WCESTUS1.W", "PET.WPULEUS3.W", "PET.W_EPC0_SAX_YCUOK_MBBL.W", "PET.WGFUPUS2.4", "NG.NW2_EPG0_SWO_R48_BCF.W", "CFTC.WTI.MM_Net",
+    "PET.RWTC.W", "PET.EMM_EPM0_PTE_NUS_DPG.W", "PET.RWTC.D", "ICE_COT.BRENT.MM_Net", "ICE.BRENT.M1.D", "PET.WCESTUS1.M")}
+checks.append(("the weekly petroleum tables, gas storage and the positioning report have a rule; weekly and daily prices, ICE's own report and a monthly series have none",
+               [s for s, hit in _ruled.items() if hit] == ["PET.WCESTUS1.W", "PET.WPULEUS3.W", "PET.W_EPC0_SAX_YCUOK_MBBL.W", "PET.WGFUPUS2.4",
+                                                           "NG.NW2_EPG0_SWO_R48_BCF.W", "CFTC.WTI.MM_Net"], str(_ruled)))
+_cs = _Over({"upcoming_events": {"count": len(_cal), "days": 45, "events": _cal}})
+_ln = _rel.line(_cs, ["PET.WCESTUS1.W", "CFTC.WTI.MM_Net"])
+checks.append(("the line names each report, the date of its next release and the series it updates, asks for 45 days, gives no time of day, and says the calendar does not move for holidays",
+               _ln == ("Next scheduled release: CFTC Commitments of Traders (Monday positions), on 2026-11-25 (updates CFTC.WTI.MM_Net); "
+                       "EIA Weekly Petroleum Status Report, on 2026-11-25 (updates PET.WCESTUS1.W). " + _rel.NOTE)
+               and _cs.asked == [("upcoming_events", {"days": 45})] and "UTC" not in _ln and "does not move a release for a public holiday" in _ln, _ln))
+_late = _Over({"upcoming_events": {"events": [e for e in _cal if "Monday positions" not in e["label"]]
+                                   + [{"date": "2026-12-25 19:30 UTC", "label": "EIA Weekly Natural Gas Storage", "category": "EIA"}]}})
+_lh = _rel.line(_late, ["CFTC.WTI.MM_Net", "NG.NW2_EPG0_SWO_R48_BCF.W"])
+checks.append(("a release listed in a holiday's week, or on the holiday, says so and does not guess the day",
+               "CFTC Commitments of Traders, listed for 2026-11-27, in the week of Thanksgiving Day (2026-11-26), a US public holiday: the day may move (updates CFTC.WTI.MM_Net)" in _lh
+               and "EIA Weekly Natural Gas Storage, listed for 2026-12-25, which is Christmas Day, a US public holiday: expect another day (updates NG.NW2_EPG0_SWO_R48_BCF.W)" in _lh, _lh))
+_unasked = _Over({"upcoming_events": {"events": _cal}})
+checks.append(("an answer whose series no report on the calendar updates gets no line, and the calendar is not asked",
+               _rel.line(_unasked, ["PET.RWTC.D", "ICE.BRENT.M1.D"]) == "" and _unasked.asked == [], str(_unasked.asked)))
+checks.append(("a calendar that cannot be read gives no line: the server's refusal, an answer with no events, and the recording, which holds none",
+               _rel.line(_Over({"upcoming_events": ServerError("busy")}), ["PET.WCESTUS1.W"]) == "" and _rel.line(_Over({"upcoming_events": {}}), ["PET.WCESTUS1.W"]) == ""
+               and _rel.line(source, ["PET.WCESTUS1.W"]) == "", ""))
+_cc = _agent.code_caveats(_cs, DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The tables show it."))
+checks.append(("code adds the line to an answer's caveats, once and last",
+               len(_cc) >= 2 and _cc[-1].startswith("Next scheduled release: ") and _cc[-1].endswith(_rel.NOTE)
+               and sum(c.startswith("Next scheduled release") for c in _cc) == 1 and "PET.WCESTUS1.W" in _cc[-1], str(_cc[-1:])))
+_dated = DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The tables show it.", caveats=[_ln])
+_faked = DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The tables show it.",
+                    caveats=["Next scheduled release: the EIA report, on 2026-11-30."])
+checks.append(("the line is code's: its dates are not traced as the model's, and a caveat the model writes with the same opening is removed",
+               metrics.untraceable_numbers(_dated) == [] and _prose_b.clean_caveats(_faked) == []
+               and bool(metrics.untraceable_numbers(DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The next report is on 2026-11-30."))),
+               str(metrics.untraceable_numbers(_dated))))
+checks.append(("on the recording, which holds no calendar, an answer's caveats are what they were",
+               not any(c.startswith("Next scheduled release") for c in _agent.code_caveats(source, DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The tables show it."))), ""))
 
 wrong = 0
 for what, ok, detail in checks:

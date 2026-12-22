@@ -1081,6 +1081,59 @@ Since 22 Dec 2026, 10:44 UTC (`c88e74f`).
 - Checked in `engine_controls.py` parts 24 and 25 (29 checks), two more checks in part 21, and `second_look_controls.py` (12 checks);
   `mild_winter` is the new case.
 
+## Under a contradiction that fires, and the next release
+
+The server's catalogue grew on 22 Dec 2026 to 67 signals and 18 contradictions (days of cover, product supplied,
+the crude change against its usual change, ship transits through Hormuz and Bab el-Mandeb, the Cape's share of
+tanker tonnage, oil and volatility on daily changes). The Librarian reads the catalogue live, so its signals
+reading had them within the hour. This section is what the Librarian adds of its own: steps 9, 10 and 12 of a build
+list a second session wrote from a literature review, and two findings made on the way.
+
+- **What could explain a contradiction** (`es_agent/contradictions.py`). A contradiction says that two or more
+  readings hold at once. It does not say why. Under one that fires, code puts a table: the explanations that would
+  each produce it, the observation that would separate them, what would end it, and how often it has fired. The
+  text is that second session's draft. It has not been reviewed by an analyst, and the table's last row says so.
+  It claims transparency only: listing competing explanations has not been shown to make a reader more accurate
+  (Mandel, Karvetski and Dhami 2018). The model is handed the reading without the table and is told the table is
+  there. It is told to report what its look showed and not to choose between the explanations.
+- **How often it has fired** is a sentence written by code from counted figures, all counted one way: the weeks
+  in which the contradiction held, and episodes, where an episode is a firing after four weeks without one. Six of
+  the 18 have a history long enough to count: `gasoline_overhang` has not fired once in 1,793 weeks from 1992,
+  `refiner_margin_trap` twice, `fundamental_rally` in 7 episodes since 2008. For the others the sentence gives the
+  reason: the Brent twelve-month price is held from December 2025 only, the freight measure from May 2023, and six
+  need European data the live snapshot does not evaluate. The figures are static. They were counted on 21 and 22
+  Dec 2026 and each sentence carries the dates of its data.
+- **Its second look** fetches what separates the explanations, where a tool can. For the curve contradiction
+  (`regime_curve_destruction`) that is the change over 30 days of the first, second and twelfth Brent month: which
+  end moved. One contradiction's look at most, before the looks of the single signals, and only when the question
+  is about the signals or about what the contradiction itself is about (the curve, a build, a margin). "Is crude
+  short?" keeps the record and the balance of crude stocks. A call that is one of these looks counts as taken from
+  the moment it is asked for, whichever tool it is (it was true of the record and the balance only).
+- **The next scheduled release** (`es_agent/releases.py`). After the model has answered, code adds one caveat: for
+  the series the answer used, the next release of the report that updates them, from the server's calendar
+  ("Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-23 (updates PET.WCESTUS1.W)"). Dates
+  only: the calendar's times of day are right in summer only. The calendar also keeps every release on its usual
+  weekday, so the line says that it does not move for a public holiday, and names a US federal holiday that falls
+  on the release's day or earlier in its week. It does not guess the moved day. A series no scheduled report on
+  the calendar updates (a daily price, a futures month) gets no line, and a calendar that cannot be read never
+  stops an answer.
+- **The maintenance reading says its baseline.** Each week of refinery utilisation is compared with the mean of the
+  12 weeks before it, and the server now says so and gives an event's average gap as `avg_delta_vs_baseline`. Its
+  old name called that gap seasonal; the server still sends it for older clients, and the reading leaves it out.
+- **A move score that was not computed is not shown as 0.** For a series with fewer than 20 earlier moves of the
+  span asked for, the server's `changes` gives `move_zscore` 0, which reads as the most ordinary move there could
+  be. Beside a move that is not zero, such a 0 is left out and the text says for which series (the second Brent
+  month, whose history begins on 1 October 2026).
+- Checked by 32 checks at the end of `engine_controls.py`, and by 53 mistakes planted one at a time in the new
+  code: each turns that file red. The recording gained one answer, the changes of the three Brent months as of its
+  own day, computed with the server's function over the recording's rows (the live lake holds later corrections
+  of that day). Two golden answers changed: `regime_signals`, whose looks are now the curve's change and the crude
+  record, and `mild_winter`, in the reading's text and table only.
+- **Known limits.** A broad question with no word about the signals or the curve ("What stands out in the oil
+  market right now?") takes no look for the contradiction, though the table is shown. A changes reading has no
+  Excel sheet, so an answer about the signals has one sheet fewer when the curve's look takes the balance's place.
+  The recording's catalogue has 16 contradictions; the notes are written for the live 18.
+
 ## Files
 
 ```
@@ -1092,6 +1145,8 @@ es_agent/readings.py  curve, crack, arbitrage, scenarios, evidence, surprises, w
 es_agent/record.py    the record: what followed the earlier times a condition held, as a reading
 es_agent/balance.py   the balance: each weekly flow against its usual and what it did to stocks
 es_agent/second_look.py  which signals call for a second look, which looks, and what an answer owes
+es_agent/contradictions.py  under a firing contradiction: what could explain it, what separates the explanations, how often it has fired, its look
+es_agent/releases.py  the next scheduled release of the reports behind an answer, from the server's calendar
 es_agent/backtest.py  the event study itself: the EnergyScope MCP package's backtest.py (2.16.1), unchanged
 es_agent/prose.py     what the sentences may say: numbers, dates and direction words traced to tool results
 es_agent/verify.py    recompute an answer from the data (the Grounded eval and the live check)

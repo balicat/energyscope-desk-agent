@@ -20,7 +20,7 @@ import datetime as dt
 import math
 import re
 
-from . import clock, readings
+from . import clock, contradictions, readings
 from .models import Reading
 from .periods import all_quarterly, as_quarters, quarter_label
 from .sources import DataSource, ServerError, parse_period
@@ -30,7 +30,9 @@ from .sources import DataSource, ServerError, parse_period
 MAX_CONTEXT = 2400       # characters of code-written text per reading
 # The signals reading has more room: its text is the firing signals, the firing contradictions and, since 21 Dec
 # 2026, what was not evaluated by name. On the frozen day (14 signals firing) the first two alone were 2,400.
-SIGNALS_MAX_CONTEXT = 3200
+# 3,200 until 22 Dec 2026; 250 more since the text points to the table under a firing contradiction, so that the
+# line takes no signal's sentence (on the frozen day the text is 3,188 characters with it).
+SIGNALS_MAX_CONTEXT = 3450
 MAX_LINES = 12           # list items (breakpoints, outliers, events, signals) written into the context
 
 
@@ -606,6 +608,15 @@ def _changes(source, body):
         _name(source, s)
     doc = source.action("changes", body)
     rows = doc.get("changes") or doc.get("rows") or []
+    # A move with too few earlier moves of its own span to be judged by comes back with move_zscore 0, not empty
+    # (the server wants 20 of them: flight analytics.MOVE_HISTORY_MIN). A move that is not zero cannot be zero
+    # times its own spread, so such a 0 means "not computed": it is left out of the values and of the text, and
+    # the text says for which series. Seen 22 Dec 2026 on the second month of the Brent curve, whose history
+    # begins on 1 October: "move_zscore 0" read as the most ordinary move there could be.
+    unscored = [str(r.get("series_id", "")) for r in rows if isinstance(r, dict) and _num(r.get("move_zscore")) == 0
+                and _num(r.get("pct_change")) not in (None, 0.0)]
+    rows = [{k: v for k, v in r.items() if not (k == "move_zscore" and r.get("series_id") in unscored)}
+            if isinstance(r, dict) else r for r in rows]
     values = {}
     for r in rows[:20]:
         sid = r.get("series_id", "")
@@ -634,7 +645,10 @@ def _changes(source, body):
                     f"The largest moves over {body['lookback_days']} days, ranked by how unusual each is",
                     clock.today(), "; ".join(in_units) or "as each series", list(body["series"]), values,
                     (cut + " " if cut else "") + _lines("Ranked", rows, 20)
-                    + " move_zscore = the move against that series' own moves.", counter=cut, value_units=vu)
+                    + " move_zscore = the size of the move against that series' own earlier moves over the same "
+                      "number of days."
+                    + (f" No move_zscore for {', '.join(unscored)}: too few earlier moves over that many days to "
+                       "judge this one by." if unscored else ""), counter=cut, value_units=vu)
 
 
 # ---- the server's narrative layer --------------------------------------------------------------------------
@@ -943,11 +957,14 @@ def _signals(source, body, fetched_at="", reasons=None):
                                        doc.get("contradiction_total"))
     closing = ("A signal is a fixed rule over one metric (a z-score, a seasonal percentile, a spread); a contradiction "
                "is two or more signals firing together. They describe the data and are not forecasts.")
+    # Under a contradiction that fires, code puts what could explain it, what separates the explanations and how
+    # often it has fired (contradictions.py): a table for the reader, and one line here to say that it is there.
+    pointer = contradictions.POINTER if combos else ""
     # Room is given in the order of what must not be lost: what was not evaluated and the closing line are kept
     # whole; then the contradictions that fire; then the single signals. Whatever does not fit keeps its name and
     # loses its sentence, from the end of the server's order (the mildest) back. The text used to be cut at its
     # end, in mid-sentence, which took the not-evaluated line first and then the contradictions.
-    fixed = " ".join(x for x in (dominant, untested, closing) if x)
+    fixed = " ".join(x for x in (dominant, untested, pointer, closing) if x)
     least = len(_counted(firing, "Also firing")) + 1    # kept back, so the single signals are at least counted
     together = _whole(combos, SIGNALS_MAX_CONTEXT - len(fixed) - least - 1, "Contradictions also firing")
     single = _whole(firing, SIGNALS_MAX_CONTEXT - len(fixed) - len(together) - 2)
@@ -966,10 +983,12 @@ def _signals(source, body, fetched_at="", reasons=None):
                 vu[f"metric.{key}"] = unit
     vu.update(_threshold_units(schema, doc.get("active") or []))
     vu.update({k: "1" for k in SIGNAL_COUNTS if k in values})
-    return _reading("signals", "derived_signals", body, "signals:live", "The server's signals and contradictions, live",
-                    clock.today(), "as each metric: " + "; ".join(labels), behind, values, context,
-                    f"metric snapshot of {_iso(fetched_at)[:10]}" if fetched_at else "", counter=counter, value_units=vu,
-                    most=SIGNALS_MAX_CONTEXT)
+    reading = _reading("signals", "derived_signals", body, "signals:live", "The server's signals and contradictions, live",
+                       clock.today(), "as each metric: " + "; ".join(labels), behind, values, context,
+                       f"metric snapshot of {_iso(fetched_at)[:10]}" if fetched_at else "", counter=counter, value_units=vu,
+                       most=SIGNALS_MAX_CONTEXT)
+    reading.table = contradictions.table([name for name, _ in combos])
+    return reading
 
 
 def describe(source: DataSource, series_id: str) -> Reading:
@@ -1018,12 +1037,31 @@ def maintenance(source: DataSource, series_id: str = "PET.WPULEUS3.W") -> Readin
 def _maintenance(source, body):
     name, units = _name(source, body["series"])
     doc = source.action("maintenance_signal", body)
+    # Since 22 Dec 2026 the server says what each week is compared with (`baseline`) and gives an event's average
+    # gap under a true name, avg_delta_vs_baseline. It still sends the old name, avg_delta_vs_seasonal, with the
+    # same number, for the clients that read it by name. In the default mode the comparison is with the weeks just
+    # before, not with a season, so the old name is left out here and the baseline is said in the text (the
+    # tester's finding on the server's analytics, 22 Dec 2026: an answer called the gap "seasonal"). An answer
+    # from a server of before that day has the old name only and no sentence: it is passed on as it came.
+    events = [e for e in (doc.get("events") or []) if isinstance(e, dict)]
+    if any("avg_delta_vs_baseline" in e for e in events):
+        events = [{k: v for k, v in e.items() if k != "avg_delta_vs_seasonal"} for e in events]
+        doc = {**doc, "events": events}
     values = flatten(doc, skip=("series_id", "mode", "frequency"))
     values.update(list_values(doc, "events"))
-    ctx = _lines("Maintenance events", doc.get("events") or []) + " " + _lines("Flagged weeks", doc.get("flagged_weeks") or [])
+    baseline = doc.get("baseline")
+    said = f"Each week's value is compared with {baseline}. " if isinstance(baseline, str) and baseline.strip() else ""
+    # How many earlier observations that comparison takes, under a name that says it is a count. As trend_window
+    # alone the 12 is an amount with no unit a sentence can name, and "the mean of the 12 weeks before" was refused.
+    if said and doc.get("mode") == "trend" and _num(doc.get("trend_window")) is not None:
+        values["baseline_observations"] = float(doc["trend_window"])
+    ctx = said + _lines("Maintenance events", events) + " " + _lines("Flagged weeks", doc.get("flagged_weeks") or [])
+    vu = units_of(values, units)
+    if "trend_window" in vu:
+        vu["trend_window"] = "1"   # how many earlier observations the comparison takes: a count, not a percent
     return _reading("maintenance", "maintenance_signal", body, f"maintenance:{body['series']}",
                     f"{name}: weeks of unusually low runs (maintenance)", clock.today(), units, [body["series"]], values, ctx,
-                    value_units=units_of(values, units))
+                    value_units=vu)
 
 
 # ---- the series itself ---------------------------------------------------------------------------------------

@@ -16,7 +16,10 @@ What fires:
   - a seasonal reading of US crude, distillate or gasoline stocks that is below (or above) the range of the same
     week in the previous five years: the same rule the record's stock conditions use;
   - the server's signals over its live snapshot, and the tightness scorecard: the signals each says fired
-    (leads.firing reads them from the reading's values).
+    (leads.firing reads them from the reading's values);
+  - a contradiction in the server's signals reading (two or more signals firing together). It says that the
+    readings hold at once, not why: its look is the one call that fetches what separates its explanations
+    (contradictions.LOOKS), and it comes before the looks of the single signals, one contradiction at most.
 A record and a balance call for no further look.
 """
 
@@ -24,6 +27,7 @@ from __future__ import annotations
 
 import re
 
+from . import contradictions
 from .leads import firing
 from .record import RULES
 
@@ -136,35 +140,89 @@ STOCK_SIGNALS = {"crude_undersupplied", "crude_oversupplied", "distillate_unders
                  "gasoline_undersupplied"}
 
 
+# The words that make a contradiction's look owed, beside the words about the signals themselves: the words for
+# what the contradiction itself is about (the curve, a build, a margin), and NOT the general words for crude or a
+# product. "Is crude short?" keeps the record and the balance of crude stocks, as before: it does not give one of
+# them up for the curve because a curve contradiction fires. And no weather word: "Is it a mild winter for gas
+# demand?" must not owe the distillate balance because cold_snap_low_distillate fires (that question ran out of
+# model requests on 21 Dec 2026).
+_CURVE = {"curve", "backwardation", "backwardated", "contango", "carry", "structure"}
+CONTRADICTION_SUBJECT: dict[str, set[str]] = {
+    "regime_curve_destruction": _CURVE,
+    "forced_storage_build": _CURVE | {"storage", "cushing"},
+    "crude_build_products_at_lows": {"build", "builds", "built", "building"},
+    "freight_locked_arb": _FREIGHT | {"arbitrage", "arb"},
+    "cold_snap_low_distillate": _DISTILLATE,
+    "diesel_clean_long": _MARGIN,
+    "gasoline_overhang": _MARGIN,
+    "refiner_margin_trap": _MARGIN,
+    "fundamental_rally": {"spread", "positioning"},
+    "high_runs_low_gasoline": {"runs", "utilisation", "utilization", "refinery", "refineries", "refiners"},
+}
+
+
+def _words(question: str) -> set[str]:
+    """The question's whole words, lower case, with a subject named in two words joined into one (_JOINED)."""
+    text = " " + " ".join(w.lower() for w in re.findall(r"[A-Za-z]+", question)) + " "
+    for two, one in _JOINED.items():
+        text = text.replace(two, one)
+    return set(text.split())
+
+
+def asked_about_contradiction(name: str, question: str) -> bool:
+    """Is the question about this contradiction's subject, or about the signals themselves? By whole words."""
+    words = _words(question)
+    return bool(words & _ABOUT_SIGNALS or words & CONTRADICTION_SUBJECT.get(name, set()))
+
+
 def asked_about(signal: str, question: str) -> bool:
     """Is the question about this signal's subject, or about the signals themselves? By whole words.
 
     Its own subject's words or phrase; or a word about the signals; or, for a stock signal, a general word for
     stocks or oil products in a question that names no market of its own (no product, no gas, coal, power or
     shares)."""
-    text = " " + " ".join(w.lower() for w in re.findall(r"[A-Za-z]+", question)) + " "
-    for two, one in _JOINED.items():
-        text = text.replace(two, one)
-    words = set(text.split())
+    words = _words(question)
     if words & _ABOUT_SIGNALS or words & SIGNAL_SUBJECT.get(signal, set()):
         return True
     names_a_market = bool(words & (_CRUDE | _DISTILLATE | _GASOLINE | _OTHER_MARKETS))
     return signal in STOCK_SIGNALS and bool(words & _STOCKS) and not names_a_market
 
 
+def _copy(look: dict) -> dict:
+    return dict(look, args={k: list(v) if isinstance(v, list) else v for k, v in look["args"].items()})
+
+
+def key_of(tool: str, args: dict) -> str | None:
+    """The key of the look this tool call is, when it is one a reading can ask for; None for any other call. The
+    agent marks such a call as a look taken when it is asked for, whether the data then answers or refuses."""
+    for look in [lk for lks in SIGNAL_LOOKS.values() for lk in lks] + list(contradictions.LOOKS.values()):
+        if look["tool"] == tool and look["args"] == args:
+            return look["key"]
+    return None
+
+
 def looks(reading, question: str | None = None) -> list[dict]:
     """The calls to make before answering from this reading: at most MOST, none twice. With the run's question,
     a signals reading gives only the looks the question is about; with none (a control, a reading rebuilt for a
-    check) every firing signal's looks, as before."""
+    check) every firing signal's looks, as before.
+
+    A contradiction that fires goes first, with its one look, and only the first such contradiction in the
+    reading's order: the rest of the room is the single signals', so an answer about what fires still says how
+    often the strongest stock or margin signal has happened."""
     key = _get(reading, "key", "") or ""
     narrowed = question is not None and key.split(":", 1)[0] == "signals"
     out: list[dict] = []
+    for name in contradictions.firing(reading):
+        look = contradictions.LOOKS.get(name)
+        if look is not None and not (narrowed and not asked_about_contradiction(name, question)):
+            out.append(_copy(look))
+            break
     for signal in fired(reading):
         if narrowed and not asked_about(signal, question):
             continue
         for look in SIGNAL_LOOKS[signal]:
             if len(out) < MOST and all(look["key"] != seen["key"] for seen in out):
-                out.append(dict(look, args=dict(look["args"])))
+                out.append(_copy(look))
     return out
 
 

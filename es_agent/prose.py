@@ -63,7 +63,8 @@ from .periods import all_quarterly, is_quarterly, quarter_label
 # Caveats written by code start with one of these. The validator removes any the model wrote with
 # the same opening and appends its own, so the prefix marks text that needs no tracing.
 CODE_CAVEATS = ("Not current as of ", "Against the balance of the evidence: ", "Not like for like: ",
-                "Average-price contract: ", "Shorter history: ", "Thin record: ", "Not holding now: ", "Follows Brent: ")
+                "Average-price contract: ", "Shorter history: ", "Thin record: ", "Not holding now: ", "Follows Brent: ",
+                "Next scheduled release: ")
 
 
 # ---- the text as a reader sees it -----------------------------------------------------------------------------------

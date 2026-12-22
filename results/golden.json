@@ -2374,7 +2374,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "Signal firing: distillate_undersupplied (extreme, theme refined_products): distillate stocks seasonal percentile of 0 is below the 20 threshold. Signal firing: crude_undersupplied (extreme, theme crude_supply): crude stocks seasonal percentile of 0 is below the 20 threshold. Signal firing: production_at_seasonal_high (extreme, theme crude_supply): US crude production seasonal percentile of 100 is at or above the 99 threshold. Signal firing: eu_gas_stocks_tight (extreme, theme european): EU gas storage fullness seasonal percentile (AGSI+) of 0 is below the 20 threshold. Signal firing: opec_compliance_gap_extreme (extreme, theme opec_compliance): max OPEC direct-vs-secondary production gap (tb/d) of 479 exceeds the 200 threshold. Signal firing: opec_production_gap (extreme, theme opec_compliance): OPEC call-vs-production gap (mb/d) of 4.41 exceeds the 2 threshold. Signal firing: refinery_strong (extreme, theme refined_products): US refinery utilization (%) of 95.7 exceeds the 92 threshold. Signal firing: brent_positioning_median (elevated, theme positioning): Brent managed money net positioning percentile of 41.03 is inside the 30\u201370 range. Signal firing: opec_call_rising (elevated, theme opec_compliance): OPEC call on DoC crude QoQ change (mb/d) of 0.55 exceeds the 0 threshold. Signal firing: steep_backwardation (elevated, theme market_structure): 12-month curve, M12\u2212M1 ($/bbl; negative = backwardation \u2014 key name is legacy) of -15.26 is below the -10 threshold. Signal firing: wti_specs_short (mild, theme positioning): WTI managed money net positioning percentile of 6.78 is below the 10 threshold. Signal firing: freight_extreme (mild, theme market_structure): BWET freight z-score of 3.33 exceeds the 3 threshold. Signal firing: punishing_carry (mild, theme market_structure): 12-month roll yield (%, M12 vs M1) of -16.49 is below the -15 threshold. Contradiction firing: regime_curve_destruction (mild): Backwardation steep, roll yield punishing \u2014 storage economics destroyed. regime_curve_destruction fires because steep_backwardation (elevated, score=0.351) + punishing_carry (mild, score=0.099). Dominant contradiction: regime_curve_destruction. Not evaluated: 13 of the 55 signals had no value for their metric in the snapshot (this reading's counter names them, and says which the server looked at and found nothing current for); and 7 of the 16 contradictions were not tested, each for want of one of those signals (crude_build_products_at_lows, arb_shut_but_eu_drawing, us_comfortable_eu_tight, eu_comfortable_us_tight, global_stocks_tight, flow_freight_divergence, rotterdam_squeeze). For the signals the counter lists as not computed, not evaluated is not quiet: absence from what fires is not an all-clear for what those cover. A signal is a fixed rule over one metric (a z-score, a seasonal percentile, a spread); a contradiction is two or more signals firing together. They describe the data and are not forecasts.",
+    "context": "Signal firing: distillate_undersupplied (extreme, theme refined_products): distillate stocks seasonal percentile of 0 is below the 20 threshold. Signal firing: crude_undersupplied (extreme, theme crude_supply): crude stocks seasonal percentile of 0 is below the 20 threshold. Signal firing: production_at_seasonal_high (extreme, theme crude_supply): US crude production seasonal percentile of 100 is at or above the 99 threshold. Signal firing: eu_gas_stocks_tight (extreme, theme european): EU gas storage fullness seasonal percentile (AGSI+) of 0 is below the 20 threshold. Signal firing: opec_compliance_gap_extreme (extreme, theme opec_compliance): max OPEC direct-vs-secondary production gap (tb/d) of 479 exceeds the 200 threshold. Signal firing: opec_production_gap (extreme, theme opec_compliance): OPEC call-vs-production gap (mb/d) of 4.41 exceeds the 2 threshold. Signal firing: refinery_strong (extreme, theme refined_products): US refinery utilization (%) of 95.7 exceeds the 92 threshold. Signal firing: brent_positioning_median (elevated, theme positioning): Brent managed money net positioning percentile of 41.03 is inside the 30\u201370 range. Signal firing: opec_call_rising (elevated, theme opec_compliance): OPEC call on DoC crude QoQ change (mb/d) of 0.55 exceeds the 0 threshold. Signal firing: steep_backwardation (elevated, theme market_structure): 12-month curve, M12\u2212M1 ($/bbl; negative = backwardation \u2014 key name is legacy) of -15.26 is below the -10 threshold. Signal firing: wti_specs_short (mild, theme positioning): WTI managed money net positioning percentile of 6.78 is below the 10 threshold. Signal firing: freight_extreme (mild, theme market_structure): BWET freight z-score of 3.33 exceeds the 3 threshold. Signal firing: punishing_carry (mild, theme market_structure): 12-month roll yield (%, M12 vs M1) of -16.49 is below the -15 threshold. Contradiction firing: regime_curve_destruction (mild): Backwardation steep, roll yield punishing \u2014 storage economics destroyed. regime_curve_destruction fires because steep_backwardation (elevated, score=0.351) + punishing_carry (mild, score=0.099). Dominant contradiction: regime_curve_destruction. Not evaluated: 13 of the 55 signals had no value for their metric in the snapshot (this reading's counter names them, and says which the server looked at and found nothing current for); and 7 of the 16 contradictions were not tested, each for want of one of those signals (crude_build_products_at_lows, arb_shut_but_eu_drawing, us_comfortable_eu_tight, eu_comfortable_us_tight, global_stocks_tight, flow_freight_divergence, rotterdam_squeeze). For the signals the counter lists as not computed, not evaluated is not quiet: absence from what fires is not an all-clear for what those cover. For each contradiction firing, the page shows a table with this reading: the explanations that would each produce it, what separates them, what would end it and how often it has fired. The table is a draft, not reviewed by an analyst. A signal is a fixed rule over one metric (a z-score, a seasonal percentile, a spread); a contradiction is two or more signals firing together. They describe the data and are not forecasts.",
     "counter": "Not evaluated: 13 of the server's 55 signals had no value for their metric in its snapshot. The snapshot did not compute the metric of bubble_detected, crude_building, eu_electricity_price_extreme, eu_oil_exports_rising, eu_oil_imports_declining, eu_oil_imports_surging, eu_oil_stocks_comfortable, eu_oil_stocks_tight, eu_renewables_accelerating, maintenance_detected, nl_stocks_tight, opec_iea_spread_inverted, opec_iea_spread_widening: for these, absence from what fires is not an all-clear. 7 of its 16 contradictions need one of these signals and were not tested.",
     "hypothetical": false,
     "key": "signals:live",
@@ -2443,7 +2443,44 @@
      "WEATHER.HDD.OIL.US.TOTAL.W",
      "WEATHER.HDD.POP.US.TOTAL.W"
     ],
-    "table": [],
+    "table": [
+     [
+      "Contradiction firing",
+      "What could explain it, what separates the explanations, and how often it has fired"
+     ],
+     [
+      "regime_curve_destruction",
+      "The curve is in steep backwardation by two measures. It is one condition, not two."
+     ],
+     [
+      "Explanation (a)",
+      "Prompt barrels are short now and expected to be less short later."
+     ],
+     [
+      "Explanation (b)",
+      "The far end has fallen: the market expects lower prices a year out, whatever the prompt."
+     ],
+     [
+      "Explanation (c)",
+      "A squeeze in the front contract alone."
+     ],
+     [
+      "What separates them",
+      "Which end moved over the last month: the front month or the twelfth. The first-to-second-month spread tells (c): a squeeze shows there and not further out. Stocks against the seasonal range tell (a)."
+     ],
+     [
+      "It would end when",
+      "The twelve-month spread narrows to less than $10, or to less than 15% of the front price."
+     ],
+     [
+      "How often it has fired",
+      "History too short to say how often it fires: both its legs need the Brent twelve-month price, which the data holds from 2025-12-01."
+     ],
+     [
+      "Status of this table",
+      "A draft, not reviewed by an analyst. It is here so the reading can be questioned: listing the explanations of a reading has not been shown to make anyone more accurate about it."
+     ]
+    ],
     "title": "The server's signals and contradictions, live",
     "units": "as each metric: 12-month curve, M12\u2212M1 ($/bbl; negative = backwardation \u2014 key name is legacy); 12-month roll yield (%, M12 vs M1); 3-2-1 crack z-score; BWET freight z-score; Brent managed money net positioning percentile; Brent-WTI spread ($/bbl); Brent-WTI spread z-score; Cushing 7-day percent change; Cushing inventory z-score; EU gas storage fullness seasonal percentile (AGSI+); OPEC call on DoC crude QoQ change (mb/d); OPEC call-vs-production gap (mb/d); OPEC world demand MoM revision (mb/d); US cooling degree days anomaly z-score (vs 10-yr avg); US crude production seasonal percentile; US heating degree days anomaly z-score (vs 10-yr avg); US oil-heating-weighted heating degree days anomaly z-score (vs same week, prior years); US refinery utilization (%); VIX-WTI correlation; WTI managed money net positioning percentile; WTI price historical percentile; crude stocks seasonal percentile; diesel crack z-score; distillate stocks seasonal percentile; gasoline crack z-score; gasoline stocks seasonal percentile; max OPEC direct-vs-secondary production gap (tb/d)",
     "value_units": {
@@ -2909,17 +2946,30 @@
   ],
   "cites": [
    "signals:live",
-   "record:crude_undersupplied",
-   "balance:crude"
+   "changes:ICE.BRENT.M1.D,ICE.BRENT.M2.D,ICE.BRENT.M12.D:30",
+   "record:crude_undersupplied"
   ],
   "facts": [],
   "readings": [
    {
-    "context": "Signal firing: distillate_undersupplied (extreme, theme refined_products): distillate stocks seasonal percentile of 0 is below the 20 threshold. Signal firing: crude_undersupplied (extreme, theme crude_supply): crude stocks seasonal percentile of 0 is below the 20 threshold. Signal firing: production_at_seasonal_high (extreme, theme crude_supply): US crude production seasonal percentile of 100 is at or above the 99 threshold. Signal firing: eu_gas_stocks_tight (extreme, theme european): EU gas storage fullness seasonal percentile (AGSI+) of 0 is below the 20 threshold. Signal firing: opec_compliance_gap_extreme (extreme, theme opec_compliance): max OPEC direct-vs-secondary production gap (tb/d) of 479 exceeds the 200 threshold. Signal firing: opec_production_gap (extreme, theme opec_compliance): OPEC call-vs-production gap (mb/d) of 4.41 exceeds the 2 threshold. Signal firing: refinery_strong (extreme, theme refined_products): US refinery utilization (%) of 95.7 exceeds the 92 threshold. Signal firing: brent_positioning_median (elevated, theme positioning): Brent managed money net positioning percentile of 41.03 is inside the 30\u201370 range. Signal firing: opec_call_rising (elevated, theme opec_compliance): OPEC call on DoC crude QoQ change (mb/d) of 0.55 exceeds the 0 threshold. Signal firing: steep_backwardation (elevated, theme market_structure): 12-month curve, M12\u2212M1 ($/bbl; negative = backwardation \u2014 key name is legacy) of -15.26 is below the -10 threshold. Signal firing: wti_specs_short (mild, theme positioning): WTI managed money net positioning percentile of 6.78 is below the 10 threshold. Signal firing: freight_extreme (mild, theme market_structure): BWET freight z-score of 3.33 exceeds the 3 threshold. Signal firing: punishing_carry (mild, theme market_structure): 12-month roll yield (%, M12 vs M1) of -16.49 is below the -15 threshold. Contradiction firing: regime_curve_destruction (mild): Backwardation steep, roll yield punishing \u2014 storage economics destroyed. regime_curve_destruction fires because steep_backwardation (elevated, score=0.351) + punishing_carry (mild, score=0.099). Dominant contradiction: regime_curve_destruction. Not evaluated: 13 of the 55 signals had no value for their metric in the snapshot (this reading's counter names them, and says which the server looked at and found nothing current for); and 7 of the 16 contradictions were not tested, each for want of one of those signals (crude_build_products_at_lows, arb_shut_but_eu_drawing, us_comfortable_eu_tight, eu_comfortable_us_tight, global_stocks_tight, flow_freight_divergence, rotterdam_squeeze). For the signals the counter lists as not computed, not evaluated is not quiet: absence from what fires is not an all-clear for what those cover. A signal is a fixed rule over one metric (a z-score, a seasonal percentile, a spread); a contradiction is two or more signals firing together. They describe the data and are not forecasts.",
+    "context": "Signal firing: distillate_undersupplied (extreme, theme refined_products): distillate stocks seasonal percentile of 0 is below the 20 threshold. Signal firing: crude_undersupplied (extreme, theme crude_supply): crude stocks seasonal percentile of 0 is below the 20 threshold. Signal firing: production_at_seasonal_high (extreme, theme crude_supply): US crude production seasonal percentile of 100 is at or above the 99 threshold. Signal firing: eu_gas_stocks_tight (extreme, theme european): EU gas storage fullness seasonal percentile (AGSI+) of 0 is below the 20 threshold. Signal firing: opec_compliance_gap_extreme (extreme, theme opec_compliance): max OPEC direct-vs-secondary production gap (tb/d) of 479 exceeds the 200 threshold. Signal firing: opec_production_gap (extreme, theme opec_compliance): OPEC call-vs-production gap (mb/d) of 4.41 exceeds the 2 threshold. Signal firing: refinery_strong (extreme, theme refined_products): US refinery utilization (%) of 95.7 exceeds the 92 threshold. Signal firing: brent_positioning_median (elevated, theme positioning): Brent managed money net positioning percentile of 41.03 is inside the 30\u201370 range. Signal firing: opec_call_rising (elevated, theme opec_compliance): OPEC call on DoC crude QoQ change (mb/d) of 0.55 exceeds the 0 threshold. Signal firing: steep_backwardation (elevated, theme market_structure): 12-month curve, M12\u2212M1 ($/bbl; negative = backwardation \u2014 key name is legacy) of -15.26 is below the -10 threshold. Signal firing: wti_specs_short (mild, theme positioning): WTI managed money net positioning percentile of 6.78 is below the 10 threshold. Signal firing: freight_extreme (mild, theme market_structure): BWET freight z-score of 3.33 exceeds the 3 threshold. Signal firing: punishing_carry (mild, theme market_structure): 12-month roll yield (%, M12 vs M1) of -16.49 is below the -15 threshold. Contradiction firing: regime_curve_destruction (mild): Backwardation steep, roll yield punishing \u2014 storage economics destroyed. regime_curve_destruction fires because steep_backwardation (elevated, score=0.351) + punishing_carry (mild, score=0.099). Dominant contradiction: regime_curve_destruction. Not evaluated: 13 of the 55 signals had no value for their metric in the snapshot (this reading's counter names them, and says which the server looked at and found nothing current for); and 7 of the 16 contradictions were not tested, each for want of one of those signals (crude_build_products_at_lows, arb_shut_but_eu_drawing, us_comfortable_eu_tight, eu_comfortable_us_tight, global_stocks_tight, flow_freight_divergence, rotterdam_squeeze). For the signals the counter lists as not computed, not evaluated is not quiet: absence from what fires is not an all-clear for what those cover. For each contradiction firing, the page shows a table with this reading: the explanations that would each produce it, what separates them, what would end it and how often it has fired. The table is a draft, not reviewed by an analyst. A signal is a fixed rule over one metric (a z-score, a seasonal percentile, a spread); a contradiction is two or more signals firing together. They describe the data and are not forecasts.",
     "counter": "Not evaluated: 13 of the server's 55 signals had no value for their metric in its snapshot. The snapshot did not compute the metric of bubble_detected, crude_building, eu_electricity_price_extreme, eu_oil_exports_rising, eu_oil_imports_declining, eu_oil_imports_surging, eu_oil_stocks_comfortable, eu_oil_stocks_tight, eu_renewables_accelerating, maintenance_detected, nl_stocks_tight, opec_iea_spread_inverted, opec_iea_spread_widening: for these, absence from what fires is not an all-clear. 7 of its 16 contradictions need one of these signals and were not tested.",
     "hypothetical": false,
     "key": "signals:live",
     "look_further": [
+     {
+      "args": {
+       "lookback_days": 30,
+       "series_ids": [
+        "ICE.BRENT.M1.D",
+        "ICE.BRENT.M2.D",
+        "ICE.BRENT.M12.D"
+       ]
+      },
+      "key": "changes:ICE.BRENT.M1.D,ICE.BRENT.M2.D,ICE.BRENT.M12.D:30",
+      "tool": "get_changes",
+      "why": "the contradiction regime_curve_destruction fires (the Brent curve is steeply backwardated by two measures): which end moved over the last 30 days, the front month or the twelfth, and whether the second month moved with the first, is what separates its explanations"
+     },
      {
       "args": {
        "signal": "crude_undersupplied"
@@ -2927,14 +2977,6 @@
       "key": "record:crude_undersupplied",
       "tool": "get_record",
       "why": "US crude stocks are low for the season: the record of a stricter condition (US commercial crude stocks below every level of the same week in the previous five years), whether it holds now, how often it has held before, and what the price did afterwards"
-     },
-     {
-      "args": {
-       "product": "crude"
-      },
-      "key": "balance:crude",
-      "tool": "get_balance",
-      "why": "US crude stocks are low for the season: which flows (production, imports, runs or demand, exports) put the barrels there"
      }
     ],
     "note": "metric snapshot of 2026-11-21",
@@ -3001,7 +3043,44 @@
      "WEATHER.HDD.OIL.US.TOTAL.W",
      "WEATHER.HDD.POP.US.TOTAL.W"
     ],
-    "table": [],
+    "table": [
+     [
+      "Contradiction firing",
+      "What could explain it, what separates the explanations, and how often it has fired"
+     ],
+     [
+      "regime_curve_destruction",
+      "The curve is in steep backwardation by two measures. It is one condition, not two."
+     ],
+     [
+      "Explanation (a)",
+      "Prompt barrels are short now and expected to be less short later."
+     ],
+     [
+      "Explanation (b)",
+      "The far end has fallen: the market expects lower prices a year out, whatever the prompt."
+     ],
+     [
+      "Explanation (c)",
+      "A squeeze in the front contract alone."
+     ],
+     [
+      "What separates them",
+      "Which end moved over the last month: the front month or the twelfth. The first-to-second-month spread tells (c): a squeeze shows there and not further out. Stocks against the seasonal range tell (a)."
+     ],
+     [
+      "It would end when",
+      "The twelve-month spread narrows to less than $10, or to less than 15% of the front price."
+     ],
+     [
+      "How often it has fired",
+      "History too short to say how often it fires: both its legs need the Brent twelve-month price, which the data holds from 2025-12-01."
+     ],
+     [
+      "Status of this table",
+      "A draft, not reviewed by an analyst. It is here so the reading can be questioned: listing the explanations of a reading has not been shown to make anyone more accurate about it."
+     ]
+    ],
     "title": "The server's signals and contradictions, live",
     "units": "as each metric: 12-month curve, M12\u2212M1 ($/bbl; negative = backwardation \u2014 key name is legacy); 12-month roll yield (%, M12 vs M1); 3-2-1 crack z-score; BWET freight z-score; Brent managed money net positioning percentile; Brent-WTI spread ($/bbl); Brent-WTI spread z-score; Cushing 7-day percent change; Cushing inventory z-score; EU gas storage fullness seasonal percentile (AGSI+); OPEC call on DoC crude QoQ change (mb/d); OPEC call-vs-production gap (mb/d); OPEC world demand MoM revision (mb/d); US cooling degree days anomaly z-score (vs 10-yr avg); US crude production seasonal percentile; US heating degree days anomaly z-score (vs 10-yr avg); US oil-heating-weighted heating degree days anomaly z-score (vs same week, prior years); US refinery utilization (%); VIX-WTI correlation; WTI managed money net positioning percentile; WTI price historical percentile; crude stocks seasonal percentile; diesel crack z-score; distillate stocks seasonal percentile; gasoline crack z-score; gasoline stocks seasonal percentile; max OPEC direct-vs-secondary production gap (tb/d)",
     "value_units": {
@@ -3107,6 +3186,70 @@
     }
    },
    {
+    "context": "Ranked: series_id ICE.BRENT.M12.D, current_period 2026-11-20, current_value 77.3, prev_period 2026-10-21, prev_value 87.73, abs_change -10.43, pct_change -11.88875, move_zscore 1.633148, significance 31.304834, frequency D, periods_back 22, days_back 30; series_id ICE.BRENT.M1.D, current_period 2026-11-20, current_value 92.56, prev_period 2026-10-21, prev_value 108.82, abs_change -16.26, pct_change -14.942106, move_zscore 0.860591, significance 27.801149, frequency D, periods_back 22, days_back 30; series_id ICE.BRENT.M2.D, current_period 2026-11-20, current_value 89.87, prev_period 2026-10-21, prev_value 105.07, abs_change -15.2, pct_change -14.466546, significance 14.466546, frequency D, periods_back 22, days_back 30. move_zscore = the size of the move against that series' own earlier moves over the same number of days. No move_zscore for ICE.BRENT.M2.D: too few earlier moves over that many days to judge this one by.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "changes:ICE.BRENT.M1.D,ICE.BRENT.M2.D,ICE.BRENT.M12.D:30",
+    "look_further": [],
+    "note": "",
+    "period": "2026-11-21",
+    "request": {
+     "action": "changes",
+     "body": {
+      "lookback_days": 30,
+      "series": [
+       "ICE.BRENT.M1.D",
+       "ICE.BRENT.M2.D",
+       "ICE.BRENT.M12.D"
+      ]
+     },
+     "tool": "changes"
+    },
+    "series_ids": [
+     "ICE.BRENT.M1.D",
+     "ICE.BRENT.M2.D",
+     "ICE.BRENT.M12.D"
+    ],
+    "table": [],
+    "title": "The largest moves over 30 days, ranked by how unusual each is",
+    "units": "USD/bbl",
+    "value_units": {
+     "ICE.BRENT.M1.D.change": "USD/bbl",
+     "ICE.BRENT.M1.D.days_back": "days",
+     "ICE.BRENT.M1.D.latest": "USD/bbl",
+     "ICE.BRENT.M1.D.move_zscore": "1",
+     "ICE.BRENT.M1.D.previous": "USD/bbl",
+     "ICE.BRENT.M12.D.change": "USD/bbl",
+     "ICE.BRENT.M12.D.days_back": "days",
+     "ICE.BRENT.M12.D.latest": "USD/bbl",
+     "ICE.BRENT.M12.D.move_zscore": "1",
+     "ICE.BRENT.M12.D.previous": "USD/bbl",
+     "ICE.BRENT.M2.D.change": "USD/bbl",
+     "ICE.BRENT.M2.D.days_back": "days",
+     "ICE.BRENT.M2.D.latest": "USD/bbl",
+     "ICE.BRENT.M2.D.previous": "USD/bbl"
+    },
+    "values": {
+     "ICE.BRENT.M1.D.change": -16.26,
+     "ICE.BRENT.M1.D.days_back": 30.0,
+     "ICE.BRENT.M1.D.latest": 92.56,
+     "ICE.BRENT.M1.D.move_zscore": 0.860591,
+     "ICE.BRENT.M1.D.pct_change": -14.942106,
+     "ICE.BRENT.M1.D.previous": 108.82,
+     "ICE.BRENT.M12.D.change": -10.43,
+     "ICE.BRENT.M12.D.days_back": 30.0,
+     "ICE.BRENT.M12.D.latest": 77.3,
+     "ICE.BRENT.M12.D.move_zscore": 1.633148,
+     "ICE.BRENT.M12.D.pct_change": -11.88875,
+     "ICE.BRENT.M12.D.previous": 87.73,
+     "ICE.BRENT.M2.D.change": -15.2,
+     "ICE.BRENT.M2.D.days_back": 30.0,
+     "ICE.BRENT.M2.D.latest": 89.87,
+     "ICE.BRENT.M2.D.pct_change": -14.466546,
+     "ICE.BRENT.M2.D.previous": 105.07
+    }
+   },
+   {
     "context": "The condition: US commercial crude stocks below every level of the same week in the previous five years. The data begin on 1990-01-05 and the condition could first be tested on 1994-12-30 (it needs five earlier years). To 2026-11-13 it held in 17 episodes (firings thirty-five days apart or less count as one episode); the latest began on 2026-10-15. On the latest figure, 2026-11-13, the condition holds. Each episode is dated from the day its first figure was known, six days after the week it describes (the figure is published on the Wednesday after that week, a day later in a holiday week). The server's live signal of the same name is a different rule (the bottom fifth of the same weeks' range): each can hold without the other. What the WTI spot price did afterwards, in percent, beside its usual change over the same number of trading days (the median of every such stretch since 1990-01-02): after one week a median change of -0.42% against a usual +0.34%, higher in 47% of 17 episodes; after two weeks a median change of +0.49% against a usual +0.49%, higher in 53% of 17 episodes; after one month a median change of +0.11% against a usual +0.86%, higher in 53% of 17 episodes; after three months a median change of +3.10% against a usual +2.04%, higher in 69% of 16 episodes. Each stretch starts when the condition first held, and the condition may go on holding during it. An episode is scored over a stretch only when the whole stretch after it exists, and episodes closer together than the stretch share days: the table gives how many do not overlap. The last episodes began on: 2000-06-08, 2002-09-26, 2003-12-04, 2004-09-16, 2021-11-18, 2022-11-24, 2023-10-26, 2024-08-08, 2024-09-26, 2025-06-26, 2026-06-18, 2026-10-15. This is a record of the past and not a forecast.",
     "counter": "",
     "hypothetical": false,
@@ -3195,132 +3338,10 @@
      "episode_gap_days": 35.0,
      "holds_now": 1.0
     }
-   },
-   {
-    "context": "Over the four weeks to 2026-11-13, US commercial crude oil stocks rose 5,280 thousand barrels; in the same four weeks of the previous five years they rose 5,492 on average. That leaves stocks 212 thousand barrels below where the usual change would have put them. Against the usual for those weeks, largest effect on stocks first: field production ran 1,235 thousand barrels a day above usual (14,010 against 12,775; also above the same weeks last year, by less), which left more barrels in stocks than usual; refinery runs ran 1,048 thousand barrels a day above usual (16,804 against 15,756; also above the same weeks last year, by more), which left fewer barrels in stocks than usual; exports ran 244 thousand barrels a day above usual (4,118 against 3,874; also above the same weeks last year, by less), which left fewer barrels in stocks than usual; the strategic reserve released more than its usual for those weeks, which left more barrels in commercial stocks than usual; imports ran 33 thousand barrels a day above usual (6,256 against 6,223; also above the same weeks last year, by more), which left more barrels in stocks than usual. Not explained by these flows: a remainder that left fewer barrels in stocks than usual (the change, against its own usual, in the crude EIA cannot account for). The table gives each effect in barrels, each flow against the same weeks last year, and the reserve's figures. A flow that has grown or shrunk over the years stands above or below its usual for that reason alone: the comparison with last year shows how much of the difference is that. This says which flows ran above or below usual and what that did to stocks. It does not say why a flow moved.",
-    "counter": "",
-    "hypothetical": false,
-    "key": "balance:crude",
-    "look_further": [],
-    "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks. A flow that trends reads above or below usual for that reason alone: see the column against last year.",
-    "period": "2026-11-13",
-    "request": null,
-    "series_ids": [
-     "PET.WCESTUS1.W",
-     "PET.WCRFPUS2.W",
-     "PET.WCEIMUS2.W",
-     "PET.WCRRIUS2.W",
-     "PET.WCREXUS2.W",
-     "PET.WCSSTUS1.W"
-    ],
-    "table": [
-     [
-      "Flow",
-      "Average, four weeks",
-      "Usual for those weeks",
-      "Against usual",
-      "Against the same weeks last year",
-      "Effect on stocks over the four weeks, against usual"
-     ],
-     [
-      "Field production",
-      "14,010",
-      "12,775",
-      "+1,235",
-      "+262",
-      "+34,580"
-     ],
-     [
-      "Refinery runs",
-      "16,804",
-      "15,756",
-      "+1,048",
-      "+1,134",
-      "-29,344"
-     ],
-     [
-      "Exports",
-      "4,118",
-      "3,874",
-      "+244",
-      "+192",
-      "-6,832"
-     ],
-     [
-      "The strategic reserve, barrels released (a minus: taken in)",
-      "226",
-      "100",
-      "+126",
-      "+310",
-      "+3,528"
-     ],
-     [
-      "Imports",
-      "6,256",
-      "6,223",
-      "+33",
-      "+719",
-      "+924"
-     ],
-     [
-      "Not explained by these flows, against usual",
-      "",
-      "",
-      "",
-      "",
-      "-3,068"
-     ],
-     [
-      "Stocks against the usual change",
-      "",
-      "",
-      "",
-      "",
-      "-212"
-     ]
-    ],
-    "title": "Where the barrels went: US commercial crude oil, the last four weekly reports against the usual",
-    "units": "thousand barrels a day for flows, thousand barrels for stocks and effects",
-    "value_units": {
-     "exports_4w": "Thousand Barrels per Day",
-     "exports_usual": "Thousand Barrels per Day",
-     "exports_vs_usual": "Thousand Barrels per Day",
-     "imports_4w": "Thousand Barrels per Day",
-     "imports_usual": "Thousand Barrels per Day",
-     "imports_vs_usual": "Thousand Barrels per Day",
-     "production_4w": "Thousand Barrels per Day",
-     "production_usual": "Thousand Barrels per Day",
-     "production_vs_usual": "Thousand Barrels per Day",
-     "refinery_runs_4w": "Thousand Barrels per Day",
-     "refinery_runs_usual": "Thousand Barrels per Day",
-     "refinery_runs_vs_usual": "Thousand Barrels per Day",
-     "stock_change_4w": "Thousand Barrels",
-     "swing_vs_usual": "Thousand Barrels",
-     "usual_stock_change_4w": "Thousand Barrels"
-    },
-    "values": {
-     "exports_4w": 4118.0,
-     "exports_usual": 3874.0,
-     "exports_vs_usual": 244.0,
-     "imports_4w": 6256.0,
-     "imports_usual": 6223.0,
-     "imports_vs_usual": 33.0,
-     "production_4w": 14010.0,
-     "production_usual": 12775.0,
-     "production_vs_usual": 1235.0,
-     "refinery_runs_4w": 16804.0,
-     "refinery_runs_usual": 15756.0,
-     "refinery_runs_vs_usual": 1048.0,
-     "stock_change_4w": 5280.0,
-     "swing_vs_usual": -212.0,
-     "usual_stock_change_4w": 5492.0,
-     "usual_years": 5.0,
-     "window_weeks": 4.0
-    }
    }
   ],
   "spreads": [],
-  "summary": "The server's signals and contradictions, live on 2026-11-21: metric.crack_321_z 0.07, metric.brent_wti_zscore -0.45, metric.m1_m12 -15.26, metric.roll_yield_pct -16.49, metric.bwet_z 3.33, metric.wti_price_pctl 88.65, metric.brent_wti_spread 3.41, metric.cushing_7d_pct -4.05, metric.refinery_util 95.70, metric.crude_seasonal_pctl 0.00, metric.crack_diesel_z 1.70, metric.distillate_seasonal_pctl 0.00, metric.crack_gasoline_z -1.65, metric.wti_mm_pctl 6.78, metric.opec_world_demand_revision 0.10, metric.opec_call_qoq_change up 0.55, metric.opec_call_production_gap 4.41, metric.vix_corr 0.10, metric.brent_mm_pctl 41.03, metric.gasoline_seasonal_pctl 80.00, metric.production_seasonal_pctl 100.00, metric.eu_gas_seasonal_pctl 0.00, metric.hdd_anomaly_z -0.98, metric.cdd_anomaly_z 0.00, metric.hdd_oil_anomaly_z -0.97, metric.opec_compliance_gap_max_kbd 479.00, signals_evaluated 42.00, active_count 13.00, contradiction_count 1.00, contradiction_total 16.00, distillate_undersupplied.threshold 20.00, crude_undersupplied.threshold 20.00, production_at_seasonal_high.threshold 99.00, eu_gas_stocks_tight.threshold 20.00, opec_compliance_gap_extreme.threshold 200.00, opec_production_gap.threshold 2.00, refinery_strong.threshold 92.00, brent_positioning_median.low 30.00, brent_positioning_median.high 70.00, opec_call_rising.threshold 0.00, steep_backwardation.threshold -10.00, wti_specs_short.threshold 10.00, freight_extreme.threshold 3.00, punishing_carry.threshold -15.00, regime_curve_destruction.steep_backwardation.score 0.35, regime_curve_destruction.punishing_carry.score 0.10, contradictions_not_evaluated 7.00, signals_in_catalogue 55.00, signals_not_evaluated 13.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00."
+  "summary": "The server's signals and contradictions, live on 2026-11-21: metric.crack_321_z 0.07, metric.brent_wti_zscore -0.45, metric.m1_m12 -15.26, metric.roll_yield_pct -16.49, metric.bwet_z 3.33, metric.wti_price_pctl 88.65, metric.brent_wti_spread 3.41, metric.cushing_7d_pct -4.05, metric.refinery_util 95.70, metric.crude_seasonal_pctl 0.00, metric.crack_diesel_z 1.70, metric.distillate_seasonal_pctl 0.00, metric.crack_gasoline_z -1.65, metric.wti_mm_pctl 6.78, metric.opec_world_demand_revision 0.10, metric.opec_call_qoq_change up 0.55, metric.opec_call_production_gap 4.41, metric.vix_corr 0.10, metric.brent_mm_pctl 41.03, metric.gasoline_seasonal_pctl 80.00, metric.production_seasonal_pctl 100.00, metric.eu_gas_seasonal_pctl 0.00, metric.hdd_anomaly_z -0.98, metric.cdd_anomaly_z 0.00, metric.hdd_oil_anomaly_z -0.97, metric.opec_compliance_gap_max_kbd 479.00, signals_evaluated 42.00, active_count 13.00, contradiction_count 1.00, contradiction_total 16.00, distillate_undersupplied.threshold 20.00, crude_undersupplied.threshold 20.00, production_at_seasonal_high.threshold 99.00, eu_gas_stocks_tight.threshold 20.00, opec_compliance_gap_extreme.threshold 200.00, opec_production_gap.threshold 2.00, refinery_strong.threshold 92.00, brent_positioning_median.low 30.00, brent_positioning_median.high 70.00, opec_call_rising.threshold 0.00, steep_backwardation.threshold -10.00, wti_specs_short.threshold 10.00, freight_extreme.threshold 3.00, punishing_carry.threshold -15.00, regime_curve_destruction.steep_backwardation.score 0.35, regime_curve_destruction.punishing_carry.score 0.10, contradictions_not_evaluated 7.00, signals_in_catalogue 55.00, signals_not_evaluated 13.00. The largest moves over 30 days, ranked by how unusual each is on 2026-11-21: ICE.BRENT.M12.D.latest 77.30, ICE.BRENT.M12.D.previous 87.73, ICE.BRENT.M12.D.change down 10.43, ICE.BRENT.M12.D.pct_change down 11.89, ICE.BRENT.M12.D.move_zscore 1.63, ICE.BRENT.M12.D.days_back 30.00, ICE.BRENT.M1.D.latest 92.56, ICE.BRENT.M1.D.previous 108.82, ICE.BRENT.M1.D.change down 16.26, ICE.BRENT.M1.D.pct_change down 14.94, ICE.BRENT.M1.D.days_back 30.00, ICE.BRENT.M2.D.latest 89.87, ICE.BRENT.M2.D.previous 105.07, ICE.BRENT.M2.D.change down 15.20, ICE.BRENT.M2.D.pct_change down 14.47, ICE.BRENT.M2.D.days_back 30.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00."
  },
  "shale_breakeven": {
   "caveats": [],
