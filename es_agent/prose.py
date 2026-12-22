@@ -1434,36 +1434,6 @@ _GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed",
 _GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
 
 
-_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
-_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
-_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
-_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
-
-
-_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
-_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
-_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
-_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
-
-
-_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
-_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
-_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
-_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
-
-
-_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
-_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
-_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
-_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
-
-
-_ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
-_FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
-_GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
-_GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
-
-
 def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
     """What the prose says of the gap between a curve's two ends, and of how the ends moved, against the one reading
     of it (readings.curve_move). With no such reading, or two of them (two markets or two stretches, which may
@@ -1548,6 +1518,26 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
                           -1 if t in _GAP_NARROWED or (t in _GAP_NARROW and toks[max(0, i - 1):i] in (["not"], ["t"])) else 0)
                 if denied and denied == side and "not" in toks[max(0, i - 3):i] and of_the_gap(i):
                     add(f"the summary says 'not {t}'; {gap_said}")
+        # the gap's own verb, and the backwardation's: "the gap fell over the 31 days" when it rose passed, the plainest
+        # wrong clause there is: the lists above had widened and narrowed and not the reading's own rose and fell (the
+        # tester, 22 Dec 2026). The gap is first minus twelfth, so its verb goes by its change; a backwardation or a
+        # contango that "increased" goes by its width. The verb is the first one after the word, up to the next clause
+        # or the next end named ("the gap rose as the far end fell"); in "the gap between the front and the far end
+        # rose" the ends are part of the gap's name
+        if not foreign and not said & _IF and (not slope or slope == agree):
+            for i, t in enumerate(toks):
+                is_gap = t == "gap" or (t == "spread" and said & {"twelfth-month", "twelfth", "first-month", "contracts", "m12"})
+                if not is_gap and not (t in ("backwardation", "contango") and v["gap"] * v["gap_before"] >= 0):
+                    continue
+                named = is_gap and "between" in toks[i + 1:i + 3]
+                for j in range(i + 1, min(len(toks), i + 16)):
+                    if toks[j] in ("while", "because", "so", "but", "as", "when", "after", "since") or (not named and any(p == j for p, _ in ends)):
+                        break
+                    if toks[j] in _ROSE | _FELL and toks[j - 1] not in ("which", "that", "it"):
+                        actual = round(v["gap"] - v["gap_before"], 2) if is_gap else width
+                        if not negated(j) and not (actual > 0 if toks[j] in _ROSE else actual < 0):
+                            add(f"the summary says the {t} {toks[j]}; {gap_said}" if not is_gap else f"the summary says the gap {toks[j]}; {says}")
+                        break
         # the two ends together
         if not any(w == "second" for _, w in ends):
             for i, t in enumerate(toks):
@@ -1568,7 +1558,7 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
                         add(f"the summary says both ends {way}; {says}")
                     elif not way and "moved" in after and not (front and far):
                         add(f"the summary says both ends moved; {says}")
-                if t == "neither" and toks[i + 1:i + 2] == ["end"] and (front or far):
+                if t == "neither" and toks[i + 1:i + 2] == ["end"] and toks[i + 2:i + 3] in (["moved"], ["changed"]) and (front or far):
                     add(f"the summary says neither end moved; {says}")
         # which end moved more, which alone
         for i, t in enumerate(toks):
@@ -1632,7 +1622,15 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
                 first = next(((j, w) for j, w in ends if 0 < j - i <= 3), None)
                 if first and first[1] in _OTHER_END and change[first[1]] != 0 \
                         and set(toks[i + 1:first[0]]) <= {"the", "from", "at", "in", "of", "because", "by", "to", "on", "a"}:
-                    add(f"the summary says 'not' of the {_END_NAME[first[1]]} contract, which moved too; {says}")
+                    # "not because the front fell", when the front rose, denies what did not happen: true
+                    k = first[0] + 1
+                    while k < len(toks) and toks[k] in ("contract", "end", "month", "of", "the", "curve"):
+                        k += 1
+                    verb = toks[k] if k < len(toks) else ""
+                    not_so = (verb in _ROSE | {"rising", "increasing", "climbing", "gaining"} and change[first[1]] < 0) \
+                        or (verb in _FELL | {"falling", "declining", "dropping", "decreasing"} and change[first[1]] > 0)
+                    if not not_so:
+                        add(f"the summary says 'not' of the {_END_NAME[first[1]]} contract, which moved too; {says}")
             # "from the far end alone", "entirely from the far end", "the whole move was at the far end"
             alone = (nearest(i, 3, 0) if t == "alone" else nearest(i, 0, 6) if t in _ONE_END_ONLY
                      or (t == "whole" and toks[i + 1:i + 2] in (["move"], ["change"], ["steepening"], ["flattening"])) else None)
@@ -1658,7 +1656,7 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
             while k < len(tail) and tail[k] in ("contract", "end", "month", "of", "the", "curve", "price"):
                 k += 1
             verb = tail[k] if k < len(tail) else ""
-            if foreign or said & (_IF | {"series", "nearby", "nearby-month"}) or "between" in toks[max(0, j - 8):j] \
+            if foreign or said & (_IF | {"series", "nearby", "nearby-month"}) or "between" in toks[max(0, j - 8):j] or "not" in toks[max(0, j - 4):j] \
                     or set(toks[max(0, j - 2):j]) & {"over", "minus", "versus", "vs", "to", "against", "than"}:
                 continue
             if (verb in _ROSE and not change[w] > 0) or (verb in _FELL and not change[w] < 0):
@@ -1682,9 +1680,12 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
 # it (contradictions.for_model). Three public answers of 22 Dec 2026 then told the reader that the table "was not in
 # this result", "was not returned, so I cannot name the competing explanations", "is empty", with the table printed
 # right under them. A sentence that says so is refused (in a caveat: dropped).
-_TABLE_DENIED = re.compile(r"\bnot\b.{0,40}?\b(?:returned|included|provided|received|handed|available|supplied|given|shown|present)\b"
-                           r"|\bnot in (?:this|the|my) (?:result|reading|answer|response|output|data)\b|\bempty\b|\bmissing\b"
-                           r"|\bno (?:such )?table\b|\bwithout (?:the|a|its|that) table\b|\b(?:cannot|can t|unable to) (?:see|read|access)\b")
+_TABLE_THING = r"(?:table|explanations?)(?: of explanations)?(?: for (?:it|this contradiction|the contradiction|that contradiction))?"
+_TABLE_DENIED = re.compile(
+    rf"\b{_TABLE_THING} (?:is|are|was|were) (?:not (?:returned|included|provided|received|handed|available|supplied|given|shown|present|listed|here)"
+    rf"|not in (?:this|the|my) (?:result|reading|answer|response|output|data)|empty|blank|missing|absent)\b"
+    r"|\b(?:do|does|did|have|has) not (?:have|hold|list|include|contain|give|show|see|received?|been (?:given|handed|sent))\b.{0,25}\b(?:table|explanations?)\b"
+    r"|\bno (?:such )?table\b|\bwithout (?:the|a|its|that) table\b|\b(?:cannot|can t|unable to) (?:see|read|access) (?:the|its|that|a) (?:table|explanations?)\b")
 
 
 def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
@@ -1692,7 +1693,7 @@ def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
         return []
     for sentence in re.split(r"(?<=[.!?;:])\s+", text.lower()):
         plain = re.sub(r"[^a-z0-9 ]+", " ", sentence)
-        if re.search(r"\btable\b|\bexplanations?\b", plain) and _TABLE_DENIED.search(plain):
+        if _TABLE_DENIED.search(re.sub(r" +", " ", plain)):
             return ["the text says the table of explanations is missing, empty or not returned; the page shows it under the answer. "
                     "Say that the table under the answer gives it, or leave the sentence out"]
     return []

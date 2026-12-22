@@ -1164,6 +1164,17 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   purpose). Four of the six answers had been sent back once for the same reason: the model's first sentence says
   the gap "widened by 1.46", and a change needed rose or fell beside it. For the gap's own change, widened and
   narrowed are now read as its direction, by the gap's side (a contango's gap widens as it falls).
+  The reviewer passed that state and named the plainest wrong clause of all, which still passed: "the gap fell
+  over the 31 days" when it rose. The list had widened and narrowed and not the reading's own rose and fell. The
+  gap's own verb is now held to the sign of its change, and a backwardation or contango that "increased" or
+  "fell" to its width. On the reviewer's 3,000 made-up curves, a right sentence turned round passed in 69 of
+  8,584 before and in none now. Three true sentences that were refused now pass: "not because the front fell"
+  when the front rose, "neither end fell", and a sentence that only has "explanation" and "empty" in it (the
+  table rule now reads the table itself as missing: "the table is blank", "does not list the explanations").
+  **What this rule is and is not** (the reviewer's count, and its advice to stop adding words): nine small
+  writers who had not seen the rule wrote 180 true and 179 wrong sentences about four curves; the rule refuses
+  about half of the wrong ones and 3 percent of the true ones. A word list will not catch a new turn of phrase.
+  What protects the reader is that code writes the sentence and the model repeats it: five of six did.
   One contradiction's look at most, before the looks of the single signals, and only when the question is about
   the signals or about what the contradiction itself is about (the curve, a build, a margin) and names no market
   other than oil. "Is crude short?" keeps the record and the balance of crude stocks. A call to a tool that a look
@@ -1188,7 +1199,7 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   span asked for, the server's `changes` gives `move_zscore` 0, which reads as the most ordinary move there could
   be. Beside a move that is not zero, such a 0 is left out and the text says for which series (the second Brent
   month, whose history begins on 1 October 2026).
-- Checked by 57 checks at the end of `engine_controls.py`, and by 183 mistakes planted one at a time in the new
+- Checked by 59 checks at the end of `engine_controls.py`, and by 197 mistakes planted one at a time in the new
   code: each turns that file red. The recording gained two dated Brent contracts (the second and twelfth month of
   its day; the lake's rows, with the recording's own price for its last day, which was preliminary): the reading
   of which end moved is computed from them. Two golden answers changed: `regime_signals`, whose looks are now

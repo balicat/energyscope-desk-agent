@@ -1770,7 +1770,9 @@ _dm_bad = ["The curve flattened over the 31 days.", "The gap rose 1.46 to 14.74,
            "The twelfth-month contract rose.", "The front fell while the far end fell.", "The gap narrowed and is no wider than before.",
            "The steepening came from the far end.", "The move came mostly from the back of the curve.", "Most of the move was at the far end.",
            "The change was driven by the far end.", "The gap narrowed by 1.46 to 14.74.",
-           "The curve steepened, mostly because the twelfth-month contract fell.", "The far end did most of the work."]
+           "The curve steepened, mostly because the twelfth-month contract fell.", "The far end did most of the work.",
+           "The gap fell over the 31 days.", "The gap between the first-month and twelfth-month contracts fell.", "The backwardation fell.",
+           "The backwardation decreased over the 31 days.", "The gap, which was 13.28, has fallen."]
 _dm_ok = ["The curve steepened over the 31 days.", "The backwardation deepened over the 31 days.", "The gap widened, from 13.28 to 14.74.",
           "The two ends moved in opposite directions; the twelfth-month contract moved more.",
           "The front rose 0.66 and the far end fell 0.80, so the gap between them rose 1.46 to 14.74.", "The first-month contract (2027-02) rose 0.66 to 90.61.",
@@ -1783,7 +1785,10 @@ _dm_ok = ["The curve steepened over the 31 days.", "The backwardation deepened o
           "This does not mean the front is tight.", "The far end moved more, not the front.", "The larger move was at the far end, not the front.",
           "The twelfth-month contract fell, not rose.", "The front rose, though not as much as the far end fell.",
           "The gap between the first-month and twelfth-month contracts widened by 1.46, from 13.28 to 14.74.", "The gap is 1.46 wider than 31 days before.",
-          "The gap widened 1.46 to 14.74; the twelfth-month contract moved more.",
+          "The gap widened 1.46 to 14.74; the twelfth-month contract moved more.", "The gap rose over the 31 days.", "The gap rose as the far end fell.",
+          "The backwardation increased.", "The gap grew.", "The gap has not fallen.", "Neither end stayed put.",
+          "The curve is in backwardation and the far end fell.", "The gap between the far end, which fell 0.80, and the front rose 1.46.",
+          "The gap between the two ends moved as the far end fell.",
           "The gap rose because of the front rising and the far end falling.", "The move was not entirely at the far end.",
           "The gap between Brent and WTI narrowed.", "The front-month Brent contract was unchanged on the day.",
           "The curve is in backwardation and the crack spread narrowed.", "The smaller move was in the first-month contract.",
@@ -1800,12 +1805,13 @@ _cm_bad2 = ["The curve steepened.", "The backwardation deepened over the 30 days
             "The twelfth-month contract moved more.", "Only the first-month contract moved.", "The change came mainly from the far end of the curve.",
             "The front did not move as much as the far end.", "The curve did not flatten.", "The curve is steeper than it was 30 days before.",
             "The twelfth-month contract fell more than the first-month contract.", "The first-month contract rose.", "The move was driven by the front.",
-            "The gap widened by 3.04, from 18.30 to 15.26."]
+            "The gap widened by 3.04, from 18.30 to 15.26.", "The gap rose.", "The backwardation increased over the 30 days."]
 _cm_ok2 = ["The curve flattened.", "The backwardation eased over the 30 days.", "The gap narrowed, from 18.30 to 15.26.", "Both ends fell.",
            "Both ends moved the same way; the first-month contract moved more.", "The first-month contract moved more than the twelfth-month contract.",
            "WTI and Brent front-month futures moved in opposite directions over the week.", "The gap narrowed by 3.04, from 18.30 to 15.26.",
            "The first-month contract fell more than the twelfth-month contract.", "The twelfth-month contract fell less than the first-month contract.",
-           "The curve did not steepen.", "The curve is steeper at the front than further out.", _cm.context]
+           "The curve did not steepen.", "The curve is steeper at the front than further out.", "The gap fell as both ends fell.",
+           "The backwardation decreased.", _cm.context]
 checks.append(("held the other way on the recording's reading, whose gap fell with both ends falling and the first-month contract moving more",
                not _all_bad(_cm_bad2, _cm) and not _all_ok(_cm_ok2, _cm), str((_all_bad(_cm_bad2, _cm), _all_ok(_cm_ok2, _cm)))))
 # one known limit, kept in sight: a clause of another kind still passes
@@ -1914,6 +1920,22 @@ checks.append(("with equal moves neither end moved more; of an end that did not 
                and _prose_b.clean_caveats(_cav_wrong) == ["The two ends moved in opposite directions."]
                and _prose_b.clean_caveats(_cav_right) == ["The two ends moved in opposite directions."] and metrics.direction_problems(_cav_right),
                str((_prose_b.clean_caveats(_cav_wrong), _prose_b.clean_caveats(_cav_right), _eq and _eq.context[-200:]))))
+# the tester's findings on 935cead: the gap's own verb; "not because the front fell" when it rose; only "neither end moved"; the table rule on the
+# table itself; "in parallel" within a tenth, not a half; the gap's words with two readings
+_near = _rd.curve_move(_Curve(_but(_dec, **{"2027_02": [(_d20, 88.61), (_d21, 90.61)], "2028_01": [(_d20, 74.37), (_d21, 75.87)]})), "brent", 30)
+_two_r = DeskAnswer(facts=[], readings=[_dm, _cm], cites=[_dm.key, _cm.key], summary="The gap widened by 1.46, from 13.28 to 14.74.")
+checks.append(("the gap's own verb goes by its change and a contango's 'increased' by its width; 'not because the front fell' passes when the front rose; 'neither end fell' and 'neither end stayed put' are not 'neither end moved'; a parallel shift is within a tenth; with two readings the gap's words are no direction",
+               _cmp("The gap fell 0.80, from 13.94 to 14.74.", _still) and not _cmp("The gap rose 0.80, from 13.94 to 14.74.", _still) and _cmp("Neither end moved.", _still)
+               and not _cmp("The gap fell 0.34.", _cont) and not _cmp("The contango increased.", _cont) and _cmp("The contango fell.", _cont) and _cmp("The gap rose.", _cont)
+               and not _cmp("The gap fell because the far end rose, not because the front fell.", _cont) and _cmp("The gap fell because the far end rose, not because the front rose.", _cont)
+               and not _cmp("Neither end fell.", _par) and _cmp("The curve shifted up in parallel.", _near) and (_near.values["first_month_change"], _near.values["twelfth_month_change"]) == (2.0, 1.5)
+               and not _cmp("The gap fell.", _flip) and _cmp("The gap rose.", _flip) and metrics.direction_problems(_two_r)
+               and not _judged("The gap widened by 1.46, from 13.28 to 14.74.", _dm), str((_cmp("The gap fell 0.34.", _cont), _cmp("Neither end fell.", _par), _flip.values["gap_change"]))))
+_explained = ["The data does not say which explanation is right, because port figures are not available.", "One explanation is that tanks at Cushing are nearly empty.",
+              "The explanations are in the table under this answer."]
+_denied2 = ["The reading does not list the explanations.", "The table is blank.", "I do not have the explanations.", "The explanations were not returned."]
+checks.append(("the table rule holds a sentence that says the table or its explanations are not there, and leaves one that only has the words in it",
+               all(_tp(s, live) for s in _denied2) and not any(_tp(s, live) for s in _explained), str(([s for s in _denied2 if not _tp(s, live)], [s for s in _explained if _tp(s, live)]))))
 checks.append(("a sentence that names another market than the reading's is left alone: a WTI reading holds 'the WTI curve flattened' and not 'the Brent curve flattened', a Brent reading the reverse",
                _cmp("The WTI curve flattened.", _w90) and not _cmp("The Brent curve flattened.", _w90) and not _cmp("The WTI curve flattened.", _dm)
                and _cmp("The Brent curve flattened.", _dm), ""))
