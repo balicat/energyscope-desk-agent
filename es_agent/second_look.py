@@ -22,6 +22,8 @@ A record and a balance call for no further look.
 
 from __future__ import annotations
 
+import re
+
 from .leads import firing
 from .record import RULES
 
@@ -94,10 +96,43 @@ def fired(reading) -> list[str]:
     return []
 
 
-def looks(reading) -> list[dict]:
-    """The calls to make before answering from this reading: at most MOST, none twice."""
+# The server's signals reading lists every signal that fires in the whole market. A question that read it for one
+# thing was sent to look at another: "Is it a mild winter for gas demand?" read the signals for the weather ones,
+# was told to fetch the distillate record and the distillate balance because distillate stocks were low, and ran out
+# of model requests (the adviser's public questions, 21 Dec 2026). So a look that comes from the SIGNALS reading is
+# owed only when the question is about that signal's subject, or about the signals themselves. A reading asked for
+# on purpose (a seasonal comparison of a stock, the tightness scorecard) keeps its looks whatever the question says.
+_ABOUT_SIGNALS = {"signal", "signals", "contradiction", "contradictions", "firing", "fire", "fires", "regime", "flags"}
+_CRUDE = {"crude", "oil", "wti", "brent", "cushing"}
+_DISTILLATE = {"distillate", "distillates", "diesel", "heating", "gasoil", "ulsd"}
+_GASOLINE = {"gasoline", "petrol", "rbob"}
+_MARGIN = {"crack", "cracks", "margin", "margins", "refining", "refiner", "refiners", "refinery", "refineries"}
+_FREIGHT = {"freight", "tanker", "tankers", "shipping"}
+SIGNAL_SUBJECT: dict[str, set[str]] = {
+    "crude_undersupplied": _CRUDE, "crude_oversupplied": _CRUDE,
+    "distillate_undersupplied": _DISTILLATE, "distillate_oversupplied": _DISTILLATE,
+    "gasoline_undersupplied": _GASOLINE,
+    "crack_extreme": _MARGIN, "gasoline_crack_extreme": _MARGIN | _GASOLINE, "diesel_crack_extreme": _MARGIN | _DISTILLATE,
+    "freight_extreme": _FREIGHT,
+}
+
+
+def asked_about(signal: str, question: str) -> bool:
+    """Is the question about this signal's subject, or about the signals themselves?"""
+    words = {w.lower() for w in re.findall(r"[A-Za-z]+", question)}
+    return bool(words & _ABOUT_SIGNALS) or bool(words & SIGNAL_SUBJECT.get(signal, set()))
+
+
+def looks(reading, question: str | None = None) -> list[dict]:
+    """The calls to make before answering from this reading: at most MOST, none twice. With the run's question,
+    a signals reading gives only the looks the question is about; with none (a control, a reading rebuilt for a
+    check) every firing signal's looks, as before."""
+    key = _get(reading, "key", "") or ""
+    narrowed = question is not None and key.split(":", 1)[0] == "signals"
     out: list[dict] = []
     for signal in fired(reading):
+        if narrowed and not asked_about(signal, question):
+            continue
         for look in SIGNAL_LOOKS[signal]:
             if len(out) < MOST and all(look["key"] != seen["key"] for seen in out):
                 out.append(dict(look, args=dict(look["args"])))

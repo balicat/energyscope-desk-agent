@@ -1236,6 +1236,136 @@ checks.append(("with no contract the comparison sheet has no contract row, repro
 checks.append(("neither reading is called out of date on the frozen day", not any("Not current" in c for c in _agent.code_caveats(source, _answer_of([_sb, _sf]))),
                str(_agent.code_caveats(source, _answer_of([_sb, _sf])))))
 
+# 24. five findings of the adviser's 52 public questions (21 Dec 2026), checked by the tester and chosen by David on
+# 22 Dec: the breaks reading says what its figures are (68), the Oman curve says when its shape is Brent's (69), an
+# answer with no summary gives the true reason (70), and a unit's own number may be written with the unit (found
+# with 72, the degree-day series). The second look that follows the question (71) is in second_look_controls.py.
+_bk = engine.breakpoints(source, "PET.RWTC.D", 3, n_bkps=3)
+_wti = source.history("PET.RWTC.D")
+_segs = [_bk.values[f"segments.{k}.mean"] for k in (1, 2, 3, 4)]
+checks.append(("the breaks reading carries the latest value of the series and, for each break, how far the level moved between the stretch before and the stretch after",
+               _bk.values["latest"] == dict(_wti)[_bk.period] == _wti[-1][1] and _bk.values["latest"] != _bk.values["segments.4.mean"]
+               and all(abs(_bk.values[f"breakpoints.{k}.level_change"] - (_segs[k] - _segs[k - 1])) < 1e-6 for k in (1, 2, 3))
+               and "breakpoints.4.level_change" not in _bk.values,
+               str({k: v for k, v in _bk.values.items() if "level_change" in k or k == "latest"})))
+checks.append(("its note says what a segment's mean is, that it is not the latest value, and that the means around a break are of ten observations",
+               "segments.N.mean is the average over that whole stretch" in _bk.note and "the last segment's mean is not the latest value" in _bk.note
+               and f"The latest value is {_bk.values['latest']:g}, on {_bk.period}" in _bk.note and "the averages of the 10 observations just before it and the 10 from it on" in _bk.note
+               and engine.BREAK_NEIGHBOURS == 10, _bk.note))
+_bk2 = engine.rebuild(source, _bk)
+checks.append(("the reading rebuilds from its request with the same values and note, and the independent check passes it",
+               _bk2 is not None and _bk2.values == _bk.values and _bk2.note == _bk.note and _verify(_answer_of([_bk]), source) == []
+               and any("differs from source" in x for x in _verify(_answer_of([_bk.model_copy(update={"values": dict(_bk.values, latest=_bk.values["segments.4.mean"])})]), source)),
+               str(_verify(_answer_of([_bk]), source))))
+_bk_ok = [f"The latest value is {_bk.values['latest']:.2f} dollars a barrel on {_bk.period}, against an average of {_bk.values['segments.4.mean']:.2f} for the last stretch.",
+          f"At the last break the level rose {_bk.values['breakpoints.3.level_change']:.2f}, from an average of {_segs[2]:.2f} to {_segs[3]:.2f}.",
+          f"Around that break the 10 observations before it averaged {_bk.values['breakpoints.3.mean_before']:.2f}."]
+_bk_no = [f"At the last break the level fell {_bk.values['breakpoints.3.level_change']:.2f}.", f"The level moved {_bk.values['breakpoints.3.level_change']:.2f} at the last break.",
+          "WTI could fall 10 dollars a barrel."]
+checks.append(("an answer may give the latest value, the stretches' averages and the change with its direction; not the change the wrong way, without one, or the 10 as a price",
+               not any(_wrong(t, _bk) for t in _bk_ok) and all(_wrong(t, _bk) for t in _bk_no),
+               str([(t, _wrong(t, _bk)) for t in _bk_ok if _wrong(t, _bk)] + [t for t in _bk_no if not _wrong(t, _bk)])))
+_bsheet = [s for s in _xl.for_reading(_bk, source) if any("breakpoints." in r.formula for r in s.rows)][0]
+checks.append(("the workbook says what the two means of a break are, and still reproduces",
+               any("the average of the 10 observations before it" in r.label for r in _bsheet.rows) and any("the average of the 10 observations from it on" in r.label for r in _bsheet.rows)
+               and not any("average level" in r.label for r in _bsheet.rows) and not _xl.problems(_bsheet, source), str([r.label for r in _bsheet.rows])))
+# the Oman curve: Brent's less one difference on the last days both curves are whole
+_oc = _rd.curve(source, "oman")
+_orows = _rd.aligned(source, [f"GME.OMAN.M{i}.D" for i in range(1, 13)], 60)
+_brows = dict(_rd.aligned(source, [f"ICE.BRENT.M{i}.D" for i in range(1, 13)], 60))
+_common = [(d, [b - o for b, o in zip(_brows[d], v)]) for d, v in _orows if d in _brows][-5:]
+checks.append(("on the frozen data the Oman curve followed Brent from M2 on in each of the last five days both curves are whole, and its caveat says so, with the days and without a figure",
+               len(_common) == 5 and all(max(x[1:]) - min(x[1:]) < 0.011 for _, x in _common) and any(abs(x[0] - x[-1]) > 0.011 for _, x in _common)
+               and _oc.counter.startswith(f"Follows Brent: on 5 of the last 5 days on which both curves have every month (the latest {_common[-1][0]}), each month of this curve from M2 to M12 settled")
+               and _oc.counter.endswith("Only the front month is priced on its own.") and not _re.search(r"\d\.\d", _oc.counter)
+               and _oc.counter in _agent.code_caveats(source, _answer_of([_oc])) and "brent_minus_oman" not in _oc.values, _oc.counter))
+checks.append(("no other curve has that caveat, and the Oman reading still rebuilds and passes the independent check",
+               all(_rd.curve(source, m).counter == "" for m in ("brent", "wti")) and _verify(_answer_of([_oc]), source) == []
+               and any("differs from source" in x for x in _verify(_answer_of([_oc.model_copy(update={"counter": ""})]), source)), ""))
+
+
+def _oman_with(change):
+    """The Oman curve's caveat on frozen data whose Oman months are Brent's less 5.00, changed day by day by `change(i, month)`
+    (i counts the common days back from the latest, 0 = latest)."""
+    days = [d for d, _ in _orows if d in _brows]
+    put = {f"GME.OMAN.M{m}.D": [(d, _brows[d][m - 1] - 5.0 + change(len(days) - 1 - i, m)) for i, d in enumerate(days)] for m in range(1, 13)}
+    return _rd.curve(_Changed(source, put=put), "oman").counter
+
+
+_all = _oman_with(lambda i, m: 0.0)
+checks.append(("when every month has the one difference the caveat says each month, with no word about the front month",
+               "each month of this curve settled at one and the same difference" in _all and "from M2" not in _all and "front month" not in _all, _all))
+checks.append(("it is said when four of the last five days held and not when three did; a cent is one difference, two cents are not",
+               "on 4 of the last 5 days" in _oman_with(lambda i, m: 0.5 * (m == 7) if i == 0 else 0.0)
+               and _oman_with(lambda i, m: 0.5 * (m == 7) if i in (0, 3) else 0.0) == ""
+               and "on 5 of the last 5 days" in _oman_with(lambda i, m: 0.01 * (m == 4)) and _oman_with(lambda i, m: 0.02 * (m == 4)) == ""
+               and "from M2 to M12" in _oman_with(lambda i, m: 1.0 * (m == 1) if i == 2 else 0.0), _oman_with(lambda i, m: 0.5 * (m == 7) if i == 0 else 0.0)))
+_few = _Changed(source, cut={f"ICE.BRENT.M{m}.D": _dt.date(2000, 1, 1) for m in (5,)})
+# ... and four days on which every month has the one difference are not five: one Brent month has only its last four days
+_days24 = [d for d, _ in _orows if d in _brows]
+_four = {f"GME.OMAN.M{m}.D": [(d, _brows[d][m - 1] - 5.0) for d in _days24] for m in range(1, 13)}
+_four["ICE.BRENT.M3.D"] = [(d, _brows[d][2]) for d in _days24[-4:]]
+_five = dict(_four, **{"ICE.BRENT.M3.D": [(d, _brows[d][2]) for d in _days24[-5:]]})
+checks.append(("with Brent's curve whole on fewer than five days nothing is said, however well those days agree; with five it is",
+               _rd.curve(_few, "oman").counter == "" and _rd.curve(_Changed(source, put=_four), "oman").counter == ""
+               and "on 5 of the last 5 days" in _rd.curve(_Changed(source, put=_five), "oman").counter, _rd.curve(_Changed(source, put=_four), "oman").counter))
+# an answer with no summary: which of the two endings it was
+from types import SimpleNamespace as _NS24
+import serve as _serve
+_d24 = _agent.Deps(source=source)
+_agent.get_latest(_NS24(deps=_d24, tool_call_id="t", prompt=None), ["PET.RWTC.D"])
+_t1, _t2 = _agent.tables_only(_d24).summary, _agent.tables_only(_d24, out_of_steps=True).summary
+checks.append(("an answer shown as tables says why there is no summary: none passed the checks, or the question ran out of steps",
+               _t1 == "The numbers the tools returned are below. No summary is shown, because none that was written passed every check."
+               and _t2 == "The numbers the tools returned are below. No summary is shown, because the question needed more steps than one answer is allowed."
+               and not metrics.untraceable_numbers(_agent.tables_only(_d24, out_of_steps=True)), f"{_t1!r} | {_t2!r}"))
+checks.append(("the public phrase follows the ending, and is one of two fixed phrases whatever the detail says",
+               _serve.public_reason("UsageLimitExceeded: The next request would exceed the request_limit of 8") == "The question needed more steps than one answer is allowed."
+               and _serve.public_reason("UnexpectedModelBehavior: Exceeded maximum output retries (3)") == "No summary passed every check."
+               and _serve.public_reason(None) == _serve.public_reason("anything <b>else</b>") == "No summary passed every check.", ""))
+# ... and the service's own answer path gives each ending its reason (serve.answer with a stand-in model, as trail_controls runs it)
+from pydantic_ai.messages import ModelResponse as _MR24, ToolCallPart as _TC24
+from pydantic_ai.models.function import FunctionModel as _FM24
+
+
+def _never_done(messages, info):      # asks for the WTI price again and again: the run ends on its limit of model requests
+    return _MR24(parts=[_TC24("get_latest", {"series_ids": ["PET.RWTC.D"]})])
+
+
+def _never_right(messages, info):     # reads the price once, then answers with a number no tool returned, every time
+    asked = any(getattr(p, "tool_name", "") == "get_latest" for m in messages for p in m.parts)
+    if not asked:
+        return _MR24(parts=[_TC24("get_latest", {"series_ids": ["PET.RWTC.D"]})])
+    return _MR24(parts=[_TC24(info.output_tools[0].name, {"facts": [], "summary": "WTI is at 999.99 dollars a barrel.", "caveats": []})])
+
+
+_serve._source = source
+_ends = {}
+for _name24, _fn24 in (("steps", _never_done), ("checks", _never_right)):
+    _serve._model_for = lambda question, fn=_fn24: _FM24(fn)
+    _ends[_name24] = _serve.answer("What is the WTI spot price?", None)
+checks.append(("a run that uses up its model requests and a run whose every summary is refused both end as tables, each with its own reason",
+               _ends["steps"]["degraded"] and _ends["checks"]["degraded"]
+               and _ends["steps"]["summary"].endswith("because the question needed more steps than one answer is allowed.")
+               and _ends["checks"]["summary"].endswith("because none that was written passed every check.")
+               and _serve.public_reason(_ends["steps"]["degraded_reason"]) == "The question needed more steps than one answer is allowed."
+               and _serve.public_reason(_ends["checks"]["degraded_reason"]) == "No summary passed every check."
+               and bool(_ends["steps"]["facts"]) and bool(_ends["checks"]["facts"]),
+               str({k: (v["summary"], v["degraded_reason"]) for k, v in _ends.items()})))
+# a unit's own number is part of the unit
+_hdd = _Fact(series_id="WEATHER.HDD.GAS.US.TOTAL.W", name="United States heating degree days, gas-heating-customer-weighted, week total",
+             units="degree days (°F, base 65)", latest_period=_dt.date(2026, 11, 14), latest_value=137.0)
+checks.append(("a number in a unit may be written with the unit, and nowhere else",
+               not _said("Heating degree days were 137 degree days (°F, base 65) in the week to 2026-11-14.", facts=[_hdd])
+               and bool(_said("Heating degree days were 65 in the week to 2026-11-14.", facts=[_hdd]))
+               and bool(_said("WTI is at 65 dollars a barrel.", facts=[_hdd])) and bool(_said("Degree days rose 65 percent.", facts=[_hdd])),
+               str(_said("Heating degree days were 137 degree days (°F, base 65) in the week to 2026-11-14.", facts=[_hdd]))))
+_sp = _agent.get_spread(_NS24(deps=_agent.Deps(source=source), tool_call_id="t", prompt=None), "WEATHER.HDD.GAS.US.TOTAL.W", "WEATHER.HDD.GAS.US.NORMAL.W")
+checks.append(("a week's degree days against their normal is one subtraction of two series of one unit, as the benchmark list tells the model",
+               _sp.series_a.endswith("TOTAL.W") and abs(_sp.spread - (_sp.value_a - _sp.value_b)) < 1e-9 and _sp.units == "degree days (°F, base 65)" and _sp.note == ""
+               and all(x in _agent.INSTRUCTIONS for x in ("WEATHER.HDD.POP.US.TOTAL.W", "WEATHER.HDD.GAS.US.NORMAL.W", "WEATHER.CDD.POP.US.TOTAL.W", "WEATHER.CDD.POP.US.SEASON.W")),
+               str((_sp.spread, _sp.units, _sp.note))))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

@@ -65,7 +65,7 @@ from xml.sax.saxutils import escape
 
 from pydantic import BaseModel
 
-from es_agent import readings
+from es_agent import engine, readings
 from es_agent.models import DeskAnswer, Reading, SeriesFact, Spread
 from es_agent.sources import DataSource
 
@@ -338,8 +338,12 @@ def _function_sheet(r: Reading) -> Sheet | None:
         found = sorted({int(k.split(".")[1]) for k in r.values if k.startswith("breakpoints.") and k.endswith(".shift")})
         for k in found[-BREAKS_SHOWN:]:
             which = f"Break {k} of {len(found)}" + (" (the latest)" if k == found[-1] else "")
-            for name, words in (("mean_before", "the average level before it"), ("mean_after", "the average level after it"),
-                                ("shift", "the shift")):
+            # what the two means are is said in the label: the server averages ten observations on each side of a
+            # break, and "the average level before it" read as the level of the whole stretch (the tester, 22 Dec 2026)
+            near = engine.BREAK_NEIGHBOURS
+            for name, words in (("mean_before", f"the average of the {near} observations before it"),
+                                ("mean_after", f"the average of the {near} observations from it on"),
+                                ("shift", "the jump at the break, the second less the first")):
                 field = f"breakpoints.{k}.{name}"
                 if field in r.values:
                     rows.append(Row(label=f"{which}: {words} ({field})", formula=fn_formula(tool, body, field), value=r.values[field]))

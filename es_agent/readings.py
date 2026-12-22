@@ -255,8 +255,45 @@ def curve(source: DataSource, market: str) -> Reading | None:
         values["M1_latest"] = newer[-1][1]
         context = (context + f" The latest date with all {n} months is {d}; M1 alone has {newer[-1][0]} at "
                              f"{newer[-1][1]:.2f}.").strip()
+    counter = oman_against_brent(source, rows) if market == "oman" else ""
     return Reading(key=f"curve:{market}", title=title, period=d, units=source.meta(ids[0]).units,
-                   series_ids=ids, values=values, note=note, context=context)
+                   series_ids=ids, values=values, note=note, context=context, counter=counter)
+
+
+OMAN_FOLLOWS = "ICE.BRENT"
+SAME_DIFFERENCE = 0.011   # dollars: the differences of two months to Brent count as one within a cent
+FOLLOW_DAYS, FOLLOW_AT_LEAST = 5, 4
+
+
+def oman_against_brent(source: DataSource, rows: list[tuple[dt.date, list[float]]]) -> str:
+    """A caveat for the Oman curve when it is the Brent curve less one difference, or "".
+
+    The exchange settles Oman's months at a difference to the Brent future of the same month (both curves count
+    their front month two months ahead). From 1 Oct to 18 Dec 2026 every month from the second on had ONE
+    difference to Brent on every day, and on 29 of those 56 days the front month had it too (found by the adviser's
+    public questions; the OpenBB session read it in the exchange's own bulletin: it is the settlement, not our
+    cook). On such days "is the Oman curve in backwardation?" is answered by Brent's shape, and the answer must
+    say so: David, 22 Dec 2026, "keep with a note".
+
+    Read from the data each time, over the last FOLLOW_DAYS days on which BOTH curves have every month, and said
+    only when it held on FOLLOW_AT_LEAST of them. Not on the curve's own latest day alone: that day's Brent prices
+    are often not final yet or not all there (on 21 Dec 2026 five months were missing and the rest were a few cents
+    apart). No figure is given: the difference is of an earlier day than the curve, and changes daily."""
+    n = len(rows[-1][1]) if rows else 0
+    if n < 3:
+        return ""
+    brent = dict(aligned(source, [f"{OMAN_FOLLOWS}.M{i}.D" for i in range(1, n + 1)], 60))
+    both = [(d, [round(b - o, 6) for b, o in zip(brent[d], vals)]) for d, vals in rows if d in brent][-FOLLOW_DAYS:]
+    held = [(d, diffs) for d, diffs in both if max(diffs[1:]) - min(diffs[1:]) <= SAME_DIFFERENCE]
+    if len(both) < FOLLOW_DAYS or len(held) < FOLLOW_AT_LEAST:
+        return ""
+    front_too = all(abs(diffs[0] - diffs[-1]) <= SAME_DIFFERENCE for _, diffs in held)
+    months = "each month of this curve" if front_too else f"each month of this curve from M2 to M{n}"
+    return (f"Follows Brent: on {len(held)} of the last {len(both)} days on which both curves have every month (the latest "
+            f"{held[-1][0]}), {months} settled at one and the same difference to the Brent future of that month. The "
+            "exchange settles Oman at a difference to Brent, so the shape and the slope of this curve are the Brent "
+            "curve's: it shows nothing of its own about Oman crude beyond that difference."
+            + ("" if front_too else " Only the front month is priced on its own."))
 
 
 def crack(source: DataSource, kind: str) -> Reading | None:

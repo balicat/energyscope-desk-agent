@@ -294,8 +294,10 @@ def _seasonal(source, body):
 
 def _series_window(tool: str, action: str, title: str, extra: dict | None = None, skip=("series_id",), units=None,
                    context=None, period=("last_date", "last_period", "current_period"), last_row: bool = False,
-                   lists: tuple[str, ...] = (), percent_of: tuple[str, ...] = (), unitless: bool = False):
-    """A builder for an action that takes one series and a window: stats, volatility, returns, ..."""
+                   lists: tuple[str, ...] = (), percent_of: tuple[str, ...] = (), unitless: bool = False, more=None):
+    """A builder for an action that takes one series and a window: stats, volatility, returns, ...
+    `more(source, body, doc, values)` returns values worked out here from the server's answer and a note that says
+    what the reading's figures are."""
 
     def build(source: DataSource, series_id: str, years: int = 3, **params) -> Reading:
         if not 1 <= years <= 20:
@@ -315,13 +317,17 @@ def _series_window(tool: str, action: str, title: str, extra: dict | None = None
         for k in [k for k in values if k.endswith(percent_of)] if percent_of else []:
             values[k + "_pct"] = round(values[k] * 100, 6)   # the model may not convert: code gives the percent
         values["years"] = float(years)
+        note = ""
+        if more:
+            worked, note = more(source, body, doc, values)
+            values.update(worked)
         ctx = context(doc) if context else ""
         ctx = (f"Window {body['start']} to {body['end']}. " + ctx).strip()
         params = ":".join(str(body[k]) for k in sorted(body) if k not in ("series", "start", "end"))
         key = f"{tool}:{body['series']}:{years}" + (f":{params}" if params else "")
         p = _period(doc, *period) if any(doc.get(f) for f in period) else _last_row_period(doc, body)
         return _reading(tool, action, body, key, f"{name}: {title}, last {years} years", p,
-                        units(u) if callable(units) else (units or u), [body["series"]], values, ctx,
+                        units(u) if callable(units) else (units or u), [body["series"]], values, ctx, note=note,
                         counter=_shorter(source, [body["series"]], body, years),
                         value_units=units_of(values, u, unitless_all=unitless))
 
@@ -349,6 +355,41 @@ def _ctx_returns(doc):
 def _ctx_breakpoints(doc):
     return (_lines("Breaks at", doc.get("breakpoints") or []) + " "
             + _lines("Segments", doc.get("segments") or []))
+
+
+# The server's mean_before and mean_after of a break are the averages of this many observations on each side of it
+# (Flight analytics.py: vals[b - 10:b] and vals[b:b + 10]). Nothing in its answer says so.
+BREAK_NEIGHBOURS = 10
+
+
+def _more_breakpoints(source: DataSource, body: dict, doc: dict, values: dict) -> tuple[dict[str, float], str]:
+    """What the breaks reading did not say, and a live answer got wrong for it (the adviser's 52 public questions
+    and the tester's check of them, 22 Dec 2026). "The latest 2026-12-15 value is 88.80 dollars per barrel" was the
+    MEAN of the last stretch between breaks; WTI was 77.73 that day, and nothing in the reading held the latest price
+    or said what a segment's mean is. And the "levels" before and after a break were the averages of ten
+    observations on each side: 72.05 to 68.73 for a break between stretches that averaged 76.24 and 63.78.
+
+    So the reading now carries the latest value, and for each break how far the level moved between the stretch
+    before it and the stretch after it, and its note says what each figure is."""
+    out: dict[str, float] = {}
+    k = 1
+    while f"breakpoints.{k}.shift" in values or f"breakpoints.{k}.mean_before" in values:
+        before, after = values.get(f"segments.{k}.mean"), values.get(f"segments.{k + 1}.mean")
+        if before is not None and after is not None:
+            out[f"breakpoints.{k}.level_change"] = round(after - before, 6)
+        k += 1
+    end = dt.date.fromisoformat(body["end"])
+    last = [(d, v) for d, v in source.history(body["series"], start=end - dt.timedelta(days=30)) if d <= end][-1:]
+    if last:
+        out["latest"] = last[0][1]
+    note = ("How to read it. A segment is the stretch between two breaks, and segments.N.mean is the average over that "
+            "whole stretch: it is not the value on any day, and the last segment's mean is not the latest value."
+            + (f" The latest value is {last[0][1]:g}, on {last[0][0]} (latest)." if last else "")
+            + f" For each break, mean_before and mean_after are the averages of the {BREAK_NEIGHBOURS} observations just "
+            f"before it and the {BREAK_NEIGHBOURS} from it on, so shift is the jump at the break itself. level_change is "
+            "the average of the stretch after the break minus the average of the stretch before it: how far the level "
+            "moved from one stretch to the next.")
+    return out, note
 
 
 def _ctx_outliers(doc):
@@ -395,7 +436,7 @@ def volatility_for_model(reading: Reading) -> Reading:
 returns = _series_window("returns", "returns", "returns and drawdown", units=lambda u: "percent", context=_ctx_returns,
                          unitless=True)
 breakpoints = _series_window("breakpoints", "breakpoints", "structural breaks", context=_ctx_breakpoints,
-                             lists=("breakpoints", "segments"))
+                             lists=("breakpoints", "segments"), more=_more_breakpoints)
 outliers = _series_window("outliers", "outliers", "outliers", context=_ctx_outliers, lists=("outliers",))
 unit_root = _series_window("unit_root", "unit_root", "unit-root tests", extra={"test": "all"},
                            units=lambda u: "test statistics", context=_ctx_unit_root, unitless=True)

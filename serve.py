@@ -47,6 +47,13 @@ from es_agent.leads import deeper
 TOOL_NAMES = frozenset(agent._function_toolset.tools)   # the tools the agent has; any other name is the model's text
 
 
+def public_reason(detail) -> str:
+    """What a visitor is told when an answer has no summary: the run used up its model requests, or no summary
+    passed the checks. A fixed phrase either way; the detail stays in the log."""
+    return ("The question needed more steps than one answer is allowed." if str(detail or "").startswith("UsageLimitExceeded")
+            else "No summary passed every check.")
+
+
 def _safe_reason(e: BaseException, cap: int = 300) -> str:
     """An exception for the question log. A quoted name that is not one of the agent's tools is replaced: a tool the
     model made up ("Tool 'Brent_will_hit_200' exceeded max retries") would carry its words into a log a model reads
@@ -209,7 +216,7 @@ def answer(question: str, session: str | None = None, emit=lambda tool, args: No
                     _alert_if_due()
                 raise
             degraded = _safe_reason(e)
-            output, usage = tables_only(deps), None
+            output, usage = tables_only(deps, out_of_steps=isinstance(e, UsageLimitExceeded)), None
     parts = [p for m in messages for p in m.parts]
     # Each call with the arguments its tool validated (es_agent/trail.py), never as the model wrote them: a sentence
     # in a search, a series id or any free-text argument does not reach the API, the log or the page.
@@ -429,8 +436,8 @@ class Handler(BaseHTTPRequestHandler):
             detail = _safe_reason(e, 500)
         self._log(status, question, body, detail)
         if status == 200:  # the log keeps the detail; the public gets a fixed phrase, never raw exception text
-            if body.get("degraded"):
-                body["degraded_reason"] = "No summary passed every check."
+            if body.get("degraded"):   # one of two fixed phrases, by the kind of ending (agent.tables_only)
+                body["degraded_reason"] = public_reason(body.get("degraded_reason"))
             body["check_problems"] = ["The check could not be run." if str(p).startswith("check failed to run") else p
                                       for p in body.get("check_problems", [])]
         if started:  # the event stream is open: errors travel as events too

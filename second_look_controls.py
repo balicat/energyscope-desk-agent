@@ -348,6 +348,39 @@ check(keys(reading("signals:live", values={"gasoline_crack_extreme.threshold": 3
       and keys(reading("signals:live", values={"distillate_oversupplied.threshold": 90.0})) == ["balance:distillate"],
       "each crack its own record; high distillate stocks the distillate balance")
 check(keys(reading("signals:live", values={"refinery_strong.threshold": 92.0})) == [], "signals with no second look: none")
+
+
+# The signals reading lists what fires in the whole market: a look from it is owed only when the question is about
+# that signal's subject, or about the signals themselves ("Is it a mild winter for gas demand?" was sent to the
+# distillate record and balance on the public site, 21 Dec 2026, and ran out of model requests).
+def asked(r, question) -> list[str]:
+    return [look["key"] for look in second_look.looks(r, question=question)]
+
+
+_both = reading("signals:live", values={"distillate_undersupplied.threshold": 20.0, "freight_extreme.threshold": 3.0,
+                                        "crude_undersupplied.threshold": 20.0})
+_dist = ["record:distillate_undersupplied", "balance:distillate"]
+check(asked(_both, "Is it a mild winter for gas demand?") == [], "a gas question that read the signals is sent to no look",
+      str(asked(_both, "Is it a mild winter for gas demand?")))
+check(asked(_both, "Is diesel tight in the US right now?") == _dist and asked(_both, "Are distillates short?") == _dist
+      and asked(_both, "Is tanker freight high?") == ["record:freight_extreme"]
+      and asked(_both, "Is crude short?") == ["record:crude_undersupplied", "balance:crude"],
+      "a question about a signal's own subject gets that signal's looks and no other's", str(asked(_both, "Is diesel tight in the US right now?")))
+check(asked(_both, "Which of the market signals and contradictions are firing right now?") == keys(_both)
+      and asked(_both, "What is the regime?") == keys(_both) and asked(_both, None) == keys(_both) and len(keys(_both)) == second_look.MOST,
+      "a question about the signals themselves, or no question (a control, a check), gets every look as before")
+check(asked(_both, "Is diesel tight, and is freight high?") == ["record:distillate_undersupplied", "balance:distillate"],
+      "two subjects in one question: the table's order and its limit of two looks still hold", str(asked(_both, "Is diesel tight, and is freight high?")))
+_seasonal = reading("seasonal:PET.WDISTUS1.W:5", note="below the range of the previous five years")
+_evidence = reading("evidence:crude_tightness", values={"crude_undersupplied.threshold": 20.0})
+check(asked(_seasonal, "Is it a mild winter for gas demand?") == keys(_seasonal) != []
+      and asked(_evidence, "Is it a mild winter for gas demand?") == keys(_evidence),
+      "a reading asked for on purpose (a stock against its season, the scorecard) keeps its looks whatever the question says",
+      str((asked(_seasonal, "x"), keys(_seasonal), asked(_evidence, "x"), keys(_evidence))))
+check(not second_look.asked_about("distillate_undersupplied", "Is gasoline short?") and second_look.asked_about("gasoline_crack_extreme", "Is gasoline short?")
+      and second_look.asked_about("diesel_crack_extreme", "Are refiners making money?") and not second_look.asked_about("freight_extreme", "Are refiners making money?")
+      and not second_look.asked_about("crude_undersupplied", "A signalling question about gas") and set(second_look.SIGNAL_SUBJECT) == set(second_look.SIGNAL_LOOKS),
+      "what each signal is about, by whole words; every signal with a look has a subject")
 ev = reading("evidence:crude_tightness", values={"us_stocks_verdict": 1.0, "crude_undersupplied.threshold": 20.0, "crude_oversupplied.threshold": 80.0,
                                                  "crack_verdict": 0.0, "crack_extreme.threshold": 3.0})
 check(keys(ev) == ["record:crude_undersupplied", "balance:crude"], "the scorecard with low crude stocks: read from the line's verdict, not the thresholds")

@@ -130,6 +130,12 @@ SUITE = [
     # The second look (second_look.py): a stock level outside its range is a reason to look again before answering
     ("distillate_second_look", "Are US distillate stocks low for this time of year?", [["PET.WDISTUS1.W"]],
      [("get_seasonal", {"series_id": "PET.WDISTUS1.W", "years": 5})], False),
+    # A question that reads the server's signals for one thing is not sent to look at another (second_look.looks
+    # with the question): this one failed on the public site on 21 Dec 2026, sent to the distillate record and
+    # balance and out of model requests. The national degree-day series are on the benchmark list since.
+    ("mild_winter", "Is it a mild winter for gas demand?", [["WEATHER.HDD.*"]],
+     [("get_signals", {}),
+      ("get_spread", {"series_a": "WEATHER.HDD.GAS.US.TOTAL.W", "series_b": "WEATHER.HDD.GAS.US.NORMAL.W"})], False),
     # The record (record.py): what followed the earlier times a condition held, beside what usually happens
     ("record_distillate", "What happened to the oil price after the earlier times US distillate stocks were this low for the season?",
      [["PET.WDISTUS1.W"], [WTI]], [("get_record", {"signal": "distillate_undersupplied"})], False),

@@ -164,6 +164,11 @@ Benchmarks (use these IDs directly; no search is needed for them)
   PET.WGTSTUS1.W; distillate stocks PET.WDISTUS1.W; refinery utilisation PET.WPULEUS3.W; crude production PET.WCRFPUS2.W
 - Other: US rig count BH.United_States.Total.W; Strait of Hormuz tanker transits PORTWATCH.HORMUZ.TANKERS.D;
   tanker freight proxy SHIP.BWET.D
+- US weather, weekly degree days (a cold or mild winter, a hot summer): heating WEATHER.HDD.POP.US.TOTAL.W against
+  its normal WEATHER.HDD.POP.US.NORMAL.W, season to date WEATHER.HDD.POP.US.SEASON.W; weighted by gas-heated homes
+  WEATHER.HDD.GAS.US.TOTAL.W against WEATHER.HDD.GAS.US.NORMAL.W; cooling WEATHER.CDD.POP.US.TOTAL.W against
+  WEATHER.CDD.POP.US.NORMAL.W, season to date WEATHER.CDD.POP.US.SEASON.W. get_spread of a week's total and its
+  normal gives how far the week was above or below normal.
 
 Datasets (pass one as `dataset` to narrow a search)
 """ + "\n".join(f"- {k}: {v}" for k, v in DATASETS.items()) + "\n"
@@ -308,7 +313,9 @@ def _keep(ctx: RunContext[Deps], reading: Reading | None, why: str) -> Reading:
         raise ModelRetry(why)
     if not reading.value_units:   # the Librarian's own readings: the unit of each value, where they have one
         reading.value_units = readings.default_units(reading)
-    reading.look_further = second_look.looks(reading)   # a signal fired: the looks to take before answering
+    # a signal fired: the looks to take before answering. Of the server's whole list of signals, only those the
+    # question is about (second_look.looks): the question is the run's own prompt, never a tool argument
+    reading.look_further = second_look.looks(reading, question=ctx.prompt if isinstance(ctx.prompt, str) else None)
     ctx.deps.readings[reading.key] = reading
     return reading
 
@@ -504,8 +511,12 @@ def get_spread_stats(ctx: RunContext[Deps], series_a: str, series_b: str, years:
 
 @agent.tool
 def get_breakpoints(ctx: RunContext[Deps], series_id: str, n_breaks: int = 3, years: int = 3) -> Reading:
-    """Structural breaks: the dates where the level of a series shifted, with the mean before and after each.
-    Use for 'when did the regime change'. The server's ES.Breakpoints."""
+    """Structural breaks: the dates where the level of a series shifted. For each break: the average of the
+    stretch before it and of the stretch after it (the segments' means), how far the level moved between them
+    (level_change), and the jump at the break itself (mean_before, mean_after and shift: averages of the 10
+    observations on each side). A segment's mean is an average over the whole stretch between two breaks, never
+    the value on a day: the latest value is `latest`. Use for 'when did the regime change', 'when did the level
+    shift'. The server's ES.Breakpoints."""
     return _server(ctx, "get_breakpoints", {"series_id": series_id, "n_breaks": n_breaks, "years": years},
                    lambda: engine.breakpoints(ctx.deps.source, series_id, years, n_bkps=n_breaks))
 
@@ -730,9 +741,18 @@ def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
     return out + ([stale] if stale else [])
 
 
-def tables_only(deps: Deps) -> DeskAnswer:
-    """What the tools returned, with no sentence from the model. Used when every attempt at a summary
-    failed a check: the numbers were computed and can be shown; the wording could not be trusted."""
+# Why an answer is shown as tables with no summary. Two different things end a run that way, and until 22 Dec 2026
+# both were given the first reason: a gas question that used up its eight model requests on searches and second
+# looks was told "none that was written passed every check" when no summary had been written at all (the adviser's
+# public questions, confirmed by the tester).
+NO_SUMMARY_PASSED = "none that was written passed every check"
+OUT_OF_STEPS = "the question needed more steps than one answer is allowed"
+
+
+def tables_only(deps: Deps, out_of_steps: bool = False) -> DeskAnswer:
+    """What the tools returned, with no sentence from the model. Used when every attempt at a summary failed a
+    check (the numbers were computed and can be shown; the wording could not be trusted), or when the run used up
+    its model requests before a summary was written (`out_of_steps`)."""
     facts = []
     for o in deps.ledger.values():
         if isinstance(o, Observation):
@@ -742,7 +762,7 @@ def tables_only(deps: Deps) -> DeskAnswer:
             facts.append(SeriesFact(**o.model_dump()))
     answer = DeskAnswer(
         facts=facts, spreads=list(deps.spreads.values()), cites=list(deps.readings), readings=list(deps.readings.values()),
-        summary="The numbers the tools returned are below. No summary is shown, because none that was written passed every check.")
+        summary=f"The numbers the tools returned are below. No summary is shown, because {OUT_OF_STEPS if out_of_steps else NO_SUMMARY_PASSED}.")
     answer.caveats = code_caveats(deps.source, answer)
     return answer
 

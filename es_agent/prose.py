@@ -63,7 +63,7 @@ from .periods import all_quarterly, is_quarterly, quarter_label
 # Caveats written by code start with one of these. The validator removes any the model wrote with
 # the same opening and appends its own, so the prefix marks text that needs no tracing.
 CODE_CAVEATS = ("Not current as of ", "Against the balance of the evidence: ", "Not like for like: ",
-                "Average-price contract: ", "Shorter history: ", "Thin record: ", "Not holding now: ")
+                "Average-price contract: ", "Shorter history: ", "Thin record: ", "Not holding now: ", "Follows Brent: ")
 
 
 # ---- the text as a reader sees it -----------------------------------------------------------------------------------
@@ -558,7 +558,10 @@ def pool_of(answer: DeskAnswer) -> Pool:
         for k, v in f.also.items():          # million_barrels, million_barrels_per_day
             p.put(v, "amount", k.replace("_", " "))
             p.converted.add(len(p.tagged) - 1)
-        p.text(f.name)
+        # A number in a unit is part of the unit's name: "degree days (°F, base 65)". Written with the unit it was
+        # refused as a number no tool returned, which no answer about the weather series could get past (found when
+        # the first weather case was recorded, 22 Dec 2026). As any name's number it passes only beside its own words.
+        p.text(f.name, f.units)
         p.ids(f.series_id)
         p.label(f.units, f.name, " ".join(f.also))
     for s in answer.spreads:
@@ -567,7 +570,7 @@ def pool_of(answer: DeskAnswer) -> Pool:
         for k, v in s.extras.items():
             p.add(k, v, s.units)
         p.period(s.period, all_quarterly([s.series_a, s.series_b]))
-        p.text(s.name_a, s.name_b, s.note)
+        p.text(s.name_a, s.name_b, s.note, s.units)
         p.ids(s.series_a, s.series_b)
         p.context(s.context)
         p.label(s.units, s.name_a, s.name_b)
@@ -591,7 +594,7 @@ def pool_of(answer: DeskAnswer) -> Pool:
             if q:
                 p.pctl_names.add(q[1])
         p.period(r.period, all_quarterly(r.series_ids))
-        p.text(r.title, r.note, r.counter)
+        p.text(r.title, r.note, r.counter, r.units)
         p.ids(r.key, " ".join(r.series_ids), " ".join(r.values))
         # A record's and a balance's text is read as a server reading's is: no number in it may be quoted on the
         # text's word alone. In a quotable text a number is of ANY kind, so the record's "-1.82%" passed as "fell 1.82
