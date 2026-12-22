@@ -1168,7 +1168,12 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   over the 31 days" when it rose. The list had widened and narrowed and not the reading's own rose and fell. The
   gap's own verb is now held to the sign of its change, and a backwardation or contango that "increased" or
   "fell" to its width. On the reviewer's 3,000 made-up curves, a right sentence turned round passed in 69 of
-  8,584 before and in none now. Three true sentences that were refused now pass: "not because the front fell"
+  8,584 before and in none now. The first form of this looked up to fifteen words on for the verb and stopped at
+  a list of words, so it took the verb of the NEXT subject: "with the curve in backwardation, refinery runs
+  dropped and imports fell" was told "the summary says the backwardation dropped", and nine of the reviewer's
+  eleven such sentences, the very sentences of a market summary, were refused. The reviewer's mend, taken as it
+  was: list the few words that may stand between the word and its verb (`_GAP_TO_VERB`, and the ends' names in
+  "the gap between the front and the far end rose", `_GAP_BETWEEN`); any other word ends the search. Three true sentences that were refused now pass: "not because the front fell"
   when the front rose, "neither end fell", and a sentence that only has "explanation" and "empty" in it (the
   table rule now reads the table itself as missing: "the table is blank", "does not list the explanations").
   **What this rule is and is not** (the reviewer's count, and its advice to stop adding words): nine small
@@ -1199,7 +1204,7 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   span asked for, the server's `changes` gives `move_zscore` 0, which reads as the most ordinary move there could
   be. Beside a move that is not zero, such a 0 is left out and the text says for which series (the second Brent
   month, whose history begins on 1 October 2026).
-- Checked by 59 checks at the end of `engine_controls.py`, and by 197 mistakes planted one at a time in the new
+- Checked by 59 checks at the end of `engine_controls.py`, and by 199 mistakes planted one at a time in the new
   code: each turns that file red. The recording gained two dated Brent contracts (the second and twelfth month of
   its day; the lake's rows, with the recording's own price for its last day, which was preliminary): the reading
   of which end moved is computed from them. Two golden answers changed: `regime_signals`, whose looks are now

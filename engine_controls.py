@@ -1772,7 +1772,8 @@ _dm_bad = ["The curve flattened over the 31 days.", "The gap rose 1.46 to 14.74,
            "The change was driven by the far end.", "The gap narrowed by 1.46 to 14.74.",
            "The curve steepened, mostly because the twelfth-month contract fell.", "The far end did most of the work.",
            "The gap fell over the 31 days.", "The gap between the first-month and twelfth-month contracts fell.", "The backwardation fell.",
-           "The backwardation decreased over the 31 days.", "The gap, which was 13.28, has fallen."]
+           "The backwardation decreased over the 31 days.", "The gap, which was 13.28, has fallen.", "The gap between the front and the far end fell.",
+           "The gap, first minus twelfth, fell.", "The backwardation declined over the month."]
 _dm_ok = ["The curve steepened over the 31 days.", "The backwardation deepened over the 31 days.", "The gap widened, from 13.28 to 14.74.",
           "The two ends moved in opposite directions; the twelfth-month contract moved more.",
           "The front rose 0.66 and the far end fell 0.80, so the gap between them rose 1.46 to 14.74.", "The first-month contract (2027-02) rose 0.66 to 90.61.",
@@ -1789,6 +1790,11 @@ _dm_ok = ["The curve steepened over the 31 days.", "The backwardation deepened o
           "The backwardation increased.", "The gap grew.", "The gap has not fallen.", "Neither end stayed put.",
           "The curve is in backwardation and the far end fell.", "The gap between the far end, which fell 0.80, and the front rose 1.46.",
           "The gap between the two ends moved as the far end fell.",
+          "With the curve in backwardation, refinery runs dropped and imports fell.", "The backwardation is steep and distillate stocks declined over the week.",
+          "The curve is in backwardation, crude stocks fell and demand was weak.", "Steep backwardation is the signal that fires, and OPEC output fell.",
+          "The gap between crude stocks and their norm fell.", "The gap between OPEC output and quota fell last month.",
+          "The contradiction is a steep backwardation with refinery margins that dropped.", "The backwardation is steep even though stocks at Cushing declined.",
+          "The gap rose although the far end fell.", "The gap reflects a far end that fell.",
           "The gap rose because of the front rising and the far end falling.", "The move was not entirely at the far end.",
           "The gap between Brent and WTI narrowed.", "The front-month Brent contract was unchanged on the day.",
           "The curve is in backwardation and the crack spread narrowed.", "The smaller move was in the first-month contract.",
@@ -1811,7 +1817,8 @@ _cm_ok2 = ["The curve flattened.", "The backwardation eased over the 30 days.", 
            "WTI and Brent front-month futures moved in opposite directions over the week.", "The gap narrowed by 3.04, from 18.30 to 15.26.",
            "The first-month contract fell more than the twelfth-month contract.", "The twelfth-month contract fell less than the first-month contract.",
            "The curve did not steepen.", "The curve is steeper at the front than further out.", "The gap fell as both ends fell.",
-           "The backwardation decreased.", _cm.context]
+           "The backwardation decreased.", "The curve is still in backwardation and refinery runs increased.",
+           "The backwardation is steep and US crude production climbed to a seasonal high.", "The gap between crude stocks and their norm grew.", _cm.context]
 checks.append(("held the other way on the recording's reading, whose gap fell with both ends falling and the first-month contract moving more",
                not _all_bad(_cm_bad2, _cm) and not _all_ok(_cm_ok2, _cm), str((_all_bad(_cm_bad2, _cm), _all_ok(_cm_ok2, _cm)))))
 # one known limit, kept in sight: a clause of another kind still passes

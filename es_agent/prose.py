@@ -1432,6 +1432,13 @@ _ROSE = {"rose", "risen", "increased", "gained", "climbed", "jumped", "grew"}
 _FELL = {"fell", "fallen", "decreased", "declined", "dropped", "slipped", "lost", "shed"}
 _GAP_WIDENED, _GAP_NARROWED = {"widened", "steepened", "deepened"}, {"narrowed", "flattened", "eased", "shrank", "shrunk"}
 _GAP_WIDEN, _GAP_NARROW = {"widen", "steepen", "deepen"}, {"narrow", "flatten", "ease", "shrink"}
+# the words that may stand between "gap" (or "backwardation", "contango") and its verb, and the more that may when the
+# gap is named by its two ends ("the gap between the first-month and twelfth-month contracts rose")
+_GAP_TO_VERB = {"has", "have", "also", "itself", "then", "again", "not", "did", "minus", "first", "twelfth", "in", "brent", "wti", "of", "the",
+                "curve", "which", "was"}
+_GAP_BETWEEN = {"between", "the", "and", "two", "ends", "both", "contract", "contracts", "month", "months", "end", "of", "curve", "s", "first",
+                "second", "twelfth", "first-month", "twelfth-month", "front", "front-month", "far", "back", "near", "nearest", "prompt", "m1",
+                "m12", "brent", "wti", "futures", "them"}
 
 
 def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
@@ -1521,17 +1528,22 @@ def _curve_move_problems(answer: DeskAnswer, text: str) -> list[str]:
         # the gap's own verb, and the backwardation's: "the gap fell over the 31 days" when it rose passed, the plainest
         # wrong clause there is: the lists above had widened and narrowed and not the reading's own rose and fell (the
         # tester, 22 Dec 2026). The gap is first minus twelfth, so its verb goes by its change; a backwardation or a
-        # contango that "increased" goes by its width. The verb is the first one after the word, up to the next clause
-        # or the next end named ("the gap rose as the far end fell"); in "the gap between the front and the far end
-        # rose" the ends are part of the gap's name
+        # contango that "increased" goes by its width. The verb is the first one after the word
+        # (only a few small words may stand between); in "the gap between the front and the far end rose" the ends are
+        # part of the gap's name
         if not foreign and not said & _IF and (not slope or slope == agree):
             for i, t in enumerate(toks):
                 is_gap = t == "gap" or (t == "spread" and said & {"twelfth-month", "twelfth", "first-month", "contracts", "m12"})
                 if not is_gap and not (t in ("backwardation", "contango") and v["gap"] * v["gap_before"] >= 0):
                     continue
                 named = is_gap and "between" in toks[i + 1:i + 3]
+                # Only these words may stand between the word and its verb; any other ends the search. (The first form
+                # listed the words that END it, so the verb of the next subject was read as the gap's: "with the curve
+                # in backwardation, refinery runs dropped and imports fell" was told "the summary says the backwardation
+                # dropped". The tester, 22 Dec 2026, whose list this is.)
+                may_stand = _GAP_TO_VERB | (_GAP_BETWEEN if named else set())
                 for j in range(i + 1, min(len(toks), i + 16)):
-                    if toks[j] in ("while", "because", "so", "but", "as", "when", "after", "since") or (not named and any(p == j for p, _ in ends)):
+                    if toks[j] not in _ROSE | _FELL and toks[j] not in may_stand:
                         break
                     if toks[j] in _ROSE | _FELL and toks[j - 1] not in ("which", "that", "it"):
                         actual = round(v["gap"] - v["gap_before"], 2) if is_gap else width
