@@ -1285,6 +1285,11 @@ def _side_words(part: str) -> set[str]:
     return words | _FRONT_MONTH if "m1" in words else words
 
 
+# After "premium" or "discount", the words that say the next thing is what it is measured against: "the premium over
+# M12 is 16.41 percent". "The discount of M12 is 16.41 percent" names whose discount it is, and is not read so.
+_AGAINST = frozenset({"over", "to", "against", "versus", "vs", "above", "below"})
+
+
 def _pointed_at(tail: list[str], sides: set[str]) -> str | None:
     """The first side word among the six words after "above" or "below": the thing the level word points at.
 
@@ -1477,20 +1482,34 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     if at is not None:
                         word, tail = scan[at], scan[at + 1:]
                 target = _pointed_at(tail, a | b) if word else None
-                if target is None and base and led:
-                    # "the front month's premium over M12 is 16.41 percent": the thing pointed at stands between the
-                    # level word and the figure. Read for a gap in percent only, where the side decides the number.
-                    target = _pointed_at(lead_words[len(lead_words) - lead_words[::-1].index(word):], a | b)
-                if target is not None and base and target in a:
-                    # A percent of the second thing, pointed at the first: "the front month is 16.41 percent above
-                    # M12" for (M12 - M1) / M1 = -16.41, when the front month was 19.63 percent above M12 (the tester,
-                    # 22 Dec 2026). No direction word makes that sentence true, so the message gives the one that is.
+                subject = None
+                if target is None and base and word:
+                    # A gap in percent is read two more ways, because the side decides the number and the other side
+                    # is often named in words no list has ("the twelfth month", "the back of the curve", "it").
+                    after = lead_words[len(lead_words) - lead_words[::-1].index(word):] if led else []
+                    if after[:1] and after[0] in _AGAINST:
+                        # "the premium over M12 is 16.41 percent": the thing pointed at stands before the figure
+                        target = _pointed_at(after, a | b)
+                    if target is None:
+                        # the thing the sentence is about: the last side word before the figure, in its own clause.
+                        # A limit: "compared with the front month the twelfth month is 16.41 percent lower" is true
+                        # and is refused (the front month is the last side word, no comma after it); the message
+                        # gives the sentence to write.
+                        since = max((c for c in commas if c < found[i].start()), default=-1)
+                        ahead = [w for (k, w), m in zip(toks[:i], found[:i]) if k == "word" and m.start() > since]
+                        subject = next((w for w in reversed(ahead) if w in a | b), None)
+                if base and (target in a if target is not None else subject in b):
+                    # A percent of the second thing, said of the second thing against the first: "the front month is
+                    # 16.41 percent above M12" for (M12 - M1) / M1 = -16.41, when the front month was 19.63 percent
+                    # above M12 (the tester, 22 Dec 2026). No direction word makes that sentence true, so the message
+                    # gives the one that is.
                     x, y = base
                     way, other = ("above", "below") if v > 0 else ("below", "above")
                     problems.append(f"'{tok}' is {x} against {y} in percent of {y}. Write \"{x} is {tok} percent {way} {y}\". "
                                     f"{y} is not {tok} percent {other} {x}: that would be a percent of {x}, another number")
-                elif target is not None:
-                    expect_above = (v > 0) if target in b else (v < 0)
+                elif target is not None or subject is not None:
+                    # pointed at the second thing, or said of the first with nothing named after: above when positive
+                    expect_above = (v > 0) if subject is not None or target in b else (v < 0)
                     if (word in _LEVEL_UP | _USUAL_UP) != expect_above:
                         problems.append(f"'{tok}' with '{word}' points the wrong way; the data has it the other way round")
             ranks = [v for v in pool.percentiles if _rounds_to(v, n, dp)]

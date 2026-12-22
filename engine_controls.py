@@ -1466,6 +1466,15 @@ _false_pct = [f"The front month is {_p} percent {_off} M12.", f"The front month 
               f"The front month's {_add} over M12 is {_p} percent.", f"M12 is {_p} percent {_off} the front month.",
               f"M12 is {_p} percent {_off} M1.", f"M12 trades at a {_p} percent {_add} to the front month.",
               f"The front month is {_p} dollars {_off} M12."]
+# the other side named in words no list has, or not named: read by what the sentence is about
+_m2 = abs(_bc.values["M2_minus_M1_pct"])
+_true_pct += [f"In percent of the front month's price, M2 is {_m2:.2f} percent {_side} it and M12 is {_p} percent {_side} it.",
+              f"Relative to the front month, M12 is {_p} percent {_less}.", f"The {_cut} of M12 is {_p} percent.",
+              f"The {_cut} to M1 is {_p} percent.", f"The front month is at {_bc.values['M1']:.2f}, and M12 is {_p} percent {_side} it.",
+              f"Relative to the front month, the twelfth month is {_p} percent {_less}."]
+_false_pct += [f"The front month is {_p} percent {_off} the twelfth month.", f"M1 sits {_p} percent {_off} the back of the curve.",
+               f"The front month's {_add} is {_p} percent.", f"The {_add} over M12 is {_p} percent.", f"M12 is {_p} percent {_off} it.",
+               f"The front month is {_p} percent {_more}."]
 _got_pct = {x: _wrong(x, _bc) for x in _true_pct + _false_pct}
 checks.append(("the steepness in percent passes as M12 against the front month, with its side",
                all(not _got_pct[x] for x in _true_pct), str({x: _got_pct[x] for x in _true_pct if _got_pct[x]})))
@@ -1476,6 +1485,22 @@ checks.append(("and is refused pointed at M12 (a percent of M12 is another numbe
 checks.append(("the reading's own text says the sentence, and that the percent is of the front month",
                f"M12 is {_p} percent {_side} it" in _bc.context and "In percent of the front month's price (M1), M2 is " in _bc.context
                and "it is not the percent by which the front month is above or below them" in _bc.context, _bc.context))
+# A known limit, kept here so that it is seen: a TRUE sentence that names the front month first and the other month in
+# words no list has, with no comma between, is refused. The message gives the sentence to write.
+_limit = _wrong(f"Compared with the front month the twelfth month is {_p} percent {_less}.", _bc)
+checks.append(("known limit: 'compared with the front month the twelfth month is ... lower' is refused, and the message gives the true sentence",
+               any(f'Write "M12 is {_p} percent {_side} M1"' in m for m in _limit), str(_limit)))
+# the other sign: Oman's second month is ABOVE its front month in the frozen data, and its twelfth below
+_oc = _rd.curve(source, "oman")
+_oc.value_units = _rd.default_units(_oc)
+_o2, _o12 = _oc.values["M2_minus_M1_pct"], _oc.values["M12_minus_M1_pct"]
+checks.append(("a month above the front month is held to its side too: Oman's M2 is above, its M12 below",
+               _o2 > 0 > _o12 and "M2 is 0.68 percent above it and M12 is 13.79 percent below it" in _oc.context
+               and not _wrong(f"M2 is {_o2:.2f} percent above the front month, and M12 is {abs(_o12):.2f} percent below it.", _oc)
+               and bool(_wrong(f"M2 is {_o2:.2f} percent below the front month.", _oc))
+               and any(f'Write "M2 is {_o2:.2f} percent above M1"' in m for m in _wrong(f"The front month is {_o2:.2f} percent below M2.", _oc))
+               and bool(_wrong(f"The front month is {_o2:.2f} percent above M2.", _oc)),
+               str((_o2, _o12, _oc.context, _wrong(f"The front month is {_o2:.2f} percent below M2.", _oc)))))
 # the same gap in dollars: held to its side when the front month is the thing pointed at too (the tester's older LOW)
 _d12 = _bc.values["M1_minus_M12"]
 _dp, _ds, _do = f"{abs(_d12):.2f}", *(("below", "above") if _d12 > 0 else ("above", "below"))

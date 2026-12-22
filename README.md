@@ -1072,8 +1072,11 @@ reviewer checked the rest against the data and the code, and the owner chose fiv
   (x - y) / y, the level word may point at y alone ("M12 is 16.41 percent below the front month"), and the
   message for the other way round gives the true sentence. The reading's own text says it too. "Higher than"
   and "lower than" are read for these values, and "the front month" is a name of M1, which also holds "M12 is
-  15.09 dollars above the front month" to its side (it had passed).
-- Checked in `engine_controls.py` parts 24 and 25 (27 checks), two more checks in part 21, and `second_look_controls.py` (12 checks);
+  15.09 dollars above the front month" to its side (it had passed). Where the other month is named in words no
+  list has ("the twelfth month", "the back of the curve", "it"), the percent is judged by what the sentence is
+  about: the last of the two names before the figure, in its own clause. One true sentence is refused by that,
+  "compared with the front month the twelfth month is 16.41 percent lower"; the message gives the one to write.
+- Checked in `engine_controls.py` parts 24 and 25 (29 checks), two more checks in part 21, and `second_look_controls.py` (12 checks);
   `mild_winter` is the new case.
 
 ## Files
