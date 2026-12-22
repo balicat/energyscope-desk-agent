@@ -1405,6 +1405,52 @@ checks.append(("a week's degree days against their normal is one subtraction of 
                and all(x in _agent.INSTRUCTIONS for x in ("WEATHER.HDD.POP.US.TOTAL.W", "WEATHER.HDD.GAS.US.NORMAL.W", "WEATHER.CDD.POP.US.TOTAL.W", "WEATHER.CDD.POP.US.SEASON.W")),
                str((_sp.spread, _sp.units, _sp.note))))
 
+# 25. three more of the adviser's findings (its second run, 22 Dec 2026; David: "go 77 to 81").
+# 77: a latest value of a yearly series older than 400 days is given by the tool and must pass the independent check
+_old_year = _Changed(source, cut={"DALLASFED.BREAKEVEN.NEW.ALL.A": _dt.date(2025, 6, 30)})
+_yf = _agent.read_fact(_old_year, "DALLASFED.BREAKEVEN.NEW.ALL.A", None)
+_yfact = _Fact(series_id=_yf.series_id, name=_yf.name, units=_yf.units, latest_period=_yf.period, latest_value=_yf.value)
+_ya = DeskAnswer(facts=[_yfact], summary="The tables show it.")
+checks.append(("a yearly figure more than 400 days old that the tool gave passes the independent check; a wrong value or a wrong year for it does not",
+               _yf.period == _dt.date(2025, 1, 1) and (clock.today() - _yf.period).days > 400 and _verify(_ya, _old_year) == []
+               and any("source says" in x for x in _verify(DeskAnswer(facts=[_yfact.model_copy(update={"latest_value": _yf.value + 1})], summary="x"), _old_year))
+               and any("source says" in x for x in _verify(DeskAnswer(facts=[_yfact.model_copy(update={"latest_period": _dt.date(2024, 1, 1)})], summary="x"), _old_year)),
+               str(_verify(_ya, _old_year))))
+_ch = _agent.read_fact(source, "PET.RWTC.D", 30)
+checks.append(("a change is still read over its lookback and checked as before",
+               _verify(DeskAnswer(facts=[_Fact(**_ch.model_dump(exclude={"latest_label", "base_label"}))], summary="The tables show it."), source) == [], ""))
+# 79: a curve's two spreads in percent of the front month
+_bc, _wc = _rd.curve(source, "brent"), _rd.curve(source, "wti")
+for _r24 in (_bc, _wc):
+    _r24.value_units = _rd.default_units(_r24)
+checks.append(("a curve gives its front spread and its whole slope in percent of the front month, positive in backwardation",
+               all(abs(r.values["M1_minus_M2_pct"] - (r.values["M1"] - r.values["M2"]) / r.values["M1"] * 100) < 1e-3
+                   and abs(r.values["M1_minus_M12_pct"] - (r.values["M1"] - r.values["M12"]) / r.values["M1"] * 100) < 1e-3
+                   and (r.values["M1_minus_M12_pct"] > 0) == (r.values["M1_minus_M12"] > 0) for r in (_bc, _wc))
+               and "M1_minus_M12_pct" not in _rd.default_units(_bc) and _verify(_answer_of([_bc]), source) == [],
+               str({k: v for k, v in _bc.values.items() if "pct" in k})))
+_steep = _bc.values["M1_minus_M12_pct"]
+_way = ("above", "below") if _steep > 0 else ("below", "above")
+checks.append(("an answer may give the steepness in percent with its side; not the other side, not as dollars",
+               not _wrong(f"The front month is {abs(_steep):.2f} percent {_way[0]} M12.", _bc)
+               and bool(_wrong(f"The front month is {abs(_steep):.2f} percent {_way[1]} M12.", _bc))
+               and bool(_wrong(f"The front month is {abs(_steep):.2f} dollars {_way[0]} M12.", _bc)),
+               str((_steep, _wrong(f"The front month is {abs(_steep):.2f} percent {_way[0]} M12.", _bc)))))
+# the note of a crack says what THAT crack is (the tester, 22 Dec: every kind's note gave the 3-2-1 formula)
+_notes = {(fn.__name__, k): fn(source, k).note for fn in (_rd.crack, _rd.futures_crack) for k in _rd.CRACKS}
+checks.append(("a gasoline or distillate crack's note says it is that product alone less crude, and only the 3-2-1 gives the 3-2-1 formula",
+               all(("2 x gasoline" in n) == (k == "3-2-1") for (_, k), n in _notes.items())
+               and all("gasoline alone" in _notes[(f, "gasoline")] and "no distillate is in it" in _notes[(f, "gasoline")]
+                       and "distillate alone" in _notes[(f, "distillate")] and "no gasoline is in it" in _notes[(f, "distillate")] for f in ("crack", "futures_crack"))
+               and _notes[("crack", "3-2-1")] == "products minus crude, spot prices; 3-2-1 = (2 x gasoline + 1 x distillate) / 3 - crude"
+               and "Products minus crude; 3-2-1 = (2 x gasoline + 1 x distillate) / 3 - crude. The percentile" in _notes[("futures_crack", "3-2-1")]
+               and all(abs(_rd.crack(source, "gasoline").values["crack"] - (_rd.crack(source, "gasoline").values["gasoline_per_gallon"] * 42 - _rd.crack(source, "gasoline").values["crude"])) < 1e-6 for _ in (0,)),
+               str(_notes)[:500]))
+# 81: the instructions do not call a gap from the usual a surprise
+checks.append(("the balance's instruction speaks of the flow's trend and not of a surprise; the word stays only with the tool that ranks unusual moves",
+               "not a surprise" not in _agent.INSTRUCTIONS and "the flow's trend over the years and not something of this year" in _agent.INSTRUCTIONS
+               and _agent.INSTRUCTIONS.count("surprise") == 1 and "get_surprises" in _agent.INSTRUCTIONS, str(_agent.INSTRUCTIONS.count("surprise"))))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

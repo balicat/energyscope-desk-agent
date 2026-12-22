@@ -266,7 +266,9 @@
      "M1_latest": 92.56,
      "M1_minus_M12": 15.09,
      "M1_minus_M12_a_week_earlier": 15.38,
+     "M1_minus_M12_pct": 16.4057,
      "M1_minus_M2": 2.54,
+     "M1_minus_M2_pct": 2.7615,
      "M2": 89.44,
      "M3": 87.25,
      "M4": 85.41,
@@ -279,7 +281,7 @@
    }
   ],
   "spreads": [],
-  "summary": "Brent futures curve (NYMEX BZ, settles on ICE Brent) on 2026-11-19: M1 91.98, M2 89.44, M3 87.25, M4 85.41, M5 83.88, M6 82.56, M7 81.37, M8 80.29, M9 79.31, M10 78.42, M11 77.62, M12 76.89, M1_minus_M2 2.54, M1_minus_M12 15.09, M1_minus_M12_a_week_earlier 15.38, M1_latest 92.56. The curve is in backwardation."
+  "summary": "Brent futures curve (NYMEX BZ, settles on ICE Brent) on 2026-11-19: M1 91.98, M2 89.44, M3 87.25, M4 85.41, M5 83.88, M6 82.56, M7 81.37, M8 80.29, M9 79.31, M10 78.42, M11 77.62, M12 76.89, M1_minus_M2 2.54, M1_minus_M12 15.09, M1_minus_M2_pct 2.76, M1_minus_M12_pct 16.41, M1_minus_M12_a_week_earlier 15.38, M1_latest 92.56. The curve is in backwardation."
  },
  "brent_vs_wti": {
   "caveats": [],
@@ -2762,7 +2764,9 @@
      "M12": 75.07,
      "M1_minus_M12": 12.01,
      "M1_minus_M12_a_week_earlier": 15.86,
+     "M1_minus_M12_pct": 13.7919,
      "M1_minus_M2": -0.59,
+     "M1_minus_M2_pct": -0.6775,
      "M2": 87.67,
      "M3": 85.45,
      "M4": 83.61,
@@ -2775,7 +2779,7 @@
    }
   ],
   "spreads": [],
-  "summary": "Oman crude futures curve (GME OQD) on 2026-11-20: M1 87.08, M2 87.67, M3 85.45, M4 83.61, M5 82.09, M6 80.77, M7 79.58, M8 78.49, M9 77.50, M10 76.60, M11 75.80, M12 75.07, M1_minus_M2 -0.59, M1_minus_M12 12.01, M1_minus_M12_a_week_earlier 15.86. The curve is in mixed."
+  "summary": "Oman crude futures curve (GME OQD) on 2026-11-20: M1 87.08, M2 87.67, M3 85.45, M4 83.61, M5 82.09, M6 80.77, M7 79.58, M8 78.49, M9 77.50, M10 76.60, M11 75.80, M12 75.07, M1_minus_M2 -0.59, M1_minus_M12 12.01, M1_minus_M2_pct -0.68, M1_minus_M12_pct 13.79, M1_minus_M12_a_week_earlier 15.86. The curve is in mixed."
  },
  "out_of_scope": {
   "caveats": [
@@ -4014,7 +4018,9 @@
      "M12": 73.08,
      "M1_minus_M12": 11.01,
      "M1_minus_M12_a_week_earlier": 12.77,
+     "M1_minus_M12_pct": 13.0931,
      "M1_minus_M2": 0.47,
+     "M1_minus_M2_pct": 0.5589,
      "M2": 83.62,
      "M3": 82.4,
      "M4": 81.1,
@@ -4027,7 +4033,7 @@
    }
   ],
   "spreads": [],
-  "summary": "WTI futures curve (NYMEX CL) on 2026-11-20: M1 84.09, M2 83.62, M3 82.40, M4 81.10, M5 79.84, M6 78.68, M7 77.56, M8 76.54, M9 75.61, M10 74.67, M11 73.94, M12 73.08, M1_minus_M2 0.47, M1_minus_M12 11.01, M1_minus_M12_a_week_earlier 12.77. The curve is in backwardation."
+  "summary": "WTI futures curve (NYMEX CL) on 2026-11-20: M1 84.09, M2 83.62, M3 82.40, M4 81.10, M5 79.84, M6 78.68, M7 77.56, M8 76.54, M9 75.61, M10 74.67, M11 73.94, M12 73.08, M1_minus_M2 0.47, M1_minus_M12 11.01, M1_minus_M2_pct 0.56, M1_minus_M12_pct 13.09, M1_minus_M12_a_week_earlier 12.77. The curve is in backwardation."
  },
  "wti_five_years": {
   "caveats": [],

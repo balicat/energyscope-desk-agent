@@ -77,6 +77,16 @@ def aligned(source: DataSource, ids: list[str], days: int) -> list[tuple[dt.date
     return [(d, [h[d] for h in hists]) for d in common]
 
 
+# What each crack is, for its note. Until 22 Dec 2026 every kind's note gave the 3-2-1 formula, and a live answer
+# said of the gasoline crack that it is "the 3-2-1 formula, not a pure gasoline margin" (the tester's check of the
+# adviser's questions: it is gasoline alone, 2.4825 x 42 - 82.02).
+CRACK_IS = {
+    "3-2-1": ("products minus crude", "3-2-1 = (2 x gasoline + 1 x distillate) / 3 - crude"),
+    "gasoline": ("gasoline minus crude", "the gasoline crack is gasoline alone, in dollars a barrel, less crude: no distillate is in it"),
+    "distillate": ("distillate minus crude", "the distillate crack is distillate alone, in dollars a barrel, less crude: no gasoline is in it"),
+}
+
+
 def crack_value(kind: str, crude: float, gas: float, dist: float) -> float:
     gas_bbl, dist_bbl = gas * GALLONS_PER_BARREL, dist * GALLONS_PER_BARREL
     return {"3-2-1": (2 * gas_bbl + dist_bbl) / 3, "gasoline": gas_bbl, "distillate": dist_bbl}[kind] - crude
@@ -229,6 +239,12 @@ def curve(source: DataSource, market: str) -> Reading | None:
     values = {f"M{i + 1}": v for i, v in enumerate(vals)}
     values["M1_minus_M2"] = round(vals[0] - vals[1], 6)
     values[f"M1_minus_M{n}"] = round(vals[0] - vals[-1], 6)
+    if vals[0] > 0:
+        # The same two spreads in percent of the front month: "how steep is the backwardation in percent?" had no
+        # answer (the adviser's public questions, 22 Dec 2026). Positive in backwardation, as the spreads are; the
+        # server's roll_yield_pct is the whole-curve one with the other sign.
+        values["M1_minus_M2_pct"] = round((vals[0] - vals[1]) / vals[0] * 100, 4)
+        values[f"M1_minus_M{n}_pct"] = round((vals[0] - vals[-1]) / vals[0] * 100, 4)
     slope, front = vals[0] - vals[-1], vals[0] - vals[1]
 
     def shape(x: float) -> str:
@@ -320,8 +336,7 @@ def crack(source: DataSource, kind: str) -> Reading | None:
     values.update(extra)
     return Reading(key=f"crack:{kind}", title=f"{kind} crack spread: WTI, Gulf Coast gasoline, New York Harbor heating oil",
                    period=d, units="Dollars per Barrel", series_ids=[CRUDE, GASOLINE, DISTILLATE], values=values,
-                   note="products minus crude, spot prices; 3-2-1 = (2 x gasoline + 1 x distillate) / 3 - crude",
-                   context=context)
+                   note=f"{CRACK_IS[kind][0]}, spot prices; {CRACK_IS[kind][1]}", context=context)
 
 
 def _add_months(ym: str, k: int) -> str:
@@ -436,8 +451,8 @@ def futures_crack(source: DataSource, kind: str) -> Reading | None:
     return Reading(key=f"fcrack:{kind}", title=f"{kind} crack spread on futures, {ym} delivery: WTI, RBOB, heating oil",
                    period=d, units="Dollars per Barrel",
                    series_ids=[f"NYMEX.WTI.{ym}.D", f"NYMEX.RBOB.{ym}.D", f"NYMEX.HO.{ym}.D"], values=values,
-                   note=(f"All three legs are the {ym} delivery contract. Products minus crude; "
-                         "3-2-1 = (2 x gasoline + 1 x distillate) / 3 - crude. The percentile ranks today against "
+                   note=(f"All three legs are the {ym} delivery contract. {CRACK_IS[kind][0].capitalize()}; "
+                         f"{CRACK_IS[kind][1]}. The percentile ranks today against "
                          "this contract set's own history (up to three years)."), context=context)
 
 

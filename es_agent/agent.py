@@ -109,7 +109,7 @@ How to work
   stocks in barrels, a column against last year and the strategic reserve's figures: say those in words, as its
   text does, and point to the table. Its figures are four-week averages and changes, not the latest weekly
   values: put none of them in facts. Where its text says a flow is on the same side of last year "by less", say part of the difference is
-  the flow's trend over the years, not a surprise. It does not say why a flow moved: do not supply a reason.
+  the flow's trend over the years and not something of this year. It does not say why a flow moved: do not supply a reason.
 - The second look. A signal or a contradiction is a reason to look again, not a conclusion. When a reading comes
   back with `look_further`, a signal fired in it: make the calls it lists (one or two) before you answer, in the
   same turn if you can. Then answer the question asked, cite those readings too, and add one sentence for each
@@ -323,8 +323,9 @@ def _keep(ctx: RunContext[Deps], reading: Reading | None, why: str) -> Reading:
 
 @agent.tool
 def get_curve(ctx: RunContext[Deps], market: Literal["brent", "wti", "oman", "rbob", "heating_oil"]) -> Reading:
-    """Futures curve on the latest date: each contract month (M1 = front), M1 minus M2, M1 minus the last month,
-    and whether the curve is in backwardation or contango, with the slope a week earlier. Twelve months each for
+    """Futures curve on the latest date: each contract month (M1 = front), M1 minus M2, M1 minus the last month
+    (each also in percent of the front month: how steep the curve is), and whether the curve is in backwardation
+    or contango, with the slope a week earlier. Twelve months each for
     Brent, WTI, Oman (the Middle East sour crude benchmark), RBOB gasoline and heating oil."""
     _emit(ctx, "get_curve", {"market": market})
     return _keep(ctx, readings.curve(ctx.deps.source, market), f"No complete {market} curve in the last 60 days.")

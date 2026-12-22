@@ -1043,8 +1043,9 @@ reviewer checked the rest against the data and the code, and the owner chose fiv
   (`second_look.asked_about`); a stock against its season and the scorecard keep their looks. The first form was
   sent back by the reviewer: "heating" counted as distillate, so a question about heating degree days still owed
   the distillate looks, and a question about stocks that named no product owed none. Only "heating oil" is
-  distillate now, the words for stocks count for every stock signal, and the question is read without the
-  earlier turns of the conversation.
+  distillate now ("oil products" are distillate and gasoline, and neither phrase's "oil" is crude's); the general
+  words for stocks count for a stock signal when the question names no market of its own; and the question is
+  read without the earlier turns of the conversation.
 - **The national degree-day series were not found** (a search for "US" matches "Massachusetts"). They are on the
   benchmark list. Recording the first weather question showed that a number inside a unit ("degree days (°F, base
   65)") was refused when written with the unit; it is now part of the unit's name, written only beside its words.
@@ -1053,7 +1054,16 @@ reviewer checked the rest against the data and the code, and the owner chose fiv
   nightly copies: WTI's front month changed afterwards on 17 of 21 evenings, by 0.21 at the median). The text
   says "was at", and the note says the price is not final. Every futures reading has such a newest day; only
   this one had claimed a settlement.
-- Checked in `engine_controls.py` part 24 (18 checks) and `second_look_controls.py` (9 checks); `mild_winter` is the new case.
+- From the same session's second run (34 more questions, 22 Dec): **a true answer was shown as not checked.** The
+  independent check looked for a fact's latest value in the last 400 days, so a yearly figure older than that
+  (OPEC's annual tables) was given by the tool and then failed the re-check with "source has no value to
+  compare"; the public count of failed checks went from one to two on it. The check now reads a latest value
+  over the whole series, as the tool does. **A curve gives its two spreads in percent of the front month**
+  (`M1_minus_M2_pct`, `M1_minus_M12_pct`): "how steep is the backwardation in percent" had no answer. And the
+  instruction for the balance no longer calls a flow's distance from its usual a surprise. The note of a
+  gasoline or distillate crack says it is that product alone less crude (every kind had printed the 3-2-1 formula).
+- Checked in `engine_controls.py` parts 24 and 25 (24 checks) and `second_look_controls.py` (12 checks);
+  `mild_winter` is the new case.
 
 ## Files
 ## Files

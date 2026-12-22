@@ -25,7 +25,12 @@ def verify(answer: DeskAnswer, source: DataSource) -> list[str]:
         lb = f.lookback_days or 0
         if not lb and any(x is not None for x in (f.base_period, f.base_value, f.change_abs, f.change_pct)):
             problems.append(f"{f.series_id}: a change on a latest value, which no tool returns")
-        hist = source.history(f.series_id, start=clock.today() - dt.timedelta(days=lb + 400))
+        # Read as the tools read it (agent.read_fact): the whole series for a latest value, the lookback and 400
+        # days for a change. Until 22 Dec 2026 a latest value was looked for in the last 400 days only, so a yearly
+        # figure older than that (OPEC's annual tables) was given by the tool, passed the validator and then failed
+        # here with "source has no value to compare": the answer was shown as not checked, and the public count of
+        # failed checks went from 1 to 2 on a true answer (seen on 19 Dec, and again in the adviser's questions).
+        hist = source.history(f.series_id, start=clock.today() - dt.timedelta(days=lb + 400)) if lb else source.history(f.series_id)
         truth = metrics.change_over(hit, hist, lb) if lb else metrics.latest_obs(hit, hist)
         if truth is None:
             problems.append(f"{f.series_id}: source has no value to compare")
