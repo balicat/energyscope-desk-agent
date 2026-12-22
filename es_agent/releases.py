@@ -7,12 +7,17 @@ has answered and adds it to the caveats, so it is there whatever the model wrote
 It is the first slice of "what might change at the next release": dates only. How far each figure is from a
 rule's threshold is not in it.
 
-Two faults of that calendar are known (22 Dec 2026), and the line is written so that neither misleads:
-  - its times of day are fixed in UTC and are right in summer only. The line gives the date and no time;
+Two faults of that calendar are known (22 Dec 2026):
+  - its times of day are fixed in UTC and are right in summer only. The line gives the date and no time. One
+    consequence stays: in winter the calendar drops a release an hour before it is out (the petroleum report at
+    14:30 UTC, out at 15:30), so for that hour the line already names next week's. The mend is the server's;
   - it puts every release on its usual weekday and does not move one for a public holiday (it lists a CFTC report
-    on 25 December and on 1 January). The line says so, and when a US federal holiday falls on the release's day,
-    or earlier in its week, it names the holiday. It does not guess the new date: the publisher's own schedule
-    has it.
+    on 25 December and on 1 January). The line says so, and it names a US federal holiday that falls on the
+    release's day, earlier in its week, or on the day after: a release is moved LATER for a holiday before it and
+    EARLIER for one right after it (the gas storage report of Thursday 24 Dec 2026 came out on the 23rd; the first
+    form of this rule looked only back, and missed it: the tester ran it against the 12 changes the EIA lists
+    from November 2026 to December 2027). It does not guess the new day: the publisher's own schedule has it.
+    The price is that some releases that do not move are also told "the day may move".
 
 Which report updates which series is a short table here (RULES), by the series' ID and the calendar's label. A
 series no rule names gets no line: daily prices, and every report the calendar does not list. A calendar that
@@ -32,8 +37,10 @@ HORIZON_DAYS = 45   # a monthly report's next release is always inside it
 # (the series a report updates, the calendar label of that report). The first rule that names a series is its rule.
 RULES: list[tuple[re.Pattern, re.Pattern]] = [
     # the EIA's weekly petroleum tables: stocks, production, refinery inputs and utilisation, imports, exports,
-    # product supplied (weekly, and the four-week averages). Weekly retail and spot prices are other reports.
-    (re.compile(r"^PET\.W[A-Z0-9_]*\.(?:W|4)$"), re.compile(r"Weekly Petroleum Status", re.I)),
+    # product supplied (weekly, and the four-week averages). Weekly retail and spot prices are other reports, and
+    # so are the weekly heating oil and propane prices, whose IDs also begin PET.W and end _DPG (dollars per
+    # gallon): they come from another report, in the heating season only.
+    (re.compile(r"^PET\.W(?![A-Z0-9_]*_DPG\.)[A-Z0-9_]*\.(?:W|4)$"), re.compile(r"Weekly Petroleum Status", re.I)),
     (re.compile(r"^NG\.NW2_[A-Z0-9_]*\.W$"), re.compile(r"Weekly Natural Gas Storage", re.I)),
     (re.compile(r"^CFTC\."), re.compile(r"^CFTC Commitments of Traders", re.I)),
     (re.compile(r"^OPEC\."), re.compile(r"\bOPEC\b.*(?:Monthly Oil Market Report|MOMR)", re.I)),
@@ -76,10 +83,14 @@ def us_federal_holidays(year: int) -> dict[dt.date, str]:
 
 
 def holiday_in_the_way(day: dt.date) -> tuple[dt.date, str] | None:
-    """The US federal holiday on a release's day or earlier in its week (Monday to that day): the latest one."""
-    monday = day - dt.timedelta(days=day.weekday())
-    days = {**us_federal_holidays(monday.year), **us_federal_holidays(day.year)}
-    hits = sorted(d for d in days if monday <= d <= day)
+    """The US federal holiday that can move a release listed for `day`: one on the day itself, else the day after,
+    else the latest one earlier in its week (from Monday)."""
+    monday, after = day - dt.timedelta(days=day.weekday()), day + dt.timedelta(days=1)
+    days = {**us_federal_holidays(monday.year), **us_federal_holidays(after.year)}
+    for d in (day, after):
+        if d in days:
+            return d, days[d]
+    hits = sorted(d for d in days if monday <= d < day)
     return (hits[-1], days[hits[-1]]) if hits else None
 
 
@@ -127,6 +138,8 @@ def line(source: DataSource, series_ids) -> str:
             when = f"on {day}"
         elif hit[0] == day:
             when = f"listed for {day}, which is {hit[1]}, a US public holiday: expect another day"
+        elif hit[0] > day:
+            when = f"listed for {day}, the day before {hit[1]} ({hit[0]}), a US public holiday: the day may move"
         else:
             when = f"listed for {day}, in the week of {hit[1]} ({hit[0]}), a US public holiday: the day may move"
         parts.append(f"{label}, {when} (updates {_listed(ids)})")

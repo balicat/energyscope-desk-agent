@@ -115,8 +115,9 @@ How to work
   you answer, in the same turn if you can. Then answer the question asked, cite those readings too, and add one
   sentence for each on what it showed: how often this has happened and what followed, which flows put the barrels
   there, or, for a contradiction, the observation its `why` names (which end of the curve moved, which crack is
-  wide). Report that observation. Do not say which explanation of the contradiction is the right one: the data
-  shows what moved, not why, and the page lists the explanations beside your answer. If a call is refused, go on
+  wide). Report that observation, with the names its `why` gives the series (the first-month contract, the
+  twelfth-month contract). Do not say which explanation of the contradiction is the right one: the data shows
+  what moved, not why, and the page lists the explanations beside your answer. If a call is refused, go on
   without it. You may then use up to six sentences.
 - A reading marked hypothetical is a what-if. Open with the condition ("If Brent rose 5 dollars ...") and keep
   what would happen apart from what is observed. Never state a scenario_ number as a fact about the market.
@@ -209,8 +210,9 @@ def _emit(ctx: RunContext[Deps], tool: str, args: dict, hits=None) -> None:
     """Record one call for the trail and send its progress event, with only the values the tool validated
     (es_agent/trail.py): never a sentence the model wrote into an argument."""
     fn = globals().get(tool)
-    # A call that is one of the looks a reading can ask for is a look taken from the moment it is asked for: if
-    # the data then refuses it, the answer does not owe it again (second_look.owed).
+    # A call to a tool that a look can ask for is noted by the key of the reading it asks for, from the moment it
+    # is asked for: if it was a look and the data then refuses it, the answer does not owe it again
+    # (second_look.owed).
     look = second_look.key_of(tool, args)
     if look:
         ctx.deps.looked.add(look)
@@ -324,7 +326,7 @@ def _keep(ctx: RunContext[Deps], reading: Reading | None, why: str) -> Reading:
     # a signal fired: the looks to take before answering. Of the server's whole list of signals, only those the
     # question is about (second_look.looks): the question is the run's own prompt, never a tool argument
     reading.look_further = second_look.looks(
-        reading, question=memory.new_question(ctx.prompt) if isinstance(ctx.prompt, str) else None)
+        reading, question=memory.new_question(ctx.prompt) if isinstance(ctx.prompt, str) else None, source=ctx.deps.source)
     ctx.deps.readings[reading.key] = reading
     return reading
 

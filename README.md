@@ -1104,19 +1104,28 @@ list a second session wrote from a literature review, and two findings made on t
   need European data the live snapshot does not evaluate. The figures are static. They were counted on 21 and 22
   Dec 2026 and each sentence carries the dates of its data.
 - **Its second look** fetches what separates the explanations, where a tool can. For the curve contradiction
-  (`regime_curve_destruction`) that is the change over 30 days of the first, second and twelfth Brent month: which
-  end moved. One contradiction's look at most, before the looks of the single signals, and only when the question
-  is about the signals or about what the contradiction itself is about (the curve, a build, a margin). "Is crude
-  short?" keeps the record and the balance of crude stocks. A call that is one of these looks counts as taken from
-  the moment it is asked for, whichever tool it is (it was true of the record and the balance only).
+  (`regime_curve_destruction`) that is which end moved over 30 days, asked of contracts and never of the
+  nearby-month series: the look names the three contracts that are the first, second and twelfth month today,
+  found in the data by their price, and follows each as one contract. A nearby-month series steps to the next
+  contract at the start of a month, and in a steep backwardation that step is large and always down: over the 30
+  days to 21 Dec 2026 "M1" and "M12" read -1.96 and -1.48, both down about alike, while the February 2027 and
+  January 2028 contracts had moved +0.66 and -0.80 (the reviewer's finding on the first form of this look; a paid
+  trial had already repeated "both fell"). One contradiction's look at most, before the looks of the single
+  signals, and only when the question is about the signals or about what the contradiction itself is about (the
+  curve, a build, a margin) and names no market other than oil. "Is crude short?" keeps the record and the balance
+  of crude stocks. A call to a tool that a look can ask for counts as taken from the moment it is asked for,
+  in whatever order its series are given (it was true of the record and the balance only).
 - **The next scheduled release** (`es_agent/releases.py`). After the model has answered, code adds one caveat: for
   the series the answer used, the next release of the report that updates them, from the server's calendar
   ("Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-23 (updates PET.WCESTUS1.W)"). Dates
   only: the calendar's times of day are right in summer only. The calendar also keeps every release on its usual
   weekday, so the line says that it does not move for a public holiday, and names a US federal holiday that falls
-  on the release's day or earlier in its week. It does not guess the moved day. A series no scheduled report on
-  the calendar updates (a daily price, a futures month) gets no line, and a calendar that cannot be read never
-  stops an answer.
+  on the release's day, earlier in its week, or on the day after (the gas storage report listed for Thursday 24
+  Dec 2026 came out on the 23rd; the first form of the rule looked only back). It does not guess the moved day,
+  and it says "the day may move" of some releases that do not. A series no scheduled report on the calendar
+  updates (a daily price, a futures month, the weekly heating oil and propane prices) gets no line, and a
+  calendar that cannot be read never stops an answer. One fault of the calendar stays: in winter it drops a
+  release an hour before the report is out, and for that hour the line names next week's.
 - **The maintenance reading says its baseline.** Each week of refinery utilisation is compared with the mean of the
   12 weeks before it, and the server now says so and gives an event's average gap as `avg_delta_vs_baseline`. Its
   old name called that gap seasonal; the server still sends it for older clients, and the reading leaves it out.
@@ -1126,11 +1135,13 @@ list a second session wrote from a literature review, and two findings made on t
   span asked for, the server's `changes` gives `move_zscore` 0, which reads as the most ordinary move there could
   be. Beside a move that is not zero, such a 0 is left out and the text says for which series (the second Brent
   month, whose history begins on 1 October 2026).
-- Checked by 33 checks at the end of `engine_controls.py`, and by 55 mistakes planted one at a time in the new
-  code: each turns that file red. The recording gained one answer, the changes of the three Brent months as of its
-  own day, computed with the server's function over the recording's rows (the live lake holds later corrections
-  of that day). Two golden answers changed: `regime_signals`, whose looks are now the curve's change and the crude
-  record, and `mild_winter`, in the reading's text and table only.
+- Checked by 38 checks at the end of `engine_controls.py`, and by 70 mistakes planted one at a time in the new
+  code: each turns that file red. The recording gained two dated Brent contracts (the second and twelfth month of
+  its day; the lake's rows, with the recording's own price for its last day, which was preliminary) and one
+  answer, the changes of the three contracts as of that day, computed with the server's function over the
+  recording's rows (the live lake holds later corrections of that day). Two golden answers changed:
+  `regime_signals`, whose looks are now the change of the curve's contracts and the crude record, and
+  `mild_winter`, in the reading's text and table only.
 - **Known limits.** A broad question with no word about the signals or the curve ("What stands out in the oil
   market right now?") takes no look for the contradiction, though the table is shown. A changes reading has no
   Excel sheet, so an answer about the signals has one sheet fewer when the curve's look takes the balance's place.

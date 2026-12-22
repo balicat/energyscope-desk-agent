@@ -146,7 +146,7 @@ STOCK_SIGNALS = {"crude_undersupplied", "crude_oversupplied", "distillate_unders
 # them up for the curve because a curve contradiction fires. And no weather word: "Is it a mild winter for gas
 # demand?" must not owe the distillate balance because cold_snap_low_distillate fires (that question ran out of
 # model requests on 21 Dec 2026).
-_CURVE = {"curve", "backwardation", "backwardated", "contango", "carry", "structure"}
+_CURVE = {"curve", "backwardation", "backwardated", "contango", "carry", "structure", "prompt", "timespread", "timespreads"}
 CONTRADICTION_SUBJECT: dict[str, set[str]] = {
     "regime_curve_destruction": _CURVE,
     "forced_storage_build": _CURVE | {"storage", "cushing"},
@@ -156,9 +156,14 @@ CONTRADICTION_SUBJECT: dict[str, set[str]] = {
     "diesel_clean_long": _MARGIN,
     "gasoline_overhang": _MARGIN,
     "refiner_margin_trap": _MARGIN,
-    "fundamental_rally": {"spread", "positioning"},
+    "fundamental_rally": {"spread", "positioning", "positioned"},
     "high_runs_low_gasoline": {"runs", "utilisation", "utilization", "refinery", "refineries", "refiners"},
 }
+# These words are shared with markets that are not oil: a yield curve, the gas forward curve, EU gas storage, an
+# LNG build-out, the spread between two gas hubs. A question that names such a market owes no look for an oil
+# contradiction on the strength of a shared word (the tester's review, 22 Dec 2026: with the signals in hand, "Is
+# the yield curve inverted?" owed the Brent curve). A word about the signals themselves still owes it.
+_NOT_OIL = _OTHER_MARKETS | {"yield", "yields", "bond", "bonds", "treasury", "treasuries", "rates", "ttf", "henry", "nbp", "jkm"}
 
 
 def _words(question: str) -> set[str]:
@@ -170,9 +175,10 @@ def _words(question: str) -> set[str]:
 
 
 def asked_about_contradiction(name: str, question: str) -> bool:
-    """Is the question about this contradiction's subject, or about the signals themselves? By whole words."""
+    """Is the question about this contradiction's subject, or about the signals themselves? By whole words: a word
+    about the signals; or one of the contradiction's own words in a question that names no market other than oil."""
     words = _words(question)
-    return bool(words & _ABOUT_SIGNALS or words & CONTRADICTION_SUBJECT.get(name, set()))
+    return bool(words & _ABOUT_SIGNALS or (words & CONTRADICTION_SUBJECT.get(name, set()) and not words & _NOT_OIL))
 
 
 def asked_about(signal: str, question: str) -> bool:
@@ -192,29 +198,57 @@ def _copy(look: dict) -> dict:
     return dict(look, args={k: list(v) if isinstance(v, list) else v for k, v in look["args"].items()})
 
 
+# The key of the reading each tool a look can call returns, from the call's own arguments.
+_KEY_OF = {
+    "get_record": lambda a: f"record:{a['signal']}",
+    "get_balance": lambda a: f"balance:{a['product']}",
+    "get_changes": lambda a: f"changes:{','.join(a['series_ids'])}:{int(a['lookback_days'])}",
+    "get_curve": lambda a: f"curve:{a['market']}",
+    "get_crack_spread": lambda a: f"crack:{a['kind']}",
+    "get_positioning": lambda a: f"positioning:{a['market']}",
+    "get_maintenance": lambda a: "maintenance:PET.WPULEUS3.W",
+}
+
+
 def key_of(tool: str, args: dict) -> str | None:
-    """The key of the look this tool call is, when it is one a reading can ask for; None for any other call. The
-    agent marks such a call as a look taken when it is asked for, whether the data then answers or refuses."""
-    for look in [lk for lks in SIGNAL_LOOKS.values() for lk in lks] + list(contradictions.LOOKS.values()):
-        if look["tool"] == tool and look["args"] == args:
-            return look["key"]
-    return None
+    """The key of the reading this tool call asks for, for the tools a look can call; None for any other tool, or
+    for arguments that give no key. The agent notes it when the call is asked for, so a look counts as taken
+    whether the data then answers or refuses."""
+    made = _KEY_OF.get(tool)
+    try:
+        return made(args) if made else None
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
-def looks(reading, question: str | None = None) -> list[dict]:
+def _same_look(key: str) -> str:
+    """A look's key with the order of its series taken out: the changes of three series are the same look in any
+    order (the tester, 22 Dec 2026: asked for in another order, the look was owed again and cost a request)."""
+    kind, _, rest = key.partition(":")
+    if kind != "changes" or ":" not in rest:
+        return key
+    series, _, days = rest.rpartition(":")
+    return f"{kind}:{','.join(sorted(series.split(',')))}:{days}"
+
+
+def looks(reading, question: str | None = None, source=None) -> list[dict]:
     """The calls to make before answering from this reading: at most MOST, none twice. With the run's question,
     a signals reading gives only the looks the question is about; with none (a control, a reading rebuilt for a
     check) every firing signal's looks, as before.
 
     A contradiction that fires goes first, with its one look, and only the first such contradiction in the
     reading's order: the rest of the room is the single signals', so an answer about what fires still says how
-    often the strongest stock or margin signal has happened."""
+    often the strongest stock or margin signal has happened. A contradiction's look may be built from the data
+    (the curve's: which contracts are the first and twelfth month today), so it needs the `source`; without one
+    such a look is not offered."""
     key = _get(reading, "key", "") or ""
     narrowed = question is not None and key.split(":", 1)[0] == "signals"
     out: list[dict] = []
     for name in contradictions.firing(reading):
-        look = contradictions.LOOKS.get(name)
-        if look is not None and not (narrowed and not asked_about_contradiction(name, question)):
+        if narrowed and not asked_about_contradiction(name, question):
+            continue
+        look = contradictions.look(name, source)
+        if look is not None:
             out.append(_copy(look))
             break
     for signal in fired(reading):
@@ -231,6 +265,7 @@ def owed(readings, looked: set[str], returned, cites) -> tuple[list[dict], list[
     asked for in this run whether answered or refused), and the keys of looks that were made and returned a reading
     (`returned`) which the answer does not cite. The validator sends the answer back for either."""
     asked = [look for r in readings for look in (_get(r, "look_further", []) or [])]
-    not_made = list({look["key"]: look for look in asked if look["key"] not in looked}.values())
+    taken = {_same_look(k) for k in looked}
+    not_made = list({look["key"]: look for look in asked if _same_look(look["key"]) not in taken}.values())
     not_told = sorted({look["key"] for look in asked if look["key"] in returned and look["key"] not in cites})
     return not_made, not_told

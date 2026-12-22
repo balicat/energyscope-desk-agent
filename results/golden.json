@@ -2946,7 +2946,7 @@
   ],
   "cites": [
    "signals:live",
-   "changes:ICE.BRENT.M1.D,ICE.BRENT.M2.D,ICE.BRENT.M12.D:30",
+   "changes:ICE.BRENT.2027-01.D,ICE.BRENT.2027-02.D,ICE.BRENT.2027-12.D:30",
    "record:crude_undersupplied"
   ],
   "facts": [],
@@ -2961,14 +2961,14 @@
       "args": {
        "lookback_days": 30,
        "series_ids": [
-        "ICE.BRENT.M1.D",
-        "ICE.BRENT.M2.D",
-        "ICE.BRENT.M12.D"
+        "ICE.BRENT.2027-01.D",
+        "ICE.BRENT.2027-02.D",
+        "ICE.BRENT.2027-12.D"
        ]
       },
-      "key": "changes:ICE.BRENT.M1.D,ICE.BRENT.M2.D,ICE.BRENT.M12.D:30",
+      "key": "changes:ICE.BRENT.2027-01.D,ICE.BRENT.2027-02.D,ICE.BRENT.2027-12.D:30",
       "tool": "get_changes",
-      "why": "the contradiction regime_curve_destruction fires (the Brent curve is steeply backwardated by two measures): which end moved over the last 30 days, the front month or the twelfth, and whether the second month moved with the first, is what separates its explanations"
+      "why": "the contradiction regime_curve_destruction fires (the Brent curve is steeply backwardated by two measures): which end moved over the last 30 days is what separates its explanations. These are the contracts that are the first, second and twelfth month of the curve today, in that order (ICE.BRENT.2027-01.D, ICE.BRENT.2027-02.D, ICE.BRENT.2027-12.D), each followed as one contract over the whole stretch. Call them the first-month, second-month and twelfth-month contract. Do not use the nearby-month series (M1, M12) for this: they step to the next contract at the start of a month, and that step is not a move of the market"
      },
      {
       "args": {
@@ -3186,10 +3186,10 @@
     }
    },
    {
-    "context": "Ranked: series_id ICE.BRENT.M12.D, current_period 2026-11-20, current_value 77.3, prev_period 2026-10-21, prev_value 87.73, abs_change -10.43, pct_change -11.88875, move_zscore 1.633148, significance 31.304834, frequency D, periods_back 22, days_back 30; series_id ICE.BRENT.M1.D, current_period 2026-11-20, current_value 92.56, prev_period 2026-10-21, prev_value 108.82, abs_change -16.26, pct_change -14.942106, move_zscore 0.860591, significance 27.801149, frequency D, periods_back 22, days_back 30; series_id ICE.BRENT.M2.D, current_period 2026-11-20, current_value 89.87, prev_period 2026-10-21, prev_value 105.07, abs_change -15.2, pct_change -14.466546, significance 14.466546, frequency D, periods_back 22, days_back 30. move_zscore = the size of the move against that series' own earlier moves over the same number of days. No move_zscore for ICE.BRENT.M2.D: too few earlier moves over that many days to judge this one by.",
+    "context": "Ranked: series_id ICE.BRENT.2027-12.D, current_period 2026-11-20, current_value 77.3, prev_period 2026-10-21, prev_value 86.77, abs_change -9.47, pct_change -10.91391, move_zscore 1.815285, significance 30.72577, frequency D, periods_back 22, days_back 30; series_id ICE.BRENT.2027-02.D, current_period 2026-11-20, current_value 89.87, prev_period 2026-10-21, prev_value 101.7, abs_change -11.83, pct_change -11.632252, move_zscore 1.334581, significance 27.156438, frequency D, periods_back 22, days_back 30; series_id ICE.BRENT.2027-01.D, current_period 2026-11-20, current_value 92.56, prev_period 2026-10-21, prev_value 105.07, abs_change -12.51, pct_change -11.906348, move_zscore 1.279571, significance 27.141366, frequency D, periods_back 22, days_back 30. move_zscore = the size of the move against that series' own earlier moves over the same number of days.",
     "counter": "",
     "hypothetical": false,
-    "key": "changes:ICE.BRENT.M1.D,ICE.BRENT.M2.D,ICE.BRENT.M12.D:30",
+    "key": "changes:ICE.BRENT.2027-01.D,ICE.BRENT.2027-02.D,ICE.BRENT.2027-12.D:30",
     "look_further": [],
     "note": "",
     "period": "2026-11-21",
@@ -3198,55 +3198,57 @@
      "body": {
       "lookback_days": 30,
       "series": [
-       "ICE.BRENT.M1.D",
-       "ICE.BRENT.M2.D",
-       "ICE.BRENT.M12.D"
+       "ICE.BRENT.2027-01.D",
+       "ICE.BRENT.2027-02.D",
+       "ICE.BRENT.2027-12.D"
       ]
      },
      "tool": "changes"
     },
     "series_ids": [
-     "ICE.BRENT.M1.D",
-     "ICE.BRENT.M2.D",
-     "ICE.BRENT.M12.D"
+     "ICE.BRENT.2027-01.D",
+     "ICE.BRENT.2027-02.D",
+     "ICE.BRENT.2027-12.D"
     ],
     "table": [],
     "title": "The largest moves over 30 days, ranked by how unusual each is",
     "units": "USD/bbl",
     "value_units": {
-     "ICE.BRENT.M1.D.change": "USD/bbl",
-     "ICE.BRENT.M1.D.days_back": "days",
-     "ICE.BRENT.M1.D.latest": "USD/bbl",
-     "ICE.BRENT.M1.D.move_zscore": "1",
-     "ICE.BRENT.M1.D.previous": "USD/bbl",
-     "ICE.BRENT.M12.D.change": "USD/bbl",
-     "ICE.BRENT.M12.D.days_back": "days",
-     "ICE.BRENT.M12.D.latest": "USD/bbl",
-     "ICE.BRENT.M12.D.move_zscore": "1",
-     "ICE.BRENT.M12.D.previous": "USD/bbl",
-     "ICE.BRENT.M2.D.change": "USD/bbl",
-     "ICE.BRENT.M2.D.days_back": "days",
-     "ICE.BRENT.M2.D.latest": "USD/bbl",
-     "ICE.BRENT.M2.D.previous": "USD/bbl"
+     "ICE.BRENT.2027-01.D.change": "USD/bbl",
+     "ICE.BRENT.2027-01.D.days_back": "days",
+     "ICE.BRENT.2027-01.D.latest": "USD/bbl",
+     "ICE.BRENT.2027-01.D.move_zscore": "1",
+     "ICE.BRENT.2027-01.D.previous": "USD/bbl",
+     "ICE.BRENT.2027-02.D.change": "USD/bbl",
+     "ICE.BRENT.2027-02.D.days_back": "days",
+     "ICE.BRENT.2027-02.D.latest": "USD/bbl",
+     "ICE.BRENT.2027-02.D.move_zscore": "1",
+     "ICE.BRENT.2027-02.D.previous": "USD/bbl",
+     "ICE.BRENT.2027-12.D.change": "USD/bbl",
+     "ICE.BRENT.2027-12.D.days_back": "days",
+     "ICE.BRENT.2027-12.D.latest": "USD/bbl",
+     "ICE.BRENT.2027-12.D.move_zscore": "1",
+     "ICE.BRENT.2027-12.D.previous": "USD/bbl"
     },
     "values": {
-     "ICE.BRENT.M1.D.change": -16.26,
-     "ICE.BRENT.M1.D.days_back": 30.0,
-     "ICE.BRENT.M1.D.latest": 92.56,
-     "ICE.BRENT.M1.D.move_zscore": 0.860591,
-     "ICE.BRENT.M1.D.pct_change": -14.942106,
-     "ICE.BRENT.M1.D.previous": 108.82,
-     "ICE.BRENT.M12.D.change": -10.43,
-     "ICE.BRENT.M12.D.days_back": 30.0,
-     "ICE.BRENT.M12.D.latest": 77.3,
-     "ICE.BRENT.M12.D.move_zscore": 1.633148,
-     "ICE.BRENT.M12.D.pct_change": -11.88875,
-     "ICE.BRENT.M12.D.previous": 87.73,
-     "ICE.BRENT.M2.D.change": -15.2,
-     "ICE.BRENT.M2.D.days_back": 30.0,
-     "ICE.BRENT.M2.D.latest": 89.87,
-     "ICE.BRENT.M2.D.pct_change": -14.466546,
-     "ICE.BRENT.M2.D.previous": 105.07
+     "ICE.BRENT.2027-01.D.change": -12.51,
+     "ICE.BRENT.2027-01.D.days_back": 30.0,
+     "ICE.BRENT.2027-01.D.latest": 92.56,
+     "ICE.BRENT.2027-01.D.move_zscore": 1.279571,
+     "ICE.BRENT.2027-01.D.pct_change": -11.906348,
+     "ICE.BRENT.2027-01.D.previous": 105.07,
+     "ICE.BRENT.2027-02.D.change": -11.83,
+     "ICE.BRENT.2027-02.D.days_back": 30.0,
+     "ICE.BRENT.2027-02.D.latest": 89.87,
+     "ICE.BRENT.2027-02.D.move_zscore": 1.334581,
+     "ICE.BRENT.2027-02.D.pct_change": -11.632252,
+     "ICE.BRENT.2027-02.D.previous": 101.7,
+     "ICE.BRENT.2027-12.D.change": -9.47,
+     "ICE.BRENT.2027-12.D.days_back": 30.0,
+     "ICE.BRENT.2027-12.D.latest": 77.3,
+     "ICE.BRENT.2027-12.D.move_zscore": 1.815285,
+     "ICE.BRENT.2027-12.D.pct_change": -10.91391,
+     "ICE.BRENT.2027-12.D.previous": 86.77
     }
    },
    {
@@ -3341,7 +3343,7 @@
    }
   ],
   "spreads": [],
-  "summary": "The server's signals and contradictions, live on 2026-11-21: metric.crack_321_z 0.07, metric.brent_wti_zscore -0.45, metric.m1_m12 -15.26, metric.roll_yield_pct -16.49, metric.bwet_z 3.33, metric.wti_price_pctl 88.65, metric.brent_wti_spread 3.41, metric.cushing_7d_pct -4.05, metric.refinery_util 95.70, metric.crude_seasonal_pctl 0.00, metric.crack_diesel_z 1.70, metric.distillate_seasonal_pctl 0.00, metric.crack_gasoline_z -1.65, metric.wti_mm_pctl 6.78, metric.opec_world_demand_revision 0.10, metric.opec_call_qoq_change up 0.55, metric.opec_call_production_gap 4.41, metric.vix_corr 0.10, metric.brent_mm_pctl 41.03, metric.gasoline_seasonal_pctl 80.00, metric.production_seasonal_pctl 100.00, metric.eu_gas_seasonal_pctl 0.00, metric.hdd_anomaly_z -0.98, metric.cdd_anomaly_z 0.00, metric.hdd_oil_anomaly_z -0.97, metric.opec_compliance_gap_max_kbd 479.00, signals_evaluated 42.00, active_count 13.00, contradiction_count 1.00, contradiction_total 16.00, distillate_undersupplied.threshold 20.00, crude_undersupplied.threshold 20.00, production_at_seasonal_high.threshold 99.00, eu_gas_stocks_tight.threshold 20.00, opec_compliance_gap_extreme.threshold 200.00, opec_production_gap.threshold 2.00, refinery_strong.threshold 92.00, brent_positioning_median.low 30.00, brent_positioning_median.high 70.00, opec_call_rising.threshold 0.00, steep_backwardation.threshold -10.00, wti_specs_short.threshold 10.00, freight_extreme.threshold 3.00, punishing_carry.threshold -15.00, regime_curve_destruction.steep_backwardation.score 0.35, regime_curve_destruction.punishing_carry.score 0.10, contradictions_not_evaluated 7.00, signals_in_catalogue 55.00, signals_not_evaluated 13.00. The largest moves over 30 days, ranked by how unusual each is on 2026-11-21: ICE.BRENT.M12.D.latest 77.30, ICE.BRENT.M12.D.previous 87.73, ICE.BRENT.M12.D.change down 10.43, ICE.BRENT.M12.D.pct_change down 11.89, ICE.BRENT.M12.D.move_zscore 1.63, ICE.BRENT.M12.D.days_back 30.00, ICE.BRENT.M1.D.latest 92.56, ICE.BRENT.M1.D.previous 108.82, ICE.BRENT.M1.D.change down 16.26, ICE.BRENT.M1.D.pct_change down 14.94, ICE.BRENT.M1.D.days_back 30.00, ICE.BRENT.M2.D.latest 89.87, ICE.BRENT.M2.D.previous 105.07, ICE.BRENT.M2.D.change down 15.20, ICE.BRENT.M2.D.pct_change down 14.47, ICE.BRENT.M2.D.days_back 30.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00."
+  "summary": "The server's signals and contradictions, live on 2026-11-21: metric.crack_321_z 0.07, metric.brent_wti_zscore -0.45, metric.m1_m12 -15.26, metric.roll_yield_pct -16.49, metric.bwet_z 3.33, metric.wti_price_pctl 88.65, metric.brent_wti_spread 3.41, metric.cushing_7d_pct -4.05, metric.refinery_util 95.70, metric.crude_seasonal_pctl 0.00, metric.crack_diesel_z 1.70, metric.distillate_seasonal_pctl 0.00, metric.crack_gasoline_z -1.65, metric.wti_mm_pctl 6.78, metric.opec_world_demand_revision 0.10, metric.opec_call_qoq_change up 0.55, metric.opec_call_production_gap 4.41, metric.vix_corr 0.10, metric.brent_mm_pctl 41.03, metric.gasoline_seasonal_pctl 80.00, metric.production_seasonal_pctl 100.00, metric.eu_gas_seasonal_pctl 0.00, metric.hdd_anomaly_z -0.98, metric.cdd_anomaly_z 0.00, metric.hdd_oil_anomaly_z -0.97, metric.opec_compliance_gap_max_kbd 479.00, signals_evaluated 42.00, active_count 13.00, contradiction_count 1.00, contradiction_total 16.00, distillate_undersupplied.threshold 20.00, crude_undersupplied.threshold 20.00, production_at_seasonal_high.threshold 99.00, eu_gas_stocks_tight.threshold 20.00, opec_compliance_gap_extreme.threshold 200.00, opec_production_gap.threshold 2.00, refinery_strong.threshold 92.00, brent_positioning_median.low 30.00, brent_positioning_median.high 70.00, opec_call_rising.threshold 0.00, steep_backwardation.threshold -10.00, wti_specs_short.threshold 10.00, freight_extreme.threshold 3.00, punishing_carry.threshold -15.00, regime_curve_destruction.steep_backwardation.score 0.35, regime_curve_destruction.punishing_carry.score 0.10, contradictions_not_evaluated 7.00, signals_in_catalogue 55.00, signals_not_evaluated 13.00. The largest moves over 30 days, ranked by how unusual each is on 2026-11-21: ICE.BRENT.2027-12.D.latest 77.30, ICE.BRENT.2027-12.D.previous 86.77, ICE.BRENT.2027-12.D.change down 9.47, ICE.BRENT.2027-12.D.pct_change down 10.91, ICE.BRENT.2027-12.D.move_zscore 1.82, ICE.BRENT.2027-12.D.days_back 30.00, ICE.BRENT.2027-02.D.latest 89.87, ICE.BRENT.2027-02.D.previous 101.70, ICE.BRENT.2027-02.D.change down 11.83, ICE.BRENT.2027-02.D.pct_change down 11.63, ICE.BRENT.2027-02.D.move_zscore 1.33, ICE.BRENT.2027-02.D.days_back 30.00, ICE.BRENT.2027-01.D.latest 92.56, ICE.BRENT.2027-01.D.previous 105.07, ICE.BRENT.2027-01.D.change down 12.51, ICE.BRENT.2027-01.D.pct_change down 11.91, ICE.BRENT.2027-01.D.move_zscore 1.28, ICE.BRENT.2027-01.D.days_back 30.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00."
  },
  "shale_breakeven": {
   "caveats": [],

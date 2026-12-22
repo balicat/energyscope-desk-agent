@@ -7,11 +7,11 @@ server's catalogue this module holds, and code puts under the signals reading wh
     them apart (`separates`) and what would end the reading (`ends_when`): NOTES;
   - how often it has fired, as one sentence written by code from counted figures, or that its history is too
     short to say: RECORD and `record()`;
-  - one further look, the call that fetches what separates the explanations where a tool can: LOOKS. The second
-    look (second_look.py) puts it before the looks of the single signals.
+  - one further look, the call that fetches what separates the explanations where a tool can: LOOKS and `look()`.
+    The second look (second_look.py) puts it before the looks of the single signals.
 
 The text of NOTES is the adviser's draft of 22 Dec 2026 for the build list's step 9 (the EnergyScope notes hold
-it as `competing-explanations-draft.md`), with four changes listed where it was taken in. It is A DRAFT, NOT
+it as `competing-explanations-draft.md`), with five changes listed where it was taken in. It is A DRAFT, NOT
 REVIEWED BY AN ANALYST, and the table says so in its last row. It claims transparency only: in experiments,
 listing competing explanations did not make analysts more accurate (Mandel, Karvetski and Dhami 2018).
 
@@ -25,6 +25,9 @@ and nothing else changes: engine_controls.py checks that every contradiction of 
 
 from __future__ import annotations
 
+import datetime as dt
+
+from . import clock
 from .models import Reading
 
 STATUS = ("A draft, not reviewed by an analyst. It is here so the reading can be questioned: listing the "
@@ -72,8 +75,8 @@ NOTES: dict[str, dict] = {
         "separates": ("Gulf Coast crude stocks and the Brent-WTI spread tell (a): stuck barrels "
                       "show as Gulf Coast draws and a wider spread. The WTI first-to-second-month "
                       "spread tells (c). Nothing held tells (b) directly."),
-        "ends_when": ("The weekly Cushing build falls below 5%, or the curve leaves steep "
-                      "backwardation."),
+        "ends_when": ("The weekly Cushing build falls below 5%, or the twelve-month spread narrows "
+                      "to less than 15% of the front price."),
     },
     "freight_locked_arb": {
         "reads": "The Brent-WTI spread is wide while tanker freight is extreme.",
@@ -290,15 +293,18 @@ NOTES: dict[str, dict] = {
 #     four-week rule (8 runs of fundamental_rally are 7 episodes; the same merge gives the 13 the tester counted
 #     for the old form of crude_build_products_at_lows from that file's 32 runs).
 #   - crude_build_products_at_lows: the tester's count of 22 Dec 2026 with the rule as it is since that day (the
-#     crude leg is a build larger than usual for the week): 12 weeks, 10 episodes, the last in the week of
-#     2026-08-07. With the leg it had before (any build over a million barrels) it was 49 weeks and 13 episodes.
-#   - high_runs_low_gasoline, cold_snap_low_distillate: candidates-2026-12-22.json of the same study.
-#   - supply_shock_signature: the tester's count of 22 Dec 2026 with the leg it has since that day.
+#     crude leg is a build larger than usual for the week): 12 of 1,824 weeks, 10 episodes, the last in the week
+#     of 2026-08-07. With the leg it had before (any build over a million barrels) it was 49 weeks and 13 episodes.
+#   - high_runs_low_gasoline, cold_snap_low_distillate: the tester's count of 22 Dec 2026 with its own code over
+#     the live rules (183 of 1,824 weeks, 13 of 1,435). The study's file of that day has the same episodes over a
+#     window a few weeks shorter (10.1 percent of 1,818; 1.0 percent of 1,431).
+#   - supply_shock_signature: the tester's count of 22 Dec 2026 with the leg it has since that day; its WTI spot
+#     data ended on 2026-12-15.
 #   - "short": the legs' own data begin too late for a count to mean anything; the date is the first value of the
 #     series in the lake on 22 Dec 2026.
 RECORD: dict[str, dict] = {
     "crude_build_products_at_lows": {
-        "kind": "weekly", "first": "1992-01-03", "last": "2026-12-11", "weeks": 1814, "true_weeks": 12,
+        "kind": "weekly", "first": "1992-01-03", "last": "2026-12-11", "weeks": 1824, "true_weeks": 12,
         "episodes": 10, "last_began": "in the week of 2026-08-07",
         "rule": "Counted with the rule as it is since 2026-12-22: the crude leg is a build larger than usual for the week."},
     "fundamental_rally": {
@@ -310,16 +316,16 @@ RECORD: dict[str, dict] = {
     "gasoline_overhang": {
         "kind": "weekly", "first": "1992-01-24", "last": "2026-12-11", "weeks": 1793, "true_weeks": 0, "episodes": 0},
     "high_runs_low_gasoline": {
-        "kind": "weekly", "first": "1992-01-03", "last": "2026-12-11", "weeks": 1818, "true_pct": 10.1,
+        "kind": "weekly", "first": "1992-01-03", "last": "2026-12-11", "weeks": 1824, "true_weeks": 183,
         "episodes": 23, "last_began": "in the week of 2026-05-22"},
     "cold_snap_low_distillate": {
-        "kind": "weekly", "first": "1999-06-18", "last": "2026-12-11", "weeks": 1431, "true_pct": 1.0,
+        "kind": "weekly", "first": "1999-06-18", "last": "2026-12-11", "weeks": 1435, "true_weeks": 13,
         "episodes": 7, "last_began": "in October 2022"},
     "supply_shock_signature": {
         "kind": "text",
         "text": ("Its freight leg has data from 2023-05-03 only, too short a history to say how often it fires. "
-                 "Counted daily from July 2023 to 2026-12-22 with the rule as it is since that day, it was true on "
-                 "105 days, in three spells; the longest ran from 2026-07-16 to 2026-10-30.")},
+                 "Counted daily from July 2023 to 2026-12-15 with the rule as it is since 2026-12-22, it was true on "
+                 "105 days, in three spells; the longest, 58 days, lay between 2026-07-16 and 2026-10-30.")},
     "regime_curve_destruction": {
         "kind": "short", "why": "both its legs need the Brent twelve-month price, which the data holds from 2025-12-01"},
     "forced_storage_build": {
@@ -327,7 +333,7 @@ RECORD: dict[str, dict] = {
     "freight_locked_arb": {
         "kind": "short", "why": "its freight leg has data from 2023-05-03"},
     "opec_revision_vs_price": {
-        "kind": "short", "why": "its OPEC leg reads a series of four yearly values, the first for 2023"},
+        "kind": "short", "why": "its OPEC leg reads a series of five yearly values, the first for 2023"},
     "diesel_clean_long": {"kind": "text", "text": "Its firing history has not been counted."},
 }
 _NO_EUROPE = ("It cannot fire today: one of its legs reads European data that the live snapshot does not "
@@ -350,9 +356,8 @@ def record(name: str) -> str:
     span = f"{r['weeks']:,} weeks of data from {r['first']} to {r['last']}"
     if not r["episodes"]:
         return f"It has not fired once in {span}."
-    true = (f"{r['true_weeks']} of them" if "true_weeks" in r else f"{r['true_pct']:g} percent of them")
     one = r["episodes"] == 1
-    said = (f"In {span} it was true in {true}, in {r['episodes']} separate episode{'' if one else 's'} "
+    said = (f"In {span} it was true in {r['true_weeks']} of them, in {r['episodes']} separate episode{'' if one else 's'} "
             f"(an episode is a firing after four weeks without one); the last began {r['last_began']}.")
     return said + (" " + r["rule"] if r.get("rule") else "")
 
@@ -366,13 +371,65 @@ def _look(tool: str, args: dict, key: str, why: str) -> dict:
     return {"tool": tool, "args": args, "key": key, "why": why}
 
 
-_CURVE = ["ICE.BRENT.M1.D", "ICE.BRENT.M2.D", "ICE.BRENT.M12.D"]
-LOOKS: dict[str, dict] = {
-    "regime_curve_destruction": _look(
-        "get_changes", {"series_ids": _CURVE, "lookback_days": 30}, f"changes:{','.join(_CURVE)}:30",
+# Which end of the Brent curve moved is asked of CONTRACTS, never of the nearby-month series. ICE.BRENT.M1.D is
+# the February contract in December and was the January contract in November: across the first of a month its
+# "change" holds the step from one contract to the next, and in a steep backwardation that step is large and
+# always down. On 22 Dec 2026 the nearby months over 30 days read M1 -1.96 and M12 -1.48, "both fell about
+# alike", while the two contracts themselves had moved +0.66 and -0.80: the front rose and the far end fell
+# (the tester's review of the first form of this look, which asked for the nearby months). So the look names the
+# three contracts that ARE the first, second and twelfth month on the curve's latest day, found in the data by
+# their settlement that day, as readings._nearby_month finds one: no roll calendar is repeated here.
+CURVE_MARKET = "ICE.BRENT"
+CURVE_MONTHS = (1, 2, 12)
+CURVE_DAYS = 30
+
+
+def _add_months(ym: str, k: int) -> str:
+    total = int(ym[:4]) * 12 + int(ym[5:7]) - 1 + k
+    return f"{total // 12:04d}-{total % 12 + 1:02d}"
+
+
+def curve_contracts(source, market: str = CURVE_MARKET, months: tuple[int, ...] = CURVE_MONTHS) -> list[str] | None:
+    """The dated contracts that are these nearby months on the last day all of them have a price: for each, the
+    series <market>.<YYYY-MM>.D that settled at the nearby month's own price that day, looked for from the
+    nearby month's number to two delivery months further on. None when any of them cannot be found."""
+    start = clock.today() - dt.timedelta(days=14)
+    nearby = [dict(source.history(f"{market}.M{n}.D", start=start)) for n in months]
+    days = sorted(set.intersection(*(set(h) for h in nearby))) if all(nearby) else []
+    if not days:
+        return None
+    day, out = days[-1], []
+    for n, prices in zip(months, nearby):
+        hit = None
+        for k in range(n, n + 3):
+            sid = f"{market}.{_add_months(day.isoformat()[:7], k)}.D"
+            px = dict(source.history(sid, start=day - dt.timedelta(days=5))).get(day)
+            if px is not None and abs(px - prices[day]) < 1e-6:
+                hit = sid
+                break
+        if hit is None or hit in out:
+            return None
+        out.append(hit)
+    return out
+
+
+def _curve_look(source) -> dict | None:
+    ids = curve_contracts(source) if source is not None else None
+    if not ids:
+        return None
+    return _look(
+        "get_changes", {"series_ids": ids, "lookback_days": CURVE_DAYS}, f"changes:{','.join(ids)}:{CURVE_DAYS}",
         "the contradiction regime_curve_destruction fires (the Brent curve is steeply backwardated by two measures): "
-        "which end moved over the last 30 days, the front month or the twelfth, and whether the second month moved "
-        "with the first, is what separates its explanations"),
+        f"which end moved over the last {CURVE_DAYS} days is what separates its explanations. These are the contracts "
+        f"that are the first, second and twelfth month of the curve today, in that order ({', '.join(ids)}), each "
+        "followed as one contract over the whole stretch. Call them the first-month, second-month and twelfth-month "
+        "contract. Do not use the nearby-month series (M1, M12) for this: they step to the next contract at the "
+        "start of a month, and that step is not a move of the market")
+
+
+# A look is a call, or a function of the data source that gives the call (or None when it cannot be built).
+LOOKS: dict = {
+    "regime_curve_destruction": _curve_look,
     "crude_build_products_at_lows": _look(
         "get_balance", {"product": "crude"}, "balance:crude",
         "the contradiction crude_build_products_at_lows fires (crude built while gasoline and distillate stocks are "
@@ -412,6 +469,13 @@ LOOKS: dict[str, dict] = {
         "whether runs were unusually low in recent weeks separates stocks still low after an outage from "
         "demand taking the gasoline as fast as it is made"),
 }
+
+def look(name: str, source=None) -> dict | None:
+    """The look of this contradiction: its call as it stands, or built from the data when it depends on the day
+    (the curve's contracts). None when it has none, or when it needs the data and no source is given."""
+    made = LOOKS.get(name)
+    return made(source) if callable(made) else made
+
 
 def _get(reading, name, default=None):
     return reading.get(name, default) if isinstance(reading, dict) else getattr(reading, name, default)
