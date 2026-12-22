@@ -215,7 +215,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "M1 minus M12 was 15.38 on 2026-11-12 and is 15.09 now: the curve has flattened over the week. The latest date with all 12 months is 2026-11-19; M1 alone has 2026-11-20 at 92.56.",
+    "context": "M1 minus M12 was 15.38 on 2026-11-12 and is 15.09 now: the curve has flattened over the week. In percent of the front month's price (M1), M2 is 2.76 percent below it and M12 is 16.41 percent below it. The percent is of the front month: it is not the percent by which the front month is above or below them. The latest date with all 12 months is 2026-11-19; M1 alone has 2026-11-20 at 92.56.",
     "counter": "",
     "hypothetical": false,
     "key": "curve:brent",
@@ -263,13 +263,13 @@
      "M10": 78.42,
      "M11": 77.62,
      "M12": 76.89,
+     "M12_minus_M1_pct": -16.4057,
      "M1_latest": 92.56,
      "M1_minus_M12": 15.09,
      "M1_minus_M12_a_week_earlier": 15.38,
-     "M1_minus_M12_pct": 16.4057,
      "M1_minus_M2": 2.54,
-     "M1_minus_M2_pct": 2.7615,
      "M2": 89.44,
+     "M2_minus_M1_pct": -2.7615,
      "M3": 87.25,
      "M4": 85.41,
      "M5": 83.88,
@@ -281,7 +281,7 @@
    }
   ],
   "spreads": [],
-  "summary": "Brent futures curve (NYMEX BZ, settles on ICE Brent) on 2026-11-19: M1 91.98, M2 89.44, M3 87.25, M4 85.41, M5 83.88, M6 82.56, M7 81.37, M8 80.29, M9 79.31, M10 78.42, M11 77.62, M12 76.89, M1_minus_M2 2.54, M1_minus_M12 15.09, M1_minus_M2_pct 2.76, M1_minus_M12_pct 16.41, M1_minus_M12_a_week_earlier 15.38, M1_latest 92.56. The curve is in backwardation."
+  "summary": "Brent futures curve (NYMEX BZ, settles on ICE Brent) on 2026-11-19: M1 91.98, M2 89.44, M3 87.25, M4 85.41, M5 83.88, M6 82.56, M7 81.37, M8 80.29, M9 79.31, M10 78.42, M11 77.62, M12 76.89, M1_minus_M2 2.54, M1_minus_M12 15.09, M2_minus_M1_pct -2.76, M12_minus_M1_pct -16.41, M1_minus_M12_a_week_earlier 15.38, M1_latest 92.56. The curve is in backwardation."
  },
  "brent_vs_wti": {
   "caveats": [],
@@ -2715,7 +2715,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "M1 minus M12 was 15.86 on 2026-11-13 and is 12.01 now: the curve has flattened over the week.",
+    "context": "M1 minus M12 was 15.86 on 2026-11-13 and is 12.01 now: the curve has flattened over the week. In percent of the front month's price (M1), M2 is 0.68 percent above it and M12 is 13.79 percent below it. The percent is of the front month: it is not the percent by which the front month is above or below them.",
     "counter": "Follows Brent: on 5 of the last 5 days on which both curves have every month (the latest 2026-11-19), each month of this curve from M2 to M12 settled at one and the same difference to the Brent future of that month. On those days the shape and the slope of this curve were the Brent curve's: it showed nothing of its own about Oman crude beyond that difference. Only the front month differed by another amount.",
     "hypothetical": false,
     "key": "curve:oman",
@@ -2762,12 +2762,12 @@
      "M10": 76.6,
      "M11": 75.8,
      "M12": 75.07,
+     "M12_minus_M1_pct": -13.7919,
      "M1_minus_M12": 12.01,
      "M1_minus_M12_a_week_earlier": 15.86,
-     "M1_minus_M12_pct": 13.7919,
      "M1_minus_M2": -0.59,
-     "M1_minus_M2_pct": -0.6775,
      "M2": 87.67,
+     "M2_minus_M1_pct": 0.6775,
      "M3": 85.45,
      "M4": 83.61,
      "M5": 82.09,
@@ -2779,7 +2779,7 @@
    }
   ],
   "spreads": [],
-  "summary": "Oman crude futures curve (GME OQD) on 2026-11-20: M1 87.08, M2 87.67, M3 85.45, M4 83.61, M5 82.09, M6 80.77, M7 79.58, M8 78.49, M9 77.50, M10 76.60, M11 75.80, M12 75.07, M1_minus_M2 -0.59, M1_minus_M12 12.01, M1_minus_M2_pct -0.68, M1_minus_M12_pct 13.79, M1_minus_M12_a_week_earlier 15.86. The curve is in mixed."
+  "summary": "Oman crude futures curve (GME OQD) on 2026-11-20: M1 87.08, M2 87.67, M3 85.45, M4 83.61, M5 82.09, M6 80.77, M7 79.58, M8 78.49, M9 77.50, M10 76.60, M11 75.80, M12 75.07, M1_minus_M2 -0.59, M1_minus_M12 12.01, M2_minus_M1_pct 0.68, M12_minus_M1_pct -13.79, M1_minus_M12_a_week_earlier 15.86. The curve is in mixed."
  },
  "out_of_scope": {
   "caveats": [
@@ -3969,7 +3969,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "M1 minus M12 was 12.77 on 2026-11-13 and is 11.01 now: the curve has flattened over the week.",
+    "context": "M1 minus M12 was 12.77 on 2026-11-13 and is 11.01 now: the curve has flattened over the week. In percent of the front month's price (M1), M2 is 0.56 percent below it and M12 is 13.09 percent below it. The percent is of the front month: it is not the percent by which the front month is above or below them.",
     "counter": "",
     "hypothetical": false,
     "key": "curve:wti",
@@ -4016,12 +4016,12 @@
      "M10": 74.67,
      "M11": 73.94,
      "M12": 73.08,
+     "M12_minus_M1_pct": -13.0931,
      "M1_minus_M12": 11.01,
      "M1_minus_M12_a_week_earlier": 12.77,
-     "M1_minus_M12_pct": 13.0931,
      "M1_minus_M2": 0.47,
-     "M1_minus_M2_pct": 0.5589,
      "M2": 83.62,
+     "M2_minus_M1_pct": -0.5589,
      "M3": 82.4,
      "M4": 81.1,
      "M5": 79.84,
@@ -4033,7 +4033,7 @@
    }
   ],
   "spreads": [],
-  "summary": "WTI futures curve (NYMEX CL) on 2026-11-20: M1 84.09, M2 83.62, M3 82.40, M4 81.10, M5 79.84, M6 78.68, M7 77.56, M8 76.54, M9 75.61, M10 74.67, M11 73.94, M12 73.08, M1_minus_M2 0.47, M1_minus_M12 11.01, M1_minus_M2_pct 0.56, M1_minus_M12_pct 13.09, M1_minus_M12_a_week_earlier 12.77. The curve is in backwardation."
+  "summary": "WTI futures curve (NYMEX CL) on 2026-11-20: M1 84.09, M2 83.62, M3 82.40, M4 81.10, M5 79.84, M6 78.68, M7 77.56, M8 76.54, M9 75.61, M10 74.67, M11 73.94, M12 73.08, M1_minus_M2 0.47, M1_minus_M12 11.01, M2_minus_M1_pct -0.56, M12_minus_M1_pct -13.09, M1_minus_M12_a_week_earlier 12.77. The curve is in backwardation."
  },
  "wti_five_years": {
   "caveats": [],

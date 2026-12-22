@@ -1059,13 +1059,23 @@ reviewer checked the rest against the data and the code, and the owner chose fiv
   (OPEC's annual tables) was given by the tool and then failed the re-check with "source has no value to
   compare"; the public count of failed checks went from one to two on it. The check now reads a latest value
   over the whole series, as the tool does. **A curve gives its two spreads in percent of the front month**
-  (`M1_minus_M2_pct`, `M1_minus_M12_pct`): "how steep is the backwardation in percent" had no answer. And the
+  (`M2_minus_M1_pct`, `M12_minus_M1_pct`): "how steep is the backwardation in percent" had no answer. And the
   instruction for the balance no longer calls a flow's distance from its usual a surprise. The note of a
   gasoline or distillate crack says it is that product alone less crude (every kind had printed the 3-2-1 formula).
-- Checked in `engine_controls.py` parts 24 and 25 (24 checks) and `second_look_controls.py` (12 checks);
+- The reviewer sent two of those back. **With the re-check reading the whole series, a number of 2024 passed as
+  checked with no word that it is old**: the caveat for a series that is not current read only the last 900 days
+  and passed over a series with no row there, and the 400-day window of the re-check had been the only thing
+  that stopped it. About half the series the Librarian can read ended more than 900 days ago. The caveat now
+  takes the last value of the whole series, however old. **And the curve's percent was certified the wrong way
+  round.** It was (M1 - M12) / M1 under the name `M1_minus_M12_pct`, so "the front month is 16.41 percent above
+  M12" passed when the front month was 19.63 percent above M12. A percent has a base: a value `x_minus_y_pct` is
+  (x - y) / y, the level word may point at y alone ("M12 is 16.41 percent below the front month"), and the
+  message for the other way round gives the true sentence. The reading's own text says it too. "Higher than"
+  and "lower than" are read for these values, and "the front month" is a name of M1, which also holds "M12 is
+  15.09 dollars above the front month" to its side (it had passed).
+- Checked in `engine_controls.py` parts 24 and 25 (27 checks), two more checks in part 21, and `second_look_controls.py` (12 checks);
   `mild_winter` is the new case.
 
-## Files
 ## Files
 
 ```

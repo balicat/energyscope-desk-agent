@@ -819,7 +819,12 @@ checks.append(("get_latest and get_change give the model the quarter of a quarte
 class _Lake:
     """Three series for the stale caveat: a quarterly one two quarters back, one three back, and a monthly one."""
     rows = {"X.CUR.Q": ("Q", [(_dt.date(2026, 4, 1), 1.0)]), "X.OLD.Q": ("Q", [(_dt.date(2025, 10, 1), 1.0)]),
-            "X.MON.M": ("M", [(_dt.date(2026, 5, 1), 1.0)])}
+            "X.MON.M": ("M", [(_dt.date(2026, 5, 1), 1.0)]),
+            # a daily series that ended 899 days before 21 Dec 2026, one that ended 901 days before, one that ended
+            # in 2019 after a long life, an annual one of 2015, and a daily one that is current
+            "X.D899.D": ("D", [(_dt.date(2024, 7, 5), 1.0)]), "X.D901.D": ("D", [(_dt.date(2024, 7, 3), 1.0)]),
+            "X.LONG.D": ("D", [(_dt.date(2010, 1, 4), 1.0), (_dt.date(2019, 6, 28), 2.0)]),
+            "X.Y2015.A": ("A", [(_dt.date(2015, 1, 1), 1.0)]), "X.NOW.D": ("D", [(_dt.date(2026, 12, 18), 1.0)])}
 
     def meta(self, sid):
         return _Hit(series_id=sid, name=sid, units="u", frequency=self.rows[sid][0]) if sid in self.rows else None
@@ -832,8 +837,23 @@ _was = clock.today
 clock.today = lambda: _dt.date(2026, 12, 21)
 try:
     _s_cur, _s_old, _s_mon = (_rd.stale_inputs(_Lake(), [s]) for s in ("X.CUR.Q", "X.OLD.Q", "X.MON.M"))
+    _s_ended = {s: _rd.stale_inputs(_Lake(), [s]) for s in ("X.D899.D", "X.D901.D", "X.LONG.D", "X.Y2015.A", "X.NOW.D")}
+    _s_all = _rd.stale_inputs(_Lake(), ["X.NOW.D", "X.D901.D", "X.LONG.D"])
 finally:
     clock.today = _was
+# A series that ended long ago gets the sentence however long ago: until 22 Dec 2026 only the last 900 days were read
+# and a series with no row there was passed over, so the older number went out with no caveat at all (the tester:
+# PET.RCLC1.D, last value 2024-04-05, with verify reading a latest value over the whole series).
+checks.append(("a series that ended 899 days ago and one that ended 901 days ago both get the caveat, with their own date",
+               _s_ended["X.D899.D"] == "Not current as of 2026-12-21: X.D899.D ends on 2024-07-05 (899 days ago)."
+               and _s_ended["X.D901.D"] == "Not current as of 2026-12-21: X.D901.D ends on 2024-07-03 (901 days ago).",
+               str((_s_ended["X.D899.D"], _s_ended["X.D901.D"]))))
+checks.append(("so do a daily series that ended in 2019 and an annual one of 2015; a current series gets none, alone or beside them",
+               _s_ended["X.LONG.D"] == "Not current as of 2026-12-21: X.LONG.D ends on 2019-06-28 (2733 days ago)."
+               and _s_ended["X.Y2015.A"] == "Not current as of 2026-12-21: X.Y2015.A ends on 2015-01-01 (4372 days ago)."
+               and _s_ended["X.NOW.D"] == ""
+               and _s_all == "Not current as of 2026-12-21: X.LONG.D ends on 2019-06-28 (2733 days ago); X.D901.D ends on 2024-07-03 (901 days ago).",
+               str((_s_ended["X.LONG.D"], _s_ended["X.Y2015.A"], _s_ended["X.NOW.D"], _s_all))))
 checks.append(("a quarter's age counts from its last day: 2026Q2 read on 21 Dec is not flagged (174 days; from its first day, 264)", _s_cur == "", _s_cur))
 checks.append(("an older quarter is flagged by its name and the days since it ended",
                _s_old == "Not current as of 2026-12-21: X.OLD.Q ends with 2025Q4 (that quarter ended 355 days ago).", _s_old))
@@ -1423,19 +1443,46 @@ checks.append(("a change is still read over its lookback and checked as before",
 _bc, _wc = _rd.curve(source, "brent"), _rd.curve(source, "wti")
 for _r24 in (_bc, _wc):
     _r24.value_units = _rd.default_units(_r24)
-checks.append(("a curve gives its front spread and its whole slope in percent of the front month, positive in backwardation",
-               all(abs(r.values["M1_minus_M2_pct"] - (r.values["M1"] - r.values["M2"]) / r.values["M1"] * 100) < 1e-3
-                   and abs(r.values["M1_minus_M12_pct"] - (r.values["M1"] - r.values["M12"]) / r.values["M1"] * 100) < 1e-3
-                   and (r.values["M1_minus_M12_pct"] > 0) == (r.values["M1_minus_M12"] > 0) for r in (_bc, _wc))
-               and "M1_minus_M12_pct" not in _rd.default_units(_bc) and _verify(_answer_of([_bc]), source) == [],
+# Named by their base: x_minus_y_pct is (x - y) / y. The first version was M1_minus_M12_pct = (M1 - M12) / M1, and
+# this control asked that "the front month is 16.41 percent above M12" PASS, when the front month was 19.63 percent
+# above M12 (the tester's NO GO on 7b390d3, 22 Dec 2026).
+checks.append(("a curve gives its front spread and its whole slope in percent of the front month, named by that base: negative in backwardation",
+               all(abs(r.values["M2_minus_M1_pct"] - (r.values["M2"] - r.values["M1"]) / r.values["M1"] * 100) < 1e-3
+                   and abs(r.values["M12_minus_M1_pct"] - (r.values["M12"] - r.values["M1"]) / r.values["M1"] * 100) < 1e-3
+                   and (r.values["M12_minus_M1_pct"] < 0) == (r.values["M1_minus_M12"] > 0)
+                   and not [k for k in r.values if k.startswith("M1_minus_") and k.endswith("_pct")] for r in (_bc, _wc))
+               and "M12_minus_M1_pct" not in _rd.default_units(_bc) and _verify(_answer_of([_bc]), source) == [],
                str({k: v for k, v in _bc.values.items() if "pct" in k})))
-_steep = _bc.values["M1_minus_M12_pct"]
-_way = ("above", "below") if _steep > 0 else ("below", "above")
-checks.append(("an answer may give the steepness in percent with its side; not the other side, not as dollars",
-               not _wrong(f"The front month is {abs(_steep):.2f} percent {_way[0]} M12.", _bc)
-               and bool(_wrong(f"The front month is {abs(_steep):.2f} percent {_way[1]} M12.", _bc))
-               and bool(_wrong(f"The front month is {abs(_steep):.2f} dollars {_way[0]} M12.", _bc)),
-               str((_steep, _wrong(f"The front month is {abs(_steep):.2f} percent {_way[0]} M12.", _bc)))))
+_steep = _bc.values["M12_minus_M1_pct"]
+_p, _p1 = f"{abs(_steep):.2f}", f"{abs(_steep):.1f}"
+_side, _off = ("below", "above") if _steep < 0 else ("above", "below")
+_cut, _add = ("discount", "premium") if _steep < 0 else ("premium", "discount")
+_less, _more = ("lower", "higher") if _steep < 0 else ("higher", "lower")
+_true_pct = [f"M12 is {_p} percent {_side} the front month.", f"M12 is {_p} percent {_side} M1.",
+             f"M12 trades at a {_p} percent {_cut} to the front month.", f"M12 is {_p1}% {_less} than the front month.",
+             f"The curve is in {'backwardation' if _steep < 0 else 'contango'}: {_p} percent from the front month to M12."]
+_false_pct = [f"The front month is {_p} percent {_off} M12.", f"The front month is {_p} percent {_side} M12.",
+              f"M1 is {_p1}% {_more} than M12.", f"M1 trades at a {_p1}% {_add} to M12.",
+              f"The front month's {_add} over M12 is {_p} percent.", f"M12 is {_p} percent {_off} the front month.",
+              f"M12 is {_p} percent {_off} M1.", f"M12 trades at a {_p} percent {_add} to the front month.",
+              f"The front month is {_p} dollars {_off} M12."]
+_got_pct = {x: _wrong(x, _bc) for x in _true_pct + _false_pct}
+checks.append(("the steepness in percent passes as M12 against the front month, with its side",
+               all(not _got_pct[x] for x in _true_pct), str({x: _got_pct[x] for x in _true_pct if _got_pct[x]})))
+checks.append(("and is refused pointed at M12 (a percent of M12 is another number), on the wrong side, or as dollars; the message gives the true sentence",
+               all(_got_pct[x] for x in _false_pct)
+               and any(f'Write "M12 is {_p} percent {_side} M1"' in m for m in _got_pct[_false_pct[0]]),
+               str({x: _got_pct[x] for x in _false_pct if not _got_pct[x]} or _got_pct[_false_pct[0]])))
+checks.append(("the reading's own text says the sentence, and that the percent is of the front month",
+               f"M12 is {_p} percent {_side} it" in _bc.context and "In percent of the front month's price (M1), M2 is " in _bc.context
+               and "it is not the percent by which the front month is above or below them" in _bc.context, _bc.context))
+# the same gap in dollars: held to its side when the front month is the thing pointed at too (the tester's older LOW)
+_d12 = _bc.values["M1_minus_M12"]
+_dp, _ds, _do = f"{abs(_d12):.2f}", *(("below", "above") if _d12 > 0 else ("above", "below"))
+checks.append(("in dollars, M12 against the front month is held to its side as the front month against M12 is",
+               not _wrong(f"M12 is {_dp} dollars {_ds} the front month.", _bc) and bool(_wrong(f"M12 is {_dp} dollars {_do} the front month.", _bc))
+               and not _wrong(f"The front month is {_dp} dollars {_do} M12.", _bc) and bool(_wrong(f"The front month is {_dp} dollars {_ds} M12.", _bc)),
+               str((_d12, _wrong(f"M12 is {_dp} dollars {_do} the front month.", _bc)))))
 # the note of a crack says what THAT crack is (the tester, 22 Dec: every kind's note gave the 3-2-1 formula)
 _notes = {(fn.__name__, k): fn(source, k).note for fn in (_rd.crack, _rd.futures_crack) for k in _rd.CRACKS}
 checks.append(("a gasoline or distillate crack's note says it is that product alone less crude, and only the 3-2-1 gives the 3-2-1 formula",

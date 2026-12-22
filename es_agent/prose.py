@@ -1269,10 +1269,20 @@ _SIDE_WORDS = {
 }
 
 
+# M1 is the front month, and a sentence says "the front month" far more often than "M1". Without these words a gap
+# to M1 was held to its side only when M1 was the subject: "M12 is 15.09 above the front month" passed for a curve in
+# backwardation, in dollars and in percent (the tester, 22 Dec 2026). "month" is not one of them: "the second month"
+# and "the twelfth month" are the other side.
+_FRONT_MONTH = frozenset({"front", "prompt"})
+
+
 def _side_words(part: str) -> set[str]:
     """The words one side of a gap is written with: written out above for a survey reading's sides, the words of
-    the name for every other gap (brent, wti, M1, spot ...), as before."""
-    return _SIDE_WORDS[part] if part in _SIDE_WORDS else _words(part.replace("_", " "))
+    the name for every other gap (brent, wti, M1, spot ...), and for M1 the words of the front month as well."""
+    if part in _SIDE_WORDS:
+        return _SIDE_WORDS[part]
+    words = _words(part.replace("_", " "))
+    return words | _FRONT_MONTH if "m1" in words else words
 
 
 def _pointed_at(tail: list[str], sides: set[str]) -> str | None:
@@ -1291,13 +1301,17 @@ def _pointed_at(tail: list[str], sides: set[str]) -> str | None:
     return None
 
 
-def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str], set[str]]], list[float]]:
-    """(changes, levels, quiet changes). A level is (value, words for the first thing, words for the second):
+def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str], set[str], tuple[str, str] | None]], list[float]]:
+    """(changes, levels, quiet changes). A level is (value, words for the first thing, words for the second, base):
     positive means the first is above the second. A quiet change is a snapshot metric that is itself a change
-    ("QoQ change of 0.55", the server's own words): it needs no direction word, but a wrong one is still wrong."""
+    ("QoQ change of 0.55", the server's own words): it needs no direction word, but a wrong one is still wrong.
+
+    `base` is set for a gap in percent, x_minus_y_pct = (x - y) / y: (x, y) as the value's name has them. Such a
+    figure is true of x against y only. "y is that many percent above x" is the same gap as a percent of x, which is
+    another number, so the level word may point at y alone (`_direction_released`)."""
     moves: list[float] = []
     quiet: list[float] = []
-    levels: list[tuple[float, set[str], set[str]]] = []
+    levels: list[tuple[float, set[str], set[str], tuple[str, str] | None]] = []
     for f in answer.facts:
         moves += [x for x in (f.change_abs, f.change_pct) if x]
         if f.change_abs:  # the change in million barrels (pool_of) is a change too
@@ -1305,7 +1319,7 @@ def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str]
     for s in answer.spreads:
         a, b = _words(s.name_a), _words(s.name_b)
         if s.spread:
-            levels.append((s.spread, a - b, b - a))
+            levels.append((s.spread, a - b, b - a, None))
     for r in answer.readings:
         for k, v in r.values.items():
             if not v:
@@ -1320,16 +1334,19 @@ def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str]
                 same_way = partner is not None and partner * v > 0
                 (quiet if k.startswith("metric.") or same_way else moves).extend(vals)
             elif "_minus_" in k:
-                a, b = (_side_words(part) for part in k.split("_minus_", 1))
-                levels.append((v, a - b, b - a))
+                first, second = k.split("_minus_", 1)
+                based = second.endswith("_pct")
+                second = second.removesuffix("_pct")
+                a, b = _side_words(first), _side_words(second)
+                levels.append((v, a - b, b - a, (first, second) if based else None))
             elif k.endswith("_vs_usual"):
                 # a balance's flows and its stock swing against the usual for the same weeks (balance.py); the same
                 # figure in million barrels (also_in) is held to the same side: "1.24 million barrels a day below
                 # usual" passed when production ran above (an independent review, 19 Dec 2026)
                 for x in (v, *also_in(r.value_units.get(k) or "", v).values()):
-                    levels.append((x, set(), _USUAL))
+                    levels.append((x, set(), _USUAL, None))
             elif k in ("difference", "difference_pct", "delta_vs_avg", "pct_vs_avg") or k.endswith("_vs_5y_pct"):
-                levels.append((v, set(), _AVERAGE))
+                levels.append((v, set(), _AVERAGE, None))
     return moves, levels, quiet
 
 
@@ -1431,15 +1448,16 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 elif said is not None and said != rose:
                     problems.append(f"'{tok}' is described as a {'rise' if said else 'fall'}; the data shows a "
                                     f"{'rise' if rose else 'fall'}")
-            hits = [(v, a, b) for v, a, b in levels if _quotes(v, n, dp)]
+            hits = [level for level in levels if _quotes(level[0], n, dp)]
             if len(hits) == 1:
-                v, a, b = hits[0]
+                v, a, b, base = hits[0]
                 # A level word and the thing it points at are read only up to the next comma: past it,
                 # the words belong to another clause.
                 stop = next((c for c in commas if c > found[i].end()), len(sentence))
                 rest = [w for (k, w), m in zip(toks[i + 1:], found[i + 1:]) if k == "word" and m.start() < stop]
                 lead_words = [w for k, w in toks[max(0, i - 4):i] if k == "word"]
                 word = next((w for w in reversed(lead_words) if w in ("premium", "discount")), None)
+                led = word is not None
                 tail = rest
                 if word is None:
                     # The number's own unit is stepped over first: "10 thousand barrels a day below usual" puts four
@@ -1449,13 +1467,29 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     while skip < len(rest) and rest[skip] in _UNIT_AFTER:
                         skip += 1
                     scan = rest[skip:]
-                    ups = _LEVEL_UP | _USUAL_UP if b is _USUAL else _LEVEL_UP
-                    downs = _LEVEL_DOWN | _USUAL_DOWN if b is _USUAL else _LEVEL_DOWN
+                    # "higher / lower / more / less than" are read for a gap in percent too: "M1 is 16.4% higher
+                    # than M12" is the sentence a model writes for it (the tester, 22 Dec 2026). These values are new
+                    # with that day, so no sentence that passed before is refused by it.
+                    wide = b is _USUAL or base is not None
+                    ups = _LEVEL_UP | _USUAL_UP if wide else _LEVEL_UP
+                    downs = _LEVEL_DOWN | _USUAL_DOWN if wide else _LEVEL_DOWN
                     at = next((j for j, w in enumerate(scan[:4]) if w in ups | downs), None)
                     if at is not None:
                         word, tail = scan[at], scan[at + 1:]
                 target = _pointed_at(tail, a | b) if word else None
-                if target is not None:
+                if target is None and base and led:
+                    # "the front month's premium over M12 is 16.41 percent": the thing pointed at stands between the
+                    # level word and the figure. Read for a gap in percent only, where the side decides the number.
+                    target = _pointed_at(lead_words[len(lead_words) - lead_words[::-1].index(word):], a | b)
+                if target is not None and base and target in a:
+                    # A percent of the second thing, pointed at the first: "the front month is 16.41 percent above
+                    # M12" for (M12 - M1) / M1 = -16.41, when the front month was 19.63 percent above M12 (the tester,
+                    # 22 Dec 2026). No direction word makes that sentence true, so the message gives the one that is.
+                    x, y = base
+                    way, other = ("above", "below") if v > 0 else ("below", "above")
+                    problems.append(f"'{tok}' is {x} against {y} in percent of {y}. Write \"{x} is {tok} percent {way} {y}\". "
+                                    f"{y} is not {tok} percent {other} {x}: that would be a percent of {x}, another number")
+                elif target is not None:
                     expect_above = (v > 0) if target in b else (v < 0)
                     if (word in _LEVEL_UP | _USUAL_UP) != expect_above:
                         problems.append(f"'{tok}' with '{word}' points the wrong way; the data has it the other way round")

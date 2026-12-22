@@ -239,12 +239,25 @@ def curve(source: DataSource, market: str) -> Reading | None:
     values = {f"M{i + 1}": v for i, v in enumerate(vals)}
     values["M1_minus_M2"] = round(vals[0] - vals[1], 6)
     values[f"M1_minus_M{n}"] = round(vals[0] - vals[-1], 6)
+    pct_text = ""
     if vals[0] > 0:
         # The same two spreads in percent of the front month: "how steep is the backwardation in percent?" had no
-        # answer (the adviser's public questions, 22 Dec 2026). Positive in backwardation, as the spreads are; the
-        # server's roll_yield_pct is the whole-curve one with the other sign.
-        values["M1_minus_M2_pct"] = round((vals[0] - vals[1]) / vals[0] * 100, 4)
-        values[f"M1_minus_M{n}_pct"] = round((vals[0] - vals[-1]) / vals[0] * 100, 4)
+        # answer (the adviser's public questions, 22 Dec 2026). A percent has a base, and the name says which: a
+        # value x_minus_y_pct is (x - y) / y, so M12_minus_M1_pct reads "M12 is that many percent below the front
+        # month" (negative in backwardation, the sign of the server's roll_yield_pct). The first version was
+        # M1_minus_M12_pct = (M1 - M12) / M1, and "the front month is 16.41 percent above M12" passed the check when
+        # the front month was 19.63 percent above M12 (the tester, 22 Dec 2026). The reading says the sentence
+        # itself, and prose.py refuses the percent pointed at the other side.
+        second, back = round((vals[1] - vals[0]) / vals[0] * 100, 4), round((vals[-1] - vals[0]) / vals[0] * 100, 4)
+        values["M2_minus_M1_pct"] = second
+        values[f"M{n}_minus_M1_pct"] = back
+
+        def beside(label: str, pct: float) -> str:
+            return f"{label} is {abs(pct):.2f} percent {'below' if pct < 0 else 'above'} it" if pct else f"{label} is level with it"
+
+        months = beside("M2", second) + (f" and {beside(f'M{n}', back)}" if n > 2 else "")
+        pct_text = (f"In percent of the front month's price (M1), {months}. The percent is of the front month: it is "
+                    f"not the percent by which the front month is above or below them.")
     slope, front = vals[0] - vals[-1], vals[0] - vals[1]
 
     def shape(x: float) -> str:
@@ -266,6 +279,7 @@ def curve(source: DataSource, market: str) -> Reading | None:
         else:
             move = "has steepened" if abs(slope) > abs(was) else "has flattened" if abs(slope) < abs(was) else "has not moved"
         context = f"M1 minus M{n} was {was:.2f} on {earlier[-1][0]} and is {slope:.2f} now: the curve {move} over the week."
+    context = (context + " " + pct_text).strip()
     newer = [(dd, v) for dd, v in source.history(ids[0], start=d) if dd > d]
     if newer:  # the front month has a later date than the row with every month
         values["M1_latest"] = newer[-1][1]
@@ -992,7 +1006,13 @@ def stale_inputs(source: DataSource, series_ids: list[str]) -> str:
         hit = source.meta(sid)
         freq = (hit.frequency if hit else "") or sid.rsplit(".", 1)[-1]
         limit = STALE_AFTER_DAYS.get(freq)
-        hist = source.history(sid, start=today - dt.timedelta(days=900)) if limit else []
+        # The last value of the WHOLE series, as agent.read_fact reads it. Until 22 Dec 2026 only the last 900 days
+        # were read and a series with no row there was passed over, so a series that ended years ago got no caveat
+        # at all: PET.RCLC1.D, last value 86.91 on 2024-04-05, was "checked" with no word that it is old (the tester;
+        # 167,907 of the 352,720 series the Librarian reads ended more than 900 days ago). The older a series, the
+        # more it needs the sentence. The recent rows are read first because they are the cheap read and nearly
+        # always enough: when there are any, their last one is the last of the series.
+        hist = (source.history(sid, start=today - dt.timedelta(days=900)) or source.history(sid)) if limit else []
         if not hist:
             continue
         # A quarter's value is dated by the quarter's first day, and it is not out before the quarter has ended:
