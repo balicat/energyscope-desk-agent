@@ -1409,7 +1409,7 @@ checks.append(("the question is read without the earlier turns: a gas question a
                _newq(_after) == _gasq and _newq(_gasq) == _gasq and "Is crude short?" in _after
                and _looks_for(_after) == [] and _looks_for(_gasq) == [] and _looks_for("Is crude short?") == ["record:crude_undersupplied", "balance:crude"]
                and _looks_for(_withc("Is crude short?", [_Turn(_gasq, "It was mild.")])) == ["record:crude_undersupplied", "balance:crude"]
-               and _looks_for(None) == ["changes:ICE.BRENT.2027-01.D,ICE.BRENT.2027-02.D,ICE.BRENT.2027-12.D:30", "record:crude_undersupplied"],
+               and _looks_for(None) == ["curve_move:brent:30", "record:crude_undersupplied"],
                str((_looks_for(_after), _looks_for("Is crude short?"), _looks_for(None)))))
 # a unit's own number is part of the unit
 _hdd = _Fact(series_id="WEATHER.HDD.GAS.US.TOTAL.W", name="United States heating degree days, gas-heating-customer-weighted, week total",
@@ -1613,17 +1613,40 @@ checks.append(("a firing contradiction with no note gets a row that says so, and
                [r[0] for r in _unknown.table] == ["Contradiction firing", "one_written_tomorrow", "Status of this table"]
                and "No explanations have been written" in _unknown.table[1][1] and _con.firing(_unknown) == ["one_written_tomorrow"]
                and [x["key"] for x in _sl.looks(_unknown)] == ["record:crude_undersupplied", "balance:crude"], str(_unknown.table[:2])))
-# The curve's look follows CONTRACTS (the tester's review, 22 Dec 2026). The nearby-month series step to the next
-# contract at the start of a month: over 30 days to 21 Dec they read M1 -1.96 and M12 -1.48 while the February 2027
-# and January 2028 contracts had moved +0.66 and -0.80.
+# The curve's look, third form (22 Dec 2026). First it asked the server for the change of the nearby months M1, M2
+# and M12, which step to the next contract on the first of a month: "both fell" when the front contract had risen.
+# Then for the change of the three contracts: the figures were right and the live model drew its own conclusion from
+# them, wrongly, in both answers seen ("steepened at the far end rather than the front"; "the move was small at the
+# far end", with +0.66 at the front and -0.80 at the far end). Now it is a reading of the Librarian's own,
+# readings.curve_move: the three contracts, the change of the gap between the two ends, and a sentence by code on
+# how the ends moved.
+_ck = "curve_move:brent:30"
 _ids = ["ICE.BRENT.2027-01.D", "ICE.BRENT.2027-02.D", "ICE.BRENT.2027-12.D"]   # first, second, twelfth month on the recording's last day
-_ck = f"changes:{','.join(_ids)}:30"
-_cl = _con.look("regime_curve_destruction", source)
-checks.append(("the curve's look names the three contracts that are the first, second and twelfth month on the recording's last day, found by their price, and no nearby-month series",
-               _con.curve_contracts(source) == _ids and _cl is not None and _cl["key"] == _ck and _cl["tool"] == "get_changes"
-               and _cl["args"] == {"series_ids": _ids, "lookback_days": 30} and all(i in _cl["why"] for i in _ids)
-               and "first-month" in _cl["why"] and "Do not use the nearby-month series" in _cl["why"]
-               and not any(re.search(r"\.M\d+\.", s) for s in _cl["args"]["series_ids"]), str(_con.curve_contracts(source))))
+_cl = _con.LOOKS["regime_curve_destruction"]
+checks.append(("the curve contradiction's look is the reading of which end moved, over 30 days, and tells the model to say what its text says and draw no conclusion of its own",
+               _cl["tool"] == "get_curve_move" and _cl["args"] == {"market": "brent"} and _cl["key"] == _ck
+               and "draw no conclusion of your own" in _cl["why"] and all(not callable(v) for v in _con.LOOKS.values()), str(_cl)))
+checks.append(("the contracts that are the first, second and twelfth month on the recording's last day are found by their price, and none is a nearby-month series",
+               _rd.curve_contracts(source, "ICE.BRENT") == (_dt.date(2026, 11, 20), _ids), str(_rd.curve_contracts(source, "ICE.BRENT"))))
+_cm = _rd.curve_move(source, "brent", 30)
+_cm_values = {"first_month": 92.56, "first_month_before": 105.07, "first_month_change": -12.51,
+              "second_month": 89.87, "second_month_before": 101.7, "second_month_change": -11.83,
+              "twelfth_month": 77.3, "twelfth_month_before": 86.77, "twelfth_month_change": -9.47,
+              "gap": 15.26, "gap_before": 18.3, "gap_change": -3.04, "days_back": 30.0}
+_cm_text = ("Each contract followed as itself over the 30 days from 2026-10-21 to 2026-11-20: the first-month contract (2027-01) fell 12.51 to 92.56, "
+            "the second-month contract (2027-02) fell 11.83 to 89.87 and the twelfth-month contract (2027-12) fell 9.47 to 77.30. So the gap between "
+            "the first-month and twelfth-month contracts (first minus twelfth) fell 3.04, from 18.30 to 15.26. Both ends moved the same way; the "
+            "first-month contract moved more. These are changes of contracts, not of the nearby-month series M1 and M12, which step to the next "
+            "contract at the start of a month. They show which end moved, not why.")
+checks.append(("on the recording the reading gives each contract's change, the gap's change (first minus twelfth: 18.30 to 15.26, the 15.26 of the signals' own m1_m12), and says by code how the ends moved",
+               _cm is not None and _cm.key == _ck and _cm.period == _dt.date(2026, 11, 20) and _cm.series_ids == _ids and _cm.values == _cm_values
+               and _cm.context == _cm_text and _cm.note == "first month 2027-01, second month 2027-02, twelfth month 2027-12, on 2026-11-20"
+               and abs(live.values["metric.m1_m12"] + _cm.values["gap"]) < 1e-9, str(_cm and (_cm.values, _cm.context))))
+_cmu = _rd.default_units(_cm)
+checks.append(("its prices, changes and gap are in the contract's unit and its days are a count; it rebuilds from its key, and a key it cannot read gives nothing",
+               all(_cmu.get(k) == "USD/bbl" for k in _cm_values if k != "days_back") and "days_back" not in _cmu
+               and _rd.compute(source, _ck) == _cm and _rd.compute(source, "curve_move:brent:x") is None
+               and _rd.compute(source, "curve_move:gasoil:30") is None, str(_cmu)))
 
 
 class _Curve:
@@ -1635,13 +1658,17 @@ class _Curve:
     def history(self, sid, start=None):
         return [(d, v) for d, v in self.rows.get(sid, []) if start is None or d >= start]
 
+    def meta(self, sid):
+        return _Hit(series_id=sid, name=sid, units="USD/bbl", frequency="D")
 
-_d18, _d21, _d22 = _dt.date(2026, 12, 18), _dt.date(2026, 12, 21), _dt.date(2026, 12, 22)
+
+_d20, _d18, _d21, _d22 = _dt.date(2026, 11, 20), _dt.date(2026, 12, 18), _dt.date(2026, 12, 21), _dt.date(2026, 12, 22)
 _dec = {"ICE.BRENT.M1.D": [(_d18, 89.6), (_d21, 90.61), (_d22, 91.0)], "ICE.BRENT.M2.D": [(_d21, 88.59), (_d22, 89.0)],
         "ICE.BRENT.M12.D": [(_d21, 75.87)],
-        "ICE.BRENT.2027-01.D": [(_dt.date(2026, 12, 1), 95.62)], "ICE.BRENT.2027-02.D": [(_d21, 90.61), (_d22, 91.0)],
-        "ICE.BRENT.2027-03.D": [(_d21, 88.59)], "ICE.BRENT.2027-04.D": [(_d21, 87.0)],
-        "ICE.BRENT.2028-01.D": [(_d21, 75.87)], "ICE.BRENT.2028-02.D": [(_d21, 75.2)]}
+        "ICE.BRENT.2027-01.D": [(_d20, 92.57), (_dt.date(2026, 12, 1), 95.62)],
+        "ICE.BRENT.2027-02.D": [(_d20, 89.95), (_d21, 90.61), (_d22, 91.0)],
+        "ICE.BRENT.2027-03.D": [(_d20, 87.73), (_d21, 88.59)], "ICE.BRENT.2027-04.D": [(_d20, 86.0), (_d21, 87.0)],
+        "ICE.BRENT.2028-01.D": [(_d20, 76.67), (_d21, 75.87)], "ICE.BRENT.2028-02.D": [(_d20, 76.0), (_d21, 75.2)]}
 
 
 def _but(rows, **change):
@@ -1652,16 +1679,67 @@ def _but(rows, **change):
     return out
 
 
-checks.append(("in December the three contracts are February and March, and January of the year after, on the last day all three nearby months have a price",
-               _con.curve_contracts(_Curve(_dec)) == ["ICE.BRENT.2027-02.D", "ICE.BRENT.2027-03.D", "ICE.BRENT.2028-01.D"], str(_con.curve_contracts(_Curve(_dec)))))
-checks.append(("no look when a contract cannot be found: none at that price, the far contract not in the data, two nearby months on one contract, a nearby month without a price; and none without a data source",
-               _con.curve_contracts(_Curve(_but(_dec, M2=[(_d21, 88.6)]))) is None
-               and _con.curve_contracts(_Curve(_but(_dec, **{"2028_01": None}))) is None
-               and _con.curve_contracts(_Curve(_but(_dec, M2=[(_d21, 90.61)]))) is None
-               and _con.curve_contracts(_Curve(_but(_dec, M12=None))) is None
-               and _con.look("regime_curve_destruction") is None and _con.look("regime_curve_destruction", _Curve({})) is None
-               and [x["key"] for x in _sl.looks(live)] == ["record:crude_undersupplied", "balance:crude"],
-               str([x["key"] for x in _sl.looks(live)])))
+_dm = _rd.curve_move(_Curve(_dec), "brent", 30)
+checks.append(("the day the reviewer found the fault: in December the contracts are February, March and January of the year after; the front rose 0.66, the far end fell 0.80, and the gap rose 1.46, from 13.28 to 14.74",
+               _rd.curve_contracts(_Curve(_dec), "ICE.BRENT") == (_d21, ["ICE.BRENT.2027-02.D", "ICE.BRENT.2027-03.D", "ICE.BRENT.2028-01.D"])
+               and _dm.values["first_month_change"] == 0.66 and _dm.values["second_month_change"] == 0.86 and _dm.values["twelfth_month_change"] == -0.8
+               and (_dm.values["gap_before"], _dm.values["gap"], _dm.values["gap_change"], _dm.values["days_back"]) == (13.28, 14.74, 1.46, 31.0)
+               and "over the 31 days from 2026-11-20 to 2026-12-21: the first-month contract (2027-02) rose 0.66 to 90.61, the second-month contract "
+                   "(2027-03) rose 0.86 to 88.59 and the twelfth-month contract (2028-01) fell 0.80 to 75.87. So the gap between the first-month and "
+                   "twelfth-month contracts (first minus twelfth) rose 1.46, from 13.28 to 14.74. The two ends moved in opposite directions; the "
+                   "twelfth-month contract moved more." in _dm.context, str(_dm and (_dm.values, _dm.context))))
+
+
+def _ends(front_before, far_before):
+    """The sentence on the two ends, with other prices 30 days before for the first-month and twelfth-month contracts."""
+    r = _rd.curve_move(_Curve(_but(_dec, **{"2027_02": [(_d20, front_before), (_d21, 90.61)], "2028_01": [(_d20, far_before), (_d21, 75.87)]})), "brent", 30)
+    return r.context.split(" These are changes")[0].split("So the gap ")[1]
+
+
+checks.append(("the sentence on the two ends, in each case: opposite ways and the same amount, the same way, one end only, neither",
+               _ends(90.11, 76.37).endswith("rose 1.00, from 13.74 to 14.74. The two ends moved in opposite directions; they moved by the same amount.")
+               and _ends(88.61, 74.87).endswith("rose 1.00, from 13.74 to 14.74. Both ends moved the same way; the first-month contract moved more.")
+               and _ends(91.61, 77.87).endswith("rose 1.00, from 13.74 to 14.74. Both ends moved the same way; the twelfth-month contract moved more.")
+               and _ends(91.61, 75.87).endswith("fell 1.00, from 15.74 to 14.74. Only the first-month contract moved.")
+               and _ends(90.61, 76.87).endswith("rose 1.00, from 13.74 to 14.74. Only the twelfth-month contract moved.")
+               and _ends(90.61, 75.87).endswith("did not move, at 14.74. Neither end moved.")
+               and _ends(91.11, 76.37).endswith("did not move, at 14.74. Both ends moved the same way; they moved by the same amount."),
+               str([_ends(90.11, 76.37), _ends(91.61, 75.87), _ends(90.61, 75.87), _ends(91.11, 76.37)])))
+checks.append(("no reading when a contract cannot be followed: none at the nearby month's price, the far contract not in the data, two nearby months on one contract, a nearby month without a price, no day 30 days back; nor for a stretch or a market it does not take",
+               _rd.curve_move(_Curve(_but(_dec, M2=[(_d21, 88.6)])), "brent", 30) is None
+               and _rd.curve_move(_Curve(_but(_dec, **{"2028_01": None})), "brent", 30) is None
+               and _rd.curve_move(_Curve(_but(_dec, M2=[(_d21, 90.61)])), "brent", 30) is None
+               and _rd.curve_move(_Curve(_but(_dec, M12=None)), "brent", 30) is None
+               and _rd.curve_move(_Curve(_but(_dec, **{"2027_03": [(_d21, 88.59)]})), "brent", 30) is None
+               and _rd.curve_move(_Curve({}), "brent", 30) is None
+               and _rd.curve_move(source, "brent", 6) is None and _rd.curve_move(source, "brent", 121) is None and _rd.curve_move(source, "oman", 30) is None
+               and _rd.curve_move(source, "brent", 7) is not None, ""))
+_cm_ok = ["Over the 30 days to 2026-11-20 the first-month contract fell 12.51 and the twelfth-month contract fell 9.47, so the gap between them fell 3.04, from 18.30 to 15.26.",
+          "The gap between the first-month and twelfth-month contracts fell 3.04 to 15.26: both ends moved the same way, and the first-month contract moved more.",
+          "The 2027-01 contract fell 12.51 to 92.56 and the 2027-12 contract fell 9.47 to 77.30."]
+_cm_bad = ["The gap between the first-month and twelfth-month contracts rose 3.04, from 18.30 to 15.26.",
+           "The first-month contract rose 12.51 to 92.56 while the twelfth-month contract fell 9.47.",
+           "The gap between the two contracts fell 3.40 to 15.26."]
+
+
+def _judged(s, r):
+    a = DeskAnswer(facts=[], readings=[r], cites=[r.key], summary=s)
+    return metrics.untraceable_numbers(a) + metrics.direction_problems(a)
+
+
+checks.append(("the sentences a model would write from it pass: the gap's change with its direction, each end's, the contracts by their month; a wrong direction or a wrong figure does not",
+               not any(_judged(s, _cm) for s in _cm_ok) and all(_judged(s, _cm) for s in _cm_bad),
+               str([(s, _judged(s, _cm)) for s in _cm_ok if _judged(s, _cm)] + [s for s in _cm_bad if not _judged(s, _cm)])))
+_td = _agent.Deps(source=source)
+_handed_cm = _agent.get_curve_move(_NS24(deps=_td, tool_call_id="t", prompt=None), "brent")
+try:
+    _agent.get_curve_move(_NS24(deps=_agent.Deps(source=source), tool_call_id="t", prompt=None), "brent", 3)
+    _days_refused = False
+except _Retry as e:
+    _days_refused = "days must be 7 to 120" in str(e)
+checks.append(("the tool hands the reading out with its units, keeps it for the answer and notes the look as taken; a stretch outside 7 to 120 days is refused with the range",
+               _handed_cm.key == _ck and _handed_cm.values == _cm_values and _handed_cm.value_units.get("gap_change") == "USD/bbl"
+               and _td.readings[_ck] is _handed_cm and _td.looked == {_ck} and _handed_cm.look_further == [] and _days_refused, str(_td.looked)))
 # two contradictions firing: the second is crude_build_products_at_lows, whose look is the crude balance
 _two_doc = _json.loads(_json.dumps(_evald))
 _two_doc["contradictions"] = _two_doc["contradictions"] + [
@@ -1673,20 +1751,20 @@ _two = engine.signals(_Over({"derived_signals": lambda req: source.action("deriv
 checks.append(("with two contradictions firing the table has both, and only the first one's look is taken: the rest of the room is the single signals'",
                _con.firing(_two) == ["regime_curve_destruction", "crude_build_products_at_lows"]
                and [r[0] for r in _two.table].count("How often it has fired") == 2 and [r[0] for r in _two.table][-1] == "Status of this table"
-               and [x["key"] for x in _sl.looks(_two, source=source)] == [_ck, "record:crude_undersupplied"],
-               str([x["key"] for x in _sl.looks(_two, source=source)])))
+               and [x["key"] for x in _sl.looks(_two)] == [_ck, "record:crude_undersupplied"], str([x["key"] for x in _sl.looks(_two)])))
 _fixed_first = engine.signals(_with_contradictions(lambda c: {**c, "id": "crude_build_products_at_lows"} if c.get("active") else c))
-_mine = _sl.looks(_fixed_first, source=source)
+_mine = _sl.looks(_fixed_first)
 _mine[0]["args"]["product"] = "distillate"
-checks.append(("a contradiction whose look is a fixed call gives it first, and the looks handed out are copies: changing one changes neither the table of looks nor the next reading's",
+checks.append(("another contradiction's look comes first in its turn, and the looks handed out are copies: changing one changes neither the table of looks nor the next reading's",
                [x["key"] for x in _mine] == ["balance:crude", "record:crude_undersupplied"]
                and _con.LOOKS["crude_build_products_at_lows"]["args"] == {"product": "crude"}
-               and _sl.looks(_fixed_first, source=source)[0]["args"] == {"product": "crude"}, str(_con.LOOKS["crude_build_products_at_lows"]["args"])))
+               and _sl.looks(_fixed_first)[0]["args"] == {"product": "crude"} and _sl.looks(live)[0] is not _con.LOOKS["regime_curve_destruction"],
+               str(_con.LOOKS["crude_build_products_at_lows"]["args"])))
 checks.append(("a firing contradiction's look comes first, once, and the single signals keep the rest; a question about crude stocks keeps crude's two looks; a gas question owes none",
                _looks_for("Which signals are firing?") == [_ck, "record:crude_undersupplied"] and _looks_for("How steep is the curve?") == [_ck]
                and _looks_for("Are the timespreads tight?") == [_ck]
                and _looks_for("Is crude short?") == ["record:crude_undersupplied", "balance:crude"] and _looks_for(_gasq) == []
-               and _looks_for(None) == [_ck, "record:crude_undersupplied"],
+               and _looks_for(None) == [_ck, "record:crude_undersupplied"] and [x["key"] for x in _sl.looks(live)] == [_ck, "record:crude_undersupplied"],
                str((_looks_for("Which signals are firing?"), _looks_for("How steep is the curve?"), _looks_for("Is crude short?")))))
 checks.append(("a word shared with another market owes no look for an oil contradiction (a yield curve, a gas curve, gas storage, an LNG build-out, a gas spread); a word about the signals still does",
                all(_looks_for(q) == [] for q in ("Is the yield curve inverted?", "Is the gas forward curve in contango?", "How steep is the TTF curve?"))
@@ -1698,38 +1776,46 @@ checks.append(("a word shared with another market owes no look for an oil contra
                and _sl.asked_about_contradiction("regime_curve_destruction", "Which signals fire for gas?")
                and _looks_for("Which signals fire for gas?")[:1] == [_ck],
                str([(q, _looks_for(q)) for q in ("Is the yield curve inverted?", "Is the gas forward curve in contango?", "Which signals fire for gas?")])))
-_prefix = {"get_changes": "changes:", "get_balance": "balance:", "get_crack_spread": "crack:", "get_curve": "curve:",
+_prefix = {"get_curve_move": "curve_move:", "get_balance": "balance:", "get_crack_spread": "crack:", "get_curve": "curve:",
            "get_positioning": "positioning:", "get_maintenance": "maintenance:"}
-_chg = engine.changes(source, list(_ids), 30)
-_all_looks = [_con.look(n, source) for n in _con.LOOKS]
 checks.append(("each look's call is a tool of the agent with those arguments, and its key is the key that tool's reading has, as key_of computes it from the call",
-               all(lk is not None and callable(getattr(_agent, lk["tool"], None)) and set(lk["args"]) <= set(_inspect.signature(getattr(_agent, lk["tool"])).parameters)
-                   and lk["key"].startswith(_prefix[lk["tool"]]) and len(lk["why"]) > 80 and _sl.key_of(lk["tool"], lk["args"]) == lk["key"] for lk in _all_looks)
+               all(callable(getattr(_agent, lk["tool"], None)) and set(lk["args"]) <= set(_inspect.signature(getattr(_agent, lk["tool"])).parameters)
+                   and lk["key"].startswith(_prefix[lk["tool"]]) and len(lk["why"]) > 80 and _sl.key_of(lk["tool"], lk["args"]) == lk["key"]
+                   for lk in _con.LOOKS.values())
                and all(_sl.key_of(lk["tool"], lk["args"]) == lk["key"] for lks in _sl.SIGNAL_LOOKS.values() for lk in lks)
-               and _chg.key == _ck and _con.LOOKS["crude_build_products_at_lows"]["key"] == "balance:crude"
-               and _con.LOOKS["forced_storage_build"]["key"] == _rd.curve(source, "wti").key, _chg.key))
-_turned = _sl.key_of("get_changes", {"series_ids": list(reversed(_ids)), "lookback_days": 30})
-_wider = _sl.key_of("get_changes", {"series_ids": list(_ids) + ["ICE.BRENT.M6.D"], "lookback_days": 30})
-checks.append(("a call's key comes from its tool and its arguments; the same series in another order are the same look, another stretch of days or one series more is not",
-               _sl.key_of("get_changes", {"series_ids": list(_ids), "lookback_days": 30}) == _ck and _turned != _ck
-               and _sl._same_look(_turned) == _sl._same_look(_ck) and _sl._same_look(_wider) != _sl._same_look(_ck)
-               and _sl._same_look(_sl.key_of("get_changes", {"series_ids": list(_ids), "lookback_days": 7})) != _sl._same_look(_ck)
-               and _sl._same_look("record:crack_extreme") == "record:crack_extreme" and _sl._same_look("balance:crude") == "balance:crude"
+               and _cm.key == _cl["key"] and _con.LOOKS["crude_build_products_at_lows"]["key"] == "balance:crude"
+               and _con.LOOKS["forced_storage_build"]["key"] == _rd.curve(source, "wti").key, _cm.key))
+checks.append(("a call's key comes from its tool and its arguments: the look with or without its 30 days, another stretch is another reading; a tool no look calls has none",
+               _sl.key_of("get_curve_move", {"market": "brent"}) == _ck and _sl.key_of("get_curve_move", {"market": "brent", "days": 30}) == _ck
+               and _sl.key_of("get_curve_move", {"market": "brent", "days": 7}) == "curve_move:brent:7"
+               and _sl.key_of("get_curve_move", {"market": "wti"}) == "curve_move:wti:30"
                and _sl.key_of("get_record", {"signal": "crack_extreme"}) == "record:crack_extreme"
                and _sl.key_of("get_balance", {"product": "crude"}) == "balance:crude" and _sl.key_of("get_latest", {"series_ids": ["PET.RWTC.D"]}) is None
-               and _sl.key_of("get_changes", {"series_ids": list(_ids)}) is None, str(_turned)))
-_busy = _agent.Deps(source=_Over({"changes": ServerError("the server is busy")}))
+               and _sl.key_of("get_curve_move", {}) is None, ""))
+
+
+class _NoCurve:
+    """The frozen source without the nearby months of the Brent curve: the look's reading cannot be built."""
+
+    def __getattr__(self, name):
+        return getattr(source, name)
+
+    def history(self, sid, start=None):
+        return [] if sid.startswith("ICE.BRENT.M") else source.history(sid, start)
+
+
+_busy = _agent.Deps(source=_NoCurve())
 try:
-    _agent.get_changes(_NS24(deps=_busy, tool_call_id="t", prompt=None), list(_ids), 30)
+    _agent.get_curve_move(_NS24(deps=_busy, tool_call_id="t", prompt=None), "brent")
     _was_refused = False
 except _Retry:
     _was_refused = True
-_asked = live.model_copy(update={"look_further": _sl.looks(live, source=source)})
-checks.append(("a look the data refuses is a look taken: the answer does not owe it again, and still owes the other; asked for in another order it is taken too, with a series more it is not",
+_asked = live.model_copy(update={"look_further": _sl.looks(live)})
+checks.append(("a look the data refuses is a look taken: the answer does not owe it again, and still owes the other; over another stretch of days it is another reading and the look is still owed",
                _was_refused and _busy.looked == {_ck} and [x["key"] for x in _sl.owed([_asked], _busy.looked, {}, [])[0]] == ["record:crude_undersupplied"]
                and [x["key"] for x in _sl.owed([_asked], set(), {}, [])[0]] == [_ck, "record:crude_undersupplied"]
-               and [x["key"] for x in _sl.owed([_asked], {_turned}, {}, [])[0]] == ["record:crude_undersupplied"]
-               and [x["key"] for x in _sl.owed([_asked], {_wider}, {}, [])[0]] == [_ck, "record:crude_undersupplied"], str(_busy.looked)))
+               and [x["key"] for x in _sl.owed([_asked], {"curve_move:brent:7"}, {}, [])[0]] == [_ck, "record:crude_undersupplied"]
+               and _sl.owed([_asked], {_ck, "record:crude_undersupplied"}, {_ck: _cm}, ["signals:live"])[1] == [_ck], str(_busy.looked)))
 _short_rows = [{"series_id": "ICE.BRENT.M1.D", "current_period": "20261120", "current_value": 92.56, "prev_period": "20261021", "prev_value": 108.82,
                 "abs_change": -16.26, "pct_change": -14.942106, "move_zscore": 0.860591, "days_back": 30},
                {"series_id": "ICE.BRENT.M2.D", "current_period": "20261120", "current_value": 89.87, "prev_period": "20261021", "prev_value": 105.07,
@@ -1746,14 +1832,11 @@ _flat_rows = [{"series_id": "ICE.BRENT.M1.D", "current_period": "20261120", "cur
 _flat = engine.changes(_Over({"changes": {"lookback_days": 30, "changes": _flat_rows}}), ["ICE.BRENT.M1.D", "ICE.BRENT.M12.D"], 30)
 checks.append(("a score of 0 beside a move of 0 is the server's figure and stays",
                _flat.values.get("ICE.BRENT.M1.D.move_zscore") == 0.0 and "No move_zscore" not in _flat.context, _flat.context[-200:]))
-_which_end = ["Over 30 days the first-month contract fell 12.51 dollars a barrel and the twelfth-month contract fell 9.47.",
-              "The first-month contract fell 11.91 percent over 30 days and the twelfth-month contract fell 10.91 percent."]
-checks.append(("sentences on which end of the curve moved, with the contracts named as the look names them, pass over its reading",
-               not any(_said(s, [_chg]) for s in _which_end), str([(s, _said(s, [_chg])) for s in _which_end if _said(s, [_chg])])))
 checks.append(("the instructions say to report what a contradiction's look showed and not to choose between its explanations",
                "Do not say which explanation of the contradiction is the right one" in _agent.INSTRUCTIONS
                and "a signal or a contradiction fired in it" in _agent.INSTRUCTIONS
-               and "the first-month contract, the\n  twelfth-month contract" in _agent.INSTRUCTIONS, ""))
+               and "Add no conclusion of your own to it" in _agent.INSTRUCTIONS and "get_curve_move (which end" in _agent.INSTRUCTIONS
+               and "say what the reading's own text says" in _agent.INSTRUCTIONS, ""))
 
 # the maintenance reading: what each week is compared with, and the gap under its true name only
 _util = _Hit(series_id="PET.WPULEUS3.W", name="U.S. Percent Utilization of Refinery Operable Capacity", units="Percent", frequency="W")

@@ -231,6 +231,7 @@ cites it, and does not speculate.
 | `get_latest`, `get_change` | latest value; latest against N days earlier |
 | `get_spread` | one series minus another on the latest shared date, with its percentile and history over three years; refuses if units differ, if the two are published at different frequencies, if one side is a contract on a month's average price and the other is not, or if they are futures that do not share a delivery month (Brent M1 against WTI M1) |
 | `get_curve` | Brent, WTI, Oman, RBOB or heating oil futures, M1 to M12: front spread; backwardation, contango or mixed; slope a week earlier |
+| `get_curve_move` | Which end of the Brent or WTI curve moved over 7 to 120 days: the three contracts that are the first, second and twelfth month today, each followed as one contract; the change of the gap between the first and the twelfth; one sentence by code on how the two ends moved |
 | `get_futures_spread` | Brent minus WTI on futures of the same delivery month, with its percentile and history, and the spot spread beside it with where the difference comes from |
 | `get_futures_crack` | a crack spread on NYMEX futures of one delivery month |
 | `get_shale_survey` | the Dallas Fed Energy Survey beside WTI futures, every gap computed. `breakeven`: the front month and the month a year ahead against the price firms say they need to profitably drill a new well and to cover the operating expenses of existing wells, and where this year's new-well price ranks among the survey's years. `forecast`: the firms' forecast of WTI at a year's end (average, lowest, highest, how many, and WTI while they answered), the year it is for, and its gap to the futures contract delivered in that year's last month and to the front month. The firms' forecast, never the Librarian's |
@@ -1106,17 +1107,26 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   need European data the live snapshot does not evaluate. The figures are static. They were counted on 21 and 22
   Dec 2026 and each sentence carries the dates of its data.
 - **Its second look** fetches what separates the explanations, where a tool can. For the curve contradiction
-  (`regime_curve_destruction`) that is which end moved over 30 days, asked of contracts and never of the
-  nearby-month series: the look names the three contracts that are the first, second and twelfth month today,
-  found in the data by their price, and follows each as one contract. A nearby-month series steps to the next
-  contract at the start of a month, and in a steep backwardation that step is large and always down: over the 30
-  days to 21 Dec 2026 "M1" and "M12" read -1.96 and -1.48, both down about alike, while the February 2027 and
-  January 2028 contracts had moved +0.66 and -0.80 (the reviewer's finding on the first form of this look; a paid
-  trial had already repeated "both fell"). One contradiction's look at most, before the looks of the single
-  signals, and only when the question is about the signals or about what the contradiction itself is about (the
-  curve, a build, a margin) and names no market other than oil. "Is crude short?" keeps the record and the balance
-  of crude stocks. A call to a tool that a look can ask for counts as taken from the moment it is asked for,
-  in whatever order its series are given (it was true of the record and the balance only).
+  (`regime_curve_destruction`) that is which end of the curve moved over 30 days: `get_curve_move`, a reading of
+  the Librarian's own and a tool a question can also ask for directly ("is the backwardation coming from the front
+  or the back?"). It took three forms in one day, and the first two were wrong in ways no check saw.
+  The first asked the server for the change of the nearby months. A nearby-month series steps to the next contract
+  at the start of a month, and in a steep backwardation that step is large and always down: over the 30 days to
+  21 Dec 2026 "M1" and "M12" read -1.96 and -1.48, both down about alike, while the February 2027 and January 2028
+  contracts had moved +0.66 and -0.80. A paid trial repeated "both fell" and the check passed it; the reviewer
+  found it. The second, released at 15:19 UTC, asked for the change of the three contracts that are the first,
+  second and twelfth month today, found in the data by their price. Its figures were right, and the live model
+  drew its own conclusion from them in both answers seen: "so the curve steepened at the far end rather than the
+  front", then on the public site "so the move was small at the far end", with +0.66 at the front and -0.80 at
+  the far end. A clause with no number is not held to anything, and it is the clause a reader takes away (the
+  reviewer again, reading the release back). The third form follows the same contracts and also gives the change
+  of the gap between the two ends (first minus twelfth: 13.28 to 14.74, a rise of 1.46), and code writes the
+  sentence on how the ends moved: "The two ends moved in opposite directions; the twelfth-month contract moved
+  more." The model is told to say what that text says and to add no conclusion of its own.
+  One contradiction's look at most, before the looks of the single signals, and only when the question is about
+  the signals or about what the contradiction itself is about (the curve, a build, a margin) and names no market
+  other than oil. "Is crude short?" keeps the record and the balance of crude stocks. A call to a tool that a look
+  can ask for counts as taken from the moment it is asked for (it was true of the record and the balance only).
 - **The next scheduled release** (`es_agent/releases.py`). After the model has answered, code adds one caveat: for
   the series the answer used, the next release of the report that updates them, from the server's calendar
   ("Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-23 (updates PET.WCESTUS1.W)"). Dates
@@ -1137,22 +1147,22 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   span asked for, the server's `changes` gives `move_zscore` 0, which reads as the most ordinary move there could
   be. Beside a move that is not zero, such a 0 is left out and the text says for which series (the second Brent
   month, whose history begins on 1 October 2026).
-- Checked by 38 checks at the end of `engine_controls.py`, and by 70 mistakes planted one at a time in the new
+- Checked by 43 checks at the end of `engine_controls.py`, and by 86 mistakes planted one at a time in the new
   code: each turns that file red. The recording gained two dated Brent contracts (the second and twelfth month of
-  its day; the lake's rows, with the recording's own price for its last day, which was preliminary) and one
-  answer, the changes of the three contracts as of that day, computed with the server's function over the
-  recording's rows (the live lake holds later corrections of that day). Two golden answers changed:
-  `regime_signals`, whose looks are now the change of the curve's contracts and the crude record, and
-  `mild_winter`, in the reading's text and table only.
+  its day; the lake's rows, with the recording's own price for its last day, which was preliminary): the reading
+  of which end moved is computed from them. Two golden answers changed: `regime_signals`, whose looks are now
+  that reading and the crude record, and `mild_winter`, in the signals reading's text and table only.
 - **Known limits.** A broad question with no word about the signals or the curve ("What stands out in the oil
-  market right now?") takes no look for the contradiction, though the table is shown. A changes reading has no
-  Excel sheet, so an answer about the signals has one sheet fewer when the curve's look takes the balance's place.
+  market right now?") takes no look for the contradiction, though the table is shown. The reading of which end
+  moved has no Excel sheet yet, so an answer about the signals has one sheet fewer when it takes the balance's
+  place. What the model writes around the code's sentence is still its own: the instruction asks it to add no
+  conclusion, and no check can hold a clause without a number.
   The recording's catalogue has 16 contradictions; the notes are written for the live 18.
 
 ## Files
 
 ```
-es_agent/agent.py     the agent: instructions, 42 tools, the output validator
+es_agent/agent.py     the agent: instructions, 43 tools, the output validator
 es_agent/engine.py    readings the EnergyScope server computes: one request to one Flight action each, kept on the reading
 es_agent/models.py    typed shapes: tool returns and the answer
 es_agent/metrics.py   change and spread arithmetic, the number-tracing rule

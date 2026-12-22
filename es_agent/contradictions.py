@@ -7,7 +7,7 @@ server's catalogue this module holds, and code puts under the signals reading wh
     them apart (`separates`) and what would end the reading (`ends_when`): NOTES;
   - how often it has fired, as one sentence written by code from counted figures, or that its history is too
     short to say: RECORD and `record()`;
-  - one further look, the call that fetches what separates the explanations where a tool can: LOOKS and `look()`.
+  - one further look, the call that fetches what separates the explanations where a tool can: LOOKS.
     The second look (second_look.py) puts it before the looks of the single signals.
 
 The text of NOTES is the adviser's draft of 22 Dec 2026 for the build list's step 9 (the EnergyScope notes hold
@@ -25,9 +25,6 @@ and nothing else changes: engine_controls.py checks that every contradiction of 
 
 from __future__ import annotations
 
-import datetime as dt
-
-from . import clock
 from .models import Reading
 
 STATUS = ("A draft, not reviewed by an analyst. It is here so the reading can be questioned: listing the "
@@ -371,65 +368,19 @@ def _look(tool: str, args: dict, key: str, why: str) -> dict:
     return {"tool": tool, "args": args, "key": key, "why": why}
 
 
-# Which end of the Brent curve moved is asked of CONTRACTS, never of the nearby-month series. ICE.BRENT.M1.D is
-# the February contract in December and was the January contract in November: across the first of a month its
-# "change" holds the step from one contract to the next, and in a steep backwardation that step is large and
-# always down. On 22 Dec 2026 the nearby months over 30 days read M1 -1.96 and M12 -1.48, "both fell about
-# alike", while the two contracts themselves had moved +0.66 and -0.80: the front rose and the far end fell
-# (the tester's review of the first form of this look, which asked for the nearby months). So the look names the
-# three contracts that ARE the first, second and twelfth month on the curve's latest day, found in the data by
-# their settlement that day, as readings._nearby_month finds one: no roll calendar is repeated here.
-CURVE_MARKET = "ICE.BRENT"
-CURVE_MONTHS = (1, 2, 12)
-CURVE_DAYS = 30
-
-
-def _add_months(ym: str, k: int) -> str:
-    total = int(ym[:4]) * 12 + int(ym[5:7]) - 1 + k
-    return f"{total // 12:04d}-{total % 12 + 1:02d}"
-
-
-def curve_contracts(source, market: str = CURVE_MARKET, months: tuple[int, ...] = CURVE_MONTHS) -> list[str] | None:
-    """The dated contracts that are these nearby months on the last day all of them have a price: for each, the
-    series <market>.<YYYY-MM>.D that settled at the nearby month's own price that day, looked for from the
-    nearby month's number to two delivery months further on. None when any of them cannot be found."""
-    start = clock.today() - dt.timedelta(days=14)
-    nearby = [dict(source.history(f"{market}.M{n}.D", start=start)) for n in months]
-    days = sorted(set.intersection(*(set(h) for h in nearby))) if all(nearby) else []
-    if not days:
-        return None
-    day, out = days[-1], []
-    for n, prices in zip(months, nearby):
-        hit = None
-        for k in range(n, n + 3):
-            sid = f"{market}.{_add_months(day.isoformat()[:7], k)}.D"
-            px = dict(source.history(sid, start=day - dt.timedelta(days=5))).get(day)
-            if px is not None and abs(px - prices[day]) < 1e-6:
-                hit = sid
-                break
-        if hit is None or hit in out:
-            return None
-        out.append(hit)
-    return out
-
-
-def _curve_look(source) -> dict | None:
-    ids = curve_contracts(source) if source is not None else None
-    if not ids:
-        return None
-    return _look(
-        "get_changes", {"series_ids": ids, "lookback_days": CURVE_DAYS}, f"changes:{','.join(ids)}:{CURVE_DAYS}",
+# Which end of the Brent curve moved is asked of CONTRACTS, never of the nearby-month series, and the answer is a
+# sentence code writes: readings.curve_move. The first form of this look asked the server for the change of M1, M2
+# and M12, which step to the next contract on the first of a month ("both fell" when the front contract had risen);
+# the second asked for the change of the three contracts, and the live model drew its own conclusion from the
+# figures, wrongly, in both answers seen. The reading now gives the change of the gap between the two ends and
+# says how they moved.
+LOOKS: dict[str, dict] = {
+    "regime_curve_destruction": _look(
+        "get_curve_move", {"market": "brent"}, "curve_move:brent:30",
         "the contradiction regime_curve_destruction fires (the Brent curve is steeply backwardated by two measures): "
-        f"which end moved over the last {CURVE_DAYS} days is what separates its explanations. These are the contracts "
-        f"that are the first, second and twelfth month of the curve today, in that order ({', '.join(ids)}), each "
-        "followed as one contract over the whole stretch. Call them the first-month, second-month and twelfth-month "
-        "contract. Do not use the nearby-month series (M1, M12) for this: they step to the next contract at the "
-        "start of a month, and that step is not a move of the market")
-
-
-# A look is a call, or a function of the data source that gives the call (or None when it cannot be built).
-LOOKS: dict = {
-    "regime_curve_destruction": _curve_look,
+        "which end of the curve moved over the last 30 days is what separates its explanations. Say what the "
+        "reading's text says about the gap between the first-month and twelfth-month contracts and about the two "
+        "ends, in its words, and draw no conclusion of your own from the figures"),
     "crude_build_products_at_lows": _look(
         "get_balance", {"product": "crude"}, "balance:crude",
         "the contradiction crude_build_products_at_lows fires (crude built while gasoline and distillate stocks are "
@@ -469,13 +420,6 @@ LOOKS: dict = {
         "whether runs were unusually low in recent weeks separates stocks still low after an outage from "
         "demand taking the gasoline as fast as it is made"),
 }
-
-def look(name: str, source=None) -> dict | None:
-    """The look of this contradiction: its call as it stands, or built from the data when it depends on the day
-    (the curve's contracts). None when it has none, or when it needs the data and no source is given."""
-    made = LOOKS.get(name)
-    return made(source) if callable(made) else made
-
 
 def _get(reading, name, default=None):
     return reading.get(name, default) if isinstance(reading, dict) else getattr(reading, name, default)

@@ -61,7 +61,8 @@ How to work
   get_evidence (is the crude market tight or tightening, what is the evidence, what argues the other way),
   get_watch (what should I look at, what matters this week), get_surprises (what moved unusually, what
   changed), get_arbitrage (is a route open), get_arbitrage_scenario and get_crack_scenario (what if a price
-  moved), get_curve (backwardation or contango: Brent, WTI, Oman, RBOB, heating oil), get_futures_spread (the
+  moved), get_curve (backwardation or contango: Brent, WTI, Oman, RBOB, heating oil), get_curve_move (which end
+  of the Brent or WTI curve moved, the front or the back, each contract followed as itself), get_futures_spread (the
   Brent-WTI spread as traded: futures of one delivery month), get_futures_crack (refining margin on futures), get_crack_spread (refining margin),
   get_seasonal (a level against its usual level for the time of year), get_percentile (is a level high or low
   against recent years), get_positioning (what funds are doing), get_record (what followed the earlier times
@@ -115,10 +116,12 @@ How to work
   you answer, in the same turn if you can. Then answer the question asked, cite those readings too, and add one
   sentence for each on what it showed: how often this has happened and what followed, which flows put the barrels
   there, or, for a contradiction, the observation its `why` names (which end of the curve moved, which crack is
-  wide). Report that observation, with the names its `why` gives the series (the first-month contract, the
-  twelfth-month contract). Do not say which explanation of the contradiction is the right one: the data shows
-  what moved, not why, and the page lists the explanations beside your answer. If a call is refused, go on
-  without it. You may then use up to six sentences.
+  wide). Report that observation. For which end of a curve moved, say what the reading's own text says: how the
+  gap between the first-month and twelfth-month contracts changed and how each of the two moved, in its words.
+  Add no conclusion of your own to it (no "rather than", no "mostly", no "small"): the text already says which
+  end moved more. Do not say which explanation of the contradiction is the right one: the data shows what moved,
+  not why, and the page lists the explanations beside your answer. If a call is refused, go on without it. You
+  may then use up to six sentences.
 - A reading marked hypothetical is a what-if. Open with the condition ("If Brent rose 5 dollars ...") and keep
   what would happen apart from what is observed. Never state a scenario_ number as a fact about the market.
 - Otherwise take the series ID from the benchmark list below, or find it with search_series when it is not
@@ -326,7 +329,7 @@ def _keep(ctx: RunContext[Deps], reading: Reading | None, why: str) -> Reading:
     # a signal fired: the looks to take before answering. Of the server's whole list of signals, only those the
     # question is about (second_look.looks): the question is the run's own prompt, never a tool argument
     reading.look_further = second_look.looks(
-        reading, question=memory.new_question(ctx.prompt) if isinstance(ctx.prompt, str) else None, source=ctx.deps.source)
+        reading, question=memory.new_question(ctx.prompt) if isinstance(ctx.prompt, str) else None)
     ctx.deps.readings[reading.key] = reading
     return reading
 
@@ -339,6 +342,22 @@ def get_curve(ctx: RunContext[Deps], market: Literal["brent", "wti", "oman", "rb
     Brent, WTI, Oman (the Middle East sour crude benchmark), RBOB gasoline and heating oil."""
     _emit(ctx, "get_curve", {"market": market})
     return _keep(ctx, readings.curve(ctx.deps.source, market), f"No complete {market} curve in the last 60 days.")
+
+
+@agent.tool
+def get_curve_move(ctx: RunContext[Deps], market: Literal["brent", "wti"], days: int = 30) -> Reading:
+    """Which end of a futures curve moved over the last `days` days (7 to 120): the change of the three CONTRACTS
+    that are the first, second and twelfth month today, each followed as one contract, and the change of the gap
+    between the first and the twelfth. Its text says in words how the two ends moved and which moved more. Use
+    for 'did the front or the back of the curve move', 'is the backwardation coming from the front or the back',
+    'why did the curve steepen or flatten'. A change of a nearby month (M1, M12) is not this: those series step to
+    the next contract at the start of a month. Say what its text says, in its words, and add no conclusion of
+    your own. It shows which end moved, not why."""
+    _emit(ctx, "get_curve_move", {"market": market, "days": days})
+    if not readings.CURVE_MOVE_DAYS[0] <= days <= readings.CURVE_MOVE_DAYS[1]:
+        raise ModelRetry(f"days must be {readings.CURVE_MOVE_DAYS[0]} to {readings.CURVE_MOVE_DAYS[1]}")
+    return _keep(ctx, readings.curve_move(ctx.deps.source, market, days),
+                 f"The contracts that are the first, second and twelfth month of the {market} curve could not be followed over {days} days.")
 
 
 @agent.tool

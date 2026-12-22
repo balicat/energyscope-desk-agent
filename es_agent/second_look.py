@@ -204,6 +204,7 @@ _KEY_OF = {
     "get_balance": lambda a: f"balance:{a['product']}",
     "get_changes": lambda a: f"changes:{','.join(a['series_ids'])}:{int(a['lookback_days'])}",
     "get_curve": lambda a: f"curve:{a['market']}",
+    "get_curve_move": lambda a: f"curve_move:{a['market']}:{int(a.get('days', 30))}",
     "get_crack_spread": lambda a: f"crack:{a['kind']}",
     "get_positioning": lambda a: f"positioning:{a['market']}",
     "get_maintenance": lambda a: "maintenance:PET.WPULEUS3.W",
@@ -221,33 +222,21 @@ def key_of(tool: str, args: dict) -> str | None:
         return None
 
 
-def _same_look(key: str) -> str:
-    """A look's key with the order of its series taken out: the changes of three series are the same look in any
-    order (the tester, 22 Dec 2026: asked for in another order, the look was owed again and cost a request)."""
-    kind, _, rest = key.partition(":")
-    if kind != "changes" or ":" not in rest:
-        return key
-    series, _, days = rest.rpartition(":")
-    return f"{kind}:{','.join(sorted(series.split(',')))}:{days}"
-
-
-def looks(reading, question: str | None = None, source=None) -> list[dict]:
+def looks(reading, question: str | None = None) -> list[dict]:
     """The calls to make before answering from this reading: at most MOST, none twice. With the run's question,
     a signals reading gives only the looks the question is about; with none (a control, a reading rebuilt for a
     check) every firing signal's looks, as before.
 
     A contradiction that fires goes first, with its one look, and only the first such contradiction in the
     reading's order: the rest of the room is the single signals', so an answer about what fires still says how
-    often the strongest stock or margin signal has happened. A contradiction's look may be built from the data
-    (the curve's: which contracts are the first and twelfth month today), so it needs the `source`; without one
-    such a look is not offered."""
+    often the strongest stock or margin signal has happened."""
     key = _get(reading, "key", "") or ""
     narrowed = question is not None and key.split(":", 1)[0] == "signals"
     out: list[dict] = []
     for name in contradictions.firing(reading):
         if narrowed and not asked_about_contradiction(name, question):
             continue
-        look = contradictions.look(name, source)
+        look = contradictions.LOOKS.get(name)
         if look is not None:
             out.append(_copy(look))
             break
@@ -265,7 +254,6 @@ def owed(readings, looked: set[str], returned, cites) -> tuple[list[dict], list[
     asked for in this run whether answered or refused), and the keys of looks that were made and returned a reading
     (`returned`) which the answer does not cite. The validator sends the answer back for either."""
     asked = [look for r in readings for look in (_get(r, "look_further", []) or [])]
-    taken = {_same_look(k) for k in looked}
-    not_made = list({look["key"]: look for look in asked if _same_look(look["key"]) not in taken}.values())
+    not_made = list({look["key"]: look for look in asked if look["key"] not in looked}.values())
     not_told = sorted({look["key"] for look in asked if look["key"] in returned and look["key"] not in cites})
     return not_made, not_told

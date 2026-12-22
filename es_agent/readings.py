@@ -68,6 +68,106 @@ def _rank(sample: list[float], v: float) -> float:
     return round(sum(x <= v for x in sample) / len(sample) * 100, 1)
 
 
+# ---- which end of a curve moved (22 Dec 2026) ---------------------------------------------------------------
+#
+# The change of a CONTRACT over a stretch of days, never of a nearby-month series. ICE.BRENT.M1.D is the February
+# contract in December and was the January contract in November: across the first of a month its "change" holds
+# the step from one contract to the next, and in a steep backwardation that step is large and always down. Over
+# the 30 days to 21 Dec 2026 the nearby months read M1 -1.96 and M12 -1.48, "both fell about alike", while the two
+# contracts themselves had moved +0.66 and -0.80 (an independent review of the look that asked for the nearby
+# months). And a figure for each end is not yet the answer: handed +0.66 and -0.80, the live model closed "so the
+# curve steepened at the far end rather than the front" and, on the public site, "so the move was small at the far
+# end" (the same reviewer, reading the release back). So this reading also gives the change of the GAP between
+# the two ends and says in words, by code, how the two ends moved: the sentence a reader takes away is written
+# here and not left to be drawn from the figures.
+CURVE_MOVE = {"brent": ("ICE.BRENT", "Brent futures (NYMEX BZ, settles on ICE Brent)"),
+              "wti": ("NYMEX.WTI", "WTI futures (NYMEX CL)")}
+CURVE_MOVE_MONTHS = (1, 2, 12)                       # the nearby months whose contracts are followed
+CURVE_MOVE_NAMES = ("first-month", "second-month", "twelfth-month")
+CURVE_MOVE_DAYS = (7, 120)                           # the stretches that may be asked for
+
+
+def curve_contracts(source: DataSource, prefix: str, months: tuple[int, ...] = CURVE_MOVE_MONTHS) -> tuple[dt.date, list[str]] | None:
+    """(the day, the dated contracts that ARE these nearby months on it): the last day all of the nearby months
+    have a price, and for each the series <prefix>.<YYYY-MM>.D that settled at the nearby month's own price that
+    day, looked for from the nearby month's number to two delivery months further on. Read from the data, as
+    front_contract reads the front month, so no roll calendar is repeated here. None when a nearby month has no
+    price, a contract cannot be found, or two nearby months land on one contract."""
+    nearby = [dict(source.history(f"{prefix}.M{n}.D", start=_since(14))) for n in months]
+    days = sorted(set.intersection(*(set(h) for h in nearby))) if all(nearby) else []
+    if not days:
+        return None
+    day, out = days[-1], []
+    for n, prices in zip(months, nearby):
+        hit = None
+        for k in range(n, n + 3):
+            sid = f"{prefix}.{_add_months(day.isoformat()[:7], k)}.D"
+            px = dict(source.history(sid, start=day - dt.timedelta(days=5))).get(day)
+            if px is not None and abs(px - prices[day]) < 1e-6:
+                hit = sid
+                break
+        if hit is None or hit in out:
+            return None
+        out.append(hit)
+    return day, out
+
+
+def _moved(x: float) -> str:
+    return "did not move" if round(x, 2) == 0 else f"{'rose' if x > 0 else 'fell'} {abs(x):.2f}"
+
+
+def curve_move(source: DataSource, market: str, days: int = 30) -> Reading | None:
+    """Which end of a curve moved over `days` days: the change of the three contracts that are the first, second
+    and twelfth month today, each followed as one contract, the change of the gap between the first and the
+    twelfth, and one sentence by code on how the two ends moved."""
+    if market not in CURVE_MOVE or not CURVE_MOVE_DAYS[0] <= days <= CURVE_MOVE_DAYS[1]:
+        return None
+    prefix, label = CURVE_MOVE[market]
+    found = curve_contracts(source, prefix)
+    if found is None:
+        return None
+    day, ids = found
+    hists = [dict(source.history(sid, start=day - dt.timedelta(days=days + 45))) for sid in ids]
+    common = sorted(set(hists[0]).intersection(*hists[1:]))
+    # the base is the latest day, at least `days` days before, on which all three contracts have a price: the
+    # rule of the server's `changes` (the latest observation at least that many days older)
+    earlier = [d for d in common if d <= day - dt.timedelta(days=days)]
+    if day not in common or not earlier:
+        return None
+    base = earlier[-1]
+    now, before = [h[day] for h in hists], [h[base] for h in hists]
+    moves = [round(a - b, 6) for a, b in zip(now, before)]
+    gap, gap_before = round(now[0] - now[-1], 6), round(before[0] - before[-1], 6)
+    gap_change = round(gap - gap_before, 6)
+    values: dict[str, float] = {}
+    for name, a, b, m in zip(("first_month", "second_month", "twelfth_month"), now, before, moves):
+        values.update({name: a, f"{name}_before": b, f"{name}_change": m})
+    values.update({"gap": gap, "gap_before": gap_before, "gap_change": gap_change, "days_back": float((day - base).days)})
+    ym = [sid.split(".")[-2] for sid in ids]
+    each = [f"the {name} contract ({m}) {_moved(x)} to {a:.2f}" for name, m, x, a in zip(CURVE_MOVE_NAMES, ym, moves, now)]
+    front, far = round(moves[0], 2), round(moves[-1], 2)
+    if round(gap_change, 2) == 0:
+        gap_said = f"So the gap between the first-month and twelfth-month contracts (first minus twelfth) did not move, at {gap:.2f}."
+    else:
+        gap_said = (f"So the gap between the first-month and twelfth-month contracts (first minus twelfth) {_moved(gap_change)}, "
+                    f"from {gap_before:.2f} to {gap:.2f}.")
+    if front == 0 and far == 0:
+        ends = "Neither end moved."
+    elif front == 0 or far == 0:
+        ends = f"Only the {'twelfth-month' if front == 0 else 'first-month'} contract moved."
+    else:
+        how = "The two ends moved in opposite directions" if front * far < 0 else "Both ends moved the same way"
+        more = ("they moved by the same amount" if abs(front) == abs(far) else
+                f"the {'first-month' if abs(front) > abs(far) else 'twelfth-month'} contract moved more")
+        ends = f"{how}; {more}."
+    context = (f"Each contract followed as itself over the {(day - base).days} days from {base} to {day}: {each[0]}, {each[1]} and "
+               f"{each[2]}. {gap_said} {ends} These are changes of contracts, not of the nearby-month series M1 and M12, "
+               "which step to the next contract at the start of a month. They show which end moved, not why.")
+    note = f"first month {ym[0]}, second month {ym[1]}, twelfth month {ym[2]}, on {day}"
+    return Reading(key=f"curve_move:{market}:{days}", title=f"{label}: which end of the curve moved over {days} days",
+                   period=day, units=source.meta(ids[0]).units, series_ids=ids, values=values, note=note, context=context)
+
+
 def aligned(source: DataSource, ids: list[str], days: int) -> list[tuple[dt.date, list[float]]]:
     """Rows for the dates every series has, oldest first."""
     hists = [dict(source.history(sid, start=_since(days))) for sid in ids]
@@ -1528,7 +1628,7 @@ def default_units(r: Reading) -> dict[str, str]:
     without naming them, and their values stay of unknown unit: matched on the number alone."""
     from .engine import units_of
     kind = r.key.split(":", 1)[0]
-    if kind in ("curve", "fspread", "positioning", "survey"):
+    if kind in ("curve", "curve_move", "fspread", "positioning", "survey"):
         return units_of(r.values, r.units)   # a survey reading: prices and their differences; its counts need none
     if kind in ("crack", "fcrack"):
         out = units_of(r.values, "Dollars per Barrel")
@@ -1547,6 +1647,9 @@ def compute(source: DataSource, key: str) -> Reading | None:
     try:
         if kind == "curve":
             return curve(source, rest)
+        if kind == "curve_move":
+            market, _, days = rest.partition(":")
+            return curve_move(source, market, int(days))
         if kind == "crack":
             return crack(source, rest)
         if kind == "fcrack":
