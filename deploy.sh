@@ -9,11 +9,14 @@
 #      A live model does not make the same choices twice, so this step is split: every number check
 #      must pass, and at most two behaviour checks (series choice, tool budget) may miss. No case may
 #      run out of retries, and the suite has a budget of validator retries in total. A blocked commit
-#      The budget is 16. It was 8 until 18 Nov 2026, set while a live model's retries were not being
-#      counted at all; the first true count was 11 retries in 10 of 32 questions, and that run was blocked
-#      by a budget that had never applied before. 16 is one correction for half the questions: a ceiling
-#      taken from a measurement, and a number to bring down, not a target.
 #      may be run a second time, once; every run is kept in ~/librarian-gate.
+#      The budget is 9 (22 Dec 2026, the owner's decision). It was 8 until 18 Nov 2026, chosen while a live
+#      model's retries were not being counted at all; 16 on the first true count (11 retries in 10 of 32
+#      questions); 6 from 20 Nov 2026, with 32 questions in the suite. By 22 Dec the suite had 50 questions
+#      and a commit with nothing wrong in it landed on 5 to 7: five releases from 19 to 22 Dec were blocked
+#      on their first live run at 7 retries and passed their second. 9 for 50 questions is the rate that 6
+#      was for 32. It is a ceiling taken from a measurement and a number to bring down, not a target: the
+#      regular retries (a year written alone, a change with no direction) are the thing to remove.
 # Then the running checkout moves to the candidate and the service restarts.
 #
 #   ./deploy.sh                                  # gate origin/main with the model the service uses
@@ -49,8 +52,8 @@ if [ "${LIVE:-1}" = "1" ]; then
     echo "this commit has had its two live runs (see $GATE): change the code, do not run it again" >&2; exit 1
   fi
   echo "4/4 today's lake, $MODEL, live run $((RUNS + 1)) of at most 2 for this commit"
-  echo "    numbers must all be right; at most 2 behaviour misses; no case may run out of retries; at most ${RETRY_BUDGET:-6} retries in total"
-  $PY run_evals.py --model "$MODEL" --gate --allow-soft 2 --max-retries "${RETRY_BUDGET:-6}"       --report "$GATE/$SHA-$(date +%s).json" 2>/dev/null | grep -E "^FAILED|^RETRIED|^retries|^repeats|^excel|^cost|^assertions|^gate"
+  echo "    numbers must all be right; at most 2 behaviour misses; no case may run out of retries; at most ${RETRY_BUDGET:-9} retries in total"
+  $PY run_evals.py --model "$MODEL" --gate --allow-soft 2 --max-retries "${RETRY_BUDGET:-9}"       --report "$GATE/$SHA-$(date +%s).json" 2>/dev/null | grep -E "^FAILED|^RETRIED|^retries|^repeats|^excel|^cost|^assertions|^gate"
 else
   echo "4/4 live model skipped (LIVE=0)"
 fi
