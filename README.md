@@ -1120,11 +1120,13 @@ list a second session wrote from a literature review, and two findings made on t
 - **The maintenance reading says its baseline.** Each week of refinery utilisation is compared with the mean of the
   12 weeks before it, and the server now says so and gives an event's average gap as `avg_delta_vs_baseline`. Its
   old name called that gap seasonal; the server still sends it for older clients, and the reading leaves it out.
+  The weeks it flags are values of the reading too, each with its level and the mean it is compared with: in the
+  text alone they could not be written in an answer (a paid trial of 22 Dec sent "88.6" and "92.5" back).
 - **A move score that was not computed is not shown as 0.** For a series with fewer than 20 earlier moves of the
   span asked for, the server's `changes` gives `move_zscore` 0, which reads as the most ordinary move there could
   be. Beside a move that is not zero, such a 0 is left out and the text says for which series (the second Brent
   month, whose history begins on 1 October 2026).
-- Checked by 32 checks at the end of `engine_controls.py`, and by 53 mistakes planted one at a time in the new
+- Checked by 33 checks at the end of `engine_controls.py`, and by 55 mistakes planted one at a time in the new
   code: each turns that file red. The recording gained one answer, the changes of the three Brent months as of its
   own day, computed with the server's function over the recording's rows (the live lake holds later corrections
   of that day). Two golden answers changed: `regime_signals`, whose looks are now the curve's change and the crude

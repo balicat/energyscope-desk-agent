@@ -11,7 +11,7 @@ server's catalogue this module holds, and code puts under the signals reading wh
     look (second_look.py) puts it before the looks of the single signals.
 
 The text of NOTES is the adviser's draft of 22 Dec 2026 for the build list's step 9 (the EnergyScope notes hold
-it as `competing-explanations-draft.md`), with three changes listed where it was taken in. It is A DRAFT, NOT
+it as `competing-explanations-draft.md`), with four changes listed where it was taken in. It is A DRAFT, NOT
 REVIEWED BY AN ANALYST, and the table says so in its last row. It claims transparency only: in experiments,
 listing competing explanations did not make analysts more accurate (Mandel, Karvetski and Dhami 2018).
 
@@ -155,9 +155,8 @@ NOTES: dict[str, dict] = {
             "A supply disruption: oil up, risk up, ships rerouted.",
             ("A demand or risk-off move that happens to coincide with a freight spike that has its "
              "own cause."),
-            ("A freight extreme that has lasted for months, so that the pattern rests on the first "
-             "leg alone: the freight fund's z-score was above 3 on about three trading days in "
-             "four during 2026."),
+            ("A freight extreme that has already lasted for months, so that the pattern rests on "
+             "the first leg alone."),
         ],
         "separates": ("Tanker transits through Hormuz, Bab el-Mandeb and Suez tell (a) from (b): a "
                       "disruption shows as lost transits. Oil and equities moving in opposite "

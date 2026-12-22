@@ -1692,7 +1692,14 @@ checks.append(("the maintenance reading says what each week is compared with and
                and _mold.values.get("events.1.avg_delta_vs_seasonal") == -3.513889 and _mold.context.startswith("Maintenance events: start 2026-09-18"),
                _mnew.context[:200] + " | " + str(sorted(_mnew.values))))
 _base_said = ["Each week is compared with the mean of the 12 weeks before it.",
-              "In the event from 2026-09-18 to 2026-10-02 utilisation averaged 3.51 percent below that mean."]
+              "In the event from 2026-09-18 to 2026-10-02 utilisation averaged 3.51 percent below that mean.",
+              "Utilisation was 94.0 percent in the week of 2026-09-18, against a mean of 96.82 percent over the weeks before."]
+checks.append(("a flagged week's own level and the mean it is compared with are values of the maintenance reading, with the series' unit",
+               _mnew.values.get("flagged.1.value") == 94.0 and _mnew.values.get("flagged.1.trend_mean") == 96.816667
+               and _mnew.value_units.get("flagged.1.value") == "Percent" and _mnew.value_units.get("flagged.1.zscore") == "1"
+               and "flagged.1.flagged" not in _mnew.values and not any(k.startswith("flagged_weeks.") for k in _mnew.values)
+               and bool(_said("Utilisation was 91.0 percent in the week of 2026-09-18.", [_mnew])),
+               str({k: v for k, v in _mnew.values.items() if k.startswith("flagged")})))
 checks.append(("a sentence that states the baseline, and one that states the gap, pass over it",
                not any(_said(s, [_mnew]) for s in _base_said), str([(s, _said(s, [_mnew])) for s in _base_said if _said(s, [_mnew])])))
 

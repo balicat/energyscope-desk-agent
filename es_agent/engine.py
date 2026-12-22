@@ -1048,7 +1048,13 @@ def _maintenance(source, body):
         events = [{k: v for k, v in e.items() if k != "avg_delta_vs_seasonal"} for e in events]
         doc = {**doc, "events": events}
     values = flatten(doc, skip=("series_id", "mode", "frequency"))
+    # The flagged weeks are values too, as the events are: the text lists each week's utilisation and the mean it
+    # is compared with, and a figure that is only in the text cannot be written in an answer ("88.6" and "92.5"
+    # were sent back in the paid trial of 22 Dec 2026, and the answer then left the weeks' own levels out). They
+    # are named flagged.n.field, not flagged_weeks.n.field: a name with "weeks" in it is read as a count of weeks,
+    # and a level in percent written as a count is refused.
     values.update(list_values(doc, "events"))
+    values.update(list_values({"flagged": doc.get("flagged_weeks") or []}, "flagged"))
     baseline = doc.get("baseline")
     said = f"Each week's value is compared with {baseline}. " if isinstance(baseline, str) and baseline.strip() else ""
     # How many earlier observations that comparison takes, under a name that says it is a count. As trend_window
