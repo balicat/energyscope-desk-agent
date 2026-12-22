@@ -378,9 +378,19 @@ _wide = ["How many heating degree days did the US have this week?", "Is gas heat
 check(all(asked(_d_only, q) == [] for q in _wide), "the weather's heating and a refinery fire are not distillate stocks and not the signals: no look, 4 of 4",
       str([q for q in _wide if asked(_d_only, q)]))
 _narrow = ["Which US inventories are tight?", "Are US fuel stocks low?", "Are product stocks tight going into winter?", "Are US petroleum stocks low?",
-           "Are refining margins good, and are gasoline stocks low?", "Is heating oil short?", "Are oil products tight?"]
-check(all(asked(_d_only, q) == _dist for q in _narrow), "a question about stocks or oil products that names no product, and heating oil in two words, get the distillate looks: 7 of 7",
+           "Is heating oil short?", "Are heating oil stocks low?", "Are diesel inventories tight?"]
+check(all(asked(_d_only, q) == _dist for q in _narrow), "a question about stocks or oil products that names no market, and heating oil in two words, get the distillate looks: 7 of 7",
       str([q for q in _narrow if asked(_d_only, q) != _dist]))
+# ... but a question that names a market of its own means that market (the tester's second note): no distillate look
+_own = ["Are US gas stocks high going into winter?", "Are energy stocks cheap against oil?", "How do US commercial crude stocks compare with the five-year average?",
+        "Are refining margins good, and are gasoline stocks low?", "Are oil products tight?", "Are coal stocks low at the power plants?", "Are oil shares cheap?"]
+check(all(asked(_d_only, q) == [] for q in _own), "a stock question that names its own market (gas, crude, gasoline, oil, coal, shares) owes no distillate look: 7 of 7",
+      str([q for q in _own if asked(_d_only, q)]))
+check(asked(_both, "How do US commercial crude stocks compare with the five-year average?") == ["record:crude_undersupplied", "balance:crude"]
+      and asked(_both, "Which US inventories are tight?") == ["record:crude_undersupplied", "balance:crude"] == keys(_both)
+      and asked(_both, "Are gasoline stocks low?") == [],
+      "with crude and distillate both low: a crude question gets crude's looks, a question naming no market the first in the table, a gasoline question neither",
+      str((asked(_both, "How do US commercial crude stocks compare with the five-year average?"), asked(_both, "Which US inventories are tight?"))))
 check(not second_look.asked_about("diesel_crack_extreme", "Are US fuel stocks low?") and second_look.asked_about("diesel_crack_extreme", "Is the heating oil crack wide?")
       and not second_look.asked_about("freight_extreme", "Which US inventories are tight?"),
       "the words for stocks count for the stock signals only")

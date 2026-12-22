@@ -109,19 +109,22 @@ def fired(reading) -> list[str]:
 # stocks that names no product ("Which US inventories are tight?", "Are US fuel stocks low?") owed nothing while
 # distillate stocks were the lowest of five years: the words for stocks and for oil products count for every stock
 # signal.
+# signal. But only when the question names no market of its own (the tester's second note): "Are US gas stocks
+# high?", "Are energy stocks cheap against oil?" and "How do US commercial crude stocks compare ...?" each say
+# which market they mean, and it is not distillate.
 _ABOUT_SIGNALS = {"signal", "signals", "contradiction", "contradictions", "firing", "regime", "flags"}
 _STOCKS = {"stocks", "inventories", "inventory", "fuel", "fuels", "products", "petroleum"}
-_CRUDE = {"crude", "oil", "wti", "brent", "cushing"} | _STOCKS
-_DISTILLATE = {"distillate", "distillates", "diesel", "gasoil", "ulsd"} | _STOCKS
-_GASOLINE = {"gasoline", "petrol", "rbob"} | _STOCKS
+_CRUDE = {"crude", "oil", "wti", "brent", "cushing"}
+_DISTILLATE = {"distillate", "distillates", "diesel", "gasoil", "ulsd"}
+_GASOLINE = {"gasoline", "petrol", "rbob"}
+_OTHER_MARKETS = {"gas", "lng", "coal", "power", "electricity", "shares", "share", "equities", "equity"}
 _MARGIN = {"crack", "cracks", "margin", "margins", "refining", "refiner", "refiners", "refinery", "refineries"}
 _FREIGHT = {"freight", "tanker", "tankers", "shipping"}
 SIGNAL_SUBJECT: dict[str, set[str]] = {
     "crude_undersupplied": _CRUDE, "crude_oversupplied": _CRUDE,
     "distillate_undersupplied": _DISTILLATE, "distillate_oversupplied": _DISTILLATE,
     "gasoline_undersupplied": _GASOLINE,
-    "crack_extreme": _MARGIN, "gasoline_crack_extreme": _MARGIN | (_GASOLINE - _STOCKS),
-    "diesel_crack_extreme": _MARGIN | (_DISTILLATE - _STOCKS),
+    "crack_extreme": _MARGIN, "gasoline_crack_extreme": _MARGIN | _GASOLINE, "diesel_crack_extreme": _MARGIN | _DISTILLATE,
     "freight_extreme": _FREIGHT,
 }
 # A subject named in two words. "heating oil" is distillate; "heating" alone is the weather's word.
@@ -129,14 +132,23 @@ SIGNAL_PHRASE: dict[str, tuple[str, ...]] = {
     "distillate_undersupplied": ("heating oil",), "distillate_oversupplied": ("heating oil",),
     "diesel_crack_extreme": ("heating oil",),
 }
+# The signals about a stock level: the general words for stocks count for these, and for no other signal.
+STOCK_SIGNALS = {"crude_undersupplied", "crude_oversupplied", "distillate_undersupplied", "distillate_oversupplied",
+                 "gasoline_undersupplied"}
 
 
 def asked_about(signal: str, question: str) -> bool:
-    """Is the question about this signal's subject, or about the signals themselves? By whole words."""
+    """Is the question about this signal's subject, or about the signals themselves? By whole words.
+
+    Its own subject's words or phrase; or a word about the signals; or, for a stock signal, a general word for
+    stocks or oil products in a question that names no market of its own (no product, no gas, coal, power or
+    shares)."""
     found = [w.lower() for w in re.findall(r"[A-Za-z]+", question)]
-    words, text = set(found), " ".join(found)
-    return (bool(words & _ABOUT_SIGNALS) or bool(words & SIGNAL_SUBJECT.get(signal, set()))
-            or any(f" {p} " in f" {text} " for p in SIGNAL_PHRASE.get(signal, ())))
+    words, text = set(found), f" {' '.join(found)} "
+    if words & _ABOUT_SIGNALS or words & SIGNAL_SUBJECT.get(signal, set()) or any(f" {p} " in text for p in SIGNAL_PHRASE.get(signal, ())):
+        return True
+    names_a_market = bool(words & (_CRUDE | _DISTILLATE | _GASOLINE | _OTHER_MARKETS)) or " heating oil " in text
+    return signal in STOCK_SIGNALS and bool(words & _STOCKS) and not names_a_market
 
 
 def looks(reading, question: str | None = None) -> list[dict]:

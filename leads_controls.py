@@ -170,7 +170,11 @@ check("checked by code" not in deg and "NOT fully checked: no summary passed the
 check("checked by code" not in deeper({k: v for k, v in ok_ans.items() if k != "checked"}, "q")["for_your_agent"],
       "label: an answer that does not say it was checked is not called checked")
 src = open("serve.py", encoding="utf8").read()
-check(src.index("deeper(out, question)") > src.index("degraded_reason=degraded"), "serve: deeper is built after checked and degraded are set")
+# (this line looked for the exact text of the call and stopped the whole control with an error when the call changed
+# on 22 Dec 2026; the control was in neither the free gate nor CI, so nobody saw it until the tester ran it)
+check("d = deeper(" in src and src.index("d = deeper(") > src.index("degraded_reason=degraded"), "serve: deeper is built after checked and degraded are set")
+check("d = deeper(dict(out, degraded_reason=public_reason(degraded)) if degraded else out, question)" in src,
+      "serve: the text for a visitor's agent is given the fixed public reason, never the raw error")
 
 bw = {"summary": "s", "caveats": [], "cites": ["percentile:SHIP.BWET.D:5"], "checked": True,
       "readings": [reading("percentile:SHIP.BWET.D:5", ["SHIP.BWET.D"])]}

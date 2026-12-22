@@ -365,7 +365,8 @@ BREAK_NEIGHBOURS = 10
 def _plain(x: float) -> str:
     """A value in a note: every digit that matters, thousands apart, never an exponent (":g" wrote 1.61234e+06 for
     a stock level: the tester, 22 Dec 2026)."""
-    text = f"{x:,.2f}"
+    # two decimals lose a small value altogether: 0.0041 (a price in EUR per kWh) came out as "0" (the tester)
+    text = f"{x:,.2f}" if abs(x) >= 1000 else f"{x:.4f}" if abs(x) >= 1 else f"{x:.6f}"
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 

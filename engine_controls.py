@@ -1371,8 +1371,9 @@ checks.append(("the text a visitor copies for their own agent gives the fixed re
                and not any(x in str(v.get("deeper")) for v in _ends.values() for x in ("UsageLimitExceeded", "request_limit", "UnexpectedModelBehavior")),
                str(_ends["steps"].get("deeper"))[:400]))
 checks.append(("a value in a note is written in full, with thousands apart and no exponent",
-               [engine._plain(x) for x in (1612340.0, 77.73, 0.5, 100.0, 1234.5, 414417.0)] == ["1,612,340", "77.73", "0.5", "100", "1,234.5", "414,417"],
-               str([engine._plain(x) for x in (1612340.0, 77.73, 0.5, 100.0, 1234.5, 414417.0)])))
+               [engine._plain(x) for x in (1612340.0, 77.73, 0.5, 100.0, 1234.5, 414417.0, 0.0041, 0.0512, 3.3686, 0.0, -12.5)]
+               == ["1,612,340", "77.73", "0.5", "100", "1,234.5", "414,417", "0.0041", "0.0512", "3.3686", "0", "-12.5"],
+               str([engine._plain(x) for x in (1612340.0, 77.73, 0.5, 100.0, 1234.5, 414417.0, 0.0041, 0.0512, 3.3686, 0.0, -12.5)])))
 # the second look reads the question of THIS turn, not the turns before it
 from es_agent.memory import Turn as _Turn, new_question as _newq, with_context as _withc
 _gasq = "Is it a mild winter for gas demand?"
