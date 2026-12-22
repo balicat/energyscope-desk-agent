@@ -1730,6 +1730,109 @@ def _judged(s, r):
 checks.append(("the sentences a model would write from it pass: the gap's change with its direction, each end's, the contracts by their month; a wrong direction or a wrong figure does not",
                not any(_judged(s, _cm) for s in _cm_ok) and all(_judged(s, _cm) for s in _cm_bad),
                str([(s, _judged(s, _cm)) for s in _cm_ok if _judged(s, _cm)] + [s for s in _cm_bad if not _judged(s, _cm)])))
+# The tester's findings on 1c20055 (22 Dec 2026). (1) A clause with no number that says the opposite of the reading
+# passed: "the curve flattened", "the backwardation eased", "both ends moved the same way", "the first-month contract
+# moved more", "only the front of the curve moved" over a reading whose gap rose with the ends moving apart.
+# prose._curve_move_problems holds them to the reading. The December reading: front +0.66, far end -0.80, gap 13.28 to 14.74.
+
+
+def _cmp(s, *rs):
+    return _prose_b._curve_move_problems(DeskAnswer(facts=[], readings=list(rs), cites=[r.key for r in rs], summary=s), s)
+
+
+def _all_ok(sentences, *rs):
+    return [(s, p) for s in sentences if (p := _cmp(s, *rs) + (_judged(s, rs[0]) if len(rs) == 1 else []))]
+
+
+def _all_bad(sentences, *rs):
+    """The sentences NOT refused: by the rule itself, or (one reading) by the check an answer goes through."""
+    return [s for s in sentences if not _cmp(s, *rs) or (len(rs) == 1 and not _judged(s, rs[0]))]
+
+
+_dm_bad = ["The curve flattened over the 31 days.", "The gap rose 1.46 to 14.74, so the curve flattened.", "The backwardation eased over the 31 days.",
+           "The gap between the first-month and twelfth-month contracts narrowed over the 31 days.", "The spread between the first-month and twelfth-month contracts narrowed.",
+           "A narrower gap between the two ends followed.", "Both ends of the curve moved the same way.", "Both ends rose.", "Both ends of the curve fell.",
+           "The first-month contract moved more.", "The front moved more than the back of the curve.", "The back of the curve moved less than the front.",
+           "M12 was unchanged while M1 rose.", "The twelfth-month contract moved less than the first-month contract.",
+           "The larger move was in the first-month contract.", "The gap rose 1.46, so the curve steepened at the far end rather than the front.",
+           "The gap rose 1.46, mostly because the first-month contract rose.", "Only the front of the curve moved.", "Only the twelfth-month contract moved.",
+           "The twelfth-month contract did not move.", "The first-month contract was unchanged.", "The gap rose 1.46 from 14.74 to 13.28.",
+           "The first-month contract rose 0.66, from 90.61 to 89.95."]
+_dm_ok = ["The curve steepened over the 31 days.", "The backwardation deepened over the 31 days.", "The gap widened, from 13.28 to 14.74.",
+          "The two ends moved in opposite directions; the twelfth-month contract moved more.",
+          "The front rose 0.66 and the far end fell 0.80, so the gap between them rose 1.46 to 14.74.", "The first-month contract (2027-02) rose 0.66 to 90.61.",
+          "The gap rose 1.46; the curve did not flatten, and the backwardation has not eased.", "The contradiction would end if the backwardation narrowed.",
+          "The gasoline crack narrowed while the Brent curve stayed in backwardation.", "The first-month and second-month contracts moved the same way.",
+          "Both ends moved: the front rose 0.66 and the far end fell 0.80.", "The second-month contract moved more than the first-month contract.",
+          "The twelfth-month contract moved more than the first-month contract.", "The first-month contract moved less than the twelfth-month contract.",
+          "The two ends did not move the same way.", "The gap rose 1.46, from 13.28 to 14.74.", "The first-month contract rose 0.66, from 89.95 to 90.61.",
+          _dm.context]
+checks.append(("a clause with no number that says the opposite of the reading is refused: the gap's direction (flattened, eased, narrowed), the ends together (same way, both rose), which moved more, which alone, which not at all, and 'from A to B' the wrong way round; the true ones and the reading's own text pass",
+               not _all_bad(_dm_bad, _dm) and not _all_ok(_dm_ok, _dm), str((_all_bad(_dm_bad, _dm), _all_ok(_dm_ok, _dm)))))
+# the recording's reading says the other of each: the gap fell from 18.30 to 15.26, both ends fell, the first-month contract moved more
+_cm_bad2 = ["The curve steepened.", "The backwardation deepened over the 30 days.", "The gap widened.", "The two ends moved in opposite directions.", "Both ends rose.",
+            "The twelfth-month contract moved more.", "Only the first-month contract moved.", "The change came mainly from the far end of the curve."]
+_cm_ok2 = ["The curve flattened.", "The backwardation eased over the 30 days.", "The gap narrowed, from 18.30 to 15.26.", "Both ends fell.",
+           "Both ends moved the same way; the first-month contract moved more.", "The first-month contract moved more than the twelfth-month contract.", _cm.context]
+checks.append(("held the other way on the recording's reading, whose gap fell with both ends falling and the first-month contract moving more",
+               not _all_bad(_cm_bad2, _cm) and not _all_ok(_cm_ok2, _cm), str((_all_bad(_cm_bad2, _cm), _all_ok(_cm_ok2, _cm)))))
+# one known limit, kept in sight: a clause of another kind still passes
+checks.append(("a known limit: 'the move was small at the far end' still passes, though the far end moved more",
+               not _cmp("The gap rose 1.46, from 13.28 to 14.74, and the move was small at the far end.", _dm), ""))
+# a contango that grows is a wider gap; a curve that changed sides is not held; nor are two readings, nor a gap against a curve reading's own word
+_cont = _rd.curve_move(_Curve(_but(_dec, M12=[(_d21, 93.61)], **{"2028_01": [(_d20, 92.61), (_d21, 93.61)]})), "brent", 30)
+_flip = _rd.curve_move(_Curve(_but(_dec, M12=[(_d21, 91.61)], **{"2028_01": [(_d20, 89.61), (_d21, 91.61)]})), "brent", 30)
+_week = _cm.model_copy(update={"key": "curve:brent", "context": "Brent is in backwardation. The curve has flattened over the week."})
+checks.append(("the gap is held as a width: a contango that grew has widened; nothing is held when the curve changed sides, with two such readings, or against a curve reading that says the other word",
+               (_cont.values["gap_before"], _cont.values["gap"]) == (-2.66, -3.0) and "fell 0.34, from -2.66 to -3.00" in _cont.context
+               and _cmp("The contango narrowed.", _cont) and _cmp("The curve flattened.", _cont) and not _cmp("The contango widened.", _cont) and not _cmp("The contango deepened.", _cont)
+               and (_flip.values["gap_before"], _flip.values["gap"]) == (0.34, -1.0) and not _cmp("The curve flattened.", _flip) and not _cmp("The curve steepened.", _flip)
+               and _cmp("Both ends rose.", _flip) == [] and _cmp("Only the front of the curve moved.", _flip)
+               and not _cmp("The curve flattened.", _dm, _cm) and not _cmp("Both ends rose.", _dm, _cm)
+               and not _cmp("The curve flattened.", _dm, _week) and _cmp("Both ends rose.", _dm, _week), str((_cont and _cont.context, _flip and _flip.values))))
+# (2) a contract that moved by the number of its own month: "(2027-02) rose 2.00" was refused, the 02 read as a change
+_two = _rd.curve_move(_Curve(_but(_dec, **{"2027_02": [(_d20, 88.61), (_d21, 90.61)]})), "brent", 30)
+_two_s = "The first-month contract (2027-02) rose 2.00 to 90.61."
+checks.append(("a contract that moved by the number of its month: the reading's own sentence and its whole text pass (the 02 of 2027-02 is a name, not a change of 2.00), and a wrong direction beside it is still refused",
+               _two.values["first_month_change"] == 2.0 and "the first-month contract (2027-02) rose 2.00 to 90.61" in _two.context
+               and not _judged(_two_s, _two) and not _judged(_two.context, _two) and _judged("The first-month contract (2027-02) fell 2.00 to 90.61.", _two),
+               str((_judged(_two_s, _two), _judged(_two.context, _two)))))
+# (3) a contract that did not move
+_still = _rd.curve_move(_Curve(_but(_dec, **{"2027_02": [(_d20, 90.61), (_d21, 90.61)]})), "brent", 30)
+checks.append(("a contract that did not move reads 'did not move, at' its price, never 'did not move to', and the text passes the check",
+               "the first-month contract (2027-02) did not move, at 90.61, the second-month contract (2027-03) rose 0.86 to 88.59" in _still.context
+               and "did not move to" not in _still.context and "Only the twelfth-month contract moved." in _still.context and not _judged(_still.context, _still)
+               and not _cmp("The first-month contract did not move.", _still) and _cmp("The twelfth-month contract did not move.", _still), str(_still.context)))
+# (5) the other market and a longer stretch: WTI's own contracts under WTI's name, 90 days back to a day 100 days before
+_s12, _a03 = _dt.date(2026, 9, 12), _dt.date(2026, 8, 3)
+_wti_rows = {"NYMEX.WTI.M1.D": [(_d21, 80.0)], "NYMEX.WTI.M2.D": [(_d21, 79.5)], "NYMEX.WTI.M12.D": [(_d21, 72.0)],
+             "NYMEX.WTI.2027-02.D": [(_a03, 70.0), (_s12, 78.0), (_d20, 79.0), (_d21, 80.0)],
+             "NYMEX.WTI.2027-03.D": [(_a03, 70.0), (_s12, 78.5), (_d20, 78.75), (_d21, 79.5)],
+             "NYMEX.WTI.2028-01.D": [(_a03, 70.0), (_s12, 73.5), (_d20, 72.5), (_d21, 72.0)]}
+_both = _Curve({**_dec, **_wti_rows})
+_w90, _w30 = _rd.curve_move(_both, "wti", 90), _rd.curve_move(_both, "wti", 30)
+_wd = _agent.Deps(source=_both)
+_handed_w = _agent.get_curve_move(_NS24(deps=_wd, tool_call_id="t", prompt=None), "wti", 90)
+checks.append(("WTI is read from WTI's own contracts under WTI's name, and Brent beside it from Brent's; 90 days reaches back to the latest day at least 90 days before (here 100) and no further than 45 days beyond the stretch, 30 days to another day; the tool hands out the market and the stretch it was asked for",
+               _w90.key == "curve_move:wti:90" and _w90.title == "WTI futures (NYMEX CL): which end of the curve moved over 90 days"
+               and _w90.series_ids == ["NYMEX.WTI.2027-02.D", "NYMEX.WTI.2027-03.D", "NYMEX.WTI.2028-01.D"]
+               and (_w90.values["days_back"], _w90.values["first_month_change"], _w90.values["twelfth_month_change"], _w90.values["gap_before"], _w90.values["gap"]) == (100.0, 2.0, -1.5, 4.5, 8.0)
+               and (_w30.key, _w30.values["days_back"], _w30.values["first_month_change"]) == ("curve_move:wti:30", 31.0, 1.0)
+               and _rd.curve_move(_both, "brent", 30).values == _dm.values and _dm.title == "Brent futures (NYMEX BZ, settles on ICE Brent): which end of the curve moved over 30 days"
+               and _rd.curve_move(_Curve(_dec), "wti", 30) is None and _rd.curve_move(_Curve(_wti_rows), "brent", 30) is None
+               and _rd.curve_move(_both, "wti", 120).values["days_back"] == 140.0 and _rd.curve_move(_both, "wti", 97).values["days_back"] == 100.0
+               and _rd.curve_move(_Curve({**_wti_rows, **{k: [r for r in v if r[0] != _s12] for k, v in _wti_rows.items() if "20" in k}}), "wti", 90) is None
+               and _rd.curve_move(_Curve({**_wti_rows, **{k: v[2:] for k, v in _wti_rows.items() if "20" in k}}), "wti", 90) is None
+               and _handed_w.key == "curve_move:wti:90" and _handed_w.values == _w90.values and _wd.looked == {"curve_move:wti:90"}
+               and _rd.compute(_both, "curve_move:wti:90") == _w90, str(_w90 and (_w90.key, _w90.title, _w90.values))))
+# (4) a reading that cannot be built: the refusal tells the model not to try other stretches
+try:
+    _agent.get_curve_move(_NS24(deps=_agent.Deps(source=_Curve(_wti_rows)), tool_call_id="t", prompt=None), "brent")
+    _no_curve = ""
+except _Retry as e:
+    _no_curve = str(e)
+checks.append(("when the contracts cannot be followed the refusal says so and tells the model not to ask again with other days",
+               "could not be followed over 30 days" in _no_curve and "Do not ask again with other days: go on without this reading." in _no_curve, _no_curve))
 _td = _agent.Deps(source=source)
 _handed_cm = _agent.get_curve_move(_NS24(deps=_td, tool_call_id="t", prompt=None), "brent")
 try:

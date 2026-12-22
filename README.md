@@ -1123,6 +1123,19 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   of the gap between the two ends (first minus twelfth: 13.28 to 14.74, a rise of 1.46), and code writes the
   sentence on how the ends moved: "The two ends moved in opposite directions; the twelfth-month contract moved
   more." The model is told to say what that text says and to add no conclusion of its own.
+  The check now holds the model to it as well (`prose._curve_move_problems`; the reviewer listed six clauses that
+  said the opposite of the reading and passed). Over one reading of this kind an answer may not say that the gap
+  moved the other way ("the curve flattened", "the backwardation eased", "the gap narrowed"; the gap is read as a
+  width, so a contango that grows has widened), that the two ends moved the same way when they moved apart or
+  the reverse, "both ends rose" when they did not, that the other end moved more ("mostly because the
+  first-month contract rose"), "rather than" of an end that moved too, that only one end moved when both did,
+  that an end did not move when it did, or "from 14.74 to 13.28" for a gap that went from 13.28 to 14.74. A
+  sentence with "if" or "would", a negated word, a word that belongs to a crack or another spread, and the
+  second-month contract are left alone. The same day's review found the reading's own sentence refused when a
+  contract had moved by the number of its month ("(2027-02) rose 2.00": the 02 was read as a change of 2.00), in
+  7 of 525 readings; a delivery month is now a name in the direction check, as a date is. A contract that did
+  not move reads "did not move, at 76.31". When the contracts cannot be followed the refusal tells the model not
+  to ask again with other days.
   One contradiction's look at most, before the looks of the single signals, and only when the question is about
   the signals or about what the contradiction itself is about (the curve, a build, a margin) and names no market
   other than oil. "Is crude short?" keeps the record and the balance of crude stocks. A call to a tool that a look
@@ -1147,7 +1160,7 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   span asked for, the server's `changes` gives `move_zscore` 0, which reads as the most ordinary move there could
   be. Beside a move that is not zero, such a 0 is left out and the text says for which series (the second Brent
   month, whose history begins on 1 October 2026).
-- Checked by 43 checks at the end of `engine_controls.py`, and by 86 mistakes planted one at a time in the new
+- Checked by 51 checks at the end of `engine_controls.py`, and by 120 mistakes planted one at a time in the new
   code: each turns that file red. The recording gained two dated Brent contracts (the second and twelfth month of
   its day; the lake's rows, with the recording's own price for its last day, which was preliminary): the reading
   of which end moved is computed from them. Two golden answers changed: `regime_signals`, whose looks are now
@@ -1156,7 +1169,10 @@ Since 22 Dec 2026, 15:19 UTC (`1f7ecbd`).
   market right now?") takes no look for the contradiction, though the table is shown. The reading of which end
   moved has no Excel sheet yet, so an answer about the signals has one sheet fewer when it takes the balance's
   place. What the model writes around the code's sentence is still its own: the instruction asks it to add no
-  conclusion, and no check can hold a clause without a number.
+  conclusion, and the check holds only the clauses listed above. A clause of another kind still passes ("the
+  move was small at the far end", when the far end moved more), and with two readings of this kind in one answer
+  (two markets, or two stretches) nothing is held. The service reads the list of series once at its start: when
+  a new twelfth-month contract is listed the reading cannot be built until the service is restarted.
   The recording's catalogue has 16 contradictions; the notes are written for the live 18.
 
 ## Files

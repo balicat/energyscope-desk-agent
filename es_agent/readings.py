@@ -144,7 +144,9 @@ def curve_move(source: DataSource, market: str, days: int = 30) -> Reading | Non
         values.update({name: a, f"{name}_before": b, f"{name}_change": m})
     values.update({"gap": gap, "gap_before": gap_before, "gap_change": gap_change, "days_back": float((day - base).days)})
     ym = [sid.split(".")[-2] for sid in ids]
-    each = [f"the {name} contract ({m}) {_moved(x)} to {a:.2f}" for name, m, x, a in zip(CURVE_MOVE_NAMES, ym, moves, now)]
+    # a contract that did not move: "did not move, at 76.31" ("did not move to 76.31" until the tester read it, 22 Dec 2026)
+    each = [f"the {name} contract ({m}) " + (f"did not move, at {a:.2f}" if round(x, 2) == 0 else f"{_moved(x)} to {a:.2f}")
+            for name, m, x, a in zip(CURVE_MOVE_NAMES, ym, moves, now)]
     front, far = round(moves[0], 2), round(moves[-1], 2)
     if round(gap_change, 2) == 0:
         gap_said = f"So the gap between the first-month and twelfth-month contracts (first minus twelfth) did not move, at {gap:.2f}."

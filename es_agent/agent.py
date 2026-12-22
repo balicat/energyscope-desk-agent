@@ -357,7 +357,8 @@ def get_curve_move(ctx: RunContext[Deps], market: Literal["brent", "wti"], days:
     if not readings.CURVE_MOVE_DAYS[0] <= days <= readings.CURVE_MOVE_DAYS[1]:
         raise ModelRetry(f"days must be {readings.CURVE_MOVE_DAYS[0]} to {readings.CURVE_MOVE_DAYS[1]}")
     return _keep(ctx, readings.curve_move(ctx.deps.source, market, days),
-                 f"The contracts that are the first, second and twelfth month of the {market} curve could not be followed over {days} days.")
+                 f"The contracts that are the first, second and twelfth month of the {market} curve could not be followed over {days} days. "
+                 "Do not ask again with other days: go on without this reading.")
 
 
 @agent.tool
