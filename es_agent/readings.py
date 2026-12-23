@@ -1186,7 +1186,8 @@ def estimates(source: DataSource, series_ids) -> str:
         if runs_to:
             text += f"; the table runs to {runs_to}, and the later periods are forecasts that are not shown"
         parts.append(text)
-    more = f". {len(groups) - 3} more groups of series not listed" if len(groups) > 3 else ""
+    left = sum(len(ids) for ids in list(groups.values())[3:])
+    more = f". {left} more series of such tables not listed" if left else ""
     return ESTIMATE + ". ".join(parts) + more + "."
 
 

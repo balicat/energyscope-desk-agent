@@ -15,17 +15,22 @@ set with LIBRARIAN_TODAY, as everywhere. No model, no lake, no cost.
 import datetime as dt
 import os
 import sys
+import tempfile
+
+import polars as pl
 
 from es_agent import engine, prose, readings, sources
 from es_agent.agent import code_caveats, fact_from_data, read_fact, shown_series
 from es_agent.models import DeskAnswer, Reading, SeriesHit, Spread
 from es_agent.periods import is_annual, period_end, period_label
-from es_agent.sources import FixtureSource
+from es_agent.sources import FixtureSource, FlightSource, ParquetLakeSource
 
 D = dt.date
 CALL, DEMAND, WORLD = "OPEC.T.CALL.Q", "IEA.T.DEMAND.A", "OPEC.T.WORLD.A"       # forecast tables
 SURVEY, OUTPUT, STOCKS = "DALLASFED.T.INDEX.Q", "OPEC.T.OUTPUT.M", "PET.T.STOCKS.W"   # not forecast tables
 OLD = "IEA.T.OLD.A"                                                              # a table that stopped in 2024
+MANY = [f"OPEC.T.N{i}.A" for i in range(1, 6)]                                   # five annual tables of one shape
+ENDS_Q, ENDS_A = "OPEC.T.ENDS.Q", "OPEC.T.ENDS.A"                                # tables that end with 2026Q4 and 2026
 
 
 def quarters(first_year, last_year, base):
@@ -40,6 +45,24 @@ TABLES = {
     OUTPUT: [(D(2026, m, 1), 30.0 + m) for m in range(1, 12)],           # monthly, to November 2026
     STOCKS: [(D(2026, 12, 11) - dt.timedelta(weeks=k), 400.0 + k) for k in range(120, -1, -1)],
     OLD: [(D(y, 1, 1), 50.0 + y - 2015) for y in range(2015, 2025)],
+    ENDS_Q: quarters(2025, 2026, 20.0),
+    ENDS_A: [(D(y, 1, 1), 300.0 + (y - 2020)) for y in range(2020, 2027)],
+}
+TABLES.update({sid: [(D(y, 1, 1), 10.0 * i + (y - 2020)) for y in range(2020, 2028)] for i, sid in enumerate(MANY, 1)})
+
+# The server's card for a series (the action "describe"), as it comes for a forecast table and for a plain series:
+# the server does not stop at today, so the first one's "latest" is the forecast for 2027Q4.
+CARDS = {
+    CALL: {"identity": {"description": "The call.", "source": "OPEC"}, "provenance": {"publisher": "OPEC"}, "health": {"verdict": "ok"},
+           "latest": {"period": "2027Q4", "value": 51.0, "previous": {"period": "2027Q3", "value": 50.0}, "change": 1.0, "change_pct": 2.0},
+           "coverage": {"first": "2025Q1", "last": "2027Q4", "observations": 12, "gaps": 0},
+           "stats": {"observations": 12, "max": {"value": 51.0}, "mean": 45.5, "percentile_of_latest": 95.8},
+           "freshness": {"days_since_period_end": -373, "threshold_days": 270}, "usage": {}},
+    STOCKS: {"identity": {"description": "Stocks.", "source": "EIA"}, "provenance": {"publisher": "EIA"}, "health": {"verdict": "ok"},
+             "latest": {"period": "20261211", "value": 400.0, "previous": {"period": "20261204", "value": 401.0}, "change": -1.0, "change_pct": -0.249},
+             "coverage": {"first": "20240823", "last": "20261211", "observations": 121, "gaps": 0},
+             "stats": {"observations": 121, "max": {"value": 520.0}, "mean": 460.0, "percentile_of_latest": 0.8},
+             "freshness": {"days_since_period_end": 12, "threshold_days": 14}, "usage": {}},
 }
 
 
@@ -59,6 +82,11 @@ class WithTables:
 
     def ahead(self, sid):
         return sources._later(TABLES[sid]) if sid in TABLES else self.inner.ahead(sid)
+
+    def action(self, name, request):
+        if name == "describe" and request.get("series_id") in CARDS:
+            return CARDS[request["series_id"]]
+        return self.inner.action(name, request)
 
     def __getattr__(self, name):
         return getattr(self.inner, name)
@@ -138,6 +166,73 @@ try:
                   and period_end(STOCKS, D(2026, 12, 11)) is None and period_label(CALL, D(2027, 1, 1)) == "2027Q1"
                   and period_label(DEMAND, D(2027, 1, 1)) == "2027" and is_annual(DEMAND) and not is_annual(CALL)))
 
+    # ---- more series than a line names ---------------------------------------------------------------------------
+    extra.append(("five tables of one shape: four are named and the fifth is counted, not dropped",
+                  readings.estimates(src, MANY).startswith(
+                      "Estimate, not a measurement: OPEC.T.N1.A, OPEC.T.N2.A, OPEC.T.N3.A, OPEC.T.N4.A and 1 more: the latest period shown is 2026, ")))
+    four = readings.estimates(src, [CALL, DEMAND, ENDS_Q, ENDS_A, WORLD])
+    extra.append(("four shapes: three sentences, and the series of the fourth are counted in a last one",
+                  four.count("the latest period shown is") == 3 and four.endswith(". 1 more series of such tables not listed.")
+                  and "OPEC.T.ENDS.Q: the latest period shown is 2026Q4, which has not ended" in four and "OPEC.T.ENDS.Q: the latest period shown is 2026Q4, which has not ended, so its figure is the publisher's estimate for the whole period, and a change to it is not growth that has happened." in four))
+
+    # ---- the series card: the server's does not stop at today ------------------------------------------------------
+    card = engine.describe(src, CALL)
+    extra.append(("the card of a forecast table: the server's latest (2027Q4 = 51), its change, statistics and freshness are left out, the coverage stays",
+                  sorted(card.values) == ["coverage.gaps", "coverage.observations"] and 51.0 not in card.values.values()))
+    extra.append(("its period is the latest up to today, 2026Q4, and its note and its first sentence say what was left out and why",
+                  card.period == D(2026, 10, 1) and card.note == "Quarterly series: the latest period shown is 2026Q4."
+                  and card.context.startswith("The server's card runs to 2027Q4, a period after today: its latest value, its change, its statistics and "
+                                              "its freshness take in the publisher's forecasts and are left out of this card.")))
+    extra.append(("the caveat beside that card agrees with it: 2026Q4 is the latest shown, the table runs to 2027Q4",
+                  "the latest period shown is 2026Q4" in estimate_line(answer(readings_=[card])) and "runs to 2027Q4" in estimate_line(answer(readings_=[card]))))
+    plain = engine.describe(src, STOCKS)
+    extra.append(("the card of a series that ends before today is as the server sent it",
+                  plain.period == D(2026, 12, 11) and plain.values["latest.value"] == 400.0 and plain.values["stats.mean"] == 460.0
+                  and plain.values["freshness.days_since_period_end"] == 12.0 and not plain.context.startswith("The server's card runs")))
+
+    # ---- the history reading's note, which the model reads before it writes ---------------------------------------
+    hist = engine.history(src, CALL, 1)
+    extra.append(("a history of a forecast table says in its note that the table runs further; a survey's and a weekly series' do not",
+                  hist.note == ("Quarterly series: the latest period shown is 2026Q4. first value 2026Q1. The table runs to 2027Q4: its periods "
+                                "after today are the publisher's forecasts and are not in this reading")
+                  and hist.values["latest"] == 47.0 and "runs to" not in engine.history(src, SURVEY, 1).note and "runs to" not in engine.history(src, STOCKS, 1).note))
+
+    # ---- the sources that read real files and the real server -----------------------------------------------------
+    with tempfile.TemporaryDirectory() as root:
+        os.makedirs(f"{root}/OPEC")
+        pl.DataFrame({"series_id": [CALL, WORLD], "name": ["The call", "World demand"], "units": ["mb/d", "mb/d"], "f": ["Q", "A"]}).write_parquet(f"{root}/OPEC/series_meta.parquet")
+        for year in (2025, 2026, 2027):
+            rows = [(sid, f"{d.year}Q{(d.month - 1) // 3 + 1}" if sid == CALL else str(d.year), v)
+                    for sid in (CALL, WORLD) for d, v in TABLES[sid] if d.year == year]
+            os.makedirs(f"{root}/OPEC/year={year}")
+            pl.DataFrame({"series_id": [r[0] for r in rows], "period": [r[1] for r in rows], "value": [r[2] for r in rows]}).write_parquet(f"{root}/OPEC/year={year}/data.parquet")
+        lake = ParquetLakeSource(root=root, datasets=("OPEC",))
+        on(D(2026, 12, 23))
+        extra.append(("the lake source, on files: the call ends with 2026Q4 and four quarters lie ahead; the year 2027 lies ahead of the annual table",
+                      lake.history(CALL)[-1] == (D(2026, 10, 1), 47.0) and [d for d, _ in lake.ahead(CALL)] == [D(2027, 1, 1), D(2027, 4, 1), D(2027, 7, 1), D(2027, 10, 1)]
+                      and lake.ahead(WORLD) == [(D(2027, 1, 1), 207.0)] and lake.ahead("OPEC.T.NOT.THERE.Q") == []))
+        extra.append(("and the caveat from the files is the one from the made-up source, word for word",
+                      readings.estimates(lake, [CALL, WORLD]) == readings.estimates(src, [CALL, WORLD]) and "runs to 2027Q4" in readings.estimates(lake, [CALL])))
+        on(D(2027, 1, 1))
+        extra.append(("on 1 January, on files: 2027Q1 is shown, three quarters still lie ahead (this year's own file is read), the table still runs to 2027Q4",
+                      lake.history(CALL)[-1] == (D(2027, 1, 1), 48.0) and [d for d, _ in lake.ahead(CALL)] == [D(2027, 4, 1), D(2027, 7, 1), D(2027, 10, 1)]
+                      and "the latest period shown is 2027Q1, which has not ended" in readings.estimates(lake, [CALL]) and "runs to 2027Q4" in readings.estimates(lake, [CALL])
+                      and lake.ahead(WORLD) == []))
+    on(D(2026, 12, 23))
+
+    class Client:                         # the EnergyScope client, as far as FlightSource.ahead uses it
+        asked = []
+
+        def get(self, series_id, start=None):
+            Client.asked.append((series_id, start))
+            rows = [(d, v) for d, v in TABLES[series_id] if start is None or d.isoformat() >= start]
+            return pl.DataFrame({"series_id": [series_id] * len(rows), "period": [f"{d.year}Q{(d.month - 1) // 3 + 1}" for d, _ in rows], "value": [v for _, v in rows]})
+
+    flight = object.__new__(FlightSource)
+    flight._c = Client()
+    extra.append(("the server source asks from tomorrow on and gives the four quarters ahead",
+                  [d for d, _ in flight.ahead(CALL)] == [D(2027, 1, 1), D(2027, 4, 1), D(2027, 7, 1), D(2027, 10, 1)] and Client.asked == [(CALL, "2026-12-24")]))
+
     # ---- the last day of the year, and the first of the next ------------------------------------------------------
     on(D(2026, 12, 31))
     extra.append(("on 31 December the quarter and the year have still not ended", "2026Q4, which has not ended" in readings.estimates(src, [CALL])
@@ -180,6 +275,14 @@ try:
     on(D(2028, 1, 5))
     extra.append(("when the table has run out (2028, nothing after 2027): the year 2027 has ended, nothing lies ahead, no caveat",
                   readings.estimates(src, [DEMAND]) == "" and read_fact(src, DEMAND, None).period == D(2027, 1, 1)))
+    # A LIMIT, written down so that it is known (the tester, 23 Dec 2026): a table that ENDS with the year loses the
+    # line on 1 January with no new report. Its 2026 figure is still the estimate of the December report.
+    on(D(2026, 12, 31))
+    before = readings.estimates(src, [ENDS_A, ENDS_Q])
+    on(D(2027, 1, 1))
+    extra.append(("LIMIT: a table that ends with 2026 is called an estimate on 31 December and carries no line on 1 January, with the same figure",
+                  "2026, which has not ended" in before and "2026Q4, which has not ended" in before and readings.estimates(src, [ENDS_A, ENDS_Q]) == ""
+                  and read_fact(src, ENDS_A, None).value == 306.0))
 finally:
     if pinned is None:
         os.environ.pop("LIBRARIAN_TODAY", None)

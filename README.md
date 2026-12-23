@@ -1343,20 +1343,35 @@ Values dated after today are never shown, which is right. Two things followed th
 series of OPEC or the IEA that an answer shows, when its latest period shown has not ended, "its figure is the
 publisher's estimate for the whole period, and a change to it is not growth that has happened"; and when the
 source holds later periods, "the table runs to 2027Q4, and the later periods are forecasts that are not shown".
-The reading's note says "the latest period shown". The later values are still never shown: a source reads them
-apart (`ahead`), only to say that they exist.
+The reading's note says "the latest period shown", and a history's note, which the model reads before it writes,
+says how far the table runs. The later values are still never shown: a source reads them apart (`ahead`), only to
+say that they exist.
+
+**The series card was the one place that did show them.** The server's card does not stop at today: for the call
+on OPEC it gave 45.31 for 2027Q4 as "latest", with a change of +1.18, and statistics and a freshness of -373 days
+that took the forecasts in. The first form of this change put the new sentence "later periods are not shown"
+beside that card, and the independent tester sent it back: the sentence was false there. Now a card whose latest
+period lies after today leaves those figures out, says so in its first sentence, and takes the latest period up
+to today as its own. The tester ran every tool that takes one or two series on such tables: the card was the only
+one.
 
 **What it does not do.** It does not hold back the figure of a running period: on 1 January an answer still gives
-the forecast for 2027 as the latest, now called an estimate. It names a table by its dataset (OPEC, IEA), a list
-of two: a third publisher's forecast table would need adding. A reading that lists such a series among the inputs
-of many rules (the signals, the scorecard) does not carry the line. The frozen data holds nothing after its own
+the forecast for 2027 as the latest, now called an estimate. **A table that ends with the year loses the line on
+1 January**: 66 series of OPEC's tables 4-1 and 5-1 end with 2026 or 2026Q4; on 31 December their figure is "an
+estimate" and on 1 January, the same figure from the same December report, it carries no line (the tester's
+count; the control holds this as a known limit). It names a table by its dataset (OPEC, IEA), a list of two: a
+third publisher's forecast table would need adding. A reading that lists such a series among the inputs of many
+rules (the signals, the scorecard) does not carry the line: the server's rule that OPEC's call is rising fires
+today on 2027Q4 against 2027Q3, a forecast a year away, with no word. The frozen data holds nothing after its own
 day, so the recorded answers never show "the table runs to".
 
-**Checks.** `estimate_controls.py`, 17, on made-up tables beside the frozen data with the day set: the two
-sentences word for word; a survey's quarter, a monthly series and a weekly one without the line; 1 January; and
-one stated as an outcome over 382 days from 20 December 2026 to 5 January 2028: on no day is a running quarter or
-year of a forecast table shown without being named as not ended, and none that has ended is. One recorded answer
-changed, by the note's one word.
+**Checks.** `estimate_controls.py`, 29, on made-up tables beside the frozen data with the day set: the two
+sentences word for word; a survey's quarter, a monthly series and a weekly one without the line; the card with
+and without a forecast; the history's note; the source that reads files, on a small folder of files made for the
+check, on 23 December and on 1 January; the source that asks the server, on a stand-in client; more series and
+more shapes than a line names; 1 January; and one stated as an outcome over 382 days from 20 December 2026 to 5
+January 2028: on no day is a running quarter or year of a forecast table shown without being named as not ended,
+and none that has ended is. One recorded answer changed, by the note's one word.
 
 ## Several visitors at once, and which conversation a question belongs to
 

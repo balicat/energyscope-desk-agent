@@ -20,9 +20,9 @@ import datetime as dt
 import math
 import re
 
-from . import clock, contradictions, readings
+from . import clock, contradictions, readings, sources
 from .models import Reading
-from .periods import all_quarterly, as_quarters, quarter_label
+from .periods import all_quarterly, as_quarters, period_label, quarter_label
 from .sources import DataSource, ServerError, parse_period
 
 # No cap on values: a cap cut in insertion order dropped 8 of a report's 20 rows, and the brief's own sentences
@@ -1005,19 +1005,32 @@ def _describe(source, body):
     values = {}
     for part in ("latest", "coverage", "stats", "freshness"):
         values.update(flatten(doc.get(part) or {}, prefix=f"{part}.", depth=1))
+    period, ahead = _period(doc.get("latest") or {}, "period"), ""
+    if period > clock.today():
+        # The server's card does not stop at today. For a forecast table its "latest" is the forecast a year
+        # ahead: the call on OPEC read 45.31 for 2027Q4 with a change of +1.18, as the latest and as the maximum,
+        # and the card's statistics and freshness (-373 days) took the forecasts in (the tester, 23 Dec 2026). No
+        # other tool shows a value after today, and code now says beside the card that later periods "are not
+        # shown" (readings.estimates). So those figures are left out, the card says why, and its period is the
+        # latest one up to today, as every other reading's is. The coverage stays: it is true of the table.
+        values = {k: v for k, v in values.items() if not k.startswith(("latest.", "stats.", "freshness."))}
+        ahead = (f"The server's card runs to {period_label(body['series_id'], period)}, a period after today: its latest value, its "
+                 "change, its statistics and its freshness take in the publisher's forecasts and are left out of this card. "
+                 "get_latest and get_history give the periods up to today. ")
+        hist = source.history(body["series_id"])
+        period = hist[-1][0] if hist else clock.today()
     ident = doc.get("identity") or {}
     cov = doc.get("coverage") or {}
     health = doc.get("health") or {}
     prov = doc.get("provenance") or {}
     usage = doc.get("usage") or {}
-    ctx = (f"{ident.get('description', '')} Source: {ident.get('source', '')}; publisher {prov.get('publisher', '')}. "
+    ctx = (f"{ahead}{ident.get('description', '')} Source: {ident.get('source', '')}; publisher {prov.get('publisher', '')}. "
            f"Coverage {_iso(cov.get('first', ''))} to {_iso(cov.get('last', ''))}. "
            f"Health: {health.get('verdict', '')}{': ' + '; '.join(health.get('issues') or []) if health.get('issues') else ''}. "
            f"Used by: {', '.join(r.get('preset', '') for r in usage.get('reports') or []) or 'no standing report'}; "
            f"contradictions {', '.join(usage.get('contradictions') or []) or 'none'}.")
     return _reading("describe", "describe", body, f"describe:{body['series_id']}", f"{name}: the series card",
-                    _period(doc.get("latest") or {}, "period"), units, [body["series_id"]], values, ctx,
-                    value_units=units_of(values, units))
+                    period, units, [body["series_id"]], values, ctx, value_units=units_of(values, units))
 
 
 def events(source: DataSource, days: int = 14) -> Reading:
@@ -1102,8 +1115,14 @@ def _history(source, body):
     years = _years(body, 5)
     ctx = (f"From {hist[0][0]} to {hist[-1][0]}: {len(vals)} values. The low was on {lo[0]}, the high on {hi[0]}. "
            "Every value is in the chart on the page and in the Excel workbook's table.")
+    # The note is what the model reads of this reading before it writes. For a forecast table it says that the
+    # table runs further: the caveat code adds is written after the summary, and without this an answer said "the
+    # call series covers only four quarters" of a table of eight (the adviser's questions 101 and 102, 23 Dec 2026).
+    later = sources.ahead(source, body["series"]) if readings.is_forecast_table(body["series"]) else []
+    runs_on = (f". The table runs to {period_label(body['series'], later[-1][0])}: its periods after today are the "
+               "publisher's forecasts and are not in this reading" if later else "")
     return _reading("history", "", body, f"history:{body['series']}:{years}", f"{name}, last {years} years",
-                    hist[-1][0], units, [body["series"]], values, ctx, note=f"first value {hist[0][0]}",
+                    hist[-1][0], units, [body["series"]], values, ctx, note=f"first value {hist[0][0]}{runs_on}",
                     counter=_shorter(source, [body["series"]], body, years), value_units=units_of(values, units))
 
 
