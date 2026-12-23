@@ -193,6 +193,15 @@ n0 = len(mem.get_finished_spans())
 src.history("PET.RWTC.D")
 check(len(mem.get_finished_spans()) == n0 + 1, "one read, one span (not two after watching twice)")
 check(tracing.setup() is True, "a second setup changes nothing")
+res = dict(spans[0].resource.attributes)
+try:
+    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip() or None
+except Exception:
+    head = None
+check(res.get("service.name") == "librarian" and res.get("service.version") == head,
+      "the trace names the service and the commit it runs from (no commit where git cannot be asked)", str({k: res.get(k) for k in ("service.name", "service.version")}) + f" against {head}")
+check(not any("model_request_parameters" in dict(s.attributes) for s in spans),
+      "no span repeats the request parameters (the tools' definitions): the commit says which they were")
 
 # ── 3. the texts left out ───────────────────────────────────────────────────────────────────────────────────────
 tracing.shutdown()

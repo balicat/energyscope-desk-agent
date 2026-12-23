@@ -19,11 +19,18 @@ leaves the texts out (the question, the drafts, the prompts and the tool results
 
 A collector that is down costs a question nothing: spans are queued and exported by a thread of their own, and a
 span that cannot be sent is dropped.
+
+What a trace does not repeat: the request parameters of every model request (the 43 tools' definitions, a quarter
+of a megabyte a question) are left out here. They are the same for every question of one release, and the trace
+names the release: `service.version` is the commit the service runs from. (Pydantic AI still writes the tool
+definitions and the instructions on each model request; the collector on ms02 drops those copies,
+~/librarian-otel/collector.yaml, and keeps the instructions once, on the run's span.)
 """
 
 from __future__ import annotations
 
 import os
+import subprocess
 from contextlib import contextmanager
 
 ENDPOINT_VARS = ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT")
@@ -41,6 +48,16 @@ def endpoint() -> str | None:
         if os.environ.get(v, "").strip():
             return os.environ[v].strip()
     return None
+
+
+def version() -> str | None:
+    """The commit this code runs from, as git names it in short; None where that cannot be asked."""
+    try:
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=here, capture_output=True, text=True, timeout=5)
+        return out.stdout.strip() or None if out.returncode == 0 else None
+    except Exception:
+        return None
 
 
 def on() -> bool:
@@ -67,7 +84,8 @@ def setup(exporter=None, service: str = "librarian") -> bool:
     from pydantic_ai.models.instrumented import InstrumentationSettings
 
     _content = os.environ.get("LIBRARIAN_TRACE_CONTENT", "1").strip() not in ("0", "false", "no")
-    provider = TracerProvider(resource=Resource.create({"service.name": service}))
+    release = version()
+    provider = TracerProvider(resource=Resource.create({"service.name": service, **({"service.version": release} if release else {})}))
     if exporter is None:
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 
@@ -78,7 +96,7 @@ def setup(exporter=None, service: str = "librarian") -> bool:
     # Our own provider, handed to Pydantic AI and used for our spans: the process-wide one is left alone, so
     # nothing else in the process starts to export because this was turned on.
     Agent.instrument_all(InstrumentationSettings(tracer_provider=provider, include_content=_content,
-                                                 include_binary_content=False))
+                                                 include_binary_content=False, include_model_request_parameters=False))
     _provider, _tracer = provider, provider.get_tracer("librarian")
     return True
 
