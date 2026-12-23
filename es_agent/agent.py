@@ -18,7 +18,7 @@ from typing import Callable, Literal
 
 from pydantic_ai import Agent, ModelRetry, RunContext
 
-from . import balance, contradictions, engine, memory, metrics, prose, readings, record, releases, second_look, trail
+from . import balance, contradictions, engine, memory, metrics, prose, readings, record, releases, second_look, tracing, trail
 from .models import Change, DeskAnswer, Observation, Reading, SeriesFact, SeriesHit, Spread
 from . import clock
 from .sources import DATASETS, DataSource, ServerError
@@ -39,6 +39,9 @@ class Deps:
     enforce: bool = True  # False = validator off, to prove the evals catch what it would have caught
     looked: set[str] = field(default_factory=set)  # second looks made in this run (asked for: answered or refused), by key
     rejections: list[str] = field(default_factory=list)  # what the validator sent back in this run
+    # The same send-backs, each with its problems apart and the summary it refused: for the question log and the
+    # trace, never for the page or the API (a refused summary is text nothing has checked).
+    sent_back: list[dict] = field(default_factory=list)
     repeats: list[str] = field(default_factory=list)  # facts that repeated a cited reading: fetched by code, or dropped
     # Ledger entries the VALIDATOR read from the data for such a fact, not a tool: on the next attempt the same typed
     # fact is still a repeat (`repeats_of_readings`). A fact tool that returns the entry later takes it out again.
@@ -908,9 +911,26 @@ def _precise(problems: list[str]) -> list[str]:
     return out
 
 
+SENT_BACK_PROBLEMS, SENT_BACK_TEXT, SENT_BACK_SUMMARY = 12, 600, 2000   # what one send-back keeps, at most
+
+
 @agent.output_validator
 def grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
-    """Reject any fact that differs from what a tool returned, and any summary number that traces to no fact."""
+    """Reject any fact that differs from what a tool returned, and any summary number that traces to no fact.
+
+    The check itself is `_grounded`. This shell is what a trace shows of it (es_agent/tracing.py): one span for
+    each draft, saying whether it passed or was sent back. With tracing off it is a plain call."""
+    with tracing.span("librarian.check", **{"librarian.draft": len(ctx.deps.sent_back) + 1}) as s:
+        try:
+            checked = _grounded(ctx, answer)
+        except ModelRetry:
+            tracing.note(s, **{"librarian.outcome": "sent back"})
+            raise
+        tracing.note(s, **{"librarian.outcome": "passed"})
+        return checked
+
+
+def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
     problems = []
     answer.summary = metrics.tidy(answer.summary)  # two decimals, as the tables show
     # The model cites reading keys; code copies the readings in, so their numbers cannot be mistyped.
@@ -1032,5 +1052,12 @@ def grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         problems.append("No facts and no caveat: say why nothing was found.")
     if problems:
         ctx.deps.rejections.append("; ".join(problems))  # kept for the gate's record of what was sent back
+        # The same send-back with the summary it refused. Until 23 Dec 2026 the question log kept a count only, so
+        # why a draft went back, and which sentence, could be learnt only by asking the question again.
+        ctx.deps.sent_back.append({"problems": [p[:SENT_BACK_TEXT] for p in problems[:SENT_BACK_PROBLEMS]],
+                                   "summary": (answer.summary or "")[:SENT_BACK_SUMMARY]})
+        tracing.event("librarian.sent_back", **{"librarian.problem_count": len(problems)},
+                      **({"librarian.problems": problems, "librarian.refused_summary": answer.summary or ""}
+                         if tracing.content() else {}))
         raise ModelRetry("Fix these and answer again:\n- " + "\n- ".join(problems))
     return answer

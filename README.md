@@ -1221,10 +1221,57 @@ the check on sentences without a number since 18:27 UTC the same day (`d6d4541`)
   a new twelfth-month contract is listed the reading cannot be built until the service is restarted.
   The recording's catalogue has 16 contradictions; the notes are written for the live 18.
 
+## What the log keeps of a draft that was sent back, and optional traces
+
+The checks send a draft back to the model when a figure or a sentence does not hold. Until 23 Dec 2026 the question
+log kept only how often that happened. To learn why a draft went back, and which sentence was refused, the question
+had to be asked again, and a live model does not answer the same way twice.
+
+**The log.** A line of the question log now has `sent_back` when the output check refused a draft: for each
+refused draft its problems (at most 12, each cut at 600 characters) and the summary that was refused (cut at 2,000).
+It stands beside `answer`, not inside it, and the visitor is never sent it: a refused summary is text nothing has
+checked. A question that ended in an error keeps its send-backs too. A tool's own refusal (an unknown series id) is
+counted in `retries` as before and is not in `sent_back`.
+
+**Traces.** Off unless a collector is named:
+
+```
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 python serve.py
+```
+
+Then each question is one OpenTelemetry trace (`es_agent/tracing.py`):
+
+```
+librarian.question                 the whole answer: its id, checked, sent back, seconds, cost
+  invoke_agent, chat ...           Pydantic AI's own spans, named by the OpenTelemetry conventions for
+    execute_tool get_change        generative models: each model request and each tool call
+      data.history PET.RWTC.D      each read of the data the tool made, with the rows read
+    librarian.check                the output check, once for each draft; a draft that is sent back carries the
+                                   event librarian.sent_back with the problems and the refused summary
+  librarian.verify                 the live check that rebuilds every number from the data, with its own reads
+```
+
+- With no collector named nothing is set up: no provider, no exporter, no thread. The answer is the same with
+  tracing on, off, with the texts left out and with a collector that is down; the control compares them.
+- A trace holds the visitor's question, the model's drafts and the tools' results. So the collector is on our own
+  machine, as the question log is, never a service outside it. `LIBRARIAN_TRACE_CONTENT=0` leaves the texts out
+  (the question, the drafts, the prompts, the tool results) and keeps the names, the counts and the times.
+- A collector that is down costs a question nothing: spans are queued and sent by a thread of their own, and one
+  that cannot be sent is dropped. The control plants the other way (each span sent in the question's own thread):
+  with the collector down that question took 359 seconds.
+- The provider is the service's own. The process-wide one is left alone, so nothing else starts to export because
+  this was turned on. The eval runner's local tracing (`run_evals.py`) is separate and sends nothing.
+
+`trace_controls.py` (free, in CI) runs `serve.answer` with a scripted model that is sent back once, in the four
+settings above, and then starts the service itself twice, with a stand-in collector and with none: 50 checks.
+Of 31 planted mistakes it reports 31, among them a refused draft sent to the visitor, a draft the check refused
+let through, and the texts in a trace that was told to leave them out.
+
 ## Files
 
 ```
 es_agent/agent.py     the agent: instructions, 43 tools, the output validator
+es_agent/tracing.py   optional OpenTelemetry traces of a question; off unless a collector is named
 es_agent/engine.py    readings the EnergyScope server computes: one request to one Flight action each, kept on the reading
 es_agent/models.py    typed shapes: tool returns and the answer
 es_agent/metrics.py   change and spread arithmetic, the number-tracing rule

@@ -42,6 +42,7 @@ from es_agent.scripted import is_rejection, scripted
 from es_agent.sources import FixtureSource, FlightSource, ParquetLakeSource
 from es_agent.verify import verify
 from es_agent import excel
+from es_agent import tracing
 from es_agent.leads import deeper
 
 TOOL_NAMES = frozenset(agent._function_toolset.tools)   # the tools the agent has; any other name is the model's text
@@ -189,12 +190,33 @@ def _cost(usage, messages) -> float:
     return total
 
 
-def answer(question: str, session: str | None = None, emit=lambda tool, args: None) -> dict:
+def answer(question: str, session: str | None = None, emit=lambda tool, args: None, private: dict | None = None) -> dict:
+    """One question, answered: what the visitor is sent.
+
+    `private`, when a dict is given, receives what the question log keeps and the visitor is NOT sent: under
+    `sent_back` every draft the output check refused in this run, each with its problems and the summary it
+    refused (text nothing has checked). It is filled as the run goes, so it is there when the run ends in an error.
+
+    With tracing on (es_agent/tracing.py) the whole of it is one span; with tracing off this is a plain call."""
+    with tracing.span("librarian.question", **{"librarian.follow_up": bool(session)},
+                      **({"librarian.question": question[:MAX_CHARS]} if tracing.content() else {})) as s:
+        out = _answer(question, session, emit, private)
+        tracing.note(s, **{"librarian.id": out.get("id"), "librarian.checked": out.get("checked"),
+                           "librarian.sent_back": out.get("retries"), "librarian.tool_calls": len(out.get("trail") or []),
+                           "librarian.degraded": out.get("degraded"), "librarian.seconds": out.get("seconds"),
+                           "librarian.usd": out.get("usd"), "librarian.tokens": out.get("tokens"),
+                           "librarian.model": out.get("model")})
+        return out
+
+
+def _answer(question: str, session: str | None, emit, private: dict | None) -> dict:
     t0 = time.time()
     model = _model_for(question)
     with _state_lock:
         turns = _sessions.get(session)
     deps = Deps(source=_source, emit=emit)
+    if private is not None:
+        private["sent_back"] = deps.sent_back   # the same list: filled as the run goes
     degraded = None
     with _run_lock, capture_run_messages() as messages:
         try:
@@ -223,10 +245,12 @@ def answer(question: str, session: str | None = None, emit=lambda tool, args: No
     trail = build_trail(parts, deps.calls, TOOL_NAMES)
     out = output.model_dump(mode="json")
     # Live check: rebuild every number from the data, independently of the run, and record the result.
-    try:
-        problems = verify(output, _source)
-    except Exception as e:
-        problems = [f"check failed to run: {type(e).__name__}: {e}"[:300]]
+    with tracing.span("librarian.verify") as vs:
+        try:
+            problems = verify(output, _source)
+        except Exception as e:
+            problems = [f"check failed to run: {type(e).__name__}: {e}"[:300]]
+        tracing.note(vs, **{"librarian.problem_count": len(problems), "librarian.problems": problems})
     try:  # the history behind the numbers, for the page to draw; never from the model
         out["charts"] = charts_for(output, _source)
     except Exception:
@@ -353,13 +377,19 @@ class Handler(BaseHTTPRequestHandler):
             session = None
         return question, session
 
-    def _log(self, status: int, question: str, body: dict, detail: str | None) -> None:
+    def _log(self, status: int, question: str, body: dict, detail: str | None, sent_back: list | None = None) -> None:
+        """One line of the question log. `sent_back`: the drafts the output check refused in this run, with their
+        problems and the summaries it refused. The log keeps them whatever the status; the visitor is never sent
+        them (they are not in `body`)."""
         try:
+            line = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                    "status": status, "question": question[:MAX_CHARS], "detail": detail,
+                    "answer": {k: v for k, v in body.items() if k != "charts"} if status == 200 else body.get("error")}
+            if sent_back:
+                line["sent_back"] = list(sent_back)
             with open(LOG, "a", encoding="utf-8") as f:
-                f.write(json.dumps({"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-                                    "status": status, "question": question[:MAX_CHARS], "detail": detail,
-                                    "answer": {k: v for k, v in body.items() if k != "charts"} if status == 200 else body.get("error")}) + "\n")
-        except OSError:
+                f.write(json.dumps(line) + "\n")
+        except (OSError, TypeError, ValueError):
             pass
 
     def _feedback(self) -> None:
@@ -401,6 +431,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "not found"})
         stream = self.path == "/ask/stream"
         question, status, body, detail = "", 200, {}, None
+        private: dict = {}   # what the log keeps and the visitor is not sent (answer's `private`)
         started = False
         write_lock = threading.Lock()
 
@@ -423,9 +454,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._cors()
                 self.end_headers()
                 started = True
-                body = answer(question, session, emit=lambda tool, args: event("tool", {"tool": tool, "args": args}))
+                body = answer(question, session, emit=lambda tool, args: event("tool", {"tool": tool, "args": args}),
+                              private=private)
             else:
-                body = answer(question, session)
+                body = answer(question, session, private=private)
         except Refused as r:
             status, body = r.status, {"error": r.message}
         except ModelAPIError as e:  # the provider refused or could not be reached (a spent budget, an outage)
@@ -437,7 +469,7 @@ class Handler(BaseHTTPRequestHandler):
             # never saw this sentence and a program received HTML.
             status, body = 424, {"error": "The Librarian could not answer that just now."}
             detail = _safe_reason(e, 500)
-        self._log(status, question, body, detail)
+        self._log(status, question, body, detail, private.get("sent_back"))
         if status == 200:  # the log keeps the detail; the public gets a fixed phrase, never raw exception text
             if body.get("degraded"):   # one of two fixed phrases, by the kind of ending (agent.tables_only)
                 body["degraded_reason"] = public_reason(body.get("degraded_reason"))
@@ -462,7 +494,10 @@ def main() -> None:
     if SOURCE_KIND == "fixture":
         os.environ.setdefault("LIBRARIAN_TODAY", _source.as_of)
     _load_counts()
-    print(f"librarian on http://{HOST}:{PORT}  model={MODEL}  source={SOURCE_KIND}", flush=True)
+    if tracing.setup():           # only when a collector is named in the environment (es_agent/tracing.py)
+        tracing.watch(_source)
+    print(f"librarian on http://{HOST}:{PORT}  model={MODEL}  source={SOURCE_KIND}  traces={tracing.endpoint() or 'off'}",
+          flush=True)
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
 
 
