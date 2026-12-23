@@ -1262,10 +1262,17 @@ librarian.question                 the whole answer: its id, checked, sent back,
 - The provider is the service's own. The process-wide one is left alone, so nothing else starts to export because
   this was turned on. The eval runner's local tracing (`run_evals.py`) is separate and sends nothing.
 
+- A trace does not repeat what is the same for every question of a release. Measured on three trial questions:
+  1.54 MB, 93 percent of it the 43 tools' definitions and the instructions on every model request. The request
+  parameters are now left out and the trace names the release (`service.version`, the commit); the collector on
+  ms02 drops the other repeated copies and keeps the instructions once. The same three questions: 0.14 MB.
+
 `trace_controls.py` (free, in CI) runs `serve.answer` with a scripted model that is sent back once, in the four
-settings above, and then starts the service itself twice, with a stand-in collector and with none: 50 checks.
-Of 31 planted mistakes it reports 31, among them a refused draft sent to the visitor, a draft the check refused
-let through, and the texts in a trace that was told to leave them out.
+settings above, and then starts the service itself twice, with a stand-in collector and with none, and asks it
+both ways (`/ask` and the page's event stream): 54 checks. Of 34 planted mistakes it reports 34, among them a
+refused draft sent to the visitor, a draft the check refused let through, and the texts in a trace that was told
+to leave them out. On today's lake, 14 questions of the suite gave the same answer and the same log with tracing
+on as with it off (480 spans, the server's own actions among them).
 
 ## Files
 

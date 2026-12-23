@@ -292,6 +292,20 @@ def post(port: int, question: str) -> tuple[int, dict]:
         return r.status, json.loads(r.read())
 
 
+def stream(port: int, question: str) -> list[tuple[str, dict]]:
+    """The same question over /ask/stream, as the page asks it: every event, in order."""
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/ask/stream", data=json.dumps({"question": question}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    out, name = [], None
+    with urllib.request.urlopen(req, timeout=120) as r:
+        for raw in r.read().decode("utf-8").splitlines():
+            if raw.startswith("event: "):
+                name = raw[7:]
+            elif raw.startswith("data: ") and name:
+                out.append((name, json.loads(raw[6:])))
+    return out
+
+
 sloppy = next((q for q, (plan, is_sloppy) in PLANS.items() if is_sloppy and plan), None)
 check(sloppy is not None, "the suite has a question whose scripted first draft is wrong", str(sloppy))
 sink = ThreadingHTTPServer(("127.0.0.1", 0), Collector)
@@ -311,6 +325,13 @@ try:
           "its log line keeps each send-back with its problems and the refused summary", json.dumps(kept)[:300])
     # (the scripted draft is wrong in a fact's figure and right in its summary, so the summary it was refused with is
     # also the one that passed: that a refused TEXT does not reach the visitor is section 1's check, with its marker)
+    events5 = stream(port, sloppy)
+    final = [d for n, d in events5 if n == "answer"]
+    line_s = [json.loads(x) for x in open(log, encoding="utf-8")][-1]
+    check(len(final) == 1 and final[0].get("retries", 0) >= 1 and "sent_back" not in final[0]
+          and not any("sent_back" in d for _, d in events5) and any(n == "tool" for n, _ in events5),
+          "asked as the page asks (the event stream), no event has a send-back in it", str([n for n, _ in events5]))
+    check(line_s.get("sent_back") == kept and steady(final[0]) == steady(body), "and the log keeps it for that question too, with the same answer")
     deadline = time.time() + 15
     while time.time() < deadline and not any(b"librarian.sent_back" in b for b in received):
         time.sleep(0.2)
