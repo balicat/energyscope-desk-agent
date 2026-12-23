@@ -113,15 +113,41 @@ def main() -> int:
     extra.append(("a change typed onto a latest value is removed; the value, name and units are the data's",
                   (shown.base_period, shown.base_value, shown.change_abs, shown.change_pct) == (None, None, None, None)
                   and (shown.latest_value, shown.name, shown.units) == (12.0, "Series X", "dollars")))
-    # "A year earlier" for a weekly series (23 Dec 2026; the tester's finding): 52 weeks back, not 53.
+    # "A year earlier" for a weekly series (23 Dec 2026; the tester's finding): the same week a year earlier (52
+    # weeks back), not the week before it (53). For more years: the report nearest to the day asked for.
     from es_agent import metrics
     weeks = lambda n: dt.timedelta(weeks=n)   # noqa: E731
     friday = dt.date(2026, 12, 11)
     hit = lambda freq: SeriesHit(series_id="X", name="X", units="u", frequency=freq)   # noqa: E731
     weekly = [(friday - weeks(k), 1000.0 + k) for k in range(300, -1, -1)]    # the value says how many weeks back
     back = lambda hist, freq, lb: (lambda c: None if c is None else (c.latest_period - c.base_period).days)(metrics.change_over(hit(freq), hist, lb))   # noqa: E731
-    extra.append(("a weekly series: a year back is 52 weeks (it was 53), two years 104, three 156, five 260",
-                  [back(weekly, "W", lb) for lb in (365, 366, 364, 730, 731, 1095, 1096, 1825)] == [364, 364, 364, 728, 728, 1092, 1092, 1820]))
+    extra.append(("a weekly series: a year back is 52 weeks (it was 53), two years 104, and for three and five years the report nearest to the day asked for",
+                  [back(weekly, "W", lb) for lb in (365, 366, 364, 730, 731, 1095, 1096, 1825)] == [364, 364, 364, 728, 728, 1092, 1099, 1827]))
+    # Stated as an outcome (the tester, 23 Dec 2026): the second form of the rule counted 52 weeks for each year,
+    # which is 364 days, so five years back landed up to 7 days off the calendar and ten years up to 13. Whatever the
+    # rule, the base of "k years back" on a weekly series must lie within 4 days of the same calendar day k years
+    # earlier, and one year back must be the report 364 days earlier. Five years of latest reports, so that the leap
+    # days fall in every place; and the days counted both ways, 365 for each year and by the calendar.
+    def years_before(d, k):
+        try:
+            return d.replace(year=d.year - k)
+        except ValueError:                      # 29 February
+            return d.replace(year=d.year - k, day=28)
+    long = [(friday - weeks(k), float(k)) for k in range(820, -1, -1)]
+    worst, one_year = 0, set()
+    for end in range(260):
+        hist = long[:len(long) - end]
+        last = hist[-1][0]
+        for k in range(1, 11):
+            same_day = years_before(last, k)
+            for lb in (365 * k, (last - same_day).days):
+                c = metrics.change_over(hit("W"), hist, lb)
+                worst = max(worst, 99 if c is None else abs((c.base_period - same_day).days))
+                if k == 1:
+                    one_year.add(None if c is None else (c.latest_period - c.base_period).days)
+    extra.append(("one to ten years back on a weekly series are never more than 4 days from the same calendar day, counted 365 days a year or by the calendar, over five years of latest reports",
+                  worst <= 4))
+    extra.append(("and one year back is the report 364 days earlier in every one of those weeks", one_year == {364}))
     ch = metrics.change_over(hit("W"), weekly, 365)
     extra.append(("and the change is taken on that report's value", (ch.base_period, ch.base_value, ch.lookback_days) == (friday - weeks(52), 1052.0, 365)
                   and ch.change_abs == round(1000.0 - 1052.0, 6)))
@@ -143,9 +169,16 @@ def main() -> int:
     extra.append(("where the series has no report within four days of that week, the last one before a year back is taken, as before",
                   back(gap, "W", 365) == 371 and metrics.NEAR_DAYS == 4))
     two = sorted([(d, v) for d, v in weekly if d != friday - weeks(52)]
-                 + [(friday - weeks(52) - dt.timedelta(days=3), 7.0), (friday - weeks(52) + dt.timedelta(days=1), 8.0)])
-    extra.append(("of two reports near that week (a series reported twice a week), the nearer one is taken",
+                 + [(friday - weeks(52) - dt.timedelta(days=4), 7.0), (friday - weeks(52) + dt.timedelta(days=1), 8.0)])
+    extra.append(("of two reports near the day asked for, the nearer one is taken (368 and 363 days back for 365)",
                   metrics.change_over(hit("W"), two, 365).base_value == 8.0))
+    # Two reports a week, Monday and Wednesday (the CFTC since 16 Dec 2026): a year back from a Wednesday is a
+    # Tuesday, a day from each. The Wednesday report is the like one.
+    wednesday = dt.date(2026, 12, 9)
+    twice = sorted([(wednesday - weeks(k), 100.0 + k) for k in range(120)] + [(wednesday - weeks(k) - dt.timedelta(days=2), 200.0 + k) for k in range(120)])
+    extra.append(("of two reports equally near (two reports a week), the one on the latest report's own weekday is taken: Wednesday against Wednesday, Monday against Monday",
+                  metrics.change_over(hit("W"), twice, 365).base_value == 152.0 and back(twice, "W", 365) == 364
+                  and metrics.change_over(hit("W"), twice[:-1], 365).base_value == 252.0 and back(twice[:-1], "W", 365) == 364))
     extra.append(("a four-week average (frequency 4) is reported each week: a year back is 52 weeks for it too",
                   back(weekly, "4", 365) == 364 and back(weekly, "4", 730) == 728 and back(weekly, "4", 28) == 28
                   and metrics.WEEKLY_FREQUENCIES == ("W", "4") and back(weekly, "A", 365) == 371 and back(weekly, "Q", 365) == 371))

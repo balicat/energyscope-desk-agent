@@ -1228,7 +1228,7 @@ the check on sentences without a number since 18:27 UTC the same day (`d6d4541`)
   a new twelfth-month contract is listed the reading cannot be built until the service is restarted.
   The recording's catalogue has 16 contradictions; the notes are written for the live 18.
 
-## A year back is 52 weeks
+## A year back is the same week a year earlier
 
 `get_change` took the last report on or before the day asked for. For a weekly series that is one report too far
 whenever the lookback is a year: weekly reports are 7 days apart, 52 weeks are 364 days, and a year is 365. So "a
@@ -1252,19 +1252,31 @@ own `changes` and was mended on 21 December; this was the Librarian's own copy o
 
 **The rule now** (`metrics.change_over`): for a series reported once a week and a lookback of whole years (364,
 365 or 366 days for one year; two days either side of any whole number of years), the base is the report nearest
-to 52 weeks back for each year, within four days. Reported once a week: the frequency "W", and "4", EIA's
+to the day asked for, within four days. For one year that is the report 52 weeks back. Reported once a week: the frequency "W", and "4", EIA's
 four-week averages, which come out every week and are the series a year-on-year comparison of demand is read from
 (436 series). The first form of this change knew only "W" and left those 436 at 53 weeks; it was seen by counting
 the frequencies the lake states, before the change went to review. Nearest, because in a holiday week a report is dated a day or two off its usual
-weekday. Where the series has no report within four days of that week, the old rule applies. A daily or monthly
+weekday. Of two reports equally near (a series with two reports a week, a year back from a Wednesday), the one on
+the latest report's own weekday. Where the series has no report within four days of that day, the old rule applies. A daily or monthly
 series, and every other lookback, are as before: 7, 28 and 91 days land on a weekly report either way.
+
+**Its second form was wrong beyond two years.** It counted 52 weeks for each year. 52 weeks are 364 days, a day
+or more short of every year, so five years back landed 6 or 7 days from the same calendar day and ten years 12 or
+13, where the rule it replaced had been within 2. The tester found it in review: US gas storage on ten years read
++11.79% against the report of 23 December 2016, where the report of 9 December gives -1.31%. The rule takes the
+day asked for and never counts weeks. Over the last 520 weeks of US crude stocks its base is 364 days back for a
+year in every week, and never more than 2 days from the same calendar day for one, five and ten years (4 for
+three). Over the rig count's 101 weeks with a year of history, with its holiday weeks, a year back is 362 to 368
+days and never more than 3 days from the same calendar day (as released: up to 7).
 
 **What it does not do.** A lookback of 30 days on a weekly series still takes the report five weeks back (35
 days). That is the same kind of looseness and is not part of this change.
 
-**Checks.** `fact_controls.py` has 14 more (37): the weeks counted on made-up series for each lookback, a report
-dated late or early, a missing week, two reports near one week, a daily and a monthly series, a four-week average, a series with no
-stated frequency; and two on the frozen data's own weekly series, stated as an outcome (the base is 364 days before
+**Checks.** `fact_controls.py` has 17 more (40): the days counted on made-up series for each lookback, a report
+dated late or early, a missing week, two reports near one day, two reports a week, a daily and a monthly series, a four-week average, a series with no
+stated frequency; two stated as an outcome over five years of latest reports (one to ten years back are never
+more than 4 days from the same calendar day, counted 365 days a year or by the calendar; one year back is 364
+days in every week); and two on the frozen data's own weekly series, also as an outcome (the base is 364 days before
 the latest report and has that day's own value) and not through the rule. Two recorded answers changed,
 `us_crude_yoy` and `us_rigs_yoy`. `prose_controls.py` quotes those recorded answers and went red with 24
 expectations not met: 14 of its lines quoted the old base and now quote the new one; and its known limit "a

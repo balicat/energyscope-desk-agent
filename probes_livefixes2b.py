@@ -1,6 +1,18 @@
 """Probes for live-fixes-2b: the sentences the two reviews of live-fixes-2 (2064ff0, 25 Nov 2026) wrote, and those of
 the reviews of this branch since.
 
+A RECORD OF 25 NOVEMBER 2026. NOTHING RUNS THIS FILE (not CI, not the release gate), and on today's tree it exits 1.
+Its sentences quote the recorded answers (results/golden.json) as they stood that day. What is not met, counted on
+23 Dec 2026:
+- 14 on the release of that day (3a4f8d5): seven true sentences with a z-score beside a weekly change ("Cushing
+  stocks fell 4.05% on the week, and the z-score is 0.49"), each counted as a summary and as a caveat. A rule added
+  since refuses them: "'0.49' is a change and the sentence does not say which way". True sentences refused: open.
+- 97 more since the year's change of a weekly series takes the same week a year earlier (us_crude_yoy against
+  2025-11-14 and 424,155, us_rigs_yoy against 2025-11-21 and 554): 48 true sentences that quote the old date or an
+  old figure (2025-11-07, 427,581, 427.58, 9,784, 58, 10.56, 11), each counted twice, and one known limit reported
+  as "caught" only because its 427,581 no longer traces. None of the 97 is a fault of the checker.
+To use the file again, move those sentences to the recorded answers of the day.
+
     python probes_livefixes2b.py [--json out.json]     # in a tree's root; exit 1 if a MUST_ACCEPT sentence is refused
 
 Each sentence is checked against the suite's own tool results (results/golden.json, the frozen data), with the tree's

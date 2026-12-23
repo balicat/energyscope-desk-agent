@@ -56,25 +56,30 @@ def is_weekly(hit: SeriesHit, history: list[tuple[dt.date, float]]) -> bool:
 def change_over(hit: SeriesHit, history: list[tuple[dt.date, float]], lookback_days: int) -> Change | None:
     """Latest value vs the last observation on or before (latest date - lookback).
 
-    One exception, for a WEEKLY series and a lookback of whole years: the report nearest to 52 weeks back for
-    each year, the same week a year earlier. A year is 365 days and 52 weeks are 364, so "on or before" always
-    stepped one report too far: "a year earlier" was 53 weeks earlier, for every weekly series, in every week (the
-    tester, 23 Dec 2026: US gas storage read +0.56 percent on the year where the week 52 weeks back gives +5.24,
-    and the direction itself was wrong in 14 to 76 of 623 weeks, by series). Nearest, not on or before: in a
-    holiday week a report is dated a day or two off its usual weekday, and the report of that week may then fall
-    a day after the day looked for. When no report lies within NEAR_DAYS of it (a gap in the series) the rule
-    above applies. Lookbacks of 7, 28 and 91 days land on a report either way and are not touched."""
+    One exception, for a WEEKLY series and a lookback of whole years: the report NEAREST to the day asked for,
+    which is the report of the same week that many years earlier. Weekly reports are 7 days apart and a year is
+    365, so "on or before" always stepped one report too far: "a year earlier" was 53 weeks earlier, for every
+    weekly series, in every week (the tester, 23 Dec 2026: US gas storage read +0.56 percent on the year where
+    the same week a year earlier gives +5.24, and the direction itself was wrong in 14 to 76 of 623 weeks, by
+    series). Nearest to the DAY ASKED FOR, never a count of weeks: the second form of this rule took 52 weeks
+    for each year, which is a day or more short of every year, so five years back landed up to 7 days off the
+    calendar and ten years up to 13, where the old rule had been right (the tester, the same day: US gas
+    storage on ten years read +11.79 percent against the report of 23 December 2016 where 9 December gives
+    -1.31). Nearest also takes a holiday week's report, dated a day or two off its usual weekday. Of two
+    reports equally near (a series with two reports a week, a year back from a Wednesday) the one on the latest
+    report's own weekday, then the earlier. When no report lies within NEAR_DAYS of the day (a gap in the
+    series) the rule above applies. Lookbacks of 7, 28 and 91 days land on a report either way and are not
+    touched."""
     if not history:
         return None
     d1, v1 = history[-1]
     cutoff = d1 - dt.timedelta(days=lookback_days)
     base = [(d, v) for d, v in history if d <= cutoff]
-    years = whole_years(lookback_days)
-    if years and is_weekly(hit, history):
-        same_week = d1 - dt.timedelta(weeks=52 * years)
-        near = min(((abs((d - same_week).days), d, v) for d, v in history[:-1] if abs((d - same_week).days) <= NEAR_DAYS), default=None)
+    if whole_years(lookback_days) and is_weekly(hit, history):
+        near = min(((abs((d - cutoff).days), d.weekday() != d1.weekday(), d, v) for d, v in history
+                    if abs((d - cutoff).days) <= NEAR_DAYS), default=None)
         if near is not None:
-            base = [(near[1], near[2])]
+            base = [(near[2], near[3])]
     if not base:
         return None
     d0, v0 = base[-1]
