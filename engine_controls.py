@@ -764,7 +764,7 @@ _qr = engine._reading("get_history", "history", {"series_id": "DALLASFED.DES.ALL
                       ["DALLASFED.DES.ALL.BAC.Q"], {"first": 56.0, "latest": 20.1, "low": -8.1, "high": 57.7, "observations": 20.0},
                       "From 2021-10-01 to 2026-10-01. The low was on 2024-07-01.", "first value 2021-10-01", value_units={"first": "index", "latest": "index", "low": "index", "high": "index"})
 checks.append(("a quarterly reading writes quarters in its text and says which quarter is the latest",
-               _qr.context == "From 2021Q4 to 2026Q4. The low was in 2024Q3." and _qr.note == "Quarterly series: the latest period is 2026Q4. first value 2021Q4"
+               _qr.context == "From 2021Q4 to 2026Q4. The low was in 2024Q3." and _qr.note == "Quarterly series: the latest period shown is 2026Q4. first value 2021Q4"
                and _qr.period == _dt.date(2026, 10, 1), f"{_qr.context!r} | {_qr.note!r}"))
 _mr = engine._reading("get_history", "history", {"series_id": "TOTAL.PATCPUS.M"}, "history:TOTAL.PATCPUS.M:5", "Products supplied: the last 5 years",
                       _dt.date(2026, 10, 1), "Thousand Barrels per Day", ["TOTAL.PATCPUS.M"], {"latest": 21072.5},

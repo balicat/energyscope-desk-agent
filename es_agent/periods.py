@@ -37,6 +37,29 @@ def quarter_end(d: dt.date) -> dt.date:
     return first_of_next - dt.timedelta(days=1)
 
 
+def is_annual(series_id: str) -> bool:
+    """An annual series: its id ends in .A. True of every series with f = A among those that hold values after
+    today (OPEC's and the IEA's tables, 151 series): checked on the lake, 23 Dec 2026."""
+    return str(series_id).endswith(".A")
+
+
+def period_end(series_id: str, d: dt.date) -> dt.date | None:
+    """The last day of the quarter or the year that a value of this series is for. None for any other series: a
+    day, a week and a month are not read this way."""
+    if is_quarterly(series_id):
+        return quarter_end(d)
+    if is_annual(series_id):
+        return dt.date(d.year, 12, 31)
+    return None
+
+
+def period_label(series_id: str, d: dt.date) -> str:
+    """The period as the data writes it: "2026Q4" for a quarter, "2026" for a year, the date for anything else."""
+    if is_quarterly(series_id):
+        return quarter_label(d)
+    return str(d.year) if is_annual(series_id) else str(d)
+
+
 _QUARTER_START = re.compile(r"\b(\d{4})-(01|04|07|10)-01\b")
 
 

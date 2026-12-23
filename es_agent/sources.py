@@ -296,6 +296,24 @@ class ParquetLakeSource:
         )
         return _clean(df.iter_rows(), start)
 
+    def ahead(self, series_id):
+        """The values of a series dated after today (see `_later`): the files of this year and later only."""
+        r = self._by_id.get(series_id)
+        if r is None:
+            return []
+        year = clock.today().year
+        files = [f for f in sorted(glob.glob(f"{self.root}/{r['dataset']}/year=*/data.parquet"))
+                 if int(re.search(r"year=(\d{4})", f).group(1)) >= year]
+        if not files:
+            return []
+        df = (
+            pl.scan_parquet(files)
+            .filter(pl.col("series_id").cast(pl.Utf8) == series_id)
+            .select("period", "value")
+            .collect()
+        )
+        return _later(df.iter_rows())
+
     def action(self, name: str, request: dict) -> dict | list:
         return self.server.action(name, request)
 
@@ -316,6 +334,31 @@ def _clean(rows, start: dt.date | None) -> list[tuple[dt.date, float]]:
         if d <= end and (start is None or d >= start):
             out.append((d, float(v)))
     return sorted(out)
+
+
+def _later(rows) -> list[tuple[dt.date, float]]:
+    """Sorted (date, value) pairs dated AFTER today: what `_clean` leaves out. They are a publisher's forecasts
+    (OPEC's and the IEA's tables run a year ahead: 287 series on 23 Dec 2026, no other dataset has any) and are
+    never shown as data. They are read only to say that they exist and how far the table runs: until 23 Dec 2026
+    nothing said so, and a reading called 2026Q4 "the latest period" of a table that runs to 2027Q4."""
+    end, out = clock.today(), []
+    for p, v in rows:
+        if v is None:
+            continue
+        try:
+            d = p if isinstance(p, dt.date) else parse_period(p)
+        except ValueError:
+            continue
+        if d > end:
+            out.append((d, float(v)))
+    return sorted(out)
+
+
+def ahead(source, series_id: str) -> list[tuple[dt.date, float]]:
+    """What a source holds of a series after today; nothing when the source cannot say (a stand-in source in a
+    control need not have the method)."""
+    read = getattr(source, "ahead", None)
+    return list(read(series_id)) if read is not None else []
 
 
 class FixtureSource:
@@ -344,6 +387,10 @@ class FixtureSource:
 
     def history(self, series_id, start=None):
         return _clean(self._data.get(series_id, []), start)
+
+    def ahead(self, series_id):
+        """Nothing, read on its own day: the recording kept what `history` served, which ends on that day."""
+        return _later(self._data.get(series_id, []))
 
     def action(self, name: str, request: dict) -> dict | list:
         key = request_key(name, request)
@@ -386,6 +433,10 @@ class FlightSource:
     def history(self, series_id, start=None):
         df = self._c.get(series_id, start=start.isoformat() if start else None)
         return _clean(df.select("period", "value").iter_rows(), start)
+
+    def ahead(self, series_id):
+        df = self._c.get(series_id, start=(clock.today() + dt.timedelta(days=1)).isoformat())
+        return _later(df.select("period", "value").iter_rows())
 
     def action(self, name: str, request: dict) -> dict | list:
         try:
@@ -437,6 +488,9 @@ class RecordingSource:
         rows = self.inner.history(series_id, start)
         self._data.setdefault(series_id, {}).update(rows)
         return rows
+
+    def ahead(self, series_id):
+        return ahead(self.inner, series_id)     # passed on, not recorded: the frozen data ends on its own day
 
     def save(self, path: str) -> None:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)

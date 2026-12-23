@@ -767,8 +767,9 @@ def get_arbitrage(ctx: RunContext[Deps], route: Literal["us_crude_to_europe", "d
 
 def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
     """The caveats code writes, so the model cannot leave them out: the evidence against the balance,
-    a pairing that is not like for like, an average-price contract, anything that is not current, and, last,
-    the next scheduled release of the reports that update the series used (releases.py)."""
+    a pairing that is not like for like, an average-price contract, a figure that is a publisher's estimate of a
+    period still running (readings.estimates), anything that is not current, and, last, the next scheduled release
+    of the reports that update the series used (releases.py)."""
     used = [f.series_id for f in answer.facts] + [x for s in answer.spreads for x in (s.series_a, s.series_b)]
     used += [x for r in answer.readings for x in r.series_ids]
     out = [r.counter for r in answer.readings if r.counter]
@@ -784,7 +785,20 @@ def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
             out.append(f"Not current as of {today}: the spread {s.series_a} minus {s.series_b} is for {s.period} "
                        f"({(today - s.period).days} days ago), the latest date both series have.")
     coming = releases.line(source, list(dict.fromkeys(used)))
-    return out + ([stale] if stale else []) + ([coming] if coming else [])
+    estimate = readings.estimates(source, shown_series(answer))
+    return out + ([estimate] if estimate else []) + ([stale] if stale else []) + ([coming] if coming else [])
+
+
+def shown_series(answer: DeskAnswer) -> list[str]:
+    """The series whose own figures an answer shows: every fact, both sides of a spread, and a reading that is
+    about forecast-table series only (its history, its statistics). A reading that lists such a series among the
+    inputs of many rules (the signals, the scorecard) shows a rule's verdict, not the table's figure, and every
+    answer that cites it would carry the same line."""
+    ids = [f.series_id for f in answer.facts] + [x for s in answer.spreads for x in (s.series_a, s.series_b)]
+    for r in answer.readings:
+        if r.series_ids and all(readings.is_forecast_table(i) for i in r.series_ids):
+            ids += r.series_ids
+    return list(dict.fromkeys(ids))
 
 
 # Why an answer is shown as tables with no summary. Two different things end a run that way, and until 22 Dec 2026

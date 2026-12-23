@@ -205,7 +205,10 @@ def _reading(tool: str, action: str, body: dict, key: str, title: str, period: d
         # the quarter's first day, and written as a date it is a day on which nothing happened. Its text writes
         # quarters, and its note says which quarter the latest value is, so the answer can too.
         context, counter = as_quarters(context), as_quarters(counter)
-        note = f"Quarterly series: the latest period is {quarter_label(period)}." + (" " + as_quarters(note) if note else "")
+        # "the latest period SHOWN": a forecast table runs further than is shown (OPEC's and the IEA's, to 2027Q4 on
+        # 23 Dec 2026), and "the latest period is 2026Q4" was repeated by an answer as a fact about the table. How far
+        # the table runs, and that a quarter still running is an estimate, is said by a caveat (readings.estimates).
+        note = f"Quarterly series: the latest period shown is {quarter_label(period)}." + (" " + as_quarters(note) if note else "")
     return Reading(key=key, title=title, period=period, units=units, series_ids=series_ids, values=values,
                    context=_clip(context, most), note=note, counter=counter, hypothetical=hypothetical,
                    request={"tool": tool, "action": action, "body": body},

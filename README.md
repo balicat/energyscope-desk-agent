@@ -1325,6 +1325,39 @@ percent pointed the other way. `excel_controls.py` has a made-up net position be
 change and the history reading's sheet each reproduce, and four planted errors are reported (67): the formula
 without ABS, and the percent of the latest value, in each sheet.
 
+## A figure that is an estimate says so
+
+OPEC's monthly report and the IEA's hold quarters and years that have not ended, and their tables run a year
+ahead: 287 series of the lake hold values dated after today, and no other dataset The Librarian reads has any.
+Values dated after today are never shown, which is right. Two things followed that were not, both found on 23 Dec
+2026 from questions put to the public site, and checked by an independent tester:
+
+- A reading said "Quarterly series: the latest period is 2026Q4" of a table that runs to 2027Q4, and an answer
+  repeated it as a fact: "the call series covers only four quarters".
+- A quarter and a year are dated by their first day. So **on 1 January the whole of the new year becomes "the
+  latest" with no new report**: read with the date set to 1 January 2027, OPEC's world demand goes from 105.64 to
+  108.20 mb/d and its call on OPEC crude from 42.10 to 43.87. Each is a forecast for all of 2027, and a year's
+  change to it would read as growth that has happened. Nothing said so.
+
+**Now code says it**, in a caveat the model cannot leave out (`readings.estimates`): for a quarterly or annual
+series of OPEC or the IEA that an answer shows, when its latest period shown has not ended, "its figure is the
+publisher's estimate for the whole period, and a change to it is not growth that has happened"; and when the
+source holds later periods, "the table runs to 2027Q4, and the later periods are forecasts that are not shown".
+The reading's note says "the latest period shown". The later values are still never shown: a source reads them
+apart (`ahead`), only to say that they exist.
+
+**What it does not do.** It does not hold back the figure of a running period: on 1 January an answer still gives
+the forecast for 2027 as the latest, now called an estimate. It names a table by its dataset (OPEC, IEA), a list
+of two: a third publisher's forecast table would need adding. A reading that lists such a series among the inputs
+of many rules (the signals, the scorecard) does not carry the line. The frozen data holds nothing after its own
+day, so the recorded answers never show "the table runs to".
+
+**Checks.** `estimate_controls.py`, 17, on made-up tables beside the frozen data with the day set: the two
+sentences word for word; a survey's quarter, a monthly series and a weekly one without the line; 1 January; and
+one stated as an outcome over 382 days from 20 December 2026 to 5 January 2028: on no day is a running quarter or
+year of a forecast table shown without being named as not ended, and none that has ended is. One recorded answer
+changed, by the note's one word.
+
 ## Several visitors at once, and which conversation a question belongs to
 
 Since 23 Dec 2026, 14:46 UTC (`d1507f7`).

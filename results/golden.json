@@ -2025,7 +2025,7 @@
     "hypothetical": false,
     "key": "history:DALLASFED.DES.FCST.WTI.AVG.Q:3",
     "look_further": [],
-    "note": "Quarterly series: the latest period is 2026Q4. first value 2024Q1",
+    "note": "Quarterly series: the latest period shown is 2026Q4. first value 2024Q1",
     "period": "2026-10-01",
     "request": {
      "action": "",

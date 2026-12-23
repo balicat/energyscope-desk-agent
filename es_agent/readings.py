@@ -17,9 +17,9 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from . import clock
+from . import clock, sources
 from .models import Reading
-from .periods import is_quarterly, quarter_end, quarter_label
+from .periods import is_quarterly, period_end, period_label, quarter_end, quarter_label
 from .sources import DataSource
 
 History = list[tuple[dt.date, float]]
@@ -1138,6 +1138,59 @@ def stale_inputs(source: DataSource, series_ids: list[str]) -> str:
     more = f"; {len(behind) - 3} more dates not listed" if len(behind) > 3 else ""
     return f"Not current as of {today}: " + "; ".join(parts) + more + "."
 
+
+# Datasets whose quarterly and annual tables are the publisher's own estimates and forecasts: OPEC's monthly report
+# and the IEA's. A quarter or a year in them is filled in before it has ended, and the tables run a year ahead.
+FORECAST_TABLES = ("OPEC", "IEA")
+
+
+def is_forecast_table(series_id: str) -> bool:
+    """A quarterly or annual series of one of those tables."""
+    sid = str(series_id)
+    return sid.split(".", 1)[0] in FORECAST_TABLES and period_end(sid, dt.date(2000, 1, 1)) is not None
+
+
+def estimates(source: DataSource, series_ids) -> str:
+    """The caveat for a figure of a publisher's forecast table: that its latest period shown has not ended, so it
+    is an estimate and not a measurement, and that the table runs further than is shown. "" when neither is so.
+
+    Values dated after today are never shown (sources._clean), which is right. Two things followed that were not
+    (the adviser's questions and the tester, 23 Dec 2026). A reading said "the latest period is 2026Q4" of a table
+    that runs to 2027Q4, and an answer repeated it as a fact about the table. And a quarter or a year is dated by
+    its first day, so ON 1 JANUARY the whole of the new year becomes "the latest" with no new report: OPEC's world
+    demand goes from 105.64 to 108.20 mb/d, a forecast for all of 2027, and a year's change to it would read as
+    growth that has happened. Code says both; the model cannot leave it out."""
+    today = clock.today()
+    groups: dict[tuple[str, bool, str], list[str]] = {}
+    for sid in dict.fromkeys(series_ids):
+        if not is_forecast_table(sid):
+            continue
+        hist = source.history(sid, start=today - dt.timedelta(days=800))
+        if not hist:
+            continue
+        shown = hist[-1][0]
+        running = period_end(sid, shown) >= today
+        later = sources.ahead(source, sid)
+        runs_to = period_label(sid, later[-1][0]) if later else ""
+        if running or runs_to:
+            groups.setdefault((period_label(sid, shown), running, runs_to), []).append(sid)
+    if not groups:
+        return ""
+    parts = []
+    for (label, running, runs_to), ids in list(groups.items())[:3]:
+        names = ", ".join(ids[:4]) + (f" and {len(ids) - 4} more" if len(ids) > 4 else "")
+        text = f"{names}: the latest period shown is {label}"
+        if running:
+            text += (", which has not ended, so its figure is the publisher's estimate for the whole period, "
+                     "and a change to it is not growth that has happened")
+        if runs_to:
+            text += f"; the table runs to {runs_to}, and the later periods are forecasts that are not shown"
+        parts.append(text)
+    more = f". {len(groups) - 3} more groups of series not listed" if len(groups) > 3 else ""
+    return ESTIMATE + ". ".join(parts) + more + "."
+
+
+ESTIMATE = "Estimate, not a measurement: "
 
 US_STOCKS = "PET.WCESTUS1.W"
 THESES = ("crude_tightness",)
