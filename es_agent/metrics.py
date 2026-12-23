@@ -27,13 +27,49 @@ def latest_obs(hit: SeriesHit, history: list[tuple[dt.date, float]]) -> Observat
                        period_label=quarter_label(d) if is_quarterly(hit.series_id) else "")
 
 
+NEAR_DAYS = 4   # a weekly report this many days from the day asked for, at most, is "the report of that week"
+
+
+def whole_years(lookback_days: int) -> int:
+    """How many years a lookback is, when it is a whole number of them give or take two days (364, 365, 366, 730,
+    1095, 1825); 0 for any other lookback."""
+    years = round(lookback_days / 365.25)
+    return years if years >= 1 and abs(lookback_days - years * 365.25) <= 2 else 0
+
+
+def is_weekly(hit: SeriesHit, history: list[tuple[dt.date, float]]) -> bool:
+    """A series reported once a week: by its frequency, or, when that is not given, by the spacing of its last
+    reports."""
+    if (hit.frequency or "").strip().upper()[:1] == "W":
+        return True
+    if (hit.frequency or "").strip():
+        return False
+    gaps = sorted((b[0] - a[0]).days for a, b in zip(history[-9:], history[-8:]))
+    return bool(gaps) and 6 <= gaps[len(gaps) // 2] <= 8
+
+
 def change_over(hit: SeriesHit, history: list[tuple[dt.date, float]], lookback_days: int) -> Change | None:
-    """Latest value vs the last observation on or before (latest date - lookback)."""
+    """Latest value vs the last observation on or before (latest date - lookback).
+
+    One exception, for a WEEKLY series and a lookback of whole years: the report nearest to 52 weeks back for
+    each year, the same week a year earlier. A year is 365 days and 52 weeks are 364, so "on or before" always
+    stepped one report too far: "a year earlier" was 53 weeks earlier, for every weekly series, in every week (the
+    tester, 23 Dec 2026: US gas storage read +0.56 percent on the year where the week 52 weeks back gives +5.24,
+    and the direction itself was wrong in 14 to 76 of 623 weeks, by series). Nearest, not on or before: in a
+    holiday week a report is dated a day or two off its usual weekday, and the report of that week may then fall
+    a day after the day looked for. When no report lies within NEAR_DAYS of it (a gap in the series) the rule
+    above applies. Lookbacks of 7, 28 and 91 days land on a report either way and are not touched."""
     if not history:
         return None
     d1, v1 = history[-1]
     cutoff = d1 - dt.timedelta(days=lookback_days)
     base = [(d, v) for d, v in history if d <= cutoff]
+    years = whole_years(lookback_days)
+    if years and is_weekly(hit, history):
+        same_week = d1 - dt.timedelta(weeks=52 * years)
+        near = min(((abs((d - same_week).days), d, v) for d, v in history[:-1] if abs((d - same_week).days) <= NEAR_DAYS), default=None)
+        if near is not None:
+            base = [(near[1], near[2])]
     if not base:
         return None
     d0, v0 = base[-1]

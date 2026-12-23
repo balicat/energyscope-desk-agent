@@ -282,7 +282,10 @@ def get_latest(ctx: RunContext[Deps], series_ids: list[str]) -> list[Observation
 
 @agent.tool
 def get_change(ctx: RunContext[Deps], series_id: str, lookback_days: int) -> Change:
-    """Latest value against the value `lookback_days` earlier (e.g. 7 = week, 28 = four weeks, 365 = year)."""
+    """Latest value against the value `lookback_days` earlier (e.g. 7 = week, 28 = four weeks, 365 = year).
+    The base is the last value on or before that day. For a weekly series and a lookback of whole years (365,
+    730, 1095) it is the report of the same week a year earlier: 52 weeks back for each year. `base_period` is
+    its date: quote that date, not a count of days."""
     _emit(ctx, "get_change", {"series_id": series_id, "lookback_days": lookback_days})
     if ctx.deps.source.meta(series_id) is None:
         raise ModelRetry(f"Unknown series_id {series_id!r}. Use search_series to find a valid ID.")

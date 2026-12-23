@@ -113,6 +113,64 @@ def main() -> int:
     extra.append(("a change typed onto a latest value is removed; the value, name and units are the data's",
                   (shown.base_period, shown.base_value, shown.change_abs, shown.change_pct) == (None, None, None, None)
                   and (shown.latest_value, shown.name, shown.units) == (12.0, "Series X", "dollars")))
+    # "A year earlier" for a weekly series (23 Dec 2026; the tester's finding): 52 weeks back, not 53.
+    from es_agent import metrics
+    weeks = lambda n: dt.timedelta(weeks=n)   # noqa: E731
+    friday = dt.date(2026, 12, 11)
+    hit = lambda freq: SeriesHit(series_id="X", name="X", units="u", frequency=freq)   # noqa: E731
+    weekly = [(friday - weeks(k), 1000.0 + k) for k in range(300, -1, -1)]    # the value says how many weeks back
+    back = lambda hist, freq, lb: (lambda c: None if c is None else (c.latest_period - c.base_period).days)(metrics.change_over(hit(freq), hist, lb))   # noqa: E731
+    extra.append(("a weekly series: a year back is 52 weeks (it was 53), two years 104, three 156, five 260",
+                  [back(weekly, "W", lb) for lb in (365, 366, 364, 730, 731, 1095, 1096, 1825)] == [364, 364, 364, 728, 728, 1092, 1092, 1820]))
+    ch = metrics.change_over(hit("W"), weekly, 365)
+    extra.append(("and the change is taken on that report's value", (ch.base_period, ch.base_value, ch.lookback_days) == (friday - weeks(52), 1052.0, 365)
+                  and ch.change_abs == round(1000.0 - 1052.0, 6)))
+    extra.append(("a week, four weeks and thirteen weeks are as before, and so is any lookback that is no whole number of years",
+                  [back(weekly, "W", lb) for lb in (7, 28, 91, 30, 180, 360, 371, 400)] == [7, 28, 91, 35, 182, 364, 371, 406]))
+    extra.append(("which lookbacks are whole years", [metrics.whole_years(lb) for lb in (364, 365, 366, 730, 731, 1095, 1096, 1825, 1826)] == [1, 1, 1, 2, 2, 3, 3, 5, 5]
+                  and [metrics.whole_years(lb) for lb in (0, 1, 7, 28, 30, 91, 180, 360, 362, 368, 371, 400, 700, 760)] == [0] * 14))
+    monday = dt.date(2026, 12, 14)                                             # 365 days before it is a Sunday
+    daily = [(monday - dt.timedelta(days=k), float(k)) for k in range(800, -1, -1) if (monday - dt.timedelta(days=k)).weekday() < 5]
+    extra.append(("a daily series is as before: the last value on or before the day (a Friday for a Sunday), never the Monday after",
+                  back(daily, "D", 365) == 367 and back(daily, "D", 7) == 7))
+    monthly = [(dt.date(2020 + m // 12, m % 12 + 1, 1), float(m)) for m in range(84)]
+    extra.append(("a monthly series is as before: the same month a year earlier", back(monthly, "M", 365) == 365 and back(monthly, "M", 730) == 730))
+    late = [(d + dt.timedelta(days=1) if d == friday - weeks(52) else d, v) for d, v in weekly]       # that week's report dated a day late
+    early = [(d - dt.timedelta(days=2) if d == friday - weeks(52) else d, v) for d, v in weekly]     # or two days early
+    extra.append(("a report dated a day late or two days early in a holiday week is still the report of that week",
+                  back(late, "W", 365) == 363 and back(early, "W", 365) == 366 and metrics.change_over(hit("W"), late, 365).base_value == 1052.0))
+    gap = [(d, v) for d, v in weekly if d != friday - weeks(52)]                 # no report that week at all
+    extra.append(("where the series has no report within four days of that week, the last one before a year back is taken, as before",
+                  back(gap, "W", 365) == 371 and metrics.NEAR_DAYS == 4))
+    two = sorted([(d, v) for d, v in weekly if d != friday - weeks(52)]
+                 + [(friday - weeks(52) - dt.timedelta(days=3), 7.0), (friday - weeks(52) + dt.timedelta(days=1), 8.0)])
+    extra.append(("of two reports near that week (a series reported twice a week), the nearer one is taken",
+                  metrics.change_over(hit("W"), two, 365).base_value == 8.0))
+    extra.append(("a series without a stated frequency is weekly when its reports are a week apart, and not when they are a day apart",
+                  back(weekly, "", 365) == 364 and back(daily, "", 365) == 367 and back(weekly, "M", 365) == 371))
+    extra.append(("too little history for a year gives no change, never the latest report against itself",
+                  metrics.change_over(hit("W"), weekly[-30:], 365) is None and metrics.change_over(hit("W"), weekly[-1:], 365) is None))
+    # The same on the frozen data's own weekly series, stated as an outcome and not through the rule: the base of a
+    # year's change is the report 364 days before the latest one, and its value is the series' own value that day.
+    # (The live check, verify.py, recomputes a change with the very function that made it, so it cannot see a base
+    # taken from the wrong week; until this check nothing did.)
+    import os
+    from es_agent.sources import FixtureSource
+    frozen = FixtureSource("fixtures/series.json")
+    pinned = os.environ.get("LIBRARIAN_TODAY")
+    os.environ["LIBRARIAN_TODAY"] = frozen.as_of      # the frozen data is read as of its own day, as CI reads it
+    try:
+        for sid in ("PET.WCESTUS1.W", "BH.United_States.Total.W"):
+            got = read_fact(frozen, sid, 365)
+            own = dict(frozen.history(sid))
+            ok = (got is not None and (got.latest_period - got.base_period).days == 364
+                  and own.get(got.base_period) == got.base_value and got.latest_period == max(own))
+            extra.append((f"on the frozen data, a year back for {sid} is the report 364 days before the latest, with that day's own value", ok))
+    finally:
+        if pinned is None:
+            os.environ.pop("LIBRARIAN_TODAY", None)
+        else:
+            os.environ["LIBRARIAN_TODAY"] = pinned
     for what, ok in extra:
         wrong += not ok
         print(("ok    " if ok else "WRONG ") + what)

@@ -97,6 +97,10 @@ evidence = Reading(key="evidence:crude_tightness", title="Evidence for and again
                    values={"us_stocks_4w_change": 5280.0, "us_stocks_4w_usual_change": 5492.2, "us_stocks_4w_gap_pct": 0.05},
                    context=("US crude stocks over four weeks: a build of 5,280 thousand barrels against a usual build of 5,492 "
                             "for the time of year, a gap of 0.05% of stocks (2026-11-13; tight below -2%, loose above 2%) [neutral]."))
+# Typed here, not read from the recorded answer: its base is the report 53 weeks back, as `get_change` gave it until
+# 23 Dec 2026 (now the report 52 weeks back: 2025-11-14, 424,155). The cases on it are about units and directions and
+# do not depend on which week the base is, so it stays as it was. The cases on gold("us_crude_yoy") quote the
+# recorded answer and moved with it.
 stocks_yoy = SeriesFact(series_id="PET.WCESTUS1.W", name="US ending stocks excluding SPR of crude oil", units="Thousand Barrels",
                         latest_period=dt.date(2026, 11, 13), latest_value=417797.0, lookback_days=365,
                         base_period=dt.date(2025, 11, 7), base_value=427581.0, change_abs=-9784.0, change_pct=-2.288176,
@@ -233,7 +237,7 @@ FIXES_LF2B = [  # (what is wrong, the answer, the reason it must be refused for)
     ("3: ... in brackets after its number", dict(facts=[wti_far], summary="WTI spot: $139.69 (2026-11-17)."), _BASE),
     ("3: a 30-day base given the latest date", gold("wti_30d", summary="As of 2026-11-17, WTI spot was $108.21 a barrel."), _BASE),
     ("3: a year-ago base in code's million barrels, given the latest date",
-     gold("us_crude_yoy", summary="US crude stocks were 427.58 million barrels on 2026-11-13."), _BASE),
+     gold("us_crude_yoy", summary="US crude stocks were 424.16 million barrels on 2026-11-13."), _BASE),
     ("3: ... as the 'spot price', the plain dated level", dict(facts=[wti_far], summary="As of 2026-11-17, WTI spot price was $139.69 "
                                                                                        "a barrel."), _BASE),
     ("3: ... 'settled at' with the latest date (the review of 89ab3ad)",
@@ -241,7 +245,7 @@ FIXES_LF2B = [  # (what is wrong, the answer, the reason it must be refused for)
     # since the review of 7510ed6, the rule reads one sentence across an abbreviation's stop: the year-ago base given
     # the latest date, with "U.S." between them (the "U" is a word of the fact's own name, "U.S. Ending Stocks ...")
     ("3: ... with 'U.S.' between the date and the base (the review of 7510ed6)",
-     gold("us_crude_yoy", summary="As of 2026-11-13, U.S. crude oil stocks were 427,581 thousand barrels."), _BASE),
+     gold("us_crude_yoy", summary="As of 2026-11-13, U.S. crude oil stocks were 424,155 thousand barrels."), _BASE),
 ]
 
 # The review of 7510ed6's evidence (25 Nov 2026): true, accepted by d029c9c, refused by 7510ed6. Item 3 cut its sentence
@@ -249,21 +253,21 @@ FIXES_LF2B = [  # (what is wrong, the answer, the reason it must be refused for)
 # latest date (es_agent/prose.py `_PIECE_END`). Right controls, each also kept as a caveat (main), with two of the
 # builder's beside them: a frame word before "U.S." that only the whole sentence shows.
 RIGHT_7510ED6 = [
-    gold("us_crude_yoy", summary="On 2025-11-07, U.S. crude oil stocks were 427,581 thousand barrels (data as of 2026-11-13)."),
-    gold("us_crude_yoy", summary="On 2025-11-07, U.S. crude stocks were 427.58 million barrels (2026-11-13 data)."),
-    gold("us_crude_yoy", summary="As of 2025-11-07, U.S. ending stocks were 427,581 thousand barrels (latest data 2026-11-13)."),
-    gold("us_crude_yoy", summary="On 2025-11-07, U.S. crude oil stocks stood at 427,581 thousand barrels, data as of 2026-11-13."),
-    gold("us_crude_yoy", summary="On 2025-11-07, commercial U.S. crude oil stocks were 427,581 thousand barrels (data as of "
+    gold("us_crude_yoy", summary="On 2025-11-14, U.S. crude oil stocks were 424,155 thousand barrels (data as of 2026-11-13)."),
+    gold("us_crude_yoy", summary="On 2025-11-14, U.S. crude stocks were 424.16 million barrels (2026-11-13 data)."),
+    gold("us_crude_yoy", summary="As of 2025-11-14, U.S. ending stocks were 424,155 thousand barrels (latest data 2026-11-13)."),
+    gold("us_crude_yoy", summary="On 2025-11-14, U.S. crude oil stocks stood at 424,155 thousand barrels, data as of 2026-11-13."),
+    gold("us_crude_yoy", summary="On 2025-11-14, commercial U.S. crude oil stocks were 424,155 thousand barrels (data as of "
                                  "2026-11-13)."),
-    gold("us_crude_yoy", summary="On 2025-11-07, total U.S. crude stocks were 427.58 million barrels (data as of 2026-11-13)."),
-    gold("us_crude_yoy", summary="For 2025-11-07, U.S. stocks of crude oil were 427,581 thousand barrels (data as of 2026-11-13)."),
-    gold("us_crude_yoy", summary="On 2025-11-07, U.S. crude stocks were 427,581 thousand barrels, latest data 2026-11-13."),
+    gold("us_crude_yoy", summary="On 2025-11-14, total U.S. crude stocks were 424.16 million barrels (data as of 2026-11-13)."),
+    gold("us_crude_yoy", summary="For 2025-11-14, U.S. stocks of crude oil were 424,155 thousand barrels (data as of 2026-11-13)."),
+    gold("us_crude_yoy", summary="On 2025-11-14, U.S. crude stocks were 424,155 thousand barrels, latest data 2026-11-13."),
     gold("wti_30d", summary="On 2026-10-16, the U.S. WTI spot price was $108.21 a barrel (data as of 2026-11-17)."),
     gold("wti_30d", summary="On 2026-10-16, U.S. spot WTI was $108.21 a barrel (data as of 2026-11-17)."),
     gold("wti_30d", summary="On 2026-10-16, the U.S. spot price of WTI was $108.21 (latest data: 2026-11-17)."),
     gold("cushing_4w", summary="On 2026-10-16, U.S. Cushing stocks were 27,594 thousand barrels (data as of 2026-11-13)."),
     dict(facts=[wti_far], summary="At the far end of the window, U.S. WTI spot was $139.69 a barrel (data as of 2026-11-17)."),
-    gold("us_crude_yoy", summary="In the oldest week of the comparison, U.S. crude stocks were 427,581 thousand barrels (data "
+    gold("us_crude_yoy", summary="In the oldest week of the comparison, U.S. crude stocks were 424,155 thousand barrels (data "
                                  "as of 2026-11-13)."),
 ]
 
@@ -462,9 +466,9 @@ FIXES_LF2B_RIGHT = [  # true sentences in the shapes B reads, and beside them
     gold("wti_30d", summary="As of 2026-11-17, WTI was 89.53, and 30 days earlier it was 108.21."),
     gold("wti_30d", summary="As of 2026-11-17, WTI was 108.21 last month and 89.53 now."),
     gold("cushing_4w", summary="Cushing stocks fell to 26,147 thousand barrels on 2026-11-13 (27,594)."),
-    gold("us_crude_yoy", summary="US crude stocks were 427.58 million barrels on 2025-11-07 and 417.8 million on 2026-11-13."),
+    gold("us_crude_yoy", summary="US crude stocks were 424.16 million barrels on 2025-11-14 and 417.8 million on 2026-11-13."),
     dict(facts=[wti_far], summary="Eighteen years before 2026-11-17, WTI was 139.69."),
-    gold("us_crude_yoy", summary="A year before 2026-11-13, US crude stocks were 427,581 thousand barrels."),
+    gold("us_crude_yoy", summary="A year before 2026-11-13, US crude stocks were 424,155 thousand barrels."),
     # the review of bb2c261 (25 Nov 2026): true sentences each live rule refused there, accepted by d029c9c; item 3
     # now judges only a plain statement (es_agent/prose.py _plainly_stated), and items 1 and 2 were dropped. Each is
     # also kept as a caveat (main).
@@ -846,8 +850,12 @@ LIMIT = [  # wrong, and still accepted: what the checks cannot see
      summary="Henry Hub was at the 95th percentile last week.")),
     ("A, moved to the lab branch: a number in the subject that is not the latest value (here the week's change)",
      gold("wti_positioning", summary="The net position fell by 9,900 contracts on the week and sits at the 90th percentile.")),
+    # The rigs' figure follows the recorded answer: 11 (10.56 percent on the report 53 weeks back) until 23 Dec 2026,
+    # 10 (9.57 percent on the report 52 weeks back) since. With the old 11 left in, the checker refused this
+    # sentence for a number that traces to nothing, and this control then said "now caught: move it to WRONG".
+    # It was not caught: with 10 the sentence, both sides wrong, is accepted as before. Still a limit.
     ("C, dropped from this branch: a rounded change given the wrong side",
-     gold("wti_30d", "us_rigs_yoy", summary="WTI rose 17%; rigs fell 11%.")),
+     gold("wti_30d", "us_rigs_yoy", summary="WTI rose 17%; rigs fell 10%.")),
     ("D, moved to the lab branch: a 30-day change called the week's", gold("wti_30d", summary="WTI fell 17.26% over the week.")),
     # live items 1 and 2 were dropped from this branch on 25 Nov 2026 (the review of 89ab3ad: after two rounds each
     # still refused true sentences) and are held on the lab branch with A, C and D. Their wrong cases, accepted by both
@@ -929,7 +937,7 @@ LIMIT = [  # wrong, and still accepted: what the checks cannot see
     ("live 3, narrow on purpose: 'U.S.' where the fact's name has no 'U'",
      dict(facts=[wti_far], summary="As of 2026-11-17, U.S. WTI spot was $139.69 a barrel.")),
     ("live 3, narrow on purpose: a sentence after one that ends in 'U.S.'",
-     gold("us_crude_yoy", summary="Stocks are counted in the U.S. As of 2026-11-13, crude oil stocks were 427,581 thousand barrels.")),
+     gold("us_crude_yoy", summary="Stocks are counted in the U.S. As of 2026-11-13, crude oil stocks were 424,155 thousand barrels.")),
 ]
 
 

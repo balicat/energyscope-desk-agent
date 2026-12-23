@@ -3658,10 +3658,10 @@
     "also": {
      "million_barrels": 417.797
     },
-    "base_period": "2025-11-07",
-    "base_value": 427581.0,
-    "change_abs": -9784.0,
-    "change_pct": -2.288221,
+    "base_period": "2025-11-14",
+    "base_value": 424155.0,
+    "change_abs": -6358.0,
+    "change_pct": -1.49898,
     "latest_period": "2026-11-13",
     "latest_value": 417797.0,
     "lookback_days": 365,
@@ -3672,7 +3672,7 @@
   ],
   "readings": [],
   "spreads": [],
-  "summary": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly was 417797.00 Thousand Barrels on 2026-11-13, down 9784.00 (2.29%) from 427581.00 on 2025-11-07, 365 days earlier."
+  "summary": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly was 417797.00 Thousand Barrels on 2026-11-13, down 6358.00 (1.50%) from 424155.00 on 2025-11-14, 365 days earlier."
  },
  "us_rigs_yoy": {
   "caveats": [],
@@ -3680,10 +3680,10 @@
   "facts": [
    {
     "also": {},
-    "base_period": "2025-11-14",
-    "base_value": 549.0,
-    "change_abs": 58.0,
-    "change_pct": 10.564663,
+    "base_period": "2025-11-21",
+    "base_value": 554.0,
+    "change_abs": 53.0,
+    "change_pct": 9.566787,
     "latest_period": "2026-11-20",
     "latest_value": 607.0,
     "lookback_days": 365,
@@ -3694,7 +3694,7 @@
   ],
   "readings": [],
   "spreads": [],
-  "summary": "Baker Hughes Weekly \u2014 United States, all rigs was 607.00 Rigs on 2026-11-20, up 58.00 (10.56%) from 549.00 on 2025-11-14, 365 days earlier."
+  "summary": "Baker Hughes Weekly \u2014 United States, all rigs was 607.00 Rigs on 2026-11-20, up 53.00 (9.57%) from 554.00 on 2025-11-21, 365 days earlier."
  },
  "week_surprises": {
   "caveats": [
