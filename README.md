@@ -1228,6 +1228,43 @@ the check on sentences without a number since 18:27 UTC the same day (`d6d4541`)
   a new twelfth-month contract is listed the reading cannot be built until the service is restarted.
   The recording's catalogue has 16 contradictions; the notes are written for the live 18.
 
+## A year back is 52 weeks
+
+`get_change` took the last report on or before the day asked for. For a weekly series that is one report too far
+whenever the lookback is a year: weekly reports are 7 days apart, 52 weeks are 364 days, and a year is 365. So "a
+year earlier" was the report 53 weeks earlier, for every weekly series, in every week. An independent tester found
+it on 23 Dec 2026 in the first live trace. For the week to 11 December 2026:
+
+| series | as the site had it (53 weeks) | 52 weeks back |
+|---|---|---|
+| US crude stocks | -0.75% | -0.46% |
+| gasoline stocks | +2.50% | +0.32% |
+| distillate stocks | -2.95% | -4.35% |
+| Cushing stocks | +12.17% | +16.16% |
+| US gas storage | +0.56% | +5.24% |
+
+By the tester's count the direction itself was wrong in 14 to 76 of 623 weeks since 2015, by series. The live check
+could not see it: it recomputes a change with the function that made it. The data server had the same fault in its
+own `changes` and was mended on 21 December; this was the Librarian's own copy of the rule.
+
+**The rule now** (`metrics.change_over`): for a weekly series and a lookback of whole years (364, 365 or 366 days
+for one year; two days either side of any whole number of years), the base is the report nearest to 52 weeks back
+for each year, within four days. Nearest, because in a holiday week a report is dated a day or two off its usual
+weekday. Where the series has no report within four days of that week, the old rule applies. A daily or monthly
+series, and every other lookback, are as before: 7, 28 and 91 days land on a weekly report either way.
+
+**What it does not do.** A lookback of 30 days on a weekly series still takes the report five weeks back (35
+days). That is the same kind of looseness and is not part of this change.
+
+**Checks.** `fact_controls.py` has 13 more (36): the weeks counted on made-up series for each lookback, a report
+dated late or early, a missing week, two reports near one week, a daily and a monthly series, a series with no
+stated frequency; and two on the frozen data's own weekly series, stated as an outcome (the base is 364 days before
+the latest report and has that day's own value) and not through the rule. Two recorded answers changed,
+`us_crude_yoy` and `us_rigs_yoy`. `prose_controls.py` quotes those recorded answers and went red with 24
+expectations not met: 14 of its lines quoted the old base and now quote the new one; and its known limit "a
+rounded change given the wrong side" was reported as caught, which it was not (its 11 percent had only stopped
+matching anything; with the new 10 percent the wrong sentence is accepted as before), so it stays a limit.
+
 ## Several visitors at once, and which conversation a question belongs to
 
 Since 23 Dec 2026, 14:46 UTC (`d1507f7`).
