@@ -143,11 +143,16 @@ class Left(Exception):
     """The visitor closed the connection while the question waited its turn: it is not run."""
 
 
+_MARK_KEY = secrets.token_bytes(16)   # made at the start, kept in memory only: see conversation_mark
+
+
 def conversation_mark(session: str | None) -> str | None:
     """A short mark for a conversation, the same for every question in it: what the question log and a trace keep
     in place of the session id. The id is the key to the remembered turns (whoever sends it is handed them as
-    context), so it is never written down; the mark cannot be turned back into it."""
-    return hashlib.sha256(b"librarian conversation " + session.encode("utf-8")).hexdigest()[:12] if session else None
+    context), so it is never written down. The mark is a keyed hash of it, and the key lives only in this
+    process: nobody who reads the log can try ids until one gives the mark, however short an id a program chose.
+    After a restart a conversation would get another mark; its remembered turns are gone then too."""
+    return hashlib.blake2b(session.encode("utf-8"), key=_MARK_KEY, digest_size=6).hexdigest() if session else None
 
 
 def _join_line() -> object:

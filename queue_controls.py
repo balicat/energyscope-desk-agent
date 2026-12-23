@@ -297,8 +297,22 @@ lines = log_lines()[n0:]
 marks = [ln.get("conversation") for ln in lines]
 check(marks[0] == marks[1] and marks[0] and marks[2] and marks[2] != marks[0] and marks[3] is None and [ln.get("turn") for ln in lines] == [1, 2, 1, None],
       "the log puts the questions of one conversation together, in order, and tells conversations apart", str([(ln.get("conversation"), ln.get("turn")) for ln in lines]))
-check(len(marks[0]) == 12 and all(ch in "0123456789abcdef" for ch in marks[0]) and marks[0] == serve.conversation_mark(S1) and marks[0] not in S1,
-      "by a short mark made from the session id")
+import hashlib  # noqa: E402
+
+plain = {hashlib.sha256(x).hexdigest()[:12] for x in (S1.encode(), b"librarian conversation " + S1.encode())} | {hashlib.blake2b(S1.encode(), digest_size=6).hexdigest()}
+key_before = serve._MARK_KEY
+serve._MARK_KEY = b"another key, as after a restart"
+other_key = serve.conversation_mark(S1)
+serve._MARK_KEY = key_before
+check(len(marks[0]) == 12 and all(ch in "0123456789abcdef" for ch in marks[0]) and marks[0] == serve.conversation_mark(S1)
+      and marks[0] not in plain and other_key != marks[0] and len(key_before) == 16,
+      "by a short mark made from the session id with a key of the service's own: a plain hash of the id does not give it")
+import subprocess  # noqa: E402
+
+keys = [subprocess.run([sys.executable, "-c", "import serve; print(serve._MARK_KEY.hex())"], capture_output=True, text=True,
+                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1")).stdout.strip() for _ in range(2)]
+check(all(len(k) == 32 for k in keys) and len({*keys, key_before.hex()}) == 3,
+      "the key is made anew by each process: marks cannot be compared across a restart, or worked out from the code", str(keys)[:80])
 logged = open(os.environ["LIBRARIAN_LOG"], encoding="utf-8").read()
 check(S1 not in logged and S2 not in logged and "session-of-the-one-who-left" not in logged and "crowd-session-" not in logged,
       "the session id itself is nowhere in the log (it is the key to the remembered turns)")

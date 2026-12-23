@@ -1254,8 +1254,10 @@ had left.
 **Which conversation.** The question log kept each question by itself: a follow-up was marked as one, and nothing
 said which question it followed. Now a log line has `conversation`, a short mark that is the same for every
 question of one conversation, and `turn`, the question's number in it; and `waited` (how many were ahead, and the
-seconds) when it waited. The mark is made from the session id and cannot be turned back into it: the id is the key
-to the remembered turns, so it is written nowhere. A trace's top span carries the same mark (also as `session.id`,
+seconds) when it waited. The mark is a keyed hash of the session id, with a key the service makes at its start and
+keeps in memory only, so it cannot be turned back into the id or found by trying ids: the id is the key to the
+remembered turns, and it is written nowhere. (After a restart a conversation would get another mark; its
+remembered turns are gone then too.) A trace's top span carries the same mark (also as `session.id`,
 the name trace viewers group by), the turn, and `follow_up` as the answer has it. (In the release of 13:30 UTC that
 span's `follow_up` said only that a session id had been sent, which is true of every question from the page.)
 Nothing ties the conversations of one visitor on different days together: no address and no cookie is kept.
