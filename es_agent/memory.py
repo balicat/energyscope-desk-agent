@@ -51,6 +51,22 @@ class Sessions:
 
     _turns: dict[str, list[Turn]] = field(default_factory=dict)
     _seen: dict[str, float] = field(default_factory=dict)
+    _asked: dict[str, int] = field(default_factory=dict)   # questions asked in a conversation so far, answered or not
+
+    def next_turn(self, session: str | None) -> int | None:
+        """The number of the question now being asked in this conversation (1 for its first), or None without a
+        conversation. Counted when the question is asked, so one that ends in an error has its number too; the
+        remembered turns hold only the last few answered ones. Forgotten with the conversation."""
+        if not session:
+            return None
+        self._expire()
+        if session not in self._asked and len(self._asked) >= MAX_SESSIONS * 4:
+            oldest = min(self._asked, key=lambda s: self._seen.get(s, 0.0))
+            for d in (self._asked, self._turns, self._seen):
+                d.pop(oldest, None)
+        self._asked[session] = self._asked.get(session, 0) + 1
+        self._seen[session] = time.time()
+        return self._asked[session]
 
     def get(self, session: str | None) -> list[Turn]:
         self._expire()
@@ -64,6 +80,7 @@ class Sessions:
             oldest = min(self._seen, key=self._seen.get)
             self._turns.pop(oldest, None)
             self._seen.pop(oldest, None)
+            self._asked.pop(oldest, None)
         self._turns.setdefault(session, []).append(Turn(question, answer))
         self._turns[session] = self._turns[session][-MAX_TURNS:]
         self._seen[session] = time.time()
@@ -73,3 +90,4 @@ class Sessions:
         for s in [s for s, t in self._seen.items() if t < cutoff]:
             self._turns.pop(s, None)
             self._seen.pop(s, None)
+            self._asked.pop(s, None)

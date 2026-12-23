@@ -666,6 +666,11 @@ fills them (the slot change above).
 - `POST https://thelibrarian.energy/api/ask` with `{"question": "..."}` returns the typed answer as JSON, including
   the `deeper` field (the Dig deeper section, built by code);
   `/api/ask/stream` returns the same as server-sent events with one `tool` event as each tool starts.
+- The Librarian answers one question at a time. A question that comes in meanwhile waits its turn. On
+  `/api/ask/stream` it is sent `queue` events, `{"ahead": 3}`, when its place changes and every few seconds, and
+  `{"ahead": 0}` when its turn has come. When more than eight are ahead it is turned away at once: HTTP 429 with
+  `{"error": "...", "busy": true, "ahead": 9}`. Ask again in a minute; a question turned away so is not counted
+  against the limits. A program that closes the connection while it waits is not answered.
 - `librarian_mcp.py` is an MCP server for it (`pip install mcp`, then `python librarian_mcp.py`): two tools, `ask`
   and `feedback`. It is a thin client of the public API, so an MCP client gets exactly what the page shows, with
   the same checks and limits, and nothing is computed or reworded on the way.
@@ -1221,6 +1226,43 @@ the check on sentences without a number since 18:27 UTC the same day (`d6d4541`)
   (two markets, or two stretches) nothing is held. The service reads the list of series once at its start: when
   a new twelfth-month contract is listed the reading cannot be built until the service is restarted.
   The recording's catalogue has 16 contradictions; the notes are written for the live 18.
+
+## Several visitors at once, and which conversation a question belongs to
+
+The Librarian answers one question at a time: the reads of the data and the spend stay predictable. Until this
+change a question that came in meanwhile waited in silence. Measured on 23 Dec 2026 on a copy, with a scripted
+model that takes 3 seconds and visitors who give up after 30 (the ratio of a 9-second answer to the 90 seconds
+after which the page's proxy drops a stream that has sent no byte): of 20 visitors asking at once, 9 were answered
+and 11 were dropped, and the service then went on for as long again, answering the 11 questions of visitors who
+had left.
+
+**The line** (`serve.py`: `_join_line`, `_wait_turn`, `_leave_line`). Questions are taken in the order they come.
+
+- A waiting visitor is told the place: a `queue` event with how many are ahead, when the place changes and every
+  5 seconds (`LIBRARIAN_LINE_TICK`). The page shows "3 questions are ahead of yours". The same events keep the
+  connection alive, so nobody is dropped for waiting.
+- A visitor who has left is not answered. The service notices a closed connection (a word that cannot be written,
+  or a connection that reads as closed: a program on `/ask` can be told nothing, and is found out the second way),
+  takes the question out of the line and logs it with status 499 and how long it had waited. A run that has
+  begun is finished and logged, as before.
+- A new question is turned away at once when more than 8 are ahead (`LIBRARIAN_MAX_AHEAD`): HTTP 429, "The
+  Librarian is busy: 9 questions are ahead of yours. Please try again in a minute.", with `busy` and `ahead` for
+  a program. This is decided before the limits, so it costs the visitor nothing.
+- The same 20 visitors on this code: 9 answered in turn, each told its place; 11 told at once that the Librarian
+  is busy; nothing run for anyone who had gone, and the service idle when the ninth answer was out.
+
+**Which conversation.** The question log kept each question by itself: a follow-up was marked as one, and nothing
+said which question it followed. Now a log line has `conversation`, a short mark that is the same for every
+question of one conversation, and `turn`, the question's number in it; and `waited` (how many were ahead, and the
+seconds) when it waited. The mark is made from the session id and cannot be turned back into it: the id is the key
+to the remembered turns, so it is written nowhere. A trace's top span carries the same mark (also as `session.id`,
+the name trace viewers group by), the turn, and `follow_up` as the answer has it. (In the release of 13:30 UTC that
+span's `follow_up` said only that a session id had been sent, which is true of every question from the page.)
+Nothing ties the conversations of one visitor on different days together: no address and no cookie is kept.
+
+`queue_controls.py` (free, in CI) asks the service's own handler over HTTP, by the page's route and by a
+program's: one visitor alone, five at once, a visitor and a program that leave while waiting, a full line, an
+error and a limit in the line, conversations in the log and in a trace.
 
 ## What the log keeps of a draft that was sent back, and optional traces
 

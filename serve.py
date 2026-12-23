@@ -18,10 +18,13 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import hashlib
 import json
 import os
 import re
 import secrets
+import select
+import socket
 import statistics
 import sys
 import threading
@@ -80,6 +83,16 @@ ALERT_AT = (50, 90)
 USD_PER_DAY = float(os.environ.get("LIBRARIAN_USD_PER_DAY", "2"))
 
 _run_lock = threading.Lock()  # one question at a time: the lake reads and the spend stay predictable
+
+# The line (23 Dec 2026). Questions are answered one at a time; the others wait their turn here, in the order they
+# came. Measured before this: 20 visitors asking at once, 9 answered, 11 dropped by the page's proxy after 90
+# seconds without a byte, and their 11 questions still run afterwards, for nobody. Now a waiting visitor is told the
+# place, by an event that also keeps the connection alive; a visitor who has left is taken out of the line and the
+# question is not run; and a new question is turned away at once when the line is too long.
+MAX_AHEAD = int(os.environ.get("LIBRARIAN_MAX_AHEAD", "8"))      # questions ahead of a new one, at most
+LINE_TICK = float(os.environ.get("LIBRARIAN_LINE_TICK", "5"))    # seconds between two words to a waiting visitor
+_line: deque = deque()               # one entry for each question taken, in order; the first is being answered
+_line_moved = threading.Condition()
 _state_lock = threading.Lock()
 _by_address: dict[str, deque[float]] = defaultdict(deque)
 FEEDBACK_LOG = os.environ.get("LIBRARIAN_FEEDBACK_LOG", os.path.join(os.path.dirname(LOG) or ".", "feedback.jsonl"))
@@ -117,6 +130,70 @@ def _load_counts() -> None:
 class Refused(Exception):
     def __init__(self, status: int, message: str):
         self.status, self.message = status, message
+
+
+class Busy(Refused):
+    """Turned away because the line is too long. Says how many were ahead."""
+    def __init__(self, ahead: int):
+        super().__init__(429, f"The Librarian is busy: {ahead} questions are ahead of yours. Please try again in a minute.")
+        self.ahead = ahead
+
+
+class Left(Exception):
+    """The visitor closed the connection while the question waited its turn: it is not run."""
+
+
+def conversation_mark(session: str | None) -> str | None:
+    """A short mark for a conversation, the same for every question in it: what the question log and a trace keep
+    in place of the session id. The id is the key to the remembered turns (whoever sends it is handed them as
+    context), so it is never written down; the mark cannot be turned back into it."""
+    return hashlib.sha256(b"librarian conversation " + session.encode("utf-8")).hexdigest()[:12] if session else None
+
+
+def _join_line() -> object:
+    """A place at the end of the line, or Busy when more than MAX_AHEAD questions would be ahead."""
+    with _line_moved:
+        ahead = len(_line)
+        if ahead > MAX_AHEAD:
+            raise Busy(ahead)
+        place = object()
+        _line.append(place)
+        return place
+
+
+def _leave_line(place) -> None:
+    with _line_moved:
+        try:
+            _line.remove(place)
+        except ValueError:
+            pass   # it had left already
+        _line_moved.notify_all()
+
+
+def _wait_turn(place, tell, gone) -> tuple[bool, int, float]:
+    """Wait until `place` is first in the line: (did its turn come, how many were ahead when it came in, seconds
+    waited).
+
+    While it waits, `tell(ahead)` is called when its place changes and at least every LINE_TICK seconds; it returns
+    False when the visitor can no longer be written to. `gone()` says whether the visitor has closed the
+    connection. In either case the place is given up and False is returned: the question is not to be run.
+    Neither is called with the line's lock held: a visitor on a slow connection must not hold up the others."""
+    t0, first, told, last = time.time(), None, 0.0, None
+    while True:
+        with _line_moved:
+            ahead = _line.index(place)
+            if first is None:
+                first = ahead
+            if ahead and ahead == last and time.time() - told < LINE_TICK:
+                _line_moved.wait(timeout=max(0.02, LINE_TICK - (time.time() - told)))
+                ahead = _line.index(place)
+        if ahead == 0:
+            return True, first, time.time() - t0
+        if ahead != last or time.time() - told >= LINE_TICK:
+            last, told = ahead, time.time()
+            if not tell(ahead) or gone():
+                _leave_line(place)
+                return False, first, time.time() - t0
 
 
 def _spent_pct() -> float:
@@ -198,9 +275,16 @@ def answer(question: str, session: str | None = None, emit=lambda tool, args: No
     refused (text nothing has checked). It is filled as the run goes, so it is there when the run ends in an error.
 
     With tracing on (es_agent/tracing.py) the whole of it is one span; with tracing off this is a plain call."""
-    with tracing.span("librarian.question", **{"librarian.follow_up": bool(session)},
+    # The conversation's mark, also as `session.id`: the name by which trace viewers put the questions of one
+    # conversation together. (Until 23 Dec 2026 this span said `librarian.follow_up` = "a session id was sent",
+    # which is true of every question from the page; it now says what the answer says: earlier turns were used.)
+    mark = conversation_mark(session)
+    with tracing.span("librarian.question", **({"librarian.conversation": mark, "session.id": mark} if mark else {}),
                       **({"librarian.question": question[:MAX_CHARS]} if tracing.content() else {})) as s:
+        waited = (private or {}).get("waited") or {}
+        tracing.note(s, **{"librarian.ahead": waited.get("ahead"), "librarian.waited_seconds": waited.get("seconds")})
         out = _answer(question, session, emit, private)
+        tracing.note(s, **{"librarian.follow_up": out.get("follow_up"), "librarian.turn": (private or {}).get("turn")})
         tracing.note(s, **{"librarian.id": out.get("id"), "librarian.checked": out.get("checked"),
                            "librarian.sent_back": out.get("retries"), "librarian.tool_calls": len(out.get("trail") or []),
                            "librarian.degraded": out.get("degraded"), "librarian.seconds": out.get("seconds"),
@@ -214,9 +298,11 @@ def _answer(question: str, session: str | None, emit, private: dict | None) -> d
     model = _model_for(question)
     with _state_lock:
         turns = _sessions.get(session)
+        turn = _sessions.next_turn(session)   # counted when asked: a question that ends in an error has its number too
     deps = Deps(source=_source, emit=emit)
     if private is not None:
         private["sent_back"] = deps.sent_back   # the same list: filled as the run goes
+        private["conversation"], private["turn"] = conversation_mark(session), turn
     degraded = None
     with _run_lock, capture_run_messages() as messages:
         try:
@@ -333,6 +419,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.send_header("Vary", "Origin")
 
+    def _gone(self) -> bool:
+        """Has the visitor closed the connection? Its request has been read whole, so a connection that can be read
+        and gives nothing is one that was closed (by the visitor, or by the page's proxy when the visitor left)."""
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            return bool(readable) and self.connection.recv(1, socket.MSG_PEEK) == b""
+        except (OSError, ValueError):
+            return True
+
     def _send(self, status: int, body: dict) -> None:
         data = json.dumps(body).encode()
         self.send_response(status)
@@ -378,16 +473,20 @@ class Handler(BaseHTTPRequestHandler):
             session = None
         return question, session
 
-    def _log(self, status: int, question: str, body: dict, detail: str | None, sent_back: list | None = None) -> None:
+    def _log(self, status: int, question: str, body: dict, detail: str | None, sent_back: list | None = None,
+             more: dict | None = None) -> None:
         """One line of the question log. `sent_back`: the drafts the output check refused in this run, with their
         problems and the summaries it refused. The log keeps them whatever the status; the visitor is never sent
-        them (they are not in `body`)."""
+        them (they are not in `body`). `more`: what else the log keeps beside the answer, each only when it has a
+        value: `conversation` (the conversation's mark, never the session id), `turn` (the question's number in
+        it) and `waited` (how many questions were ahead when it came in, and the seconds it waited its turn)."""
         try:
             line = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                     "status": status, "question": question[:MAX_CHARS], "detail": detail,
                     "answer": {k: v for k, v in body.items() if k != "charts"} if status == 200 else body.get("error")}
             if sent_back:
                 line["sent_back"] = list(sent_back)
+            line.update({k: v for k, v in (more or {}).items() if v is not None})
             with open(LOG, "a", encoding="utf-8") as f:
                 f.write(json.dumps(line) + "\n")
         except (OSError, TypeError, ValueError):
@@ -434,18 +533,21 @@ class Handler(BaseHTTPRequestHandler):
         question, status, body, detail = "", 200, {}, None
         private: dict = {}   # what the log keeps and the visitor is not sent (answer's `private`)
         started = False
+        place, session, waited = None, None, None
         write_lock = threading.Lock()
 
-        def event(name: str, data: dict) -> None:
+        def event(name: str, data: dict) -> bool:
             with write_lock:
                 try:
                     self.wfile.write(f"event: {name}\ndata: {json.dumps(data)}\n\n".encode())
                     self.wfile.flush()
+                    return True
                 except OSError:
-                    pass  # the visitor left; the run finishes and is logged anyway
+                    return False  # the visitor left; a run that has begun finishes and is logged anyway
 
         try:
             question, session = self._read_question()
+            place = _join_line()   # before the limits: a question turned away for a full line costs the visitor nothing
             _admit(self._address())
             if stream:
                 self.send_response(200)
@@ -455,10 +557,27 @@ class Handler(BaseHTTPRequestHandler):
                 self._cors()
                 self.end_headers()
                 started = True
+            # The wait for its turn. Over the event stream the visitor is told the place (and the proxy sees bytes);
+            # a program that asked by /ask can be told nothing until the answer, but is still found out when it leaves.
+            came, ahead, seconds = _wait_turn(place, (lambda n: event("queue", {"ahead": n})) if stream else (lambda n: True),
+                                              self._gone)
+            waited = {"ahead": ahead, "seconds": round(seconds, 2)} if ahead else None
+            if not came:
+                raise Left()
+            private["waited"] = waited
+            if stream:
+                if ahead:
+                    event("queue", {"ahead": 0})   # its turn has come: the page says "reading" again
                 body = answer(question, session, emit=lambda tool, args: event("tool", {"tool": tool, "args": args}),
                               private=private)
             else:
                 body = answer(question, session, private=private)
+        except Left:
+            # 499 is the proxy's own number for "the client closed the request"; nobody is there to be sent it
+            status, body = 499, {"error": "The visitor left before the question's turn came."}
+            detail = f"left the line after {round(seconds, 1)} s; {ahead} were ahead when it came in"
+        except Busy as r:
+            status, body = r.status, {"error": r.message, "busy": True, "ahead": r.ahead}
         except Refused as r:
             status, body = r.status, {"error": r.message}
         except ModelAPIError as e:  # the provider refused or could not be reached (a spent budget, an outage)
@@ -470,7 +589,14 @@ class Handler(BaseHTTPRequestHandler):
             # never saw this sentence and a program received HTML.
             status, body = 424, {"error": "The Librarian could not answer that just now."}
             detail = _safe_reason(e, 500)
-        self._log(status, question, body, detail, private.get("sent_back"))
+        finally:
+            if place is not None:
+                _leave_line(place)   # whatever became of the question, the next one's turn comes
+        self._log(status, question, body, detail, private.get("sent_back"),
+                  {"conversation": private.get("conversation") or conversation_mark(session), "turn": private.get("turn"),
+                   "waited": waited})
+        if status == 499:
+            return   # nobody is there
         if status == 200:  # the log keeps the detail; the public gets a fixed phrase, never raw exception text
             if body.get("degraded"):   # one of two fixed phrases, by the kind of ending (agent.tables_only)
                 body["degraded_reason"] = public_reason(body.get("degraded_reason"))
