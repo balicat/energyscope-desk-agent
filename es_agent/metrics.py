@@ -83,10 +83,16 @@ def change_over(hit: SeriesHit, history: list[tuple[dt.date, float]], lookback_d
     if not base:
         return None
     d0, v0 = base[-1]
+    # The percent is of the SIZE of the base, so its sign is the sign of the change. Divided by the base as it
+    # is, a rise from a negative base came out negative: WTI managed money net from -5,920 to -645 is a rise of
+    # 5,275 and read -89.10 percent (23 Dec 2026, live; the check then refused "up 89.1%" and "down 89.1%"
+    # alike, so no sentence with the percent got through). The data server's `changes` divides by the size of
+    # the base since 21 Dec 2026; this was the Librarian's own copy. The sheet's formula says the same:
+    # =(B1-B2)/ABS(B2)*100 (excel.for_fact).
     return Change(
         series_id=hit.series_id, name=hit.name, units=hit.units, lookback_days=lookback_days,
         latest_period=d1, latest_value=v1, base_period=d0, base_value=v0,
-        change_abs=round(v1 - v0, 6), change_pct=round((v1 - v0) / v0 * 100, 6) if v0 else math.nan,
+        change_abs=round(v1 - v0, 6), change_pct=round((v1 - v0) / abs(v0) * 100, 6) if v0 else math.nan,
         also=also_in(hit.units, v1),
         latest_label=quarter_label(d1) if is_quarterly(hit.series_id) else "",
         base_label=quarter_label(d0) if is_quarterly(hit.series_id) else "",

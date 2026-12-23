@@ -117,7 +117,8 @@ def for_fact(f: SeriesFact) -> Sheet:
                         value=f.base_value))
         rows.append(Row(label="Change", formula="=B1-B2", value=f.change_abs))
         if f.change_pct is not None:
-            rows.append(Row(label="Change, percent", formula="=(B1-B2)/B2*100", value=f.change_pct))
+            # of the SIZE of the base (ABS): a rise from a negative base is a positive percent, as the tool gives it
+            rows.append(Row(label="Change, percent", formula="=(B1-B2)/ABS(B2)*100", value=f.change_pct))
     return Sheet(title=f.name, rows=rows)
 
 
@@ -501,7 +502,7 @@ def _history(r: Reading, source: DataSource) -> Sheet | None:
         Row(label=f"Latest, {r.period} ({r.units})", formula=_get(series_id, r.period), value=r.values["latest"]),
         Row(label=f"First value of the window, {hist[0][0]}", formula=_get(series_id, hist[0][0]), value=r.values["first"]),
         Row(label="Change over the window", formula="=B1-B2", value=r.values["change"]),
-        Row(label="Change, percent", formula="=(B1-B2)/B2*100", value=r.values["change_pct"]),
+        Row(label="Change, percent", formula="=(B1-B2)/ABS(B2)*100", value=r.values["change_pct"]),
         Row(label="Lowest value of the window", formula="=MIN(W)", value=r.values["low"]),
         Row(label="Highest value of the window", formula="=MAX(W)", value=r.values["high"]),
         Row(label="Mean of the window", formula="=AVERAGE(W)", value=r.values["average"]),
@@ -884,8 +885,9 @@ _EQUALS = re.compile(r"(?<![<>=])=(?!=)")
 
 
 def _arithmetic(node) -> float | bool:
-    """Numbers, + - * / and brackets; and, for the scorecard's verdict rows, a comparison (> < >= <= =) and
-    IF(test, then, else). Nothing else is a formula this module writes.
+    """Numbers, + - * / and brackets; ABS(x), for a percent of the size of its base; and, for the scorecard's
+    verdict rows, a comparison (> < >= <= =) and IF(test, then, else). Nothing else is a formula this module
+    writes.
 
     A comparison gives True or False, kept apart from numbers here as Excel keeps TRUE and FALSE apart. In
     arithmetic they count as 1 and 0 in both: (B7=1)+0, (B7=1)*2. Compared, they do not behave as numbers in
@@ -907,6 +909,12 @@ def _arithmetic(node) -> float | bool:
         if isinstance(left, bool) or isinstance(right, bool):
             raise ValueError("a true/false value compared with a number: Excel does not order them as numbers")
         return bool(_COMPARE[type(node.ops[0])](left, right))
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "ABS"
+            and len(node.args) == 1 and not node.keywords):
+        inner = _arithmetic(node.args[0])
+        if isinstance(inner, bool):
+            raise ValueError("ABS of a true/false value: the rows here hold numbers")
+        return abs(inner)
     if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "IF"
             and len(node.args) == 3 and not node.keywords):
         test, then, other = (_arithmetic(arg) for arg in node.args)

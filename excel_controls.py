@@ -164,7 +164,7 @@ planted = [
      edited(good["balance"], row_of(good["balance"], "imports_4w"), '"crude"', '"distillate"')),
     ("stocks against the usual change, subtracted the wrong way round", edited(good["balance"], 2, "=B1-B2", "=B2-B1")),
     ("a flow against usual taken from another flow's rows", edited(good["balance"], 8, "=B7-B8", "=B4-B5")),
-    ("the percent of the wrong base", edited(good["fact"], 3, "/B2*100", "/B1*100")),
+    ("the percent of the wrong base", edited(good["fact"], 3, "/ABS(B2)*100", "/ABS(B1)*100")),
     # The reported value wrong, not the formula: a percent to two decimals where the data gives six. This is what
     # the live model wrote on 19 Nov 2026. It must be reported, because the validator now copies the tool's
     # figure into the fact, and a rounded one reaching a sheet means that copy did not happen.
@@ -374,6 +374,63 @@ for _name, _v in _versions.items():
         failures.append(f"a workbook with only the {_name} sheet should ask for add-in {_v}, not {excel.addin_version([good[_name]])}")
 for what, sheet in planted:
     if not excel.problems(sheet, source):
+        failures.append(f"NOT CAUGHT: {what}")
+
+
+# A percent on a NEGATIVE base (23 Dec 2026). The frozen data holds no negative value at all, so nothing in the
+# suite could see it: WTI managed money net went from -5,920 to -645, a rise of 5,275, and the Librarian said
+# -89.10 percent, live. Here a made-up weekly net position stands beside the frozen data. The tool's change and
+# the history reading must give the rise a positive percent, of the size of the base; each sheet must reproduce
+# it; and the formula as it was (the base as it is, no ABS) must be reported.
+class _WithNet:
+    NET = "X.NET.W"
+
+    def __init__(self, inner):
+        import datetime
+        self.inner = inner
+        end = datetime.date.fromisoformat(inner.as_of)
+        self.rows = sorted((end - datetime.timedelta(weeks=k), -645.0 - 5275.0 * min(k, 1) - 300.0 * max(k - 1, 0))
+                           for k in range(80))
+
+    def meta(self, sid):
+        from es_agent.models import SeriesHit
+        if sid != self.NET:
+            return self.inner.meta(sid)
+        return SeriesHit(series_id=sid, name="A net position", units="Contracts", frequency="W")
+
+    def history(self, sid, start=None):
+        if sid != self.NET:
+            return self.inner.history(sid, start)
+        return [(d, v) for d, v in self.rows if start is None or d >= start]
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+
+_net = _WithNet(source)
+_c = metrics.change_over(_net.meta(_net.NET), _net.history(_net.NET), 7)
+_net_sheets = {
+    "change": excel.for_fact(SeriesFact(series_id=_net.NET, name=_c.name, units=_c.units, latest_period=_c.latest_period,
+                                        latest_value=_c.latest_value, lookback_days=7, base_period=_c.base_period,
+                                        base_value=_c.base_value, change_abs=_c.change_abs, change_pct=_c.change_pct)),
+    "history": one(excel.for_reading(engine.history(_net, _net.NET, 1), _net), add_in=False),
+}
+if (_c.base_value, _c.latest_value, _c.change_abs, round(_c.change_pct, 4)) != (-5920.0, -645.0, 5275.0, 89.1047):
+    failures.append(f"a negative base: the tool's change is {_c.base_value} to {_c.latest_value}, {_c.change_abs}, {_c.change_pct} percent")
+planted_net = []
+for _what, _sheet in _net_sheets.items():
+    if _sheet is None or excel.problems(_sheet, _net):
+        failures.append(f"a negative base: the true {_what} sheet does not reproduce: {_sheet and excel.problems(_sheet, _net)}")
+        continue
+    _base, _move, _pct = _sheet.rows[1].value, _sheet.rows[2].value, _sheet.rows[3].value
+    if not (_base < 0 < _move and _pct > 0 and abs(_pct - _move / -_base * 100) < 1e-4):
+        failures.append(f"a negative base, the {_what} sheet: a rise of {_move} from {_base} is given as {_pct} percent")
+    planted_net.append((f"a negative base, the {_what} sheet: the percent of the base as it is (ABS left out)",
+                        edited(_sheet, 3, "/ABS(B2)*100", "/B2*100")))
+    planted_net.append((f"a negative base, the {_what} sheet: the percent of the latest value's size",
+                        edited(_sheet, 3, "/ABS(B2)*100", "/ABS(B1)*100")))
+for what, sheet in planted_net:
+    if not excel.problems(sheet, _net):
         failures.append(f"NOT CAUGHT: {what}")
 
 # The workbook a reader downloads must say what the page shows: the same labels, formulas and values, tab by
@@ -789,7 +846,7 @@ if (len({t.lower() for t in tabs}) != len(tabs) or any(len(t) > 31 or not t or s
 missed = [f for f in failures if f.startswith("NOT CAUGHT")]
 for line in failures:
     print(line)
-print(f"excel control: {len(planted) - len(missed)} of {len(planted)} planted errors reported; "
+print(f"excel control: {len(planted) + len(planted_net) - len(missed)} of {len(planted) + len(planted_net)} planted errors reported; "
       f"{len(good)} true sheets reproduce; the workbook "
       + ("reads back as the sheets and every cell is as the layout says" if back == want and not layout
          else "DOES NOT match the sheets or the layout") + f" ({len(book)} bytes)")

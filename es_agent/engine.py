@@ -1093,7 +1093,9 @@ def _history(source, body):
     values = {"first": hist[0][1], "latest": hist[-1][1], "low": lo[1], "high": hi[1],
               "average": round(sum(vals) / len(vals), 6), "observations": float(len(vals)),
               "change": round(hist[-1][1] - hist[0][1], 6),
-              "change_pct": round((hist[-1][1] - hist[0][1]) / hist[0][1] * 100, 6) if hist[0][1] else 0.0}
+              # in percent of the SIZE of the first value: the sign of the change, also from a negative first
+              # value (as metrics.change_over, 23 Dec 2026)
+              "change_pct": round((hist[-1][1] - hist[0][1]) / abs(hist[0][1]) * 100, 6) if hist[0][1] else 0.0}
     years = _years(body, 5)
     ctx = (f"From {hist[0][0]} to {hist[-1][0]}: {len(vals)} values. The low was on {lo[0]}, the high on {hi[0]}. "
            "Every value is in the chart on the page and in the Excel workbook's table.")

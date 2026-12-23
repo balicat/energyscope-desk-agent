@@ -1286,6 +1286,42 @@ expectations not met: 14 of its lines quoted the old base and now quote the new 
 rounded change given the wrong side" was reported as caught, which it was not (its 11 percent had only stopped
 matching anything; with the new 10 percent the wrong sentence is accepted as before), so it stays a limit.
 
+## A percent is of the size of its base
+
+`get_change` divided the change by the base as it was. From a negative base the percent then had the wrong sign:
+WTI managed money net went from -5,920 to -645 contracts, a rise of 5,275, and the answer's fact said -89.10
+percent. The prose check holds a sentence to both figures, so it refused "up 89.1%" (the percent says a fall) and
+"down 89.1%" (the change says a rise) alike: no sentence with that percent got through, and the question cost a
+retry. Found on 23 Dec 2026 while testing another change, and confirmed by the independent tester on the live site.
+
+A negative base is not rare. 4,344 series of the lake had a negative value in 2026: net positions, net imports,
+stock changes, balances, year-on-year changes. On that day's lake, as the site had it and now:
+
+| series, over 7 days | from | to | change | as the site had it | now |
+|---|---|---|---|---|---|
+| WTI managed money net | -5,920 | -645 | +5,275 | -89.10% | +89.10% |
+| Houston WTI differential, managed money net | -29,209 | -26,124 | +3,085 | -10.56% | +10.56% |
+| ICE natural gas LD1, managed money net | -128,624 | -133,096 | -4,472 | +3.48% | -3.48% |
+
+**The rule now**: the percent of a change is the change over the SIZE of its base, so its sign is the sign of the
+change. A positive base gives what it gave before; a base of zero has no percent. The data server's own `changes`
+does the same since 21 December. It is in four places: the change tool (`metrics.change_over`), the history
+reading's change over its window (`engine._history`), and the two Excel sheets that rebuild them, whose formula
+is now `=(B1-B2)/ABS(B2)*100`.
+
+**What it does not do.** A percent of a base near zero, or across zero, is large and says little (74 to -645 is
+-971.62 percent); the figure is right and the units say more. A sentence about a net SHORT that shrank is true
+when the net position rose, and the prose check still refuses "shrank" beside a rise: it does not know that a
+short is the position turned round.
+
+**Checks.** The frozen data holds no negative value at all, which is why nothing saw this. `fact_controls.py`
+has 7 more (47), on made-up series: a rise and a fall from a negative base, across zero, a positive base as
+before, one stated as an outcome over 47 pairs of either sign (the percent has the sign of the change and is the
+change over the size of the base), and the prose check taking "rose 5,275 contracts, or 89.1%" and refusing the
+percent pointed the other way. `excel_controls.py` has a made-up net position beside the frozen data: the tool's
+change and the history reading's sheet each reproduce, and four planted errors are reported (67): the formula
+without ABS, and the percent of the latest value, in each sheet.
+
 ## Several visitors at once, and which conversation a question belongs to
 
 Since 23 Dec 2026, 14:46 UTC (`d1507f7`).

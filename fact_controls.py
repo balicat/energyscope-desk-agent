@@ -186,6 +186,42 @@ def main() -> int:
                   back(weekly, "", 365) == 364 and back(daily, "", 365) == 367 and back(weekly, "M", 365) == 371))
     extra.append(("too little history for a year gives no change, never the latest report against itself",
                   metrics.change_over(hit("W"), weekly[-30:], 365) is None and metrics.change_over(hit("W"), weekly[-1:], 365) is None))
+    # The percent of a change is of the SIZE of its base (23 Dec 2026). Divided by the base as it is, a rise from a
+    # negative base came out negative: WTI managed money net from -5,920 to -645, a rise of 5,275, read -89.10
+    # percent on the live site, and the prose check then refused every sentence with that percent, "up" and "down"
+    # alike. The frozen data holds no negative value, so these are made-up series.
+    import math
+    from es_agent.models import DeskAnswer
+    two = lambda b, v: metrics.change_over(hit("W"), [(friday - weeks(1), b), (friday, v)], 7)   # noqa: E731
+    up = two(-5920.0, -645.0)
+    extra.append(("a rise from a negative base is a positive percent of the base's size: -5,920 to -645 is +5,275 and +89.10 percent (it read -89.10)",
+                  (up.base_value, up.latest_value, up.change_abs, round(up.change_pct, 4)) == (-5920.0, -645.0, 5275.0, 89.1047)))
+    extra.append(("a fall from a negative base is a negative percent: -645 to -5,920 is -5,275 and -817.83 percent",
+                  (two(-645.0, -5920.0).change_abs, round(two(-645.0, -5920.0).change_pct, 2)) == (-5275.0, -817.83)))
+    extra.append(("across zero the percent has the sign of the change too: -645 to 74 is +111.47 percent, 74 to -645 is -971.62",
+                  round(two(-645.0, 74.0).change_pct, 2) == 111.47 and round(two(74.0, -645.0).change_pct, 2) == -971.62))
+    extra.append(("a positive base is as before, and a base of zero has no percent",
+                  round(two(400.0, 500.0).change_pct, 6) == 25.0 and round(two(500.0, 400.0).change_pct, 6) == -20.0
+                  and math.isnan(two(0.0, 5.0).change_pct) and two(0.0, 5.0).change_abs == 5.0))
+    pairs = [(b, v) for b in (-11962.0, -5920.0, -645.0, -0.5, 0.5, 74.0, 11962.0) for v in (-9000.0, -645.0, -1.0, 0.0, 1.0, 74.0, 20000.0) if b != v]
+    extra.append((f"stated as an outcome, for {len(pairs)} pairs of a base and a latest value of either sign: the percent has the sign of the change and is the change over the size of the base",
+                  all((two(b, v).change_pct > 0) == (v > b) and math.isclose(abs(two(b, v).change_pct), abs(v - b) / abs(b) * 100, rel_tol=1e-9, abs_tol=1e-6)
+                      for b, v in pairs)))
+
+    def said(change, sentence):       # what the prose check says of a sentence beside this change as its only fact
+        a = DeskAnswer(facts=[fact_from_data(change)], spreads=[], cites=[], readings=[], summary=sentence, caveats=[])
+        a.summary = metrics.tidy(a.summary)
+        return metrics.untraceable_numbers(a) + metrics.direction_problems(a)
+    # in contracts, as the sentences say it (a figure "in contracts" beside a fact in another unit is refused for that)
+    net = metrics.change_over(SeriesHit(series_id="X.NET.W", name="A net position", units="Contracts", frequency="W"),
+                              [(friday - weeks(1), -5920.0), (friday, -645.0)], 7)
+    extra.append(("the prose check takes the true sentences on that rise: 'rose 5,275 contracts, or 89.1%' and 'up 89.1%'",
+                  said(net, "The net position rose 5,275 contracts, or 89.1%, to -645.") == []
+                  and said(net, "The net position is up 89.1% on the week, a rise of 5,275 contracts.") == []))
+    extra.append(("and refuses the percent pointed the other way, for its direction: 'down 89.1%', 'fell 89.1%', '-89.1%'",
+                  all(any("described as a fall" in str(p) for p in said(net, s)) for s in (
+                      "The net position is down 89.1% on the week.", "The net position fell 89.1% to -645.",
+                      "The net position changed by -89.1% over the week."))))
     # The same on the frozen data's own weekly series, stated as an outcome and not through the rule: the base of a
     # year's change is the report 364 days before the latest one, and its value is the series' own value that day.
     # (The live check, verify.py, recomputes a change with the very function that made it, so it cannot see a base
