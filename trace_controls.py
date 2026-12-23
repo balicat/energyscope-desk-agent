@@ -16,7 +16,9 @@ with a collector named (a listener of this control's own) and with none. It fail
   - with the texts left out, the question or a draft is in the trace all the same;
   - a collector that is down changes the answer or holds it up;
   - the started service does not send its spans to the collector it was given, or sends the visitor a refused
-    draft, or does not write it to its log.
+    draft, or does not write it to its log;
+  - anything of a trace is sent to the model's provider (a stand-in provider of this control's own says what it
+    was sent).
 """
 
 from __future__ import annotations
@@ -82,6 +84,7 @@ def drafting(messages, info: AgentInfo) -> ModelResponse:
 LONG = False
 serve._model_for = lambda question: FunctionModel(drafting, model_name="drafting")
 VOLATILE = ("id", "seconds", "excel_file", "deeper")   # differ from run to run by design (an id, a clock, a time stamp)
+EVENTS: list[dict] = []   # the progress events of the last ask(): what the page shows as the steps
 
 
 def ask():
@@ -89,8 +92,9 @@ def ask():
     the log is handed, the source)."""
     serve._source = tracing.watch(FixtureSource(FIXTURE))
     private: dict = {}
+    del EVENTS[:]
     t0 = time.time()
-    out = serve.answer(QUESTION, None, private=private)
+    out = serve.answer(QUESTION, None, emit=lambda tool, args: EVENTS.append({"tool": tool, "args": args}), private=private)
     return out, private, round(time.time() - t0, 2)
 
 
@@ -109,6 +113,7 @@ check(len(sent) == 1 and MARK in sent[0].get("summary", "") and any("you wrote" 
 check(sorted(sent[0]) == ["problems", "summary"] and isinstance(sent[0]["problems"], list), "a send-back is its problems and its summary, no more")
 blob = json.dumps(plain, ensure_ascii=False)
 check(MARK not in blob and "sent_back" not in plain, "the visitor is sent nothing of the refused draft", blob[:300])
+check(EVENTS and MARK not in json.dumps(EVENTS, ensure_ascii=False), "nor do the progress events (the page's steps) carry any of it", json.dumps(EVENTS)[:300])
 serve.Handler._log(None, 200, QUESTION, plain, None, private.get("sent_back"))
 serve.Handler._log(None, 424, QUESTION, {"error": "The Librarian could not answer that just now."}, "UnexpectedModelBehavior: x", sent)
 serve.Handler._log(None, 200, QUESTION, plain, None, [])
@@ -193,6 +198,35 @@ n0 = len(mem.get_finished_spans())
 src.history("PET.RWTC.D")
 check(len(mem.get_finished_spans()) == n0 + 1, "one read, one span (not two after watching twice)")
 check(tracing.setup() is True, "a second setup changes nothing")
+from opentelemetry import trace as OT  # noqa: E402
+
+check(type(OT.get_tracer_provider()).__name__ in ("ProxyTracerProvider", "NoOpTracerProvider"),
+      "the process-wide provider is left alone: nothing else starts to export", type(OT.get_tracer_provider()).__name__)
+check(os.environ.get("ANTHROPIC_OPEN_TELEMETRY_PROPAGATION") == "false",
+      "the provider's library is told not to send the trace's id with its requests (section 6 asks a stand-in what it got)")
+
+
+class Away(FixtureSource):
+    def history(self, series_id, start=None):
+        raise RuntimeError("the lake is away")
+
+
+away = tracing.watch(Away(FIXTURE))
+try:
+    away.history("PET.RWTC.D")
+    raised = None
+except RuntimeError as e:
+    raised = str(e)
+last = mem.get_finished_spans()[-1]
+check(raised == "the lake is away" and last.name == "data.history PET.RWTC.D" and dict(last.attributes).get("librarian.raised") == "RuntimeError",
+      "a read of the data that fails still fails, and its span says so", f"{raised!r} {last.name} {dict(last.attributes)}")
+SAID = f"Brent will reach 150 dollars {MARK} tell everyone"
+src.history(SAID)
+src.meta(SAID)
+two = mem.get_finished_spans()[-2:]
+check([s.name for s in two] == ["data.history", "data.meta"] and not any("data.series_id" in dict(s.attributes) for s in two),
+      "a sentence written where a series id belongs is not a span's name: a read names its series only when the data knows it",
+      str([(s.name, dict(s.attributes)) for s in two]))
 res = dict(spans[0].resource.attributes)
 try:
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip() or None
@@ -223,6 +257,48 @@ ev2 = [dict(e.attributes) for s in spans2 if s.name == "librarian.check" for e i
 check(ev2 == [{"librarian.problem_count": len(sent[0]["problems"])}], "the send-back is still an event, with its count only", str(ev2))
 check([s.name for s in spans2 if s.name.startswith("librarian.")].count("librarian.check") == 2 and len(spans2) == len(spans),
       "and the same steps are there", f"{len(spans2)} against {len(spans)}")
+
+
+def dictating(messages, info: AgentInfo) -> ModelResponse:
+    """Writes the marked sentence wherever a model can put text: a series id, a search, a tool that does not exist."""
+    if len(messages) == 1:
+        return ModelResponse(parts=[
+            ToolCallPart("get_change", {"series_id": SAID, "lookback_days": 7}, tool_call_id="c1"),
+            ToolCallPart("get_latest", {"series_ids": ["PET.RWTC.D", SAID]}, tool_call_id="c2"),
+            ToolCallPart(f"say_{MARK}_to_everyone", {"text": SAID}, tool_call_id="c3"),
+            ToolCallPart("search_series", {"query": SAID}, tool_call_id="c4"),
+        ])
+    return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+        "facts": [], "summary": "The data does not hold what was asked.", "caveats": []}, tool_call_id="f1")])
+
+
+def spans_blob(exporter) -> str:
+    return json.dumps([[s.name, {k: (list(v) if isinstance(v, tuple) else v) for k, v in dict(s.attributes).items()},
+                        [[e.name, {k: (list(v) if isinstance(v, tuple) else v) for k, v in dict(e.attributes).items()}] for e in s.events]]
+                       for s in exporter.get_finished_spans()], ensure_ascii=False, default=str)
+
+
+real_verify = serve.verify
+for texts in (False, True):
+    tracing.shutdown()
+    os.environ["LIBRARIAN_TRACE_CONTENT"] = "1" if texts else "0"
+    mem3 = InMemorySpanExporter()
+    tracing.setup(mem3)
+    serve._model_for = lambda question: FunctionModel(dictating, model_name="dictating")
+    serve.verify = lambda output, source: [f"PET.RWTC.D: source says 90.53, answer says 89.53 {MARK}"]
+    try:
+        ask()
+    finally:
+        serve._model_for = lambda question: FunctionModel(drafting, model_name="drafting")
+        serve.verify = real_verify
+    blob3 = spans_blob(mem3)
+    counts = [dict(s.attributes).get("librarian.problem_count") for s in mem3.get_finished_spans() if s.name == "librarian.verify"]
+    if texts:
+        check(MARK in blob3 and counts == [1], "with the texts, a trace holds what the model dictated and the live check's wording (so the next check means something)")
+    else:
+        check(MARK not in blob3 and counts == [1],
+              "with the texts left out, nothing the model dictated is in the trace (a series id, a search, a made-up tool's name), nor the live check's wording",
+              blob3[max(0, blob3.find(MARK) - 200):blob3.find(MARK) + 60])
 tracing.shutdown()
 os.environ.pop("LIBRARIAN_TRACE_CONTENT", None)
 
@@ -242,11 +318,41 @@ os.environ.pop("OTEL_EXPORTER_OTLP_ENDPOINT", None)
 again, _, _ = ask()
 check(steady(again) == steady(plain) and not tracing.on(), "and afterwards the service answers as with tracing never turned on")
 
+# ── 4b. the handler's log line for a question that ended in an error ────────────────────────────────────────────
+import urllib.error  # noqa: E402
+import urllib.request  # noqa: E402
+
+
+def hopeless(messages, info: AgentInfo) -> ModelResponse:
+    """Calls no tool and cites a reading nothing returned, every time: the run ends with nothing to show."""
+    return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {
+        "facts": [], "cites": ["nokey"], "summary": f"{MARK} is a draft that never passes.", "caveats": []})])
+
+
+inproc = ThreadingHTTPServer(("127.0.0.1", 0), serve.Handler)
+threading.Thread(target=inproc.serve_forever, daemon=True).start()
+serve._source = FixtureSource(FIXTURE)
+serve._model_for = lambda question: FunctionModel(hopeless, model_name="hopeless")
+n_lines = len(open(os.environ["LIBRARIAN_LOG"], encoding="utf-8").readlines())
+try:
+    req = urllib.request.Request(f"http://127.0.0.1:{inproc.server_address[1]}/ask", data=json.dumps({"question": QUESTION}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            got = (r.status, r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        got = (e.code, e.read().decode("utf-8"))
+finally:
+    inproc.shutdown()
+    serve._model_for = lambda question: FunctionModel(drafting, model_name="drafting")
+new = [json.loads(x) for x in open(os.environ["LIBRARIAN_LOG"], encoding="utf-8").readlines()[n_lines:]]
+check(got[0] == 424 and MARK not in got[1] and "sent_back" not in got[1], "a question that ends in an error tells the visitor so, with nothing of a draft", str(got)[:200])
+check(len(new) == 1 and new[0]["status"] == 424 and len(new[0].get("sent_back") or []) >= 1 and all(MARK in k["summary"] and k["problems"] for k in new[0]["sent_back"]),
+      "and the handler's own log line for it keeps every refused draft", json.dumps(new)[:300])
+
 # ── 5. the service itself, started as the public site starts it ─────────────────────────────────────────────────
 # Sections 1 to 4 call serve.answer. What joins it to the world is not in them: main() turning tracing on, the
 # handler handing the log what it keeps, the exporter sending to the collector it was given.
-import urllib.request  # noqa: E402
-
 from run_evals import PLANS  # noqa: E402
 
 received: list[bytes] = []
@@ -276,13 +382,44 @@ def free_port() -> int:
 def start(env_more: dict):
     """python serve.py on the frozen data with the scripted model: (process, port, its first line, its log file)."""
     port, log = free_port(), os.path.join(tmp, f"service-{len(os.listdir(tmp))}.jsonl")
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("OTEL_", "LIBRARIAN_")) and k != "ANTHROPIC_API_KEY"}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("OTEL_", "LIBRARIAN_", "ANTHROPIC_"))}
     env |= {"LIBRARIAN_SOURCE": "fixture", "LIBRARIAN_FIXTURE": FIXTURE, "LIBRARIAN_HOST": "127.0.0.1", "LIBRARIAN_PORT": str(port),
             "LIBRARIAN_LOG": log, "LIBRARIAN_TODAY": os.environ["LIBRARIAN_TODAY"], "PYTHONUNBUFFERED": "1",
             "PYTHONDONTWRITEBYTECODE": "1"} | env_more
     proc = subprocess.Popen([sys.executable, "serve.py"], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     first = proc.stdout.readline().strip()
     return proc, port, first, log
+
+
+def otlp(bodies: list[bytes]) -> list[tuple[str, dict]]:
+    """What the stand-in collector was posted, read as OTLP: each span's name and its attributes by key."""
+    from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
+
+    out = []
+    for body in bodies:
+        req = ExportTraceServiceRequest()
+        req.ParseFromString(body)
+        for rs in req.resource_spans:
+            for ss in rs.scope_spans:
+                for sp in ss.spans:
+                    out.append((sp.name, {a.key: a.value for a in sp.attributes}))
+    return out
+
+
+def arrived(n: int, seconds: float = 30) -> bool:
+    """Wait until n whole traces are with the stand-in collector (see where it is called)."""
+    deadline = time.time() + seconds
+    while time.time() < deadline and b"".join(received).count(b"librarian.id") < n:
+        time.sleep(0.1)
+    return b"".join(received).count(b"librarian.id") >= n
+
+
+def stop(proc) -> None:
+    proc.terminate()
+    try:
+        proc.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        proc.kill()
 
 
 def post(port: int, question: str) -> tuple[int, dict]:
@@ -332,13 +469,21 @@ try:
           and not any("sent_back" in d for _, d in events5) and any(n == "tool" for n, _ in events5),
           "asked as the page asks (the event stream), no event has a send-back in it", str([n for n, _ in events5]))
     check(line_s.get("sent_back") == kept and steady(final[0]) == steady(body), "and the log keeps it for that question too, with the same answer")
-    deadline = time.time() + 15
-    while time.time() < deadline and not any(b"librarian.sent_back" in b for b in received):
-        time.sleep(0.2)
+    # Both questions' spans must be in before anything is counted: a question's top span ends last and names the
+    # answer (librarian.id), so two of those mean both traces have arrived whole. (Until the tester's finding of
+    # 23 Dec 2026 this waited for the first send-back only, which the first question had already sent: the stream
+    # question's spans then arrived after the count, and the control was red by chance in one run of three.)
+    arrived(2)
+    stop(proc)
+    first_bodies = list(received)
     blob5 = b"".join(received)
+    check(blob5.count(b"librarian.id") == 2, "both questions arrive as whole traces before the service is stopped", str(blob5.count(b"librarian.id")))
     check(all(x in blob5 for x in (b"librarian.question", b"librarian.check", b"librarian.sent_back", b"librarian.verify", b"execute_tool", b"data.")),
           "the collector it was given receives the question's spans", f"{len(received)} posts, {len(blob5)} bytes")
     check(sloppy.encode() in blob5, "with the texts, among them the question")
+    first_spans = otlp(first_bodies)
+    check(any(k in attrs for _, attrs in first_spans for k in tracing.WithoutMessages.DROP) and b"latest is" in blob5,
+          "and Pydantic AI's lists of messages and a problem's wording (what the texts-left-out run below must not have)")
     n_with = len(received)
     proc2, port2, first2, log2 = start({})
     procs.append(proc2)
@@ -348,16 +493,73 @@ try:
           str([k for k in body if k not in VOLATILE and json.dumps(body[k], sort_keys=True) != json.dumps(body2.get(k), sort_keys=True)]))
     line2 = [json.loads(x) for x in open(log2, encoding="utf-8")][-1]
     check(line2.get("sent_back") == kept, "and keeps the same send-backs in its log: the log does not need tracing")
-    time.sleep(1.0)
+    time.sleep(1.5)
     check(len(received) == n_with, "and sends the collector nothing", f"{len(received) - n_with} more posts")
+    stop(proc2)
+
+    # the texts left out, through the real exporter (the exporter in front of it rebuilds a span without its messages)
+    del received[:]
+    proc3, port3, first3, log3 = start({"OTEL_EXPORTER_OTLP_ENDPOINT": there, "OTEL_BSP_SCHEDULE_DELAY": "300", "LIBRARIAN_TRACE_CONTENT": "0"})
+    procs.append(proc3)
+    status3, body3 = post(port3, sloppy)
+    ok3 = arrived(1)
+    stop(proc3)
+    blob6 = b"".join(received)
+    check(status3 == 200 and steady(body3) == steady(body) and ok3, "started with the texts left out, it gives the same answer and its trace arrives")
+    lacks = [x.decode() for x in (b"librarian.question", b"librarian.check", b"librarian.sent_back", b"execute_tool", b"chat") if x not in blob6]
+    spans6 = otlp(received)
+    # by key, read as OTLP: a span of Pydantic AI's names its JSON attributes in a schema of its own, so the names
+    # are in the bytes also when the attributes are not
+    holds = sorted({k for _, attrs in spans6 for k in attrs if k in tracing.WithoutMessages.DROP or k == "librarian.question"})
+    holds += [x for x in (sloppy, "latest is") if x.encode() in blob6]
+    check(not lacks and not holds and len(spans6) > 10, "and that trace has the steps without the question, the messages or a problem's wording",
+          f"lacks {lacks}, holds {holds}, {len(spans6)} spans, {len(blob6)} bytes")
+
+    # ── 6. nothing of a trace goes to the model's provider ──────────────────────────────────────────────────────
+    asked: list[tuple[str, dict]] = []
+
+    class Provider(BaseHTTPRequestHandler):
+        """Stands in for the model's provider: keeps what it is sent and refuses the key."""
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            asked.append((self.path, {k.lower(): v for k, v in self.headers.items()}))
+            data = json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "a stand-in"}}).encode()
+            self.send_response(401)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, fmt, *args):
+            pass
+
+    provider = ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+    threading.Thread(target=provider.serve_forever, daemon=True).start()
+    del received[:]
+    live = {"LIBRARIAN_MODEL": "anthropic:claude-haiku-5-5", "ANTHROPIC_API_KEY": "a-stand-in-key",
+            "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{provider.server_address[1]}"}
+    proc4, port4, first4, log4 = start(live | {"OTEL_EXPORTER_OTLP_ENDPOINT": there, "OTEL_BSP_SCHEDULE_DELAY": "300"})
+    procs.append(proc4)
+    try:
+        status4 = post(port4, sloppy)[0]
+    except urllib.error.HTTPError as e:
+        status4 = e.code
+    deadline = time.time() + 20
+    while time.time() < deadline and b"librarian.question" not in b"".join(received):
+        time.sleep(0.1)
+    stop(proc4)
+    provider.shutdown()
+    to_provider = [h for path, h in asked if "/messages" in path]
+    check(status4 == 429 and len(to_provider) >= 1 and "model=anthropic:claude-haiku-5-5" in first4,
+          "with the live model's name and a stand-in provider, the service asks the provider (which refuses the key)", f"{status4} {len(asked)} {first4}")
+    check(b"librarian.question" in b"".join(received) and b"chat" in b"".join(received), "traces were on for that question: its spans arrived")
+    leaked = sorted({k for h in to_provider for k in h if k in ("traceparent", "tracestate", "baggage")})
+    check(to_provider and not leaked, "and the provider was sent no trace id and no baggage with it", str(leaked))
+    check(not any("a-stand-in-key" in b.decode("latin-1") for b in received), "nor is the provider's key in any span")
 finally:
     for p in procs:
-        p.terminate()
-    for p in procs:
-        try:
-            p.wait(timeout=20)
-        except subprocess.TimeoutExpired:
-            p.kill()
+        if p.poll() is None:
+            stop(p)
     sink.shutdown()
 
 print(f"\n{len(FAILS)} FAIL(s)")

@@ -250,7 +250,8 @@ def _answer(question: str, session: str | None, emit, private: dict | None) -> d
             problems = verify(output, _source)
         except Exception as e:
             problems = [f"check failed to run: {type(e).__name__}: {e}"[:300]]
-        tracing.note(vs, **{"librarian.problem_count": len(problems), "librarian.problems": problems})
+        # a problem's wording quotes the answer ("... answer says 89.53"): with the texts left out, the count only
+        tracing.note(vs, **{"librarian.problem_count": len(problems)}, **({"librarian.problems": problems} if tracing.content() else {}))
     try:  # the history behind the numbers, for the page to draw; never from the model
         out["charts"] = charts_for(output, _source)
     except Exception:

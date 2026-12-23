@@ -14,8 +14,18 @@ no-op, so the service answers as it did before this file existed. With one, each
       librarian.verify                 the live check that rebuilds every number from the data
 
 What a trace holds: the visitor's question, the model's drafts and the tools' results. So a collector is a place
-the question log's rules apply to: on our own machine, never a service outside it. LIBRARIAN_TRACE_CONTENT=0
-leaves the texts out (the question, the drafts, the prompts and the tool results) and keeps names, counts and times.
+the question log's rules apply to: on our own machine, never a service outside it.
+
+LIBRARIAN_TRACE_CONTENT=0 leaves the texts out and keeps names, counts and times. Left out: the question, the
+drafts, the wording of every problem, the prompts and the tools' results, and Pydantic AI's lists of messages
+altogether (with their texts gone they still carry a tool's name as the model wrote it, also one it made up).
+In both settings a read of the data names its series only when the data knows that series: a sentence the model
+writes where a series id belongs never becomes the name of a span.
+
+Nothing of a trace goes to the model's provider. With a span open, the provider's own library would add two
+headers to every request it sends (traceparent, and baggage with the agent's name, a call id and a conversation
+id; no visitor text, the tester's finding of 23 Dec 2026): setup() turns that off
+(ANTHROPIC_OPEN_TELEMETRY_PROPAGATION=false), and the control asks a stand-in provider what it was sent.
 
 A collector that is down costs a question nothing: spans are queued and exported by a thread of their own, and a
 span that cannot be sent is dropped.
@@ -84,21 +94,57 @@ def setup(exporter=None, service: str = "librarian") -> bool:
     from pydantic_ai.models.instrumented import InstrumentationSettings
 
     _content = os.environ.get("LIBRARIAN_TRACE_CONTENT", "1").strip() not in ("0", "false", "no")
+    # Before any client of the model's provider is made: its library reads this when it makes one. Without it,
+    # every request to the provider would carry the trace's id and Pydantic AI's baggage (see the top of the file).
+    os.environ["ANTHROPIC_OPEN_TELEMETRY_PROPAGATION"] = "false"
     release = version()
     provider = TracerProvider(resource=Resource.create({"service.name": service, **({"service.version": release} if release else {})}))
     if exporter is None:
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 
         # the exporter reads the endpoint from the environment; five seconds for one request, in its own thread
-        provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(timeout=5)))
+        out = OTLPSpanExporter(timeout=5)
+        provider.add_span_processor(BatchSpanProcessor(out if _content else WithoutMessages(out)))
     else:
-        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        provider.add_span_processor(SimpleSpanProcessor(exporter if _content else WithoutMessages(exporter)))
     # Our own provider, handed to Pydantic AI and used for our spans: the process-wide one is left alone, so
     # nothing else in the process starts to export because this was turned on.
     Agent.instrument_all(InstrumentationSettings(tracer_provider=provider, include_content=_content,
                                                  include_binary_content=False, include_model_request_parameters=False))
     _provider, _tracer = provider, provider.get_tracer("librarian")
     return True
+
+
+class WithoutMessages:
+    """An exporter in front of another, for a trace that is to hold no texts: it leaves out Pydantic AI's lists of
+    messages. With include_content off those lists have no texts, but they keep every tool call's name as the model
+    wrote it, and a model can write a sentence where a tool's name belongs."""
+
+    DROP = ("gen_ai.input.messages", "gen_ai.output.messages", "pydantic_ai.all_messages")
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def export(self, spans):
+        from opentelemetry.sdk.trace import ReadableSpan
+
+        kept = []
+        for s in spans:
+            attributes = s.attributes or {}
+            if any(k in attributes for k in self.DROP):
+                s = ReadableSpan(name=s.name, context=s.context, parent=s.parent, resource=s.resource,
+                                 attributes={k: v for k, v in attributes.items() if k not in self.DROP},
+                                 events=s.events, links=s.links, kind=s.kind, status=s.status,
+                                 start_time=s.start_time, end_time=s.end_time,
+                                 instrumentation_scope=s.instrumentation_scope)
+            kept.append(s)
+        return self._inner.export(kept)
+
+    def shutdown(self):
+        return self._inner.shutdown()
+
+    def force_flush(self, timeout_millis: int = 30000):
+        return self._inner.force_flush(timeout_millis)
 
 
 def shutdown() -> None:
@@ -176,15 +222,9 @@ def event(name: str, **attributes) -> None:
 WATCHED = ("search", "meta", "history", "action", "snapshot")   # the five calls of a DataSource
 
 
-def _describe(method: str, args: tuple, kwargs: dict) -> tuple[str, dict]:
-    """A span's name and attributes for one read of the data: which series or which server action, never a
-    request's body (a search's words are the model's; they are in the tool call's own span when content is on)."""
-    first = args[0] if args else kwargs.get({"search": "query", "action": "name"}.get(method, "series_id"))
-    if method in ("meta", "history") and isinstance(first, str):
-        return f"data.{method} {first[:80]}", {"data.series_id": first[:200]}
-    if method == "action" and isinstance(first, str):
-        return f"data.action {first[:60]}", {"data.action": first[:60]}
-    return f"data.{method}", {}
+def _first(method: str, args: tuple, kwargs: dict):
+    """The first argument of one of a source's five calls: a series id, a search's words or an action's name."""
+    return args[0] if args else kwargs.get({"search": "query", "action": "name"}.get(method, "series_id"))
 
 
 def _size(result) -> int | None:
@@ -196,16 +236,39 @@ def _size(result) -> int | None:
 
 def watch(source):
     """Each read of the data through `source` becomes a span. The source keeps its type and its other attributes:
-    its five calls are replaced on this one object. Does nothing when tracing is off. Returns the source."""
+    its five calls are replaced on this one object. Does nothing when tracing is off. Returns the source.
+
+    A span says which series was read only when the data knows that series (asked of the source's own `meta`, once
+    for each id): the id is the model's to write, and a sentence written there must not become a span's name. A
+    server action is named always (our code chooses it); a search's words never (they are the model's)."""
     if _tracer is None or getattr(source, "_traced", False):
         return source
+    lookup, known = getattr(source, "meta", None), {}
+
+    def is_known(sid) -> bool:
+        if not isinstance(sid, str) or lookup is None:
+            return False
+        if sid not in known:
+            if len(known) > 5000:
+                known.clear()
+            try:
+                known[sid] = lookup(sid) is not None
+            except Exception:
+                known[sid] = False
+        return known[sid]
+
     for method in WATCHED:
         inner = getattr(source, method, None)
         if inner is None:
             continue
 
         def traced(*args, _inner=inner, _method=method, **kwargs):
-            name, attributes = _describe(_method, args, kwargs)
+            first = _first(_method, args, kwargs)
+            name, attributes = f"data.{_method}", {}
+            if _method == "action" and isinstance(first, str):
+                name, attributes = f"data.action {first[:60]}", {"data.action": first[:60]}
+            elif _method in ("meta", "history") and is_known(first):
+                name, attributes = f"data.{_method} {first[:80]}", {"data.series_id": first[:200]}
             with span(name, **attributes) as s:
                 result = _inner(*args, **kwargs)
                 note(s, **{"data.rows": _size(result)})

@@ -1254,8 +1254,17 @@ librarian.question                 the whole answer: its id, checked, sent back,
 - With no collector named nothing is set up: no provider, no exporter, no thread. The answer is the same with
   tracing on, off, with the texts left out and with a collector that is down; the control compares them.
 - A trace holds the visitor's question, the model's drafts and the tools' results. So the collector is on our own
-  machine, as the question log is, never a service outside it. `LIBRARIAN_TRACE_CONTENT=0` leaves the texts out
-  (the question, the drafts, the prompts, the tool results) and keeps the names, the counts and the times.
+  machine, as the question log is, never a service outside it.
+- `LIBRARIAN_TRACE_CONTENT=0` leaves the texts out and keeps the names, the counts and the times. Left out: the
+  question, the drafts, the wording of every problem, the prompts, the tools' results, and Pydantic AI's lists of
+  messages altogether (with their texts gone they still carry a tool's name as the model wrote it, also one it
+  made up). In both settings a read of the data names its series only when the data knows that series: a sentence
+  the model writes where a series id belongs never becomes the name of a span.
+- Nothing of a trace goes to the model's provider. With a span open, the provider's own library adds two headers to
+  every request it sends: `traceparent`, and `baggage` with the agent's name, a call id and a conversation id (no
+  visitor text; the tester's finding, 23 Dec 2026). `tracing.setup()` turns that off
+  (`ANTHROPIC_OPEN_TELEMETRY_PROPAGATION=false`), and the control starts the service with the live model's name
+  against a stand-in provider and reads the headers it was sent.
 - A collector that is down costs a question nothing: spans are queued and sent by a thread of their own, and one
   that cannot be sent is dropped. The control plants the other way (each span sent in the question's own thread):
   with the collector down that question took 359 seconds.
@@ -1268,10 +1277,13 @@ librarian.question                 the whole answer: its id, checked, sent back,
   ms02 drops the other repeated copies and keeps the instructions once. The same three questions: 0.14 MB.
 
 `trace_controls.py` (free, in CI) runs `serve.answer` with a scripted model that is sent back once, in the four
-settings above, and then starts the service itself twice, with a stand-in collector and with none, and asks it
-both ways (`/ask` and the page's event stream): 54 checks. Of 34 planted mistakes it reports 34, among them a
-refused draft sent to the visitor, a draft the check refused let through, and the texts in a trace that was told
-to leave them out. On today's lake, 14 questions of the suite gave the same answer and the same log with tracing
+settings above, and then starts the service itself four times: with a stand-in collector and asked both ways
+(`/ask` and the page's event stream), with none, with the texts left out, and with the live model's name against
+a stand-in provider. 71 checks. Of 47 planted mistakes it reports 47, among them a refused draft sent to the
+visitor or out as a progress event, a draft the check refused let through, the texts in a trace that was told to
+leave them out, and the trace's id sent to the provider. It waits for whole traces, not for a time: run 22 times
+(10 in a row, 6 at once twice) it was green 22 times; its first form was red by chance in one run of three (the
+tester's finding). On today's lake, 14 questions of the suite gave the same answer and the same log with tracing
 on as with it off (480 spans, the server's own actions among them).
 
 ## Files
