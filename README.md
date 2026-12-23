@@ -1242,22 +1242,28 @@ it on 23 Dec 2026 in the first live trace. For the week to 11 December 2026:
 | distillate stocks | -2.95% | -4.35% |
 | Cushing stocks | +12.17% | +16.16% |
 | US gas storage | +0.56% | +5.24% |
+| gasoline supplied, four-week average | +1.02% | -0.59% |
+| distillate supplied, four-week average | +1.32% | +1.98% |
+| all products supplied, four-week average | +0.87% | +0.36% |
 
 By the tester's count the direction itself was wrong in 14 to 76 of 623 weeks since 2015, by series. The live check
 could not see it: it recomputes a change with the function that made it. The data server had the same fault in its
 own `changes` and was mended on 21 December; this was the Librarian's own copy of the rule.
 
-**The rule now** (`metrics.change_over`): for a weekly series and a lookback of whole years (364, 365 or 366 days
-for one year; two days either side of any whole number of years), the base is the report nearest to 52 weeks back
-for each year, within four days. Nearest, because in a holiday week a report is dated a day or two off its usual
+**The rule now** (`metrics.change_over`): for a series reported once a week and a lookback of whole years (364,
+365 or 366 days for one year; two days either side of any whole number of years), the base is the report nearest
+to 52 weeks back for each year, within four days. Reported once a week: the frequency "W", and "4", EIA's
+four-week averages, which come out every week and are the series a year-on-year comparison of demand is read from
+(436 series). The first form of this change knew only "W" and left those 436 at 53 weeks; it was seen by counting
+the frequencies the lake states, before the change went to review. Nearest, because in a holiday week a report is dated a day or two off its usual
 weekday. Where the series has no report within four days of that week, the old rule applies. A daily or monthly
 series, and every other lookback, are as before: 7, 28 and 91 days land on a weekly report either way.
 
 **What it does not do.** A lookback of 30 days on a weekly series still takes the report five weeks back (35
 days). That is the same kind of looseness and is not part of this change.
 
-**Checks.** `fact_controls.py` has 13 more (36): the weeks counted on made-up series for each lookback, a report
-dated late or early, a missing week, two reports near one week, a daily and a monthly series, a series with no
+**Checks.** `fact_controls.py` has 14 more (37): the weeks counted on made-up series for each lookback, a report
+dated late or early, a missing week, two reports near one week, a daily and a monthly series, a four-week average, a series with no
 stated frequency; and two on the frozen data's own weekly series, stated as an outcome (the base is 364 days before
 the latest report and has that day's own value) and not through the rule. Two recorded answers changed,
 `us_crude_yoy` and `us_rigs_yoy`. `prose_controls.py` quotes those recorded answers and went red with 24

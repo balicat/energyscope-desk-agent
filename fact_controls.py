@@ -146,6 +146,9 @@ def main() -> int:
                  + [(friday - weeks(52) - dt.timedelta(days=3), 7.0), (friday - weeks(52) + dt.timedelta(days=1), 8.0)])
     extra.append(("of two reports near that week (a series reported twice a week), the nearer one is taken",
                   metrics.change_over(hit("W"), two, 365).base_value == 8.0))
+    extra.append(("a four-week average (frequency 4) is reported each week: a year back is 52 weeks for it too",
+                  back(weekly, "4", 365) == 364 and back(weekly, "4", 730) == 728 and back(weekly, "4", 28) == 28
+                  and metrics.WEEKLY_FREQUENCIES == ("W", "4") and back(weekly, "A", 365) == 371 and back(weekly, "Q", 365) == 371))
     extra.append(("a series without a stated frequency is weekly when its reports are a week apart, and not when they are a day apart",
                   back(weekly, "", 365) == 364 and back(daily, "", 365) == 367 and back(weekly, "M", 365) == 371))
     extra.append(("too little history for a year gives no change, never the latest report against itself",

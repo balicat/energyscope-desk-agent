@@ -37,10 +37,15 @@ def whole_years(lookback_days: int) -> int:
     return years if years >= 1 and abs(lookback_days - years * 365.25) <= 2 else 0
 
 
+WEEKLY_FREQUENCIES = ("W", "4")   # "4": EIA's four-week averages, a new one every week (436 series of PET)
+
+
 def is_weekly(hit: SeriesHit, history: list[tuple[dt.date, float]]) -> bool:
     """A series reported once a week: by its frequency, or, when that is not given, by the spacing of its last
-    reports."""
-    if (hit.frequency or "").strip().upper()[:1] == "W":
+    reports. The frequency "4" is weekly too: a four-week average is reported each week, and it is the series a
+    year-on-year comparison of demand is read from. (The first form of this rule knew only "W": for those 436
+    series a year back was still 53 weeks, seen on 23 Dec 2026 by counting the lake's frequencies before review.)"""
+    if (hit.frequency or "").strip().upper()[:1] in WEEKLY_FREQUENCIES:
         return True
     if (hit.frequency or "").strip():
         return False
