@@ -94,6 +94,53 @@ def holiday_in_the_way(day: dt.date) -> tuple[dt.date, str] | None:
     return (hits[-1], days[hits[-1]]) if hits else None
 
 
+# ---- the calendar reading itself (get_events), 23 Dec 2026 --------------------------------------------------------
+# A visitor who asks "what is on the calendar this week?" is shown the calendar's own list, with no "Next scheduled
+# release" line beside it, and the calendar's two faults reached them with no word (the tester, 23 Dec 2026, against
+# the publishers' own pages: gas storage listed for 24 Dec came out on the 23rd; a CFTC report was listed for
+# Christmas Day and another for New Year's Day; payrolls for New Year's Day, where the BLS has 8 January). So the
+# reading says what the calendar is, and names each US release it lists on a US federal holiday, the day before one,
+# or later in one's week. As above, it does not guess the moved day, and some releases that do not move are named.
+# It cannot say what the calendar leaves out: that is the server's to mend (the publishers' own dates).
+
+# The calendar's own categories whose releases a US federal holiday can move. OPEC's and the IEA's reports are
+# published in Vienna and Paris and are left alone.
+US_CATEGORIES = frozenset({"EIA", "CFTC", "API", "FED", "MACRO"})
+
+CALENDAR_NOTE = ("From the server's calendar of usual weekdays and fixed UTC hours: it does not move a release for a "
+                 "public holiday, and the hour of a US release is wrong by one hour for part of each year.")
+
+
+def holiday_caution(event) -> tuple[str, str]:
+    """For a US release the calendar lists on a US federal holiday, the day before one, or later in one's week:
+    (the words for its own line in the list, the words for the reading's note). ("", "") for any other event."""
+    day = _day(event) if isinstance(event, dict) else None
+    if day is None or str(event.get("category", "")).strip().upper() not in US_CATEGORIES:
+        return "", ""
+    hit = holiday_in_the_way(day)
+    if hit is None:
+        return "", ""
+    if hit[0] == day:
+        return f"listed for {hit[1]}, a US public holiday: expect another day", f"{hit[1]} itself"
+    if hit[0] > day:
+        return (f"listed for the day before {hit[1]} ({hit[0]}), a US public holiday: the day may move",
+                f"the day before {hit[1]}")
+    return f"listed in the week of {hit[1]} ({hit[0]}), a US public holiday: the day may move", f"the week of {hit[1]}"
+
+
+def calendar_note(events, most: int = 8) -> str:
+    """The note of the calendar reading: what the calendar is, and which US releases among `events` it lists on or
+    beside a US public holiday, each with the day it is listed for."""
+    beside = [(str(e.get("label", "")).strip() or "a release", _day(e), how) for e in events
+              if (how := holiday_caution(e)[1])]
+    if not beside:
+        return CALENDAR_NOTE
+    named = "; ".join(f"{label} ({day}, {how})" for label, day, how in beside[:most])
+    more = f"; and {len(beside) - most} more" if len(beside) > most else ""
+    return (f"{CALENDAR_NOTE} Listed on or beside a US public holiday, so the publisher's own schedule has the day: "
+            f"{named}{more}.")
+
+
 def _day(event: dict) -> dt.date | None:
     try:
         return dt.date.fromisoformat(str(event.get("date", ""))[:10])

@@ -20,7 +20,7 @@ import datetime as dt
 import math
 import re
 
-from . import clock, contradictions, readings, sources
+from . import clock, contradictions, readings, releases, sources
 from .models import Reading
 from .periods import all_quarterly, as_quarters, period_label, quarter_label
 from .sources import DataSource, ServerError, parse_period
@@ -1041,8 +1041,15 @@ def events(source: DataSource, days: int = 14) -> Reading:
 def _events(source, body):
     doc = source.action("upcoming_events", body)
     ev = doc.get("events") or []
+    # The server's calendar keeps every release on its usual weekday and at a fixed UTC hour (releases.py). A US
+    # release it lists on or beside a US federal holiday says so in its own line, under `caution`, and the note
+    # names them all with what the calendar is: the list shows 20 events at most, and the note stands on the page
+    # under the list whatever the model writes (the tester, 23 Dec 2026: "what is on the calendar this week?" gave a
+    # CFTC report on Christmas Day and payrolls on New Year's Day with no word).
+    shown = [{**e, "caution": c} if (c := releases.holiday_caution(e)[0]) else e for e in ev]
     return _reading("events", "upcoming_events", body, f"events:{body['days']}", f"Scheduled events, next {body['days']} days",
-                    clock.today(), "", [], {"count": float(doc.get("count", len(ev)))}, _lines("Events", ev, 20))
+                    clock.today(), "", [], {"count": float(doc.get("count", len(ev)))}, _lines("Events", shown, 20),
+                    note=releases.calendar_note(ev))
 
 
 def maintenance(source: DataSource, series_id: str = "PET.WPULEUS3.W") -> Reading:

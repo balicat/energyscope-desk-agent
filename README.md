@@ -1207,6 +1207,24 @@ the check on sentences without a number since 18:27 UTC the same day (`d6d4541`)
   updates (a daily price, a futures month, the weekly heating oil and propane prices) gets no line, and a
   calendar that cannot be read never stops an answer. One fault of the calendar stays: in winter it drops a
   release an hour before the report is out, and for that hour the line names next week's.
+- **The calendar says what it is when it is asked for directly** (`releases.calendar_note`, 23 Dec 2026). "What is
+  on the calendar this week?" shows the calendar's own list, with no release line beside it, and an independent
+  tester held that list against the publishers' pages: in nine days it had gas storage on 24 Dec (out on the 23rd),
+  a CFTC report on Christmas Day and another on New Year's Day (there is none on either), and payrolls on New
+  Year's Day (the BLS has 8 January), with no word. Now the reading's note, which the page shows under the list
+  whatever the model writes, says that the calendar holds usual weekdays and fixed UTC hours, and names each US
+  release it lists on a US federal holiday, the day before one, or later in one's week, with the day it is listed
+  for; the same words stand in that release's own line of the list. OPEC's and the IEA's reports are left alone
+  on a US holiday. As with the release line, it does not guess the moved day, and it names some releases that do
+  not move. Held against the tester's file of the publishers' own dates, for the oil report, gas storage, the
+  CFTC and payrolls from 24 Dec 2026 to the end of 2027: the calendar's usual weekdays give 17 days the publisher
+  does not have, and the note names 16 (it misses payrolls on 1 Oct 2027, which the BLS has on the 8th for no
+  holiday); of 208 days the usual weekday gets right it names 27 without need (gas storage of 31 Dec 2026 is
+  one). **It cannot say what the calendar leaves out**: asked on 23 Dec 2026 for
+  60 days, the server's calendar held no OPEC, IEA, Fed, CPI or Short-Term Energy Outlook date at all, and
+  payrolls for 1 January only. The mend for all of it is the publishers' own dates in the server's calendar. No
+  question of the suite asks for the calendar, so the live step of the gate does not try it; the controls do
+  (`engine_controls.py`, on the calendar as it stood that evening).
 - **The maintenance reading says its baseline.** Each week of refinery utilisation is compared with the mean of the
   12 weeks before it, and the server now says so and gives an event's average gap as `avg_delta_vs_baseline`. Its
   old name called that gap seasonal; the server still sends it for older clients, and the reading leaves it out.
