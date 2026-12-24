@@ -2144,7 +2144,9 @@ checks.append(("the line names each report, the date of its next release and the
                        "2026-11-25, the day before Thanksgiving Day (2026-11-26), a US public holiday: the day may move (updates PET.WCESTUS1.W). " + _rel.NOTE)
                and _cs.asked == [("upcoming_events", {"days": 45})] and "UTC" not in _ln and "does not move a release for a public holiday" in _ln
                and _rel.line(_Over({"upcoming_events": {"events": [e for e in _cal if e["date"] >= "2026-12"]}}), ["PET.WCESTUS1.W"])
-               == "Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-02 (updates PET.WCESTUS1.W). " + _rel.NOTE, _ln))
+               == "Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-02 (updates PET.WCESTUS1.W). " + _rel.NOTE
+               + " By this calendar already released and not in these figures yet: EIA Weekly Petroleum Status Report for the week to 2026-11-20"
+                 " (the figures here end with the week to 2026-11-13).", _ln))
 _late = _Over({"upcoming_events": {"events": [e for e in _cal if "Monday positions" not in e["label"]]
                                    + [{"date": "2026-12-25 19:30 UTC", "label": "EIA Weekly Natural Gas Storage", "category": "EIA"}]}})
 _lh = _rel.line(_late, ["CFTC.WTI.MM_Net", "NG.NW2_EPG0_SWO_R48_BCF.W"])
@@ -2478,6 +2480,101 @@ checks.append(("its sheet has no percent row (the formula would divide by zero) 
 _unk = _agent.search_series(_NS24(deps=_agent.Deps(source=source), tool_call_id="t", prompt=None), "power price", dataset="ENTSOE")
 checks.append(("a dataset that is not on the list is still refused by name, and the refusal now offers the new ones",
                _unk.startswith("Unknown dataset 'ENTSOE'") and all(k in _unk for k in _new24), _unk[:300]))
+# 27. a report that is out and not in the figures yet (idea 186; the tester, 23 Dec 2026). The EIA's weekly petroleum
+# report came out on Wednesday 23 December at 15:30 UTC; the lake had the week some hours later. In between the
+# calendar's next release was already the one of 30 December, an answer called the week to 11 December "the latest"
+# and the report of that day was named nowhere. The line now says it, from two things it can know: the next release
+# on the calendar carries the week to the Friday before it, so the report for the week before that one is out; and
+# the series the answer used end before that week.
+class _Ends(_Over):
+    """_Over, with the weeks some series end with given by hand: {series id: [days], an error to raise}."""
+
+    def __init__(self, events, ends):
+        super().__init__({"upcoming_events": {"events": events}})
+        self.ends, self.read = ends, []
+
+    def history(self, sid, start=None):
+        if sid not in self.ends:
+            return source.history(sid, start)        # any other series: the frozen data, as _Over gives it
+        self.read.append((sid, start))
+        got = self.ends[sid]
+        if isinstance(got, Exception):
+            raise got
+        return [(d, 1.0) for d in got if start is None or d >= start]
+
+
+def _wp(day, **more):
+    return {"date": f"{day} 15:30 UTC", "label": "EIA Weekly Petroleum Status Report", "category": "EIA", "basis": "publisher", **more}
+
+
+def _gs(day, **more):
+    return {"date": f"{day} 15:30 UTC", "label": "EIA Weekly Natural Gas Storage", "category": "EIA", "basis": "publisher", **more}
+
+
+_P27, _G27, _C27, _D27 = "PET.WCESTUS1.W", "NG.NW2_EPG0_SWO_R48_BCF.W", "CFTC.WTI.MM_Net", "PET.WDISTUS1.W"
+_to11 = [_D(2026, 11, 27), _D(2026, 12, 4), _D(2026, 12, 11)]
+_to18 = _to11 + [_D(2026, 12, 18)]
+_SAID = " By this calendar already released and not in these figures yet: "
+_wed = _Ends([_wp("2026-12-30")], {_P27: _to11})
+_lw = _rel.line(_wed, [_P27])
+checks.append(("Wednesday after the release, the lake a week behind: the line names the report that is out, its week, and the week the figures end with",
+               _lw == "Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-30 (updates PET.WCESTUS1.W). " + _rel.NOTE_PUBLISHERS
+               + _SAID + "EIA Weekly Petroleum Status Report for the week to 2026-12-18 (the figures here end with the week to 2026-12-11).", _lw))
+checks.append(("it looks 28 days back from that week and no further, once for each series",
+               _wed.read == [(_P27, _D(2026, 11, 20))] and _rel.BEHIND_AT_MOST == 28, str(_wed.read)))
+checks.append(("that Wednesday before the release (the calendar still lists it), and on Thursday when the lake has the week: no such sentence",
+               _SAID not in _rel.line(_Ends([_wp("2026-12-23"), _wp("2026-12-30")], {_P27: _to11}), [_P27])
+               and _SAID not in _rel.line(_Ends([_wp("2026-12-30")], {_P27: _to18}), [_P27])
+               and _rel.line(_Ends([_wp("2026-12-30")], {_P27: _to18}), [_P27]).endswith(_rel.NOTE_PUBLISHERS), ""))
+_lg = _rel.line(_Ends([_gs("2026-12-31")], {_G27: _to11}), [_G27])
+checks.append(("the gas storage report the same, whatever weekday it comes out on (it came a day early on 23 Dec 2026)",
+               _lg.endswith(_SAID + "EIA Weekly Natural Gas Storage for the week to 2026-12-18 (the figures here end with the week to 2026-12-11).")
+               and _SAID not in _rel.line(_Ends([_gs("2026-12-23"), _gs("2026-12-31")], {_G27: _to11}), [_G27])
+               and _SAID not in _rel.line(_Ends([_gs("2026-12-31")], {_G27: _to18}), [_G27]), _lg))
+_fr = {(str(d), str(_rel._friday_before(d))) for d in (_D(2026, 12, 28), _D(2026, 12, 29), _D(2026, 12, 30), _D(2026, 12, 31), _D(2027, 1, 1), _D(2027, 1, 2), _D(2027, 1, 3))}
+checks.append(("the week a release carries is the one to the last Friday before it, and for a release ON a Friday the Friday a week earlier",
+               _fr == {("2026-12-28", "2026-12-25"), ("2026-12-29", "2026-12-25"), ("2026-12-30", "2026-12-25"), ("2026-12-31", "2026-12-25"),
+                       ("2027-01-01", "2026-12-25"), ("2027-01-02", "2027-01-01"), ("2027-01-03", "2027-01-01")}, str(sorted(_fr))))
+_fri = _rel.line(_Ends([_gs("2026-11-27")], {_G27: [_D(2026, 11, 6)]}), [_G27])
+checks.append(("a report moved to a Friday by a holiday (27 Nov 2026) carries the week to the 20th: figures to the 13th are current, figures to the 6th are behind",
+               _SAID not in _rel.line(_Ends([_gs("2026-11-27")], {_G27: [_D(2026, 11, 6), _D(2026, 11, 13)]}), [_G27])
+               and _fri.endswith(_SAID + "EIA Weekly Natural Gas Storage for the week to 2026-11-13 (the figures here end with the week to 2026-11-06)."), _fri))
+checks.append(("the newest of the answer's series decides: one that has the week shows the lake has the report",
+               _SAID not in _rel.line(_Ends([_wp("2026-12-30")], {_P27: _to11, _D27: _to18}), [_P27, _D27])
+               and _SAID in _rel.line(_Ends([_wp("2026-12-30")], {_P27: _to11, _D27: _to11}), [_P27, _D27]), ""))
+_two = _rel.line(_Ends([_wp("2026-12-30")], {_P27: _to11[:2]}), [_P27])
+checks.append(("two reports behind (a run that failed): it names the newest report that is out and the week the figures end with",
+               _two.endswith(_SAID + "EIA Weekly Petroleum Status Report for the week to 2026-12-18 (the figures here end with the week to 2026-12-04)."), _two))
+_gone = _Ends([_wp("2026-12-30")], {_P27: [_D(2026, 6, 5), _D(2026, 11, 13)]})
+checks.append(("a series that ended more than 28 days before that week says nothing here (another caveat is for that), and one that cannot be read does not stop the line",
+               _SAID not in _rel.line(_gone, [_P27]) and _rel.line(_gone, [_P27]).startswith("Next scheduled release: ")
+               and _SAID not in _rel.line(_Ends([_wp("2026-12-30")], {_P27: ServerError("busy")}), [_P27])
+               and _rel.line(_Ends([_wp("2026-12-30")], {_P27: ServerError("busy")}), [_P27]).endswith(_rel.NOTE_PUBLISHERS)
+               and _SAID in _rel.line(_Ends([_wp("2026-12-30")], {_P27: ServerError("busy"), _D27: _to11}), [_P27, _D27]), _rel.line(_gone, [_P27])))
+_mix = _Ends([_wp("2026-12-30")], {_P27: _to11, "PET.RWTC.D": [_D(2026, 12, 22), _D(2026, 12, 23)]})
+_lm = _rel.line(_mix, [_P27, "PET.RWTC.D"])
+checks.append(("a daily price in the same answer, current to the day, does not hide that the weekly report is missing: only the report's own series are read for it",
+               _lm.endswith(_SAID + "EIA Weekly Petroleum Status Report for the week to 2026-12-18 (the figures here end with the week to 2026-12-11).")
+               and [s for s, _ in _mix.read] == [_P27], _lm[-200:] + " | " + str(_mix.read)))
+_cf = _Ends([{"date": "2026-12-30 20:30 UTC", "label": "CFTC Commitments of Traders (Monday positions)", "category": "CFTC", "basis": "publisher"},
+             {"date": "2027-01-18 12:00 UTC", "label": "OPEC Monthly Oil Market Report", "category": "OPEC", "basis": "publisher"}],
+            {_C27: [_D(2026, 10, 6)], "OPEC.X.A": [_D(2025, 1, 1)]})
+checks.append(("the positioning report (two a week) and a monthly report never get the sentence, and their series are not even read for it",
+               _SAID not in _rel.line(_cf, [_C27, "OPEC.X.A"]) and _rel.line(_cf, [_C27, "OPEC.X.A"]).count("on 20") == 2 and _cf.read == [], str(_cf.read)))
+_both = _rel.line(_Ends([_wp("2026-12-30"), _gs("2026-12-31")], {_P27: _to11, _G27: _to11}), [_P27, _G27])
+checks.append(("both weekly reports behind: both are named, each once, after the closing words",
+               _both.endswith(_rel.NOTE_PUBLISHERS + _SAID + "EIA Weekly Petroleum Status Report for the week to 2026-12-18 (the figures here end with the week to "
+                              "2026-12-11); EIA Weekly Natural Gas Storage for the week to 2026-12-18 (the figures here end with the week to 2026-12-11).")
+               and _both.count(_SAID) == 1 and _both.startswith("Next scheduled release: "), _both))
+_plain = _rel.line(_Ends([{k: v for k, v in _wp("2026-12-30").items() if k != "basis"}], {_P27: _to11}), [_P27])
+checks.append(("on the calendar as it was (no word on where a day comes from) the sentence follows the old closing words",
+               _plain.endswith(_rel.NOTE + _SAID + "EIA Weekly Petroleum Status Report for the week to 2026-12-18 (the figures here end with the week to 2026-12-11)."), _plain))
+_cc27 = _agent.code_caveats(_Ends([_wp("2026-12-30")], {"PET.WCESTUS1.W": _to11, "PET.WGTSTUS1.W": _to11, "PET.WDISTUS1.W": _to11}),
+                            DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The tables show it."))
+checks.append(("an answer's caveats carry it: in the one release line, which stays the last caveat",
+               sum(c.startswith("Next scheduled release") for c in _cc27) == 1 and _cc27[-1].startswith("Next scheduled release: ")
+               and _cc27[-1].endswith("for the week to 2026-12-18 (the figures here end with the week to 2026-12-11).") and _cc27[-1].count(_SAID) == 1,
+               str(_cc27[-1:])))
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

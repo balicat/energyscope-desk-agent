@@ -27,6 +27,16 @@ servers. An event with no `basis` is the calendar as it was and is treated as be
 "publisher" gets no holiday warning: the publisher has already moved it, and a warning would send the reader to
 look for another day that does not exist.
 
+A report that is out and not in the figures yet (23 Dec 2026, the tester): the EIA's weekly petroleum report comes
+out on Wednesday afternoon and the lake has the week some hours later, on a bad day the next morning. In between
+the calendar's next release is already next week's, an answer calls the week before "the latest", and the report
+that came out that day was named nowhere. The calendar lists only what is still to come, but for the two EIA
+weekly reports that is enough: each carries the week that ends on the Friday before its release, so when the next
+release on the calendar will carry the week to Friday F, the report for the week to F minus 7 days is out. If the
+series the answer used end before that week, the line says so, with both weeks. It does not say it of a series
+that ended long ago (more than BEHIND_AT_MOST days behind: "Not current as of" is the caveat for that), nor of the
+positioning report (two a week, another dating) or a monthly one.
+
 Which report updates which series is a short table here (RULES), by the series' ID and the calendar's label. A
 series no rule names gets no line: daily prices, and every report the calendar does not list. A calendar that
 cannot be read gives no line and never stops an answer.
@@ -239,6 +249,41 @@ def _next(series_ids, events: list, today: dt.date) -> list[tuple[str, dt.date, 
     return sorted(((label, day, ids, event) for label, (day, ids, event) in found.items()), key=lambda x: (x[1], x[0]))
 
 
+# The reports whose figures are dated by the week ending on the Friday before the release, by the calendar's label.
+_WEEK_TO_FRIDAY = (re.compile(r"Weekly Petroleum Status", re.I), re.compile(r"Weekly Natural Gas Storage", re.I))
+BEHIND_AT_MOST = 28   # days; a series further behind than this has ended or is broken, and another caveat says that
+
+
+def _friday_before(day: dt.date) -> dt.date:
+    """The last Friday strictly before `day`: the week a report released on `day` carries."""
+    return day - dt.timedelta(days=(day.weekday() - 4) % 7 or 7)
+
+
+def not_in_yet(source: DataSource, label: str, day: dt.date, ids: list[str]) -> tuple[dt.date, dt.date] | None:
+    """(the week the figures end with, the week of the newest report that is out by the calendar), when the first is
+    older than the second; else None.
+
+    `day` is the report's NEXT release on the calendar. That release will carry the week to the Friday before it,
+    so the report for the week before that one has been released. The newest of the series decides: one series
+    that has the week shows the lake has the report. A series that cannot be read, or holds nothing within
+    BEHIND_AT_MOST days of that week, says nothing.
+    """
+    if not any(rule.search(label) for rule in _WEEK_TO_FRIDAY):
+        return None
+    out = _friday_before(day) - dt.timedelta(days=7)
+    ends = []
+    for sid in ids:
+        try:
+            rows = source.history(sid, out - dt.timedelta(days=BEHIND_AT_MOST))
+        except ServerError:
+            continue
+        if rows:
+            ends.append(rows[-1][0])
+    if not ends or max(ends) >= out:
+        return None
+    return max(ends), out
+
+
 def _listed(ids: list[str], most: int = 4) -> str:
     return ", ".join(ids[:most]) + (f" and {len(ids) - most} more" if len(ids) > most else "")
 
@@ -253,8 +298,11 @@ def line(source: DataSource, series_ids) -> str:
         events = doc.get("events") or [] if isinstance(doc, dict) else []
     except ServerError:
         return ""
-    parts, own = [], 0
+    parts, own, late = [], 0, []
     for label, day, ids, event in _next(series_ids, events, clock.today()):
+        behind = not_in_yet(source, label, day, ids)
+        if behind is not None:
+            late.append(f"{label} for the week to {behind[1]} (the figures here end with the week to {behind[0]})")
         if from_publisher(event):
             # the publisher's own day: a holiday has already moved it, so no warning; why it is that day, if said
             own += 1
@@ -276,4 +324,7 @@ def line(source: DataSource, series_ids) -> str:
     if not parts:
         return ""
     closing = NOTE if not own else NOTE_PUBLISHERS if own == len(parts) else NOTE_MIXED
-    return f"Next scheduled release: {'; '.join(parts)}. {closing}"
+    said = f"Next scheduled release: {'; '.join(parts)}. {closing}"
+    if late:
+        said += " By this calendar already released and not in these figures yet: " + "; ".join(late) + "."
+    return said
