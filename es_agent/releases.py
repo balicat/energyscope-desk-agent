@@ -179,6 +179,13 @@ def _publishers_note(events: list, doc: dict, most: int) -> str:
     caveat = " ".join(str(calendar.get("caveat", "")).split())   # the server's own: a publisher can change a day
     if caveat:
         parts.append(caveat if caveat.endswith(".") else caveat + ".")
+    lead = "Not from a schedule, each on its usual day"
+    if events and not any(from_publisher(e) for e in events):
+        # no day shown is a publisher's (the days asked for lie past the server's tables): do not open as if they were
+        covered = str(calendar.get("covered_to", "")).strip()
+        parts = ["None of these days is from a publisher's schedule"
+                 + (f": the server's calendar holds the schedules to {covered}" if covered else "") + "."]
+        lead = "Each stands on its usual day"
     usual: dict[str, list[str]] = {}
     for e in events:
         if not from_publisher(e):
@@ -186,7 +193,7 @@ def _publishers_note(events: list, doc: dict, most: int) -> str:
     if usual:
         named = "; ".join(f"{label} ({_some(days)})" for label, days in list(usual.items())[:most])
         more = f"; and {len(usual) - most} more" if len(usual) > most else ""
-        parts.append(f"Not from a schedule, each on its usual day: {named}{more}.")
+        parts.append(f"{lead}: {named}{more}.")
         beside = [(str(e.get("label", "")).strip() or "a release", _day(e), how) for e in events
                   if (how := holiday_caution(e)[1])]
         if beside:

@@ -1219,8 +1219,13 @@ the check on sentences without a number since 18:27 UTC the same day (`d6d4541`)
   read, passes on the server's caveat (a publisher can change a day; the CFTC and the BLS call their schedules
   tentative) and names the releases that are not from a schedule. The release line closes with "from the
   publishers' own schedules as the server's calendar holds them". An event with no `basis` is the calendar as it
-  was and is read exactly as before, so this runs against both servers. Still true: the release line gives the
-  date and no hour, and the reading's note is shown only in the audit trail.
+  was and is read exactly as before, so this runs against both servers. A long list is cut at whole events and
+  says how many more there are and to what day, in its text and in its note (`engine._event_lines`): a reading's
+  text has room for 2,400 characters, and a month of the calendar is longer, so the cut fell in the middle of an
+  event and took the words "(and N more)" with it (the tester, 24 Dec 2026: asked for 40 days, 31 events, 20 in the
+  text, the Fed's decision of 27 January lost with nothing said; the calendar as it was lost 8 of 28 the same
+  way). Still true: a month's list does not hold the whole month, the release line gives the date and no hour,
+  and the reading's note is shown only in the audit trail.
 - **The calendar says what it is when it is asked for directly** (`releases.calendar_note`, since 23 Dec 2026,
   20:47 UTC, `e1b9edd`). "What is
   on the calendar this week?" shows the calendar's own list, with no release line beside it, and an independent

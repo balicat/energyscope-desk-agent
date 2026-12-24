@@ -2301,12 +2301,13 @@ _ps = _Over({"upcoming_events": _pd})
 _pr = engine.events(_ps, 30)
 _pl = _pr.context.split("; ")
 _head = "Days and hours are the publishers' own schedules as the server's calendar holds them (read on 2026-12-23). "
-checks.append(("the calendar reading of the publishers' dates: no line has a caution, each says where its day comes from, a moved release says why",
-               "caution" not in _pr.context and _pr.values == {"count": 6.0}
+checks.append(("the calendar reading of the publishers' dates: no line has a caution, only a day that is not from a schedule says so, a moved release says why",
+               "caution" not in _pr.context and _pr.values == {"count": 6.0} and "basis publisher" not in _pr.context and _pr.context.count("basis usual day") == 1
                and _pl[0] == "Events: date 2026-12-29 21:30 UTC, label API Weekly Oil Stocks, category API, days_out 5.5, basis usual day, note the API publishes no schedule"
-               and _pl[1].endswith("label EIA Weekly Petroleum Status Report, category EIA, days_out 6.2, basis publisher")
-               and _pl[3].endswith("label EIA Weekly Natural Gas Storage, category EIA, days_out 7.2, basis publisher")
-               and _pl[4].endswith("category CFTC, days_out 11.5, basis publisher, note the Friday report, delayed to Monday by a federal holiday"), _pr.context))
+               and _pl[1].endswith("label EIA Weekly Petroleum Status Report, category EIA, days_out 6.2")
+               and _pl[3].endswith("label EIA Weekly Natural Gas Storage, category EIA, days_out 7.2")
+               and _pl[4].endswith("category CFTC, days_out 11.5, note the Friday report, delayed to Monday by a federal holiday")
+               and all("basis" in e for e in _pe), _pr.context))
 checks.append(("its note says whose days they are, passes on the server's caveat, names the release that is not from a schedule, and no longer says the calendar does not move",
                _pr.note == (_head + "A publisher can change a day after it was read; the CFTC and the BLS call their schedules tentative. "
                             "Not from a schedule, each on its usual day: API Weekly Oil Stocks (2026-12-29).")
@@ -2320,7 +2321,7 @@ _mr = engine.events(_Over({"upcoming_events": {"events": _mlk, "note": "Outside 
 _ml = _mr.context.split("; ")
 checks.append(("a usual-day release beside a holiday keeps its caution and is named in the note; the publisher's moved day has none; the server's word on days past its tables is passed on",
                len(_ml) == 3 and _ml[0].endswith("in a holiday week, caution listed in the week of Martin Luther King Jr. Day (2027-01-18), a US public holiday: the day may move")
-               and _ml[1].endswith("basis publisher, note moved from Wednesday for Martin Luther King Jr. Day") and "caution" not in _ml[1] + _ml[2]
+               and _ml[1].endswith("days_out 1.8, note moved from Wednesday for Martin Luther King Jr. Day") and "caution" not in _ml[1] + _ml[2]
                and _mr.note == ("Days and hours are the publishers' own schedules as the server's calendar holds them. "
                                 "Not from a schedule, each on its usual day: API Weekly Oil Stocks (2027-01-20, 2027-01-26). "
                                 "Of those, on or beside a US public holiday, so the day may move: API Weekly Oil Stocks (2027-01-20, the week of Martin Luther King Jr. Day). "
@@ -2365,6 +2366,57 @@ checks.append(("the calendar as it was is read as before: the same line, the sam
                and _rel.calendar_note(_cal).startswith(_rel.CALENDAR_NOTE)
                and all(len(x) == 3 for x in _rel.next_for(["PET.WCESTUS1.W", "CFTC.WTI.MM_Net"], _pe, _D(2026, 12, 24)))
                and _rel.next_for(["CFTC.WTI.MM_Net"], _pe, _D(2026, 12, 31)) == [("CFTC Commitments of Traders", _D(2027, 1, 4), ["CFTC.WTI.MM_Net"])], ""))
+# The tester's review of 2330fc2 (24 Dec 2026): a month of the calendar is longer than one reading's room.
+_wk = [("API Weekly Oil Stocks", "API", 1, "21:30", "usual day", "the API publishes no schedule"), ("EIA Weekly Petroleum Status Report", "EIA", 2, "15:30", "publisher", ""),
+       ("CFTC Commitments of Traders (Monday positions)", "CFTC", 2, "20:30", "publisher", ""), ("EIA Weekly Natural Gas Storage", "EIA", 3, "15:30", "publisher", ""),
+       ("CFTC Commitments of Traders", "CFTC", 4, "20:30", "publisher", "")]
+_mo = [("2027-03-05 13:30", "US Non-Farm Payrolls", "MACRO", ""), ("2027-03-09 16:00", "EIA Short-Term Energy Outlook (STEO)", "EIA", ""),
+       ("2027-03-10 12:30", "US CPI Release", "MACRO", ""), ("2027-03-15 10:00", "OPEC Monthly Oil Market Report", "OPEC", "OPEC names the day and no hour: 10:00 UTC stands for it"),
+       ("2027-03-16 09:00", "IEA Oil Market Report", "IEA", ""), ("2027-03-17 18:00", "FOMC Decision", "FED", "the Fed's schedule prints no hour: 14:00 New York is its usual one")]
+_long = [{"date": f"{_D(2027, 3, 1) + _dt.timedelta(days=7 * w + d)} {hm} UTC", "label": lb, "category": cat, "days_out": round(7 * w + d + 0.4, 1), "basis": bs, **({"note": nt} if nt else {})}
+         for w in range(5) for lb, cat, d, hm, bs, nt in _wk]
+_long = sorted(_long + [{"date": f"{d} UTC", "label": lb, "category": cat, "days_out": 9.9, "basis": "publisher", **({"note": nt} if nt else {})} for d, lb, cat, nt in _mo],
+               key=lambda e: e["date"])
+_lr = engine.events(_Over({"upcoming_events": {"count": len(_long), "days": 40, "calendar": _pc, "events": _long}}), 40)
+_li = [engine._item({k: v for k, v in e.items() if not (k == "basis" and v == "publisher")}) for e in _long]
+def _fit(items, last):
+    """Worked apart from the code: the most whole events, 20 at most, whose list with its closing words fits 2,400."""
+    return next(n for n in range(min(20, len(items)), 0, -1)
+                if len("Events: " + "; ".join(items[:n]) + (f" (and {len(items) - n} more, to {last})" if n < len(items) else "") + ".") <= 2400)
+
+
+_ln_ = _fit(_li, "2027-04-02")
+checks.append(("a month of the new calendar (31 events) is cut at whole events: 20 of them, the count of the rest and the day they run to; a publisher's day does not repeat its basis",
+               len(_long) == 31 and _lr.values == {"count": 31.0} and len(_lr.context) <= 2400 and _ln_ == 20
+               and _lr.context == "Events: " + "; ".join(_li[:20]) + " (and 11 more, to 2027-04-02)."
+               and "basis publisher" not in _lr.context and _lr.context.count("basis usual day") == sum(1 for e in _long[:20] if e["basis"] == "usual day") == 3
+               and "label FOMC Decision, category FED" in _lr.context, f"{_ln_} | {len(_lr.context)} | {_lr.context[-200:]}"))
+_late31 = [{**e, "basis": "usual day", "note": "the publisher's schedule is not in the calendar for this day"} for e in _long]
+_tr = engine.events(_Over({"upcoming_events": {"count": 31, "calendar": _pc, "events": _late31}}), 40)
+_ti = [engine._item(e) for e in _late31]
+_tn = _fit(_ti, "2027-04-02")
+checks.append(("when the lines are longer the room cuts before the twentieth event, still at a whole event and with the count: one event more would not fit",
+               10 <= _tn < 20 and len(_tr.context) <= 2400 and _tr.context == "Events: " + "; ".join(_ti[:_tn]) + f" (and {31 - _tn} more, to 2027-04-02)."
+               and len("Events: " + "; ".join(_ti[:_tn + 1]) + f" (and {30 - _tn} more, to 2027-04-02).") > 2400
+               and _tr.context.endswith(f"note the publisher's schedule is not in the calendar for this day (and {31 - _tn} more, to 2027-04-02).")
+               and _tr.note.endswith(f" The list shows the first {_tn} of 31 releases, to {_late31[_tn - 1]['date'][:10]}; the other {31 - _tn} run to 2027-04-02."),
+               f"{_tn} | {len(_tr.context)} | {_tr.context[-160:]} | {_tr.note[-140:]}"))
+checks.append(("and the note says the same: how many of the releases the list shows, to what day, and to what day the others run",
+               _lr.note.endswith(f" The list shows the first {_ln_} of 31 releases, to {_long[_ln_ - 1]['date'][:10]}; the other {31 - _ln_} run to 2027-04-02.")
+               and _lr.note.startswith(_head) and "The list shows" not in _pr.note and "more, to" not in _pr.context, _lr.note[-200:]))
+_old31 = [{k: v for k, v in e.items() if k not in ("basis", "note")} for e in _long]
+_or = engine.events(_Over({"upcoming_events": {"count": 31, "events": _old31}}), 40)
+checks.append(("the calendar as it was gets the same care: 20 whole events at most, the count of the rest and the day they run to, in the text and in the note",
+               _or.context.endswith(" (and 11 more, to 2027-04-02).") and _or.context.count("; date ") == 19 and len(_or.context) <= 2400
+               and _or.note.startswith(_rel.CALENDAR_NOTE) and _or.note.endswith(f" The list shows the first 20 of 31 releases, to {_old31[19]['date'][:10]}; the other 11 run to 2027-04-02."),
+               _or.context[-120:] + " | " + _or.note[-160:]))
+_none = [{"date": "2028-01-04 21:30 UTC", "label": "API Weekly Oil Stocks", "category": "API", "basis": "usual day", "note": "the API publishes no schedule"},
+         {"date": "2028-01-05 15:30 UTC", "label": "EIA Weekly Petroleum Status Report", "category": "EIA", "basis": "usual day"}]
+checks.append(("when no day shown is a publisher's the note does not open as if they were: it says none is, to what day the server holds the schedules, and names them",
+               _rel.calendar_note(_none, {"calendar": _pc}) == ("None of these days is from a publisher's schedule: the server's calendar holds the schedules to 2027-12-31. "
+                                                               "Each stands on its usual day: API Weekly Oil Stocks (2028-01-04); EIA Weekly Petroleum Status Report (2028-01-05).")
+               and _rel.calendar_note(_none, {}).startswith("None of these days is from a publisher's schedule. Each stands on its usual day: ")
+               and "publishers' own schedules" not in _rel.calendar_note(_none, {"calendar": _pc}), _rel.calendar_note(_none, {"calendar": _pc})))
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

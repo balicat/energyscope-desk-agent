@@ -1048,10 +1048,43 @@ def _events(source, body):
     # page shows a reading's note only in the answer's closed audit trail; the line of the list is what is seen.
     # The server's calendar of the publishers' own dates (24 Dec 2026) says where each day comes from (`basis`):
     # a publisher's day gets no caution, and its own `note` ("moved from Wednesday for Labor Day") is in its line.
-    shown = [{**e, "caution": c} if (c := releases.holiday_caution(e)[0]) else e for e in ev]
+    # A publisher's day does not repeat "basis publisher" in its line (the note says it once for all of them): only
+    # a day that is NOT from a schedule says so.
+    shown = []
+    for e in ev:
+        row = {k: v for k, v in e.items() if k != "basis"} if releases.from_publisher(e) else e
+        shown.append({**row, "caution": c} if (c := releases.holiday_caution(e)[0]) else row)
+    text, n = _event_lines(shown)
+    note = releases.calendar_note(ev, doc)
+    if n < len(shown):
+        note += (f" The list shows the first {n} of {len(shown)} releases, to {_event_day(shown[n - 1])}; "
+                 f"the other {len(shown) - n} run to {_event_day(shown[-1])}.")
     return _reading("events", "upcoming_events", body, f"events:{body['days']}", f"Scheduled events, next {body['days']} days",
-                    clock.today(), "", [], {"count": float(doc.get("count", len(ev)))}, _lines("Events", shown, 20),
-                    note=releases.calendar_note(ev, doc))
+                    clock.today(), "", [], {"count": float(doc.get("count", len(ev)))}, text, note=note)
+
+
+def _event_day(event) -> str:
+    return str(event.get("date", ""))[:10] if isinstance(event, dict) else ""
+
+
+def _event_lines(shown: list, most: int = 20, room: int = MAX_CONTEXT) -> tuple[str, int]:
+    """The calendar's list and how many events it holds: WHOLE events only, `most` at most and no more than fit
+    in `room` characters, and what is left out is always counted, with the day the calendar runs to. A reading's
+    text is cut at MAX_CONTEXT: a month of the calendar is longer, and the cut fell in the middle of an event and
+    took the words "(and N more)" with it (the tester, 24 Dec 2026: 40 days, 31 events, 20 in the text, the Fed's
+    decision of 27 January lost and nothing said; a reader could be told "no Fed decision in the next month")."""
+    items = [_item(x) for x in shown]
+    if not items:
+        return "", 0
+
+    def text(n: int) -> str:
+        left = len(items) - n
+        return "Events: " + "; ".join(items[:n]) + (f" (and {left} more, to {_event_day(shown[-1])})" if left else "") + "."
+
+    n = min(len(items), most)
+    while n > 1 and len(text(n)) > room:
+        n -= 1
+    return text(n), n
 
 
 def maintenance(source: DataSource, series_id: str = "PET.WPULEUS3.W") -> Reading:
