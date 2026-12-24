@@ -1208,6 +1208,19 @@ the check on sentences without a number since 18:27 UTC the same day (`d6d4541`)
   updates (a daily price, a futures month, the weekly heating oil and propane prices) gets no line, and a
   calendar that cannot be read never stops an answer. One fault of the calendar stays: in winter it drops a
   release an hour before the report is out, and for that hour the line names next week's.
+- **The Librarian reads the server's calendar of the publishers' own dates, and the calendar as it was**
+  (`releases.from_publisher`, branch `publishers-dates`, 24 Dec 2026). The server's mend (its calendar holds the
+  publishers' schedules from 23 Dec 2026 to 31 Dec 2027, hours in New York and Paris time) gives each event a
+  `basis`: "publisher", or "usual day" for the API, which publishes no schedule, and for any day after the
+  server's tables end. A publisher's day gets no holiday warning, in the list and in the release line: the
+  publisher has already moved it, and a warning would send the reader to look for a day that does not exist. A
+  release the publisher moved says why in its line ("moved from Wednesday for Labor Day"; "the Friday report,
+  delayed to Monday by a federal holiday"). The reading's note says whose days they are and when they were
+  read, passes on the server's caveat (a publisher can change a day; the CFTC and the BLS call their schedules
+  tentative) and names the releases that are not from a schedule. The release line closes with "from the
+  publishers' own schedules as the server's calendar holds them". An event with no `basis` is the calendar as it
+  was and is read exactly as before, so this runs against both servers. Still true: the release line gives the
+  date and no hour, and the reading's note is shown only in the audit trail.
 - **The calendar says what it is when it is asked for directly** (`releases.calendar_note`, since 23 Dec 2026,
   20:47 UTC, `e1b9edd`). "What is
   on the calendar this week?" shows the calendar's own list, with no release line beside it, and an independent

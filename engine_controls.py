@@ -2273,6 +2273,93 @@ checks.append(("a known LIMIT: a release its publisher moves for no holiday is n
 checks.append(("a known LIMIT: some releases that keep their day are named too (gas storage of Thu 31 Dec 2026, the day before New Year's Day, is out that day)",
                _rel.holiday_caution({"date": "2026-12-31 14:30 UTC", "label": "EIA Weekly Natural Gas Storage", "category": "EIA"})[1] == "the day before New Year's Day", ""))
 
+# ── the server's calendar of the publishers' own dates (24 Dec 2026) ─────────────────────────────────────────────
+# Each event says where its day comes from (`basis`). The calendar as it was has no such word and is read as
+# before: every control above this line is that calendar.
+_pc = {"source": "the publishers' own schedules", "read": "2026-12-23", "covered_from": "2026-12-23", "covered_to": "2027-12-31",
+       "caveat": "A publisher can change a day after it was read; the CFTC and the BLS call their schedules tentative."}
+_pe = [{"date": "2026-12-29 21:30 UTC", "date_short": "Tue Dec 29", "label": "API Weekly Oil Stocks", "category": "API", "days_out": 5.5,
+        "basis": "usual day", "note": "the API publishes no schedule"},
+       {"date": "2026-12-30 15:30 UTC", "date_short": "Wed Dec 30", "label": "EIA Weekly Petroleum Status Report", "category": "EIA", "days_out": 6.2, "basis": "publisher"},
+       {"date": "2026-12-30 20:30 UTC", "date_short": "Wed Dec 30", "label": "CFTC Commitments of Traders (Monday positions)", "category": "CFTC", "days_out": 6.5,
+        "basis": "publisher"},
+       {"date": "2026-12-31 15:30 UTC", "date_short": "Thu Dec 31", "label": "EIA Weekly Natural Gas Storage", "category": "EIA", "days_out": 7.2, "basis": "publisher"},
+       {"date": "2027-01-04 20:30 UTC", "date_short": "Mon Jan 04", "label": "CFTC Commitments of Traders", "category": "CFTC", "days_out": 11.5,
+        "basis": "publisher", "note": "the Friday report, delayed to Monday by a federal holiday"},
+       {"date": "2027-01-18 10:00 UTC", "date_short": "Mon Jan 18", "label": "OPEC Monthly Oil Market Report", "category": "OPEC", "days_out": 25.0,
+        "basis": "publisher", "note": "OPEC names the day and no hour: 10:00 UTC stands for it"}]
+_pd = {"count": len(_pe), "days": 30, "calendar": _pc, "events": _pe}
+_gas = _pe[3]
+checks.append(("a day the publisher gave gets no holiday warning; the same day without the server's word, or called the usual day, keeps it",
+               all(_rel.holiday_caution(e) == ("", "") for e in _pe)
+               and _rel.holiday_caution({k: v for k, v in _gas.items() if k != "basis"})[1] == "the day before New Year's Day"
+               and _rel.holiday_caution({**_gas, "basis": "usual day"})[1] == "the day before New Year's Day"
+               and _rel.holiday_caution({**_gas, "basis": " Publisher "}) == ("", "")
+               and _rel.from_publisher(_gas) and not _rel.from_publisher({"basis": "usual day"}) and not _rel.from_publisher({})
+               and not _rel.from_publisher("publisher") and not _rel.from_publisher({"basis": None}), str([_rel.holiday_caution(e) for e in _pe])))
+_ps = _Over({"upcoming_events": _pd})
+_pr = engine.events(_ps, 30)
+_pl = _pr.context.split("; ")
+_head = "Days and hours are the publishers' own schedules as the server's calendar holds them (read on 2026-12-23). "
+checks.append(("the calendar reading of the publishers' dates: no line has a caution, each says where its day comes from, a moved release says why",
+               "caution" not in _pr.context and _pr.values == {"count": 6.0}
+               and _pl[0] == "Events: date 2026-12-29 21:30 UTC, label API Weekly Oil Stocks, category API, days_out 5.5, basis usual day, note the API publishes no schedule"
+               and _pl[1].endswith("label EIA Weekly Petroleum Status Report, category EIA, days_out 6.2, basis publisher")
+               and _pl[3].endswith("label EIA Weekly Natural Gas Storage, category EIA, days_out 7.2, basis publisher")
+               and _pl[4].endswith("category CFTC, days_out 11.5, basis publisher, note the Friday report, delayed to Monday by a federal holiday"), _pr.context))
+checks.append(("its note says whose days they are, passes on the server's caveat, names the release that is not from a schedule, and no longer says the calendar does not move",
+               _pr.note == (_head + "A publisher can change a day after it was read; the CFTC and the BLS call their schedules tentative. "
+                            "Not from a schedule, each on its usual day: API Weekly Oil Stocks (2026-12-29).")
+               and "does not move" not in _pr.note and "wrong by one hour" not in _pr.note and "usual weekdays" not in _pr.note, _pr.note))
+_mlk = [{"date": "2027-01-20 21:30 UTC", "label": "API Weekly Oil Stocks", "category": "API", "days_out": 1.0, "basis": "usual day",
+         "note": "the API publishes no schedule, and is taken to move a day with the EIA's report in a holiday week"},
+        {"date": "2027-01-21 17:00 UTC", "label": "EIA Weekly Petroleum Status Report", "category": "EIA", "days_out": 1.8, "basis": "publisher",
+         "note": "moved from Wednesday for Martin Luther King Jr. Day"},
+        {"date": "2027-01-26 21:30 UTC", "label": "API Weekly Oil Stocks", "category": "API", "days_out": 7.0, "basis": "usual day", "note": "the API publishes no schedule"}]
+_mr = engine.events(_Over({"upcoming_events": {"events": _mlk, "note": "Outside those days a weekly report stands on its usual day"}}), 14)
+_ml = _mr.context.split("; ")
+checks.append(("a usual-day release beside a holiday keeps its caution and is named in the note; the publisher's moved day has none; the server's word on days past its tables is passed on",
+               len(_ml) == 3 and _ml[0].endswith("in a holiday week, caution listed in the week of Martin Luther King Jr. Day (2027-01-18), a US public holiday: the day may move")
+               and _ml[1].endswith("basis publisher, note moved from Wednesday for Martin Luther King Jr. Day") and "caution" not in _ml[1] + _ml[2]
+               and _mr.note == ("Days and hours are the publishers' own schedules as the server's calendar holds them. "
+                                "Not from a schedule, each on its usual day: API Weekly Oil Stocks (2027-01-20, 2027-01-26). "
+                                "Of those, on or beside a US public holiday, so the day may move: API Weekly Oil Stocks (2027-01-20, the week of Martin Luther King Jr. Day). "
+                                "Outside those days a weekly report stands on its usual day."), _mr.note + " | " + _mr.context))
+checks.append(("an empty calendar from the new server says whose days it holds; from the old one, what it was; and many usual days are cut at eight labels",
+               _rel.calendar_note([], {"calendar": _pc}) == _head + "A publisher can change a day after it was read; the CFTC and the BLS call their schedules tentative."
+               and _rel.calendar_note([], {}) == _rel.CALENDAR_NOTE and _rel.calendar_note([], None) == _rel.CALENDAR_NOTE and _rel.calendar_note([]) == _rel.CALENDAR_NOTE
+               and _rel.calendar_note([{"date": f"2028-02-{i + 1:02d} 10:00 UTC", "label": f"Report {i}", "category": "OPEC", "basis": "usual day"} for i in range(10)], {})
+               .endswith("Report 7 (2028-02-08); and 2 more."), _rel.calendar_note([], {"calendar": _pc})))
+_pline = _rel.line(_ps, ["PET.WCESTUS1.W", "CFTC.WTI.MM_Net", "NG.NW2_EPG0_SWO_R48_BCF.W", "OPEC.X.A"])
+checks.append(("the release line with the publishers' dates: each day given plainly, no holiday warning, no hour's note, and the closing words say whose days they are",
+               _pline == ("Next scheduled release: CFTC Commitments of Traders (Monday positions), on 2026-12-30 (updates CFTC.WTI.MM_Net); "
+                          "EIA Weekly Petroleum Status Report, on 2026-12-30 (updates PET.WCESTUS1.W); EIA Weekly Natural Gas Storage, on 2026-12-31 "
+                          "(updates NG.NW2_EPG0_SWO_R48_BCF.W); OPEC Monthly Oil Market Report, on 2027-01-18 (updates OPEC.X.A). "
+                          "Dates only, from the publishers' own schedules as the server's calendar holds them.")
+               and "holiday" not in _pline and "listed for" not in _pline and "UTC" not in _pline and _ps.asked[-1] == ("upcoming_events", {"days": 45}), _pline))
+_moved = _rel.line(_Over({"upcoming_events": {**_pd, "events": _pe[4:] + [_mlk[1]]}}), ["CFTC.WTI.MM_Net", "PET.WCESTUS1.W"])
+checks.append(("a release the publisher moved says why in the line: the delayed Monday report and the oil report's Thursday",
+               _moved == ("Next scheduled release: CFTC Commitments of Traders, on 2027-01-04 (the Friday report, delayed to Monday by a federal holiday) "
+                          "(updates CFTC.WTI.MM_Net); EIA Weekly Petroleum Status Report, on 2027-01-21 (moved from Wednesday for Martin Luther King Jr. Day) "
+                          "(updates PET.WCESTUS1.W). " + _rel.NOTE_PUBLISHERS), _moved))
+_past = [{"date": "2027-12-29 20:30 UTC", "label": "CFTC Commitments of Traders (Monday positions)", "category": "CFTC", "basis": "publisher"},
+         {"date": "2028-01-05 15:30 UTC", "label": "EIA Weekly Petroleum Status Report", "category": "EIA", "basis": "usual day",
+          "note": "the publisher's schedule is not in the calendar for this day"}]
+_mixed = _rel.line(_Over({"upcoming_events": {"events": _past}}), ["CFTC.WTI.MM_Net", "PET.WCESTUS1.W"])
+_usual = _rel.line(_Over({"upcoming_events": {"events": [{**_past[1], "date": "2028-01-19 15:30 UTC"}]}}), ["PET.WCESTUS1.W"])
+checks.append(("past the server's tables a day says it is the usual day and keeps its holiday warning; the closing words say which days are whose",
+               _mixed == ("Next scheduled release: CFTC Commitments of Traders (Monday positions), on 2027-12-29 (updates CFTC.WTI.MM_Net); "
+                          "EIA Weekly Petroleum Status Report, on 2028-01-05, its usual day (updates PET.WCESTUS1.W). " + _rel.NOTE_MIXED)
+               and _usual == ("Next scheduled release: EIA Weekly Petroleum Status Report, listed for 2028-01-19, its usual day, in the week of "
+                              "Martin Luther King Jr. Day (2028-01-17), a US public holiday: the day may move (updates PET.WCESTUS1.W). " + _rel.NOTE)
+               and _rel.NOTE_MIXED.endswith("a day said to be the usual day is not from a schedule, and the calendar does not move it for a public holiday."),
+               _mixed + " | " + _usual))
+checks.append(("the calendar as it was is read as before: the same line, the same note, and next_for still gives three parts",
+               _rel.line(_cs, ["PET.WCESTUS1.W", "CFTC.WTI.MM_Net"]) == _ln and _ln.endswith(_rel.NOTE)
+               and _rel.calendar_note(_cal) == _rel.calendar_note(_cal, {"count": len(_cal), "days": 45, "events": _cal})
+               and _rel.calendar_note(_cal).startswith(_rel.CALENDAR_NOTE)
+               and all(len(x) == 3 for x in _rel.next_for(["PET.WCESTUS1.W", "CFTC.WTI.MM_Net"], _pe, _D(2026, 12, 24)))
+               and _rel.next_for(["CFTC.WTI.MM_Net"], _pe, _D(2026, 12, 31)) == [("CFTC Commitments of Traders", _D(2027, 1, 4), ["CFTC.WTI.MM_Net"])], ""))
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

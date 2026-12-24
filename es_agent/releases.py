@@ -19,6 +19,14 @@ Two faults of that calendar are known (22 Dec 2026):
     from November 2026 to December 2027). It does not guess the new day: the publisher's own schedule has it.
     The price is that some releases that do not move are also told "the day may move".
 
+Both are mended on the server by its calendar of the publishers' own dates (Flight `publishers-calendar`, 24 Dec
+2026). From then each event says where its day comes from: `basis` is "publisher" (the day and the hour are the
+publisher's schedule, a release moved for a holiday is listed on its new day and says so in `note`) or "usual
+day" (the API, which publishes no schedule, and any day after the server's tables end). This module reads both
+servers. An event with no `basis` is the calendar as it was and is treated as before. An event whose basis is
+"publisher" gets no holiday warning: the publisher has already moved it, and a warning would send the reader to
+look for another day that does not exist.
+
 Which report updates which series is a short table here (RULES), by the series' ID and the calendar's label. A
 series no rule names gets no line: daily prices, and every report the calendar does not list. A calendar that
 cannot be read gives no line and never stops an answer.
@@ -50,6 +58,20 @@ RULES: list[tuple[re.Pattern, re.Pattern]] = [
 
 NOTE = ("Dates only, from the server's calendar of usual weekdays: it does not move a release for a public holiday, "
         "so in a holiday week the publisher's own schedule has the day.")
+NOTE_PUBLISHERS = "Dates only, from the publishers' own schedules as the server's calendar holds them."
+NOTE_MIXED = ("Dates only, from the publishers' own schedules as the server's calendar holds them; a day said to be "
+              "the usual day is not from a schedule, and the calendar does not move it for a public holiday.")
+
+# A publisher's event carries a note of its own. In the release line only a note about the DAY is repeated ("moved
+# from Wednesday for Labor Day", "the Friday report, delayed to Monday by a federal holiday"), not one about the
+# hour: the line gives no hour.
+_ABOUT_THE_DAY = re.compile(r"^moved from |\bdelayed to ", re.I)
+
+
+def from_publisher(event) -> bool:
+    """Is this event's day the publisher's own schedule? The server says so in `basis`; an event without one is
+    from the calendar of usual weekdays."""
+    return isinstance(event, dict) and str(event.get("basis", "")).strip().lower() == "publisher"
 
 
 def _nth(year: int, month: int, weekday: int, n: int) -> dt.date:
@@ -115,7 +137,7 @@ def holiday_caution(event) -> tuple[str, str]:
     """For a US release the calendar lists on a US federal holiday, the day before one, or later in one's week:
     (the words for its own line in the list, the words for the reading's note). ("", "") for any other event."""
     day = _day(event) if isinstance(event, dict) else None
-    if day is None or str(event.get("category", "")).strip().upper() not in US_CATEGORIES:
+    if day is None or from_publisher(event) or str(event.get("category", "")).strip().upper() not in US_CATEGORIES:
         return "", ""
     hit = holiday_in_the_way(day)
     if hit is None:
@@ -128,9 +150,14 @@ def holiday_caution(event) -> tuple[str, str]:
     return f"listed in the week of {hit[1]} ({hit[0]}), a US public holiday: the day may move", f"the week of {hit[1]}"
 
 
-def calendar_note(events, most: int = 8) -> str:
+def calendar_note(events, doc=None, most: int = 8) -> str:
     """The note of the calendar reading: what the calendar is, and which US releases among `events` it lists on or
-    beside a US public holiday, each with the day it is listed for."""
+    beside a US public holiday, each with the day it is listed for. `doc` is the server's whole answer: when it
+    (or any event) says where the days come from, the note says that instead."""
+    events = [e for e in events if isinstance(e, dict)]
+    told = isinstance(doc, dict) and isinstance(doc.get("calendar"), dict)
+    if told or any("basis" in e for e in events):
+        return _publishers_note(events, doc if isinstance(doc, dict) else {}, most)
     beside = [(str(e.get("label", "")).strip() or "a release", _day(e), how) for e in events
               if (how := holiday_caution(e)[1])]
     if not beside:
@@ -139,6 +166,37 @@ def calendar_note(events, most: int = 8) -> str:
     more = f"; and {len(beside) - most} more" if len(beside) > most else ""
     return (f"{CALENDAR_NOTE} Listed on or beside a US public holiday, so the publisher's own schedule has the day: "
             f"{named}{more}.")
+
+
+def _publishers_note(events: list, doc: dict, most: int) -> str:
+    """The note for the server's calendar of the publishers' own dates: when it was read, which of the releases
+    shown are NOT from a schedule, which of those stand on or beside a US public holiday, and the server's own
+    word when the days asked for run past its tables."""
+    calendar = doc.get("calendar") if isinstance(doc.get("calendar"), dict) else {}
+    read = str(calendar.get("read", "")).strip()
+    parts = ["Days and hours are the publishers' own schedules as the server's calendar holds them"
+             + (f" (read on {read})" if read else "") + "."]
+    caveat = " ".join(str(calendar.get("caveat", "")).split())   # the server's own: a publisher can change a day
+    if caveat:
+        parts.append(caveat if caveat.endswith(".") else caveat + ".")
+    usual: dict[str, list[str]] = {}
+    for e in events:
+        if not from_publisher(e):
+            usual.setdefault(str(e.get("label", "")).strip() or "a release", []).append(str(_day(e)))
+    if usual:
+        named = "; ".join(f"{label} ({', '.join(days)})" for label, days in list(usual.items())[:most])
+        more = f"; and {len(usual) - most} more" if len(usual) > most else ""
+        parts.append(f"Not from a schedule, each on its usual day: {named}{more}.")
+        beside = [(str(e.get("label", "")).strip() or "a release", _day(e), how) for e in events
+                  if (how := holiday_caution(e)[1])]
+        if beside:
+            named = "; ".join(f"{label} ({day}, {how})" for label, day, how in beside[:most])
+            more = f"; and {len(beside) - most} more" if len(beside) > most else ""
+            parts.append(f"Of those, on or beside a US public holiday, so the day may move: {named}{more}.")
+    said = " ".join(str(doc.get("note", "")).split())
+    if said:
+        parts.append(said if said.endswith(".") else said + ".")
+    return " ".join(parts)
 
 
 def _day(event: dict) -> dt.date | None:
@@ -151,17 +209,22 @@ def _day(event: dict) -> dt.date | None:
 def next_for(series_ids, events: list, today: dt.date) -> list[tuple[str, dt.date, list[str]]]:
     """(the report's label, the day of its next release, the series it updates), earliest first. A release of
     today counts: at the time of asking it may not be out."""
-    found: dict[str, tuple[dt.date, list[str]]] = {}
+    return [(label, day, ids) for label, day, ids, _ in _next(series_ids, events, today)]
+
+
+def _next(series_ids, events: list, today: dt.date) -> list[tuple[str, dt.date, list[str], dict]]:
+    """next_for, with the calendar's own event as a fourth part: it says where the day comes from."""
+    found: dict[str, tuple[dt.date, list[str], dict]] = {}
     for sid in dict.fromkeys(series_ids):
         rule = next((label for ids, label in RULES if ids.match(sid)), None)
         if rule is None:
             continue
-        coming = sorted((d, str(e.get("label"))) for e in events if isinstance(e, dict)
+        coming = sorted((d, str(e.get("label")), i) for i, e in enumerate(events) if isinstance(e, dict)
                         and rule.search(str(e.get("label", ""))) and (d := _day(e)) is not None and d >= today)
         if coming:
-            day, label = coming[0]
-            found.setdefault(label, (day, []))[1].append(sid)
-    return sorted(((label, day, ids) for label, (day, ids) in found.items()), key=lambda x: (x[1], x[0]))
+            day, label, i = coming[0]
+            found.setdefault(label, (day, [], events[i]))[1].append(sid)
+    return sorted(((label, day, ids, event) for label, (day, ids, event) in found.items()), key=lambda x: (x[1], x[0]))
 
 
 def _listed(ids: list[str], most: int = 4) -> str:
@@ -178,16 +241,27 @@ def line(source: DataSource, series_ids) -> str:
         events = doc.get("events") or [] if isinstance(doc, dict) else []
     except ServerError:
         return ""
-    parts = []
-    for label, day, ids in next_for(series_ids, events, clock.today()):
+    parts, own = [], 0
+    for label, day, ids, event in _next(series_ids, events, clock.today()):
+        if from_publisher(event):
+            # the publisher's own day: a holiday has already moved it, so no warning; why it is that day, if said
+            own += 1
+            why = " ".join(str(event.get("note", "")).split())
+            when = f"on {day}" + (f" ({why})" if _ABOUT_THE_DAY.search(why) else "")
+            parts.append(f"{label}, {when} (updates {_listed(ids)})")
+            continue
+        usual = ", its usual day" if "basis" in event else ""   # the server itself says it is not from a schedule
         hit = holiday_in_the_way(day)
         if hit is None:
-            when = f"on {day}"
+            when = f"on {day}{usual}"
         elif hit[0] == day:
-            when = f"listed for {day}, which is {hit[1]}, a US public holiday: expect another day"
+            when = f"listed for {day}{usual}, which is {hit[1]}, a US public holiday: expect another day"
         elif hit[0] > day:
-            when = f"listed for {day}, the day before {hit[1]} ({hit[0]}), a US public holiday: the day may move"
+            when = f"listed for {day}{usual}, the day before {hit[1]} ({hit[0]}), a US public holiday: the day may move"
         else:
-            when = f"listed for {day}, in the week of {hit[1]} ({hit[0]}), a US public holiday: the day may move"
+            when = f"listed for {day}{usual}, in the week of {hit[1]} ({hit[0]}), a US public holiday: the day may move"
         parts.append(f"{label}, {when} (updates {_listed(ids)})")
-    return f"Next scheduled release: {'; '.join(parts)}. {NOTE}" if parts else ""
+    if not parts:
+        return ""
+    closing = NOTE if not own else NOTE_PUBLISHERS if own == len(parts) else NOTE_MIXED
+    return f"Next scheduled release: {'; '.join(parts)}. {closing}"
