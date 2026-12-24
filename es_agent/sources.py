@@ -213,8 +213,8 @@ DATASETS = {
     "PORTWATCH": "IMF PortWatch: daily tanker and vessel transits at chokepoints (Hormuz, Suez, Bab el-Mandeb), port calls",
     "WEATHER": "NOAA US heating and cooling degree days, weekly, by state, region and fuel",
     "EU_OIL_BULLETIN": "EU weekly consumer fuel prices by country, with and without tax",
-    "GAS": "TTF and other gas futures front months, LNG shipping equities",
-    "MACRO": "S&P 500, VIX, dollar index, US 10-year yield, daily",
+    "GAS": "European gas and gas companies, daily: the TTF front-month future (EUR/MWh; the only future in this set), and share prices of US gas producers (EQT, Range Resources, Antero), LNG exporters (Cheniere, Cheniere Energy Partners) and LNG shipping companies (Flex LNG, Golar LNG, Capital Clean Energy Carriers)",
+    "MACRO": "Markets, daily: S&P 500, VIX, dollar index, US Treasury yields (13-week, 5-, 10- and 30-year), and front-month futures of Henry Hub natural gas, WTI, RBOB gasoline, heating oil, gold, silver and copper (the futures from 2000)",
     "FRED": "FRED daily energy prices and macro series",
     "OILEQ": "Oil company share prices",
     "ECB": "ECB euro exchange rates",
@@ -226,6 +226,9 @@ DATASETS = {
     "NUC_STATUS": "EIA US nuclear outages, daily from 2007: capacity out of service (MW) and percent of capacity out, US total, by plant and by reactor",
     "TOTAL": "EIA Monthly Energy Review: US energy production, consumption, trade, stocks, prices and emissions across all fuels, annual from 1949 and monthly from 1973",
     "DALLASFED": "Dallas Fed Energy Survey of oil and gas firms: quarterly indexes of activity, production, spending, costs and outlook; the firms' year-end WTI and Henry Hub price forecasts; yearly breakeven WTI prices to drill a new well and to run existing wells, by basin",
+    "JODI_PRODUCTS": "JODI oil products by country, monthly from 2002, 116 countries: refinery output, receipts, imports, exports, demand (thousand barrels a day), closing stocks and stock change (thousand barrels) of LPG, naphtha, gasoline, kerosenes, jet fuel, gas/diesel oil, fuel oil, other products and total oil products",
+    "SMARD": "German day-ahead power prices (Bundesnetzagentur, SMARD.de), daily, EUR/MWh: base price, peak price (08:00 to 20:00), the cheapest and the dearest hour of the day, and the number of hours below zero; the Germany-Luxembourg zone from October 2018, and the Germany-Austria-Luxembourg zone before it (2015 to 30 September 2018, ended)",
+    "OECD_CLI": "OECD composite indicators by country and area, monthly, amplitude adjusted, long-term average 100: the composite leading indicator (CLI; the US from 1955), business confidence (BCI) and consumer confidence (CCI)",
 }
 
 
