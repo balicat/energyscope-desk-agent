@@ -226,7 +226,11 @@ DATASETS = {
     "NUC_STATUS": "EIA US nuclear outages, daily from 2007: capacity out of service (MW) and percent of capacity out, US total, by plant and by reactor",
     "TOTAL": "EIA Monthly Energy Review: US energy production, consumption, trade, stocks, prices and emissions across all fuels, annual from 1949 and monthly from 1973",
     "DALLASFED": "Dallas Fed Energy Survey of oil and gas firms: quarterly indexes of activity, production, spending, costs and outlook; the firms' year-end WTI and Henry Hub price forecasts; yearly breakeven WTI prices to drill a new well and to run existing wells, by basin",
-    "JODI_PRODUCTS": "JODI oil products by country, monthly from 2002, 116 countries: refinery output, receipts, imports, exports, demand (thousand barrels a day), closing stocks and stock change (thousand barrels) of LPG, naphtha, gasoline, kerosenes, jet fuel, gas/diesel oil, fuel oil, other products and total oil products",
+    # NOT YET: "JODI_PRODUCTS" (JODI's oil products by country, 8,746 monthly series, served by Flight since 24 Dec
+    # 2026). The search orders its hits by the shortest name, and this set's names are short ("Iran, gasoline:
+    # closing stocks") where the EIA's are long: with it on the list "gasoline stocks" returned eight countries and
+    # no US weekly series, and 24 of 57 plain searches got another first hit (the tester, 24 Dec 2026). It comes on
+    # when the search's order is mended and those searches are a control.
     "SMARD": "German day-ahead power prices (Bundesnetzagentur, SMARD.de), daily, EUR/MWh: base price, peak price (08:00 to 20:00), the cheapest and the dearest hour of the day, and the number of hours below zero; the Germany-Luxembourg zone from October 2018, and the Germany-Austria-Luxembourg zone before it (2015 to 30 September 2018, ended)",
     "OECD_CLI": "OECD composite indicators by country and area, monthly, amplitude adjusted, long-term average 100: the composite leading indicator (CLI; the US from 1955), business confidence (BCI) and consumer confidence (CCI)",
 }

@@ -2419,17 +2419,21 @@ checks.append(("when no day shown is a publisher's the note does not open as if 
                and "publishers' own schedules" not in _rel.calendar_note(_none, {"calendar": _pc}), _rel.calendar_note(_none, {"calendar": _pc})))
 # 26. the list of datasets on 24 Dec 2026 (David: "1-5 go"; items 2 and 3). Flight serves three datasets the
 # Librarian could not see: JODI's oil products and the German day-ahead power price (both first loaded that day) and
-# the OECD's leading indicators (since 21 Dec). And two lines told the model an untrue thing (the tester, ideas 223
+# the OECD's leading indicators (since 21 Dec). Two of them come onto the list. JODI's oil products do NOT yet: the
+# tester showed that their 8,746 short names win the search's order over the EIA's long ones ("gasoline stocks"
+# returned eight countries and no US weekly series); that set waits for a mended search. And two lines told the model an untrue thing (the tester, ideas 223
 # and 224): GAS was "TTF and other gas futures front months, LNG shipping equities" where the set holds ONE future
 # and eight shares, three of them gas producers; MACRO was "S&P 500, VIX, dollar index, US 10-year yield" where the
 # set also holds the front-month futures of Henry Hub gas, WTI, gasoline, heating oil, gold, silver and copper, and
 # four yields. What each line says was read from the lake that day (builder\datasets-2026-12-24\what_they_hold.py).
-_new24 = ("JODI_PRODUCTS", "SMARD", "OECD_CLI")
-checks.append(("the three datasets of 24 Dec are on the list, each with a line for the model",
+_new24 = ("SMARD", "OECD_CLI")
+checks.append(("the two datasets of 24 Dec are on the list, each with a line for the model",
                all(len(_src.DATASETS.get(k, "")) > 60 for k in _new24) and all(f"- {k}: " in _agent.INSTRUCTIONS for k in _new24),
                str({k: _src.DATASETS.get(k) for k in _new24})))
-checks.append(("the list lost nothing and gained only these: 30 datasets, the 27 of before in their order",
-               len(_src.DATASETS) == 30 and list(_src.DATASETS)[27:] == list(_new24) and list(_src.DATASETS)[24:27] == ["NUC_STATUS", "TOTAL", "DALLASFED"]
+checks.append(("JODI's oil products are not on the list, and the model is not told of them, until the search is mended",
+               "JODI_PRODUCTS" not in _src.DATASETS and "JODI_PRODUCTS" not in _agent.INSTRUCTIONS, str(_src.DATASETS.get("JODI_PRODUCTS"))))
+checks.append(("the list lost nothing and gained only these: 29 datasets, the 27 of before in their order",
+               len(_src.DATASETS) == 29 and list(_src.DATASETS)[27:] == list(_new24) and list(_src.DATASETS)[24:27] == ["NUC_STATUS", "TOTAL", "DALLASFED"]
                and list(_src.DATASETS)[:3] == ["PET", "NG", "ICE"],
                str(list(_src.DATASETS))))
 _gas, _mac = _src.DATASETS["GAS"], _src.DATASETS["MACRO"]
@@ -2439,12 +2443,11 @@ checks.append(("the model is no longer told of gas futures that are not there: o
 checks.append(("the model is told where a Henry Hub future is, and of four yields, not one",
                all(w in _mac for w in ("Henry Hub", "WTI", "RBOB", "heating oil", "gold", "silver", "copper", "front-month futures", "13-week", "5-, 10- and 30-year",
                                        "S&P 500", "VIX", "dollar index")), _mac))
-_jp, _sm, _oe = (_src.DATASETS[k] for k in _new24)
+_sm, _oe = (_src.DATASETS[k] for k in _new24)
 checks.append(("each new line says what the set holds, in its units, and from when",
-               all(w in _jp for w in ("monthly from 2002", "116 countries", "refinery output", "demand", "closing stocks", "gas/diesel oil", "thousand barrels a day"))
-               and all(w in _sm for w in ("day-ahead", "EUR/MWh", "base price", "peak price", "hours below zero", "Germany-Luxembourg", "October 2018", "ended"))
+               all(w in _sm for w in ("day-ahead", "EUR/MWh", "base price", "peak price", "hours below zero", "Germany-Luxembourg", "October 2018", "ended"))
                and all(w in _oe for w in ("leading indicator", "CLI", "business confidence", "consumer confidence", "long-term average 100", "monthly")),
-               " | ".join((_jp, _sm, _oe))))
+               " | ".join((_sm, _oe))))
 checks.append(("no line of the list is so long that the list crowds the model's instructions: 400 characters at most each",
                max(len(v) for v in _src.DATASETS.values()) <= 400, str({k: len(v) for k, v in _src.DATASETS.items() if len(v) > 300})))
 _unk = _agent.search_series(_NS24(deps=_agent.Deps(source=source), tool_call_id="t", prompt=None), "power price", dataset="ENTSOE")
