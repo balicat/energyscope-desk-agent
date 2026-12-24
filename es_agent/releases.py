@@ -184,7 +184,7 @@ def _publishers_note(events: list, doc: dict, most: int) -> str:
         if not from_publisher(e):
             usual.setdefault(str(e.get("label", "")).strip() or "a release", []).append(str(_day(e)))
     if usual:
-        named = "; ".join(f"{label} ({', '.join(days)})" for label, days in list(usual.items())[:most])
+        named = "; ".join(f"{label} ({_some(days)})" for label, days in list(usual.items())[:most])
         more = f"; and {len(usual) - most} more" if len(usual) > most else ""
         parts.append(f"Not from a schedule, each on its usual day: {named}{more}.")
         beside = [(str(e.get("label", "")).strip() or "a release", _day(e), how) for e in events
@@ -197,6 +197,11 @@ def _publishers_note(events: list, doc: dict, most: int) -> str:
     if said:
         parts.append(said if said.endswith(".") else said + ".")
     return " ".join(parts)
+
+
+def _some(days: list[str], most: int = 4) -> str:
+    """The first days of one report, and how many more there are."""
+    return ", ".join(days[:most]) + (f" and {len(days) - most} more" if len(days) > most else "")
 
 
 def _day(event: dict) -> dt.date | None:

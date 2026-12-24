@@ -2329,7 +2329,12 @@ checks.append(("an empty calendar from the new server says whose days it holds; 
                _rel.calendar_note([], {"calendar": _pc}) == _head + "A publisher can change a day after it was read; the CFTC and the BLS call their schedules tentative."
                and _rel.calendar_note([], {}) == _rel.CALENDAR_NOTE and _rel.calendar_note([], None) == _rel.CALENDAR_NOTE and _rel.calendar_note([]) == _rel.CALENDAR_NOTE
                and _rel.calendar_note([{"date": f"2028-02-{i + 1:02d} 10:00 UTC", "label": f"Report {i}", "category": "OPEC", "basis": "usual day"} for i in range(10)], {})
-               .endswith("Report 7 (2028-02-08); and 2 more."), _rel.calendar_note([], {"calendar": _pc})))
+               .endswith("Report 7 (2028-02-08); and 2 more.")
+               and _rel.calendar_note([{"date": f"2027-03-{2 + 7 * i:02d} 21:30 UTC", "label": "API Weekly Oil Stocks", "category": "API", "basis": "usual day"}
+                                       for i in range(4)], {}).endswith("usual day: API Weekly Oil Stocks (2027-03-02, 2027-03-09, 2027-03-16, 2027-03-23).")
+               and _rel.calendar_note([{"date": f"2027-03-{2 + 7 * i:02d} 21:30 UTC", "label": "API Weekly Oil Stocks", "category": "API", "basis": "usual day"}
+                                       for i in range(5)], {}).endswith("usual day: API Weekly Oil Stocks (2027-03-02, 2027-03-09, 2027-03-16, 2027-03-23 and 1 more)."),
+               _rel.calendar_note([], {"calendar": _pc})))
 _pline = _rel.line(_ps, ["PET.WCESTUS1.W", "CFTC.WTI.MM_Net", "NG.NW2_EPG0_SWO_R48_BCF.W", "OPEC.X.A"])
 checks.append(("the release line with the publishers' dates: each day given plainly, no holiday warning, no hour's note, and the closing words say whose days they are",
                _pline == ("Next scheduled release: CFTC Commitments of Traders (Monday positions), on 2026-12-30 (updates CFTC.WTI.MM_Net); "
