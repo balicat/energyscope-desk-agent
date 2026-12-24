@@ -986,7 +986,9 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
             if f.latest_period == src.latest_period and all(
                     metrics.close(getattr(f, n), getattr(src, n)) for n in ("latest_value", "base_value", "change_abs", "change_pct")):
                 f.latest_value, f.base_period, f.base_value = src.latest_value, src.base_period, src.base_value
-                f.change_abs, f.change_pct = src.change_abs, src.change_pct
+                # a change from a base of zero has no percent: the fact carries None, never the tool's not-a-number
+                # (which would go into the page's table, and into a sheet whose formula then divides by zero)
+                f.change_abs, f.change_pct = src.change_abs, (None if metrics.no_value(src.change_pct) else src.change_pct)
                 f.name, f.units = src.name, src.units   # a mistyped unit would go straight into a sheet's label
         elif isinstance(src, Observation) and f.latest_period == src.period and metrics.close(f.latest_value, src.value):
             copy_observation(f, src)
@@ -1038,7 +1040,11 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         if isinstance(src, Change):
             for name in ("base_value", "change_abs", "change_pct"):
                 if not metrics.close(getattr(f, name), getattr(src, name)):
-                    problems.append(f"{f.series_id}: {name} is {getattr(src, name)}, you wrote {getattr(f, name)}.")
+                    if name == "change_pct" and metrics.no_value(src.change_pct):
+                        problems.append(f"{f.series_id}: the base value is 0, so the change has no percent. Leave change_pct "
+                                        f"empty and give the change itself ({src.change_abs}); you wrote {f.change_pct}.")
+                    else:
+                        problems.append(f"{f.series_id}: {name} is {getattr(src, name)}, you wrote {getattr(f, name)}.")
     for s in answer.spreads:
         src = ctx.deps.spreads.get((s.series_a, s.series_b))
         if src is None:

@@ -112,9 +112,21 @@ def spread_of(a: SeriesHit, hist_a: list[tuple[dt.date, float]], b: SeriesHit, h
 unit_key = prose.unit_key  # one normaliser for units, shared with the prose checks
 
 
+def no_value(x) -> bool:
+    """None, or the not-a-number a tool gives where a figure does not exist (the percent of a base of zero)."""
+    return x is None or (isinstance(x, float) and math.isnan(x))
+
+
 def close(a: float | None, b: float | None) -> bool:
-    if a is None or b is None:
-        return a is b
+    """Two figures agree. "No value" on both sides is agreement too, and None and not-a-number are both "no value".
+
+    A change from a base of zero has no percent: change_over gives not-a-number for it and the model is handed
+    null. Until 24 Dec 2026 not-a-number was close to nothing, not to null and not to itself, so such a fact was
+    sent back by the validator every time and, typed any way at all, failed the independent check: "change
+    differs from source" on a true answer (the tester, when the German power price's hours below zero came onto
+    the list: zero on 277 of the last 365 days)."""
+    if no_value(a) or no_value(b):
+        return no_value(a) and no_value(b)
     return math.isclose(a, b, rel_tol=1e-3, abs_tol=0.01)
 
 

@@ -502,7 +502,8 @@ def _history(r: Reading, source: DataSource) -> Sheet | None:
         Row(label=f"Latest, {r.period} ({r.units})", formula=_get(series_id, r.period), value=r.values["latest"]),
         Row(label=f"First value of the window, {hist[0][0]}", formula=_get(series_id, hist[0][0]), value=r.values["first"]),
         Row(label="Change over the window", formula="=B1-B2", value=r.values["change"]),
-        Row(label="Change, percent", formula="=(B1-B2)/ABS(B2)*100", value=r.values["change_pct"]),
+        # no such row for a window that begins at zero: the reading holds no percent then (engine._history)
+        *([Row(label="Change, percent", formula="=(B1-B2)/ABS(B2)*100", value=r.values["change_pct"])] if "change_pct" in r.values else []),
         Row(label="Lowest value of the window", formula="=MIN(W)", value=r.values["low"]),
         Row(label="Highest value of the window", formula="=MAX(W)", value=r.values["high"]),
         Row(label="Mean of the window", formula="=AVERAGE(W)", value=r.values["average"]),

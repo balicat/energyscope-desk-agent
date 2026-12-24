@@ -2450,6 +2450,31 @@ checks.append(("each new line says what the set holds, in its units, and from wh
                " | ".join((_sm, _oe))))
 checks.append(("no line of the list is so long that the list crowds the model's instructions: 400 characters at most each",
                max(len(v) for v in _src.DATASETS.values()) <= 400, str({k: len(v) for k, v in _src.DATASETS.items() if len(v) > 300})))
+from es_agent import excel as _excel26  # noqa: E402
+class _Hours(_Over):
+    """_Over, with one made-up series of hours whose window begins at zero, or at 2."""
+
+    def __init__(self, first):
+        super().__init__({})
+        self.rows = [(_D(2026, 1, 5), first), (_D(2026, 6, 1), 5.0), (_D(2026, 11, 20), 3.0)]
+
+    def meta(self, sid):
+        return _src.SeriesHit(series_id=sid, name="Hours below zero", units="hours", frequency="D") if sid == "X.HOURS.D" else source.meta(sid)
+
+    def history(self, sid, start=None):
+        return [r for r in self.rows if start is None or r[0] >= start] if sid == "X.HOURS.D" else source.history(sid, start)
+
+
+_h0, _h2 = engine.history(_Hours(0.0), "X.HOURS.D", 1), engine.history(_Hours(2.0), "X.HOURS.D", 1)
+checks.append(("a history that begins at zero holds the change and NO percent (it held 0.0, which said \"no change\" of a rise to 3); one that begins at 2 holds 50 percent",
+               "change_pct" not in _h0.values and _h0.values["change"] == 3.0 and _h0.values["first"] == 0.0
+               and _h2.values["change_pct"] == 50.0 and _h2.values["change"] == 1.0, str(_h0.values) + " | " + str(_h2.values)))
+_s0 = [s for s in _excel26.for_reading(_h0, _Hours(0.0)) if s.title.startswith("History")]
+_s2 = [s for s in _excel26.for_reading(_h2, _Hours(2.0)) if s.title.startswith("History")]
+checks.append(("its sheet has no percent row (the formula would divide by zero) and every other row; the other history's sheet keeps the row",
+               len(_s0) == 1 and len(_s2) == 1 and [r.label for r in _s2[0].rows if r.label.startswith("Change")] == ["Change over the window", "Change, percent"]
+               and [r.label for r in _s0[0].rows if r.label.startswith("Change")] == ["Change over the window"] and len(_s0[0].rows) == len(_s2[0].rows) - 1,
+               str([[r.label for r in s.rows] for s in _s0 + _s2])))
 _unk = _agent.search_series(_NS24(deps=_agent.Deps(source=source), tool_call_id="t", prompt=None), "power price", dataset="ENTSOE")
 checks.append(("a dataset that is not on the list is still refused by name, and the refusal now offers the new ones",
                _unk.startswith("Unknown dataset 'ENTSOE'") and all(k in _unk for k in _new24), _unk[:300]))

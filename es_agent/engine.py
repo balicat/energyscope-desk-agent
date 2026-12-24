@@ -1150,10 +1150,13 @@ def _history(source, body):
     lo, hi = min(hist, key=lambda o: o[1]), max(hist, key=lambda o: o[1])
     values = {"first": hist[0][1], "latest": hist[-1][1], "low": lo[1], "high": hi[1],
               "average": round(sum(vals) / len(vals), 6), "observations": float(len(vals)),
-              "change": round(hist[-1][1] - hist[0][1], 6),
-              # in percent of the SIZE of the first value: the sign of the change, also from a negative first
-              # value (as metrics.change_over, 23 Dec 2026)
-              "change_pct": round((hist[-1][1] - hist[0][1]) / abs(hist[0][1]) * 100, 6) if hist[0][1] else 0.0}
+              "change": round(hist[-1][1] - hist[0][1], 6)}
+    if hist[0][1]:
+        # in percent of the SIZE of the first value: the sign of the change, also from a negative first value (as
+        # metrics.change_over, 23 Dec 2026). A window that begins at zero has no percent, and the reading holds
+        # none: until 24 Dec 2026 it held 0.0, which said "no change" of a rise from 0 to 5, and its sheet's formula
+        # divided by zero.
+        values["change_pct"] = round((hist[-1][1] - hist[0][1]) / abs(hist[0][1]) * 100, 6)
     years = _years(body, 5)
     ctx = (f"From {hist[0][0]} to {hist[-1][0]}: {len(vals)} values. The low was on {lo[0]}, the high on {hi[0]}. "
            "Every value is in the chart on the page and in the Excel workbook's table.")

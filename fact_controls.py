@@ -222,6 +222,79 @@ def main() -> int:
                   all(any("described as a fall" in str(p) for p in said(net, s)) for s in (
                       "The net position is down 89.1% on the week.", "The net position fell 89.1% to -645.",
                       "The net position changed by -89.1% over the week."))))
+    # A change from a base of ZERO has no percent (24 Dec 2026, the tester, when the German power price's "hours
+    # below zero" came onto the list: zero on 277 of the last 365 days). The tool gives the change and not-a-number
+    # for the percent, the model is handed null, and until this day nothing agreed with not-a-number: the validator
+    # sent every such fact back, and the independent check failed a true answer whatever was typed.
+    import math
+    from types import SimpleNamespace
+
+    from pydantic_ai import ModelRetry
+
+    from es_agent import excel, metrics, verify
+    from es_agent.agent import Deps, get_change, grounded
+    from es_agent.models import DeskAnswer
+
+    class Zeros:
+        """Three daily series a week apart: zero to zero, zero to 3, and 2 to 3."""
+        rows = {"Z.D": [(D - dt.timedelta(days=7), 0.0), (D, 0.0)], "R.D": [(D - dt.timedelta(days=7), 0.0), (D, 3.0)],
+                "N.D": [(D - dt.timedelta(days=7), 2.0), (D, 3.0)]}
+
+        def meta(self, sid):
+            return SeriesHit(series_id=sid, name=f"Hours of {sid}", units="hours", frequency="D") if sid in self.rows else None
+
+        def history(self, sid, start=None):
+            return [r for r in self.rows.get(sid, []) if start is None or r[0] >= start]
+
+    zeros = Zeros()
+    got = {sid: metrics.change_over(zeros.meta(sid), zeros.history(sid), 7) for sid in zeros.rows}
+    extra.append(("from a base of zero the tool gives the change and no percent; from any other base the percent as before",
+                  got["Z.D"].change_abs == 0.0 and math.isnan(got["Z.D"].change_pct) and got["R.D"].change_abs == 3.0
+                  and math.isnan(got["R.D"].change_pct) and got["N.D"].change_pct == 50.0))
+    nan = math.nan
+    extra.append(("\"no value\" on both sides agrees, whichever way it is written; a number never agrees with \"no value\"; numbers as before",
+                  all(metrics.close(a, b) for a, b in ((None, None), (None, nan), (nan, None), (nan, nan), (1.0, 1.0005), (0.0, 0.004)))
+                  and not any(metrics.close(a, b) for a, b in ((0.0, nan), (nan, 0.0), (None, 0.0), (0.0, None), (100.0, nan), (1.0, 1.1)))))
+
+    def zfact(sid, pct, change=None):
+        c = got[sid]
+        return SeriesFact(series_id=sid, name="typed", units="typed", latest_period=c.latest_period, latest_value=c.latest_value,
+                          lookback_days=7, base_period=c.base_period, base_value=c.base_value,
+                          change_abs=c.change_abs if change is None else change, change_pct=pct)
+
+    def checked(sid, pct, summary, change=None):
+        """(what the validator says, "" when it passes; the fact as it stands afterwards)"""
+        ctx = SimpleNamespace(deps=Deps(source=zeros), tool_call_id=None, prompt="How many hours were below zero?")
+        get_change(ctx, sid, 7)
+        a = DeskAnswer(facts=[zfact(sid, pct, change)], summary=summary)
+        try:
+            return "", grounded(ctx, a).facts[0]
+        except ModelRetry as e:
+            return str(e), a.facts[0]
+
+    flat = "The count of such hours is the same as a week earlier."
+    said, f = checked("Z.D", None, flat)
+    extra.append(("zero a week ago and zero today, the percent left empty: the validator passes it, and the fact carries no percent (None, never not-a-number)",
+                  said == "" and f.change_pct is None and f.change_abs == 0.0 and f.name == "Hours of Z.D"))
+    said3, f3 = checked("R.D", None, "The count rose from a week earlier.")
+    extra.append(("zero a week ago and 3 today, the percent left empty: passes too, with the change of 3 and no percent",
+                  said3 == "" and f3.change_pct is None and f3.change_abs == 3.0))
+    typed = {p: checked("Z.D", p, flat)[0] for p in (0.0, 100.0)}
+    extra.append(("a percent typed for a base of zero is sent back, with words that say there is none and to leave it empty",
+                  all("the base value is 0, so the change has no percent" in t and "Leave change_pct empty" in t for t in typed.values())
+                  and "is nan" not in "".join(typed.values())))
+    said5, f5 = checked("N.D", 50.0, "The count rose from a week earlier.")
+    extra.append(("a base that is not zero keeps its percent, and a wrong one is still refused as before",
+                  said5 == "" and f5.change_pct == 50.0 and "change_pct is 50.0, you wrote 40.0" in checked("N.D", 40.0, "The count rose from a week earlier.")[0]))
+    ans = lambda sid, pct: DeskAnswer(facts=[zfact(sid, pct)], summary="x")   # noqa: E731
+    extra.append(("the independent check agrees with a zero-base fact that carries no percent, written as None or as not-a-number, and still refuses a typed one",
+                  verify.verify(ans("Z.D", None), zeros) == [] and verify.verify(ans("Z.D", nan), zeros) == [] and verify.verify(ans("R.D", None), zeros) == []
+                  and verify.verify(ans("Z.D", 0.0), zeros) == ["Z.D: change differs from source"]
+                  and verify.verify(ans("N.D", 50.0), zeros) == [] and verify.verify(ans("N.D", None), zeros) == ["N.D: change differs from source"]))
+    rows = lambda sid, pct: [r.label for r in excel.for_fact(checked(sid, pct, flat)[1]).rows]   # noqa: E731
+    extra.append(("the sheet of a zero-base fact has the two values and the change and no percent row (its formula would divide by zero); another fact keeps the row",
+                  [x for x in rows("Z.D", None) if x.startswith("Change")] == ["Change"] and len(rows("Z.D", None)) == 3
+                  and [x for x in rows("N.D", 50.0) if x.startswith("Change")] == ["Change", "Change, percent"]))
     # The same on the frozen data's own weekly series, stated as an outcome and not through the rule: the base of a
     # year's change is the report 364 days before the latest one, and its value is the series' own value that day.
     # (The live check, verify.py, recomputes a change with the very function that made it, so it cannot see a base
