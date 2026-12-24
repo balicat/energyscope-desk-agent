@@ -479,6 +479,20 @@ FIXES_LF2B_RIGHT = [  # true sentences in the shapes B reads, and beside them
     *RIGHT_7510ED6,
 ]
 
+# idea 179 (23 Dec 2026): WTI managed money net, a net short on both days. It shrank from 5,920 to 645 (the position
+# rose 5,275, or 89.1% of its size), and the other way round it grew from 645 to 5,920 (817.8%).
+def _net(base: float, latest: float) -> SeriesFact:
+    return SeriesFact(series_id="CFTC.WTI.MM_Net", name="WTI Crude Oil: Managed Money Net", units="contracts", latest_period=dt.date(2026, 12, 16),
+                      latest_value=latest, lookback_days=7, base_period=dt.date(2026, 12, 8), base_value=base, change_abs=latest - base,
+                      change_pct=round((latest - base) / abs(base) * 100, 6))
+
+
+short_shrank, short_grew, long_fell = _net(-5920.0, -645.0), _net(-645.0, -5920.0), _net(5920.0, 645.0)
+crossed = _net(-645.0, 500.0)     # a net short that became a net long: no one short to speak of, nothing is turned
+short_funds = Reading(key="positioning:wti", title="WTI crude (NYMEX): managed-money positioning", period=dt.date(2026, 12, 16), units="contracts",
+                      series_ids=["CFTC.WTI.MM_Net"], values={"managed_money_net": -645.0, "net_change_on_week": 5275.0, "net_percentile": 6.8},
+                      value_units={"managed_money_net": "contracts", "net_change_on_week": "contracts"})
+
 WRONG = [  # (what is wrong, the answer); every one must be rejected
     ("L1: a value key's years written as a quantity", dict(readings=[seas_years], summary="WTI will hit 2021 to 2025 by spring.")),
     ("L1: a value key's year after 'reach'", dict(readings=[seas_years], summary="Brent could reach 2025 next year.")),
@@ -697,6 +711,22 @@ WRONG = [  # (what is wrong, the answer); every one must be rejected
      dict(spreads=[gap], summary="WTI minus Brent is -0.62 dollars a barrel.")),
     ("a gap of a week earlier the wrong way round",
      dict(readings=[brent_curve], summary="The Brent curve is backwardated: M1 minus M12 is 15.81, and M12 minus M1 was 13.60 a week earlier.")),
+    ("idea 179, the short shrank and the sentence says it grew", dict(facts=[short_shrank], summary="The net short in WTI rose by 5,275 contracts to 645 contracts.")),
+    ("idea 179, the short shrank and the sentence says it grew", dict(facts=[short_shrank], summary="The net short in WTI rose 89.1% on the week.")),
+    ("idea 179, the short shrank and the sentence says it grew", dict(facts=[short_shrank], summary="Managed money's net short in WTI widened by 5,275 contracts.")),
+    ("idea 179, the short shrank and the sentence says it grew", dict(facts=[short_shrank], summary="Managed money's net short in WTI widened by 89.1%.")),
+    ("idea 179, the short shrank and the sentence says it grew", dict(facts=[short_shrank], summary="Funds raised their net short in WTI by 89.1%.")),
+    ("idea 179, the short shrank and the sentence says it grew", dict(facts=[short_shrank], summary="The net short in WTI is up 89.1% on the week.")),
+    ("idea 179, the position rose and the sentence says it fell", dict(facts=[short_shrank], summary="The net position in WTI fell 89.1%.")),
+    ("idea 179, the short grew and the sentence says it shrank", dict(facts=[short_grew], summary="The net short in WTI fell by 5,275 contracts.")),
+    ("idea 179, the short grew and the sentence says it shrank", dict(facts=[short_grew], summary="The net short in WTI fell 817.8% on the week.")),
+    ("idea 179, the short grew and the sentence says it shrank", dict(facts=[short_grew], summary="Managed money's net short in WTI narrowed by 817.8%.")),
+    ("idea 179, a net short of a negative number", dict(facts=[short_shrank], summary="The net position in WTI rose 5,275 contracts to a net short of -645 contracts.")),
+    ("idea 179, a net LONG that fell is not turned round: the long did not grow", dict(facts=[long_fell], summary="The net long in WTI rose by 5,275 contracts.")),
+    ("idea 179, the reading's change read as a rise of the short (the public answer of 22 Dec)", dict(readings=[short_funds], summary="Managed money was net short 645 WTI contracts, a rise of 5,275.")),
+    # the rule for the summary as a whole had no case of its own: every wrong sentence above quotes its change, and the
+    # rule for a quoted change refuses it first (a planted mistake that switched this rule off stayed green, 24 Dec 2026)
+    ("a direction word against every change in the facts, with no change quoted", dict(facts=[wti_up], summary="WTI spot fell on the week, to $88.10 per barrel.")),
     ("week=46 as the 46th week of a decline", dict(readings=[seasonal5], summary="US crude stocks are in their 46th week of decline.")),
     ("week=46 as week 46 of a decline", dict(readings=[seasonal5], summary="US crude stocks are in week 46 of their decline.")),
 ]
@@ -768,6 +798,26 @@ RIGHT = [  # correct prose that the rules must not reject
     dict(facts=[wti_up], summary="WTI spot rose 1.20 dollars a barrel, or 1.38%, to $88.10 per barrel."),
     dict(readings=[funds], summary="Managed money is net long 151,200 contracts, at the 6.8th percentile."),
     dict(readings=[signals_r], summary="The 12-month curve, M12 minus M1, is -15.26, below the -10 threshold; the OPEC call QoQ change is 0.55."),
+    # idea 179: the net short is the position turned round, and the position's own words are as before
+    dict(facts=[short_shrank], summary="The net position in WTI rose 5,275 contracts, or 89.1%, to -645."),
+    dict(facts=[short_shrank], summary="The net short in WTI shrank by 5,275 contracts to 645 contracts."),
+    dict(facts=[short_shrank], summary="The net short in WTI fell 89.1% to 645 contracts."),
+    dict(facts=[short_shrank], summary="Managed money's net short in WTI narrowed by 5,275 contracts."),
+    dict(facts=[short_shrank], summary="Managed money's net short in WTI narrowed by 89.1%."),
+    dict(facts=[short_shrank], summary="Funds cut their net short in WTI by 5,275 contracts."),
+    dict(facts=[short_shrank], summary="Managed money is net short 645 contracts after the net position rose 5,275 on the week."),
+    dict(facts=[short_grew], summary="The net position in WTI fell 5,275 contracts, or 817.8%, to -5,920."),
+    dict(facts=[short_grew], summary="The net short in WTI rose by 5,275 contracts to 5,920 contracts."),
+    dict(facts=[short_grew], summary="The net short in WTI rose 817.8% on the week."),
+    dict(facts=[short_grew], summary="Managed money's net short in WTI widened by 5,275 contracts."),
+    dict(facts=[short_grew], summary="Managed money's net short in WTI widened by 817.8%."),
+    dict(facts=[long_fell], summary="The net long in WTI fell by 5,275 contracts, or 89.1%, to 645 contracts."),
+    dict(readings=[short_funds], summary="Managed money was net short 645 WTI contracts; the net position rose 5,275 on the week."),
+    dict(readings=[short_funds], summary="Managed money's net short shrank by 5,275 contracts to 645 contracts."),
+    dict(facts=[short_shrank], summary="The net short in WTI stands at 645 contracts after a weekly change of +5,275 contracts."),
+    dict(facts=[crossed], summary="From a net short of 645 contracts the position rose 1,145 contracts to a net long of 500."),
+    dict(facts=[short_shrank], summary="The net short in WTI shrank on the week."),
+    dict(facts=[short_shrank], summary="WTI positioning rose 5,275 contracts, leaving a net short of 645 contracts."),
     # idea 207: a gap written either way round is right when its figure has the sign of the order written
     dict(readings=[signals_r], summary="Brent is in steep backwardation: M1 minus M12 is 15.26 dollars a barrel, and M12 minus M1 is -15.26, below the -10 threshold."),
     dict(readings=[signals_r], summary="The front month is 15.26 above M12; M12 minus M1 is -15.26, below the -10 threshold."),

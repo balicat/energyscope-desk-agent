@@ -1792,6 +1792,44 @@ def _minus_order_problems(answer: DeskAnswer, text: str) -> list[str]:
     return list(dict.fromkeys(problems))
 
 
+# The net short is the net position turned round (idea 179; the builder and the tester, 23 Dec 2026). WTI managed
+# money net went from -5,920 to -645: the net POSITION rose by 5,275, and the net SHORT shrank by 5,275, from 5,920 to
+# 645. The direction rule knew only the position: it refused every true sentence about the short ("shrank by
+# 5,275", "narrowed", "cut", "fell 89.1%") and took "the net short rose by 5,275 contracts to 645", which is false.
+# A refusal pushed the model towards the false sentence, and one public answer had it.
+# So: where a figure is below zero before AND after (a fact's base and latest; a positioning reading's net and its
+# net a week earlier), and the nearest position named before the quoted change is the net short, the direction is
+# turned round for that quotation. A change written with a sign ("+5,275") is the position's own and is not turned.
+# Where the position crosses zero there is no one short to speak of, and nothing is turned.
+_SHORT_SUBJECT = re.compile(r"\bnet[- ]short\b|\bshort position\b", re.I)
+_LONG_SUBJECT = re.compile(r"\bnet position\b|\bnet[- ]long\b|\bnet length\b|\blong position\b", re.I)
+_SHORT_UP = frozenset({"widened", "extended", "larger", "bigger", "deepened"})
+_SHORT_DOWN = frozenset({"narrowed", "covered", "smaller"})
+# "a net short of -645 contracts" says it twice: a net short of 645, or a net position of -645 (the tester, low)
+_SHORT_OF_A_NEGATIVE = re.compile(r"\bnet[- ]short(?: position)? of[ \t]+[-\u2212][ \t]?\d", re.I)
+
+
+def _short_moves(answer: DeskAnswer) -> list[float]:
+    """The changes of a figure that is below zero before and after: of a net short that stays a net short."""
+    out: list[float] = []
+    for f in answer.facts:
+        if f.change_abs and f.base_value is not None and f.base_value < 0 and f.latest_value is not None and f.latest_value < 0:
+            out += [x for x in (f.change_abs, f.change_pct) if x]
+            out += list(also_in(f.units or "", f.change_abs).values())
+    for r in answer.readings:
+        net, move = r.values.get("managed_money_net"), r.values.get("net_change_on_week")
+        if net is not None and move and net < 0 and net - move < 0:
+            out.append(move)
+    return out
+
+
+def _speaks_of_the_short(sentence: str, at: int) -> bool:
+    """Is the nearest position named before `at` the net short, and not the net position or a net long?"""
+    lead = sentence[:at]
+    short = max((m.end() for m in _SHORT_SUBJECT.finditer(lead)), default=-1)
+    return short > max((m.end() for m in _LONG_SUBJECT.finditer(lead)), default=-1)
+
+
 def direction_problems(answer: DeskAnswer, text: str | None = None) -> list[str]:
     """Direction words that contradict the data, and quoted changes with no direction at all.
     Reads the summary, or `text` when one of the model's caveats is being checked, as it is shown (`normal`): the
@@ -1810,7 +1848,13 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 + _table_problems(answer, text) + _minus_order_problems(answer, text))
     changes = [c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
-    if len(signs) == 1:
+    short_moves = _short_moves(answer)
+    if _SHORT_OF_A_NEGATIVE.search(text):
+        problems.append("the summary writes a net short of a negative number, which says it twice: write a net short of "
+                        "the size (\"a net short of 645 contracts\") or a net position of the signed figure")
+    # A summary that speaks of a net short that stays one is judged quotation by quotation below, where its words are
+    # turned round: taken as a whole, "shrank" beside a rise of the position would be refused here.
+    if len(signs) == 1 and not (short_moves and _SHORT_SUBJECT.search(text)):
         rose = signs.pop()
         right_set, wrong_set = (_CHANGE_UP, _CHANGE_DOWN) if rose else (_CHANGE_DOWN, _CHANGE_UP)
         if all_words & wrong_set and not all_words & right_set:
@@ -1844,11 +1888,18 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 rose = move_signs.pop()
                 lead = sentence[:found[i].start()].rstrip()
                 sign = lead[-1:] if lead[-1:] in "+-−" and not lead[-2:-1].isalnum() else ""
+                # the net short is the position turned round (see _short_moves); a written sign is the position's own
+                short = (not sign and any(_quotes(v, n, dp) for v in short_moves)
+                         and _speaks_of_the_short(sentence, found[i].start()))
+                if short:
+                    rose = not rose
                 before = [w for k, w in reversed(toks[max(0, i - 8):i]) if k == "word"]
                 # the change of a curve's gap may be said with widened / narrowed: "the gap widened by 1.46" is the
                 # sentence the live model writes first, and it was sent back in 4 of 6 answers (a paid check, 22 Dec 2026)
                 wide = gap_words if gap_words and _quotes(gap_words[2], n, dp) else None
                 up, down = (_CHANGE_UP | wide[0], _CHANGE_DOWN | wide[1]) if wide else (_CHANGE_UP, _CHANGE_DOWN)
+                if short:
+                    up, down = up | _SHORT_UP, down | _SHORT_DOWN
                 said = (sign == "+") if sign else next((w in up for w in before if w in up | down), None)
                 if said is None:
                     after = [w for k, w in toks[i + 1:i + 4] if k == "word"]
@@ -1862,6 +1913,9 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     problems.append(f"'{tok}' is a change and the sentence does not say which way. Write \"{way} {tok}\" where "
                                     f"a verb fits, \"a {noun} of {tok}\" where a noun fits, or the sign, \"{mark}{tok}\". "
                                     f"After \"was\" or \"of\" use the noun or the sign: never \"was {way} {tok}\"")
+                elif said is not None and said != rose and short:
+                    problems.append(f"'{tok}' is described as a {'rise' if said else 'fall'} of the net short; the net position "
+                                    f"{'fell' if rose else 'rose'}, so the net short {'grew' if rose else 'shrank'}")
                 elif said is not None and said != rose:
                     problems.append(f"'{tok}' is described as a {'rise' if said else 'fall'}; the data shows a "
                                     f"{'rise' if rose else 'fall'}")
