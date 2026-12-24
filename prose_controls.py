@@ -681,6 +681,22 @@ WRONG = [  # (what is wrong, the answer); every one must be rejected
     ("a low percentile called elevated, beside 'stretched short'",
      dict(readings=[funds], summary="Managed money in WTI is stretched short and elevated, at the 6.8th percentile.")),
     ("a high percentile called stretched short", dict(readings=[freight], summary="Tanker freight is stretched short, at percentile 96 of 3 years.")),
+    # idea 207 (the adviser's question 131, 23 Dec 2026): the server's key m1_m12 holds M12 minus M1, and a gap written
+    # as "second minus first" with the figure of "first minus second" passed every check
+    ("the curve's gap the wrong way round, the adviser's sentence: M1 minus M12 with the figure of M12 minus M1",
+     dict(readings=[signals_r], summary="Brent is in steep backwardation, with M1 minus M12 at -15.26 dollars a barrel, against a -10 threshold.")),
+    ("the same in other words: the front month minus M12 is -15.26",
+     dict(readings=[signals_r], summary="The front month minus M12 is -15.26, below the -10 threshold.")),
+    ("the server's gap as a level on the wrong side: M12 above M1",
+     dict(readings=[signals_r], summary="M12 is 15.26 above M1, below the -10 threshold of the curve metric.")),
+    ("a reading's own gap the wrong way round: M12 minus M1 with the figure of M1 minus M12",
+     dict(readings=[brent_curve], summary="The Brent curve is backwardated: M12 minus M1 is 15.81.")),
+    ("and with the unit before the figure: M12 minus M1 of $15.81",
+     dict(readings=[brent_curve], summary="The Brent curve is backwardated, M12 minus M1 of $15.81 a barrel.")),
+    ("a spread the wrong way round: WTI minus Brent with the figure of Brent minus WTI",
+     dict(spreads=[gap], summary="WTI minus Brent is -0.62 dollars a barrel.")),
+    ("a gap of a week earlier the wrong way round",
+     dict(readings=[brent_curve], summary="The Brent curve is backwardated: M1 minus M12 is 15.81, and M12 minus M1 was 13.60 a week earlier.")),
     ("week=46 as the 46th week of a decline", dict(readings=[seasonal5], summary="US crude stocks are in their 46th week of decline.")),
     ("week=46 as week 46 of a decline", dict(readings=[seasonal5], summary="US crude stocks are in week 46 of their decline.")),
 ]
@@ -752,6 +768,12 @@ RIGHT = [  # correct prose that the rules must not reject
     dict(facts=[wti_up], summary="WTI spot rose 1.20 dollars a barrel, or 1.38%, to $88.10 per barrel."),
     dict(readings=[funds], summary="Managed money is net long 151,200 contracts, at the 6.8th percentile."),
     dict(readings=[signals_r], summary="The 12-month curve, M12 minus M1, is -15.26, below the -10 threshold; the OPEC call QoQ change is 0.55."),
+    # idea 207: a gap written either way round is right when its figure has the sign of the order written
+    dict(readings=[signals_r], summary="Brent is in steep backwardation: M1 minus M12 is 15.26 dollars a barrel, and M12 minus M1 is -15.26, below the -10 threshold."),
+    dict(readings=[signals_r], summary="The front month is 15.26 above M12; M12 minus M1 is -15.26, below the -10 threshold."),
+    dict(readings=[brent_curve], summary="The Brent curve is backwardated: M1 minus M12 is 15.81, so M12 minus M1 is -15.81."),
+    dict(readings=[brent_curve], summary="The Brent curve is backwardated: M1 minus M12 is 15.81, wider than 13.60 a week earlier."),
+    dict(spreads=[gap], summary="WTI minus Brent is 0.62 dollars a barrel: Brent spot is 0.62 below WTI spot."),
     # the settings sweep of 24 Nov 2026: each was sent back in most runs, and is true
     dict(readings=[watch], summary="Fund positioning in NYMEX natural gas is stretched short, with net at the 1.9 percentile of "
                                    "three years (report of 2026-11-17)."),

@@ -986,9 +986,15 @@ def _signals(source, body, fetched_at="", reasons=None):
                 vu[f"metric.{key}"] = unit
     vu.update(_threshold_units(schema, doc.get("active") or []))
     vu.update({k: "1" for k in SIGNAL_COUNTS if k in values})
+    # What the model reads of this reading before it writes. The server's key for the Brent curve's slope reads the
+    # other way round from what it holds (prose.SERVER_GAPS), so the note says which way it runs.
+    said = [f"metric snapshot of {_iso(fetched_at)[:10]}"] if fetched_at else []
+    if values.get("metric.m1_m12") is not None:
+        said.append("metric.m1_m12 is the twelfth month minus the first (M12 minus M1), whatever its name suggests: it is "
+                    "negative when the first month is the dearer (backwardation)")
     reading = _reading("signals", "derived_signals", body, "signals:live", "The server's signals and contradictions, live",
                        clock.today(), "as each metric: " + "; ".join(labels), behind, values, context,
-                       f"metric snapshot of {_iso(fetched_at)[:10]}" if fetched_at else "", counter=counter, value_units=vu,
+                       ". ".join(said), counter=counter, value_units=vu,
                        most=SIGNALS_MAX_CONTEXT)
     reading.table = contradictions.table([name for name, _ in combos])
     return reading

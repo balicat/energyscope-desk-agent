@@ -1278,6 +1278,14 @@ _SIDE_WORDS = {
 _FRONT_MONTH = frozenset({"front", "prompt"})
 
 
+# A server metric that is a gap, with the side it holds FIRST. The server's key for the Brent curve's slope is
+# `m1_m12`, and it holds M12 minus M1 (negative in backwardation): the name reads the other way round. An answer
+# wrote "M1 minus M12 at -17.32 dollars a barrel" from it and passed every check; it is M12 minus M1 that is -17.32
+# (the adviser's question 131, 23 Dec 2026). The key is the server's and stays. Here it is read as what it holds:
+# its level words are held to the right side, and the model's note says which way it runs (engine.signals).
+SERVER_GAPS = {"metric.m1_m12": ("M12", "M1")}
+
+
 def _side_words(part: str) -> set[str]:
     """The words one side of a gap is written with: written out above for a survey reading's sides, the words of
     the name for every other gap (brent, wti, M1, spot ...), and for M1 the words of the front month as well."""
@@ -1340,6 +1348,9 @@ def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str]
                 partner = r.values.get(k.replace("usual_", "")) if "usual_" in k else None
                 same_way = partner is not None and partner * v > 0
                 (quiet if k.startswith("metric.") or same_way else moves).extend(vals)
+            elif k in SERVER_GAPS:
+                a, b = (_side_words(x) for x in SERVER_GAPS[k])
+                levels.append((v, a - b, b - a, None))
             elif "_minus_" in k:
                 first, second = k.split("_minus_", 1)
                 based = second.endswith("_pct")
@@ -1725,6 +1736,62 @@ def _gap_words(answer: DeskAnswer) -> tuple[set[str], set[str], float] | None:
     return (wider, narrower, change) if gap > 0 else (narrower, wider, change)
 
 
+# "A minus B" written the wrong way round. A gap has a first thing and a second, and its figure is the first minus
+# the second. A sentence that writes "second minus first" and gives the figure with the SAME sign states the opposite
+# of the data: "M1 minus M12 at -17.32" where M12 minus M1 is -17.32. Written with the other sign it is true ("M1
+# minus M12 is 17.32") and passes. The figure judged is the first one written after the phrase, in its sentence. A
+# gap in percent and a change of a gap are other rules' business and are not read here.
+_MINUS_PHRASE = re.compile(r"((?:[A-Za-z][\w'-]*[ \t]+){0,4}[A-Za-z][\w'-]*)[ \t]+minus[ \t]+((?:[A-Za-z][\w'-]*[ \t]+){0,4}[A-Za-z][\w'-]*)", re.I)
+_SIGNED_NUMBER = re.compile(r"(?<![\w.,])(?P<sign>[-\u2212\u2013+]?)[ \t]?\$?(?P<num>\d[\d,]*(?:\.\d+)?)")
+
+
+def _gaps(answer: DeskAnswer) -> list[tuple[float, set[str], set[str], str]]:
+    """(the figure, the words of the first thing, the words of the second, the gap in words) for every figure that
+    is one thing minus another: a spread, a reading's value named a_minus_b, a server metric that is a gap."""
+    out = []
+    for s in answer.spreads:
+        a, b = _words(s.name_a), _words(s.name_b)
+        if s.spread:
+            out.append((s.spread, a - b, b - a, f"{s.series_a} minus {s.series_b}"))
+    for r in answer.readings:
+        for k, v in r.values.items():
+            if not v or "change" in k or k.endswith("_pct"):
+                continue
+            if k in SERVER_GAPS:
+                first, second = SERVER_GAPS[k]
+            elif "_minus_" in k:
+                first, second = k.split("_minus_", 1)
+            else:
+                continue
+            a, b = _side_words(first), _side_words(second)
+            out.append((v, a - b, b - a, f"{first} minus {second}".replace("_", " ")))
+    return [g for g in out if g[1] and g[2]]
+
+
+def _minus_order_problems(answer: DeskAnswer, text: str) -> list[str]:
+    """Sentences that write a gap as "second minus first" with the figure of "first minus second"."""
+    gaps = _gaps(answer)
+    problems: list[str] = []
+    if not gaps or "minus" not in text.lower():
+        return problems
+    for sentence in re.split(r"(?<=[.!?;:])\s+", _DELIVERY_MONTH.sub(lambda m: " " * len(m.group()), _blank_dates(text))):
+        for m in _MINUS_PHRASE.finditer(sentence):
+            figure = _SIGNED_NUMBER.search(sentence, m.end())
+            if figure is None:
+                continue
+            written, decimals = _parse(figure.group("num"))
+            if figure.group("sign") in ("-", "\u2212", "\u2013"):
+                written = -written
+            before, after = _words(m.group(1)), _words(m.group(2))
+            for value, first, second, name in gaps:
+                if (before & second and after & first and not before & first and not after & second
+                        and _rounds_to(value, written, decimals) and (written > 0) == (value > 0)):
+                    problems.append(f"the summary writes {' '.join(m.group(0).split()[-5:])!r} with the figure {figure.group(0).strip()}, but that "
+                                    f"figure is {name}; the other way round the sign turns ({-value:g})")
+                    break
+    return list(dict.fromkeys(problems))
+
+
 def direction_problems(answer: DeskAnswer, text: str | None = None) -> list[str]:
     """Direction words that contradict the data, and quoted changes with no direction at all.
     Reads the summary, or `text` when one of the model's caveats is being checked, as it is shown (`normal`): the
@@ -1740,7 +1807,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     lowered = [w.lower() for w in re.findall(r"[A-Za-z]+", text)]
     all_words = set(lowered)
     problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
-                + _table_problems(answer, text))
+                + _table_problems(answer, text) + _minus_order_problems(answer, text))
     changes = [c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     if len(signs) == 1:

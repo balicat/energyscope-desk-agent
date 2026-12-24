@@ -2480,6 +2480,8 @@ checks.append(("its sheet has no percent row (the formula would divide by zero) 
 _unk = _agent.search_series(_NS24(deps=_agent.Deps(source=source), tool_call_id="t", prompt=None), "power price", dataset="ENTSOE")
 checks.append(("a dataset that is not on the list is still refused by name, and the refusal now offers the new ones",
                _unk.startswith("Unknown dataset 'ENTSOE'") and all(k in _unk for k in _new24), _unk[:300]))
+from es_agent import prose as _prose28  # noqa: E402
+
 # 27. a report that is out and not in the figures yet (idea 186; the tester, 23 Dec 2026). The EIA's weekly petroleum
 # report came out on Wednesday 23 December at 15:30 UTC; the lake had the week some hours later. In between the
 # calendar's next release was already the one of 30 December, an answer called the week to 11 December "the latest"
@@ -2575,6 +2577,14 @@ checks.append(("an answer's caveats carry it: in the one release line, which sta
                sum(c.startswith("Next scheduled release") for c in _cc27) == 1 and _cc27[-1].startswith("Next scheduled release: ")
                and _cc27[-1].endswith("for the week to 2026-12-18 (the figures here end with the week to 2026-12-11).") and _cc27[-1].count(_SAID) == 1,
                str(_cc27[-1:])))
+# 28. the server's key m1_m12 holds M12 minus M1 (idea 207; the adviser's question 131, 23 Dec 2026): the signals
+# reading's note, which the model reads before it writes, says which way the key runs. The sentences that are held
+# to it are in prose_controls.py.
+checks.append(("the signals reading tells the model that m1_m12 is M12 minus M1, after the day of its snapshot",
+               live.values.get("metric.m1_m12") is not None and live.note.startswith("metric snapshot of ")
+               and live.note.endswith("metric.m1_m12 is the twelfth month minus the first (M12 minus M1), whatever its name suggests: it is "
+                                      "negative when the first month is the dearer (backwardation)")
+               and _prose28.SERVER_GAPS == {"metric.m1_m12": ("M12", "M1")}, live.note))
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

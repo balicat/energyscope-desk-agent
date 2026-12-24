@@ -2379,7 +2379,7 @@
     "hypothetical": false,
     "key": "signals:live",
     "look_further": [],
-    "note": "metric snapshot of 2026-11-21",
+    "note": "metric snapshot of 2026-11-21. metric.m1_m12 is the twelfth month minus the first (M12 minus M1), whatever its name suggests: it is negative when the first month is the dearer (backwardation)",
     "period": "2026-11-21",
     "request": {
      "action": "derived_signals",
@@ -2974,7 +2974,7 @@
       "why": "US crude stocks are low for the season: the record of a stricter condition (US commercial crude stocks below every level of the same week in the previous five years), whether it holds now, how often it has held before, and what the price did afterwards"
      }
     ],
-    "note": "metric snapshot of 2026-11-21",
+    "note": "metric snapshot of 2026-11-21. metric.m1_m12 is the twelfth month minus the first (M12 minus M1), whatever its name suggests: it is negative when the first month is the dearer (backwardation)",
     "period": "2026-11-21",
     "request": {
      "action": "derived_signals",
