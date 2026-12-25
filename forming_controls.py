@@ -91,8 +91,8 @@ check("1 the states are counted as the server gives them: 2 firing, 0 forming, 3
       (v["firing_count"], v["forming_count"], v["one_short_count"], v["incomplete_count"], v["off_count"], v["patterns_total"]) == (2, 0, 3, 5, 8, 18),
       {k: x for k, x in v.items() if k.endswith(("_count", "_total")) and "." not in k})
 check("1 its first sentence says them in words",
-      P.context.startswith("Of the server's 18 patterns: 2 firing, 0 forming, 3 one condition short, 5 could not be checked, 8 off. "
-                           "Firing: forced_storage_build, regime_curve_destruction."), P.context[:200])
+      P.context.startswith("Of the server's 18 patterns: 2 firing, 0 forming, 3 one condition short, 5 could not be checked, 8 off; 13 could "
+                           "be checked. Firing: forced_storage_build, regime_curve_destruction.") and v["checked_count"] == 13, P.context[:200])
 G = "high_runs_low_gasoline.gasoline_undersupplied."
 R = "high_runs_low_gasoline."
 check("1 gasoline stocks, the condition in the way of high runs with low gasoline: level, line, gap, typical move",
@@ -148,8 +148,26 @@ check("1 the thresholds of the conditions in the way are values, with their meas
       (v["gasoline_undersupplied.threshold"], v["heating_oil_cold_snap.threshold"], v["freight_extreme.threshold"]) == (20, 2, 3)
       and P.value_units["gasoline_undersupplied.threshold"] == "percent" and P.value_units["heating_oil_cold_snap.threshold"] == "1")
 check("1 the note gives each condition named in the catalogue's own words",
-      P.note.startswith("The conditions named, in the catalogue's own words: gasoline_undersupplied: Gasoline stocks < 20th seasonal percentile; "
-                        "heating_oil_cold_snap: "), P.note[:200])
+      " The conditions named, in the catalogue's own words: gasoline_undersupplied: Gasoline stocks < 20th seasonal percentile; "
+      "heating_oil_cold_snap: " in P.note, P.note[:200])
+NARRATIVE = {c["name"]: c["narrative"] for c in SCHEMA["contradictions"]}
+check("1 and each pattern it writes out or says fires, in the catalogue's own sentence, the firing ones first",
+      P.note.startswith("The patterns named, in the catalogue's own words: forced_storage_build: Cushing stocks building fast while the curve "
+                        "pays not to store: barrels going into storage against the curve. | regime_curve_destruction: The 12-month curve is in "
+                        "steep backwardation by both measures, more than $10 a barrel and more than 15% of the front price. | "
+                        "high_runs_low_gasoline: Refinery utilisation above 92% while gasoline stocks are below their range for the season: "
+                        "little spare refining capacity beside low gasoline stocks. | cold_snap_low_distillate: ")
+      and "refiner_margin_trap:" not in P.note, P.note[:260])
+check("1 a pattern's sentence is its first one only: how often it has been true is no value of this reading and is not in the note",
+      "True in about" in NARRATIVE["high_runs_low_gasoline"] and "True in about" not in P.note and "episodes" not in P.note
+      and "Not tested here" not in P.note, P.note)
+check("1 the numbers such a sentence quotes are values: the thresholds of every condition of a pattern the note describes",
+      v["refinery_strong.threshold"] == 92 and P.value_units["refinery_strong.threshold"] == "percent"
+      and wrong("Refinery utilisation is above 92% while gasoline stocks are 4,562 thousand barrels above the line.", P) == []
+      and wrong("The curve is backwardated by more than 15% of the front price.", P) == [],
+      ({k: x for k, x in v.items() if k.endswith((".threshold", ".low", ".high"))},
+       wrong("Refinery utilisation is above 92% while gasoline stocks are 4,562 thousand barrels above the line.", P),
+       wrong("The curve is backwardated by more than 15% of the front price.", P)))
 check("1 the series behind every condition that has a value are the reading's (crude, gasoline and distillate stocks among them)",
       {"PET.WCESTUS1.W", "PET.WGTSTUS1.W", "PET.WDISTUS1.W"} <= set(P.series_ids) and len(P.series_ids) > 20, len(P.series_ids))
 check("1 the reader's table has every pattern with its state",
@@ -176,7 +194,7 @@ doc["signals"]["gasoline_undersupplied"].update(distance=0.9, margin=3786.0, cur
 Fm = engine.forming(Frozen(doc))
 check("3 a pattern the server calls forming is written FORMING, first, and counted",
       Fm.values["forming_count"] == 1 and Fm.values["one_short_count"] == 2
-      and "8 off. Firing: forced_storage_build, regime_curve_destruction. FORMING: high_runs_low_gasoline (refinery_strong holds)." in Fm.context
+      and "8 off; 13 could be checked. Firing: forced_storage_build, regime_curve_destruction. FORMING: high_runs_low_gasoline (refinery_strong holds)." in Fm.context
       and ["high_runs_low_gasoline", "forming", "gasoline_undersupplied", "3,786", "0.9"] in Fm.table, Fm.context[:330])
 check("3 and its text says that the first rate, of weeks within one typical move, is this week's",
       "in 15 of 395 weeks (3.8%). This week it is within one typical move: the first rate is this week's. The two rates are apart" in Fm.context)
@@ -216,7 +234,7 @@ for name in ("high_runs_low_gasoline", "cold_snap_low_distillate", "supply_shock
 Nn = engine.forming(Frozen(doc))
 check("3 with nothing forming and nothing one short the text says so",
       "Nothing is forming and no pattern is one condition short." in Nn.context and Nn.values["one_short_count"] == 0 and Nn.values["off_count"] == 11
-      and not any(k.count(".") for k in Nn.values), Nn.context[:300])
+      and not any(k.count(".") >= 2 for k in Nn.values), Nn.context[:300])      # no gap and no record: only counts and thresholds
 doc = copy.deepcopy(OUTLOOK)
 doc["signals"]["gasoline_undersupplied"]["no_distance"] = ("switched off: the same-week average of PET.WGTSTUS1.W is 1.9, under the 30 the "
                                                            "measure needs (out of season), so it reads 0 and the rule cannot fire")
@@ -397,6 +415,11 @@ NOT_FORMING_TRUE = [
     "After a forming week the pattern fired within four weeks in 27 of 83 weeks.",
     "Forming means every condition but one holds and the missing one is within one typical weekly move.",
     "A forming pattern is one condition away, and by its record such weeks were followed by firing in 27 of 83 weeks.",
+    # after the paid check of 25 Dec 2026: the page's own question speaks of "a forming pattern", and an answer says it of such patterns at large
+    "Forming patterns went on to fire within four weeks in 27 of 83 weeks for high runs with low gasoline.",
+    "For forming patterns the record is 32.5% and 16.7%.",
+    "Once forming, the pattern fired within four weeks in 27 of 83 weeks.",
+    "It would be forming if the gap were within one typical weekly move.",
 ]
 for text in NOT_FORMING_TRUE:
     check(f"7 passes over a reading with nothing forming: {text[:60]}", wrong(text, P) == [], wrong(text, P))
@@ -410,6 +433,9 @@ for text in ("A gasoline squeeze is forming: stocks are 4,562 thousand barrels a
              "The gasoline pattern is forming; its record shows such weeks fired 32.5% of the time.",
              "The forming pattern is high refinery runs with low gasoline.",
              # a denial in ANOTHER clause does not free the claim: the sentence is read clause by clause
+             "3 forming patterns stand out.",
+             "One forming pattern is the gasoline squeeze.",
+             "These forming patterns are worth a look.",
              "No, the gasoline pattern is forming.",
              "Not yet firing, the gasoline pattern is forming."):
     check(f"7 refused over a reading with nothing forming: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))

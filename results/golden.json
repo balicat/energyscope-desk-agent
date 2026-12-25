@@ -2250,12 +2250,12 @@
   "facts": [],
   "readings": [
    {
-    "context": "Of the server's 18 patterns: 2 firing, 0 forming, 3 one condition short, 5 could not be checked, 8 off. Firing: forced_storage_build, regime_curve_destruction. One condition short: high_runs_low_gasoline (refinery_strong holds). In the way: gasoline_undersupplied does not hold: its series PET.WGTSTUS1.W stood at 227,221 on 2026-12-18, this week's line is 222,659, the gap is 4,562 (Thousand Barrels), which is 1.084 typical weekly moves (one typical move: 4,206.8). Its record to 2026-12-11: after a week with that condition within one typical weekly move the pattern fired within four weeks in 27 of 83 weeks (32.5%); after a week with it further off, in 15 of 395 weeks (3.8%). This week it is further off than one typical move: the second rate is this week's. The two rates are apart beyond their bounds. One condition short: cold_snap_low_distillate (distillate_undersupplied holds). In the way: heating_oil_cold_snap does not hold: its measure is 4.1886 from its line (it reads -2.1886 on 2026-12-19), which is 2.482 typical weekly moves (one typical move: 1.6877). Its record to 2026-12-11: after a week with that condition within one typical weekly move the pattern fired within four weeks in 9 of 54 weeks (16.7%); after a week with it further off, in 7 of 73 weeks (9.6%). This week it is further off than one typical move: the second rate is this week's. The two rates are NOT apart beyond their bounds: by its record a near miss of this pattern has told nothing. One condition short: supply_shock_signature (oil_and_volatility_up holds). In the way: freight_extreme does not hold: its measure is 0.587014 from its line (it reads 2.413 on 2026-12-24); the history of this rule has not been counted, so there is no typical weekly move to measure the gap in. It has no record with this condition in the way. Could not be checked: arb_shut_but_eu_drawing, us_comfortable_eu_tight, global_stocks_tight (eu_oil_stocks_tight has no value: its series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data). Could not be checked: eu_comfortable_us_tight (eu_oil_stocks_comfortable has no value: its series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data). Could not be checked: rotterdam_squeeze (nl_stocks_tight has no value: its series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data). A pattern that could not be checked is not quiet. Off (more than one condition missing): refiner_margin_trap, diesel_clean_long, gasoline_overhang, freight_locked_arb, crude_build_products_at_lows, fundamental_rally, flow_freight_divergence, opec_revision_vs_price. Forming means: every condition of the pattern but one holds, the missing one is within one typical weekly move of its line, and the pattern's own record tells such weeks from other weeks. One condition short: every condition but one holds. A gap is to this week's line. For a rule on the same week of earlier years the line of the week after is another one, so a gap is not what the report after this one has to show. The states describe the data and how often a state was followed by firing within four weeks; they are not forecasts.",
+    "context": "Of the server's 18 patterns: 2 firing, 0 forming, 3 one condition short, 5 could not be checked, 8 off; 13 could be checked. Firing: forced_storage_build, regime_curve_destruction. One condition short: high_runs_low_gasoline (refinery_strong holds). In the way: gasoline_undersupplied does not hold: its series PET.WGTSTUS1.W stood at 227,221 on 2026-12-18, this week's line is 222,659, the gap is 4,562 (Thousand Barrels), which is 1.084 typical weekly moves (one typical move: 4,206.8). Its record to 2026-12-11: after a week with that condition within one typical weekly move the pattern fired within four weeks in 27 of 83 weeks (32.5%); after a week with it further off, in 15 of 395 weeks (3.8%). This week it is further off than one typical move: the second rate is this week's. The two rates are apart beyond their bounds. One condition short: cold_snap_low_distillate (distillate_undersupplied holds). In the way: heating_oil_cold_snap does not hold: its measure is 4.1886 from its line (it reads -2.1886 on 2026-12-19), which is 2.482 typical weekly moves (one typical move: 1.6877). Its record to 2026-12-11: after a week with that condition within one typical weekly move the pattern fired within four weeks in 9 of 54 weeks (16.7%); after a week with it further off, in 7 of 73 weeks (9.6%). This week it is further off than one typical move: the second rate is this week's. The two rates are NOT apart beyond their bounds: by its record a near miss of this pattern has told nothing. One condition short: supply_shock_signature (oil_and_volatility_up holds). In the way: freight_extreme does not hold: its measure is 0.587014 from its line (it reads 2.413 on 2026-12-24); the history of this rule has not been counted, so there is no typical weekly move to measure the gap in. It has no record with this condition in the way. Could not be checked: arb_shut_but_eu_drawing, us_comfortable_eu_tight, global_stocks_tight (eu_oil_stocks_tight has no value: its series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data). Could not be checked: eu_comfortable_us_tight (eu_oil_stocks_comfortable has no value: its series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data). Could not be checked: rotterdam_squeeze (nl_stocks_tight has no value: its series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data). A pattern that could not be checked is not quiet. Off (more than one condition missing): refiner_margin_trap, diesel_clean_long, gasoline_overhang, freight_locked_arb, crude_build_products_at_lows, fundamental_rally, flow_freight_divergence, opec_revision_vs_price. Forming means: every condition of the pattern but one holds, the missing one is within one typical weekly move of its line, and the pattern's own record tells such weeks from other weeks. One condition short: every condition but one holds. A gap is to this week's line. For a rule on the same week of earlier years the line of the week after is another one, so a gap is not what the report after this one has to show. The states describe the data and how often a state was followed by firing within four weeks; they are not forecasts.",
     "counter": "",
     "hypothetical": false,
     "key": "forming:patterns",
     "look_further": [],
-    "note": "The conditions named, in the catalogue's own words: gasoline_undersupplied: Gasoline stocks < 20th seasonal percentile; heating_oil_cold_snap: Oil-heating-weighted US heating degree days z-score above 2 vs the same week in prior years (cold where oil-heated homes are, mainly New England / Middle Atlantic: direct pull on heating oil and NY Harbor ULSD); freight_extreme: BWET freight z-score above 3.",
+    "note": "The patterns named, in the catalogue's own words: forced_storage_build: Cushing building despite punishing carry \u2014 non-economic storage, supply pressure. | regime_curve_destruction: Backwardation steep, roll yield punishing \u2014 storage economics destroyed. | supply_shock_signature: VIX-WTI correlation is positive while tanker freight sits at an extreme \u2014 the co-movement pattern associated with supply-side shocks rather than demand panic. The conditions named, in the catalogue's own words: gasoline_undersupplied: Gasoline stocks < 20th seasonal percentile; heating_oil_cold_snap: Oil-heating-weighted US heating degree days z-score above 2 vs the same week in prior years (cold where oil-heated homes are, mainly New England / Middle Atlantic: direct pull on heating oil and NY Harbor ULSD); freight_extreme: BWET freight z-score above 3.",
     "period": "2026-11-21",
     "request": {
      "action": "signal_outlook",
@@ -2436,8 +2436,9 @@
      ]
     ],
     "title": "What is forming: the server's patterns, and the condition in the way of each",
-    "units": "as each condition: BWET freight z-score; US oil-heating-weighted heating degree days anomaly z-score (vs same week, prior years); gasoline stocks seasonal percentile; Thousand Barrels",
+    "units": "as each condition: BWET freight z-score; US oil-heating-weighted heating degree days anomaly z-score (vs same week, prior years); gasoline stocks seasonal percentile; Thousand Barrels; dollars per barrel",
     "value_units": {
+     "checked_count": "1",
      "cold_snap_low_distillate.after_forming_week.fired_count": "1",
      "cold_snap_low_distillate.after_forming_week.weeks_count": "1",
      "cold_snap_low_distillate.after_one_short_week.fired_count": "1",
@@ -2446,6 +2447,7 @@
      "cold_snap_low_distillate.heating_oil_cold_snap.gap_in_typical_moves": "1",
      "cold_snap_low_distillate.heating_oil_cold_snap.typical_move": "1",
      "cold_snap_low_distillate.heating_oil_cold_snap.value": "1",
+     "distillate_undersupplied.threshold": "percent",
      "firing_count": "1",
      "forming_count": "1",
      "freight_extreme.threshold": "1",
@@ -2464,10 +2466,14 @@
      "off_count": "1",
      "one_short_count": "1",
      "patterns_total": "1",
+     "punishing_carry.threshold": "percent",
+     "refinery_strong.threshold": "percent",
+     "steep_backwardation.threshold": "dollars per barrel",
      "supply_shock_signature.freight_extreme.gap": "1",
      "supply_shock_signature.freight_extreme.value": "1"
     },
     "values": {
+     "checked_count": 13.0,
      "cold_snap_low_distillate.after_forming_week.fired_count": 9.0,
      "cold_snap_low_distillate.after_forming_week.pct": 16.7,
      "cold_snap_low_distillate.after_forming_week.weeks_count": 54.0,
@@ -2478,6 +2484,8 @@
      "cold_snap_low_distillate.heating_oil_cold_snap.gap_in_typical_moves": 2.482,
      "cold_snap_low_distillate.heating_oil_cold_snap.typical_move": 1.687727,
      "cold_snap_low_distillate.heating_oil_cold_snap.value": -2.188602,
+     "cushing_building_fast.threshold": 5.0,
+     "distillate_undersupplied.threshold": 20.0,
      "firing_count": 2.0,
      "forming_count": 0.0,
      "freight_extreme.threshold": 3.0,
@@ -2498,13 +2506,16 @@
      "off_count": 8.0,
      "one_short_count": 3.0,
      "patterns_total": 18.0,
+     "punishing_carry.threshold": -15.0,
+     "refinery_strong.threshold": 92.0,
+     "steep_backwardation.threshold": -10.0,
      "supply_shock_signature.freight_extreme.gap": 0.587014,
      "supply_shock_signature.freight_extreme.value": 2.412986
     }
    }
   ],
   "spreads": [],
-  "summary": "What is forming: the server's patterns, and the condition in the way of each on 2026-11-21: firing_count 2.00, forming_count 0.00, one_short_count 3.00, incomplete_count 5.00, off_count 8.00, patterns_total 18.00, high_runs_low_gasoline.gasoline_undersupplied.gap 4562.00, high_runs_low_gasoline.gasoline_undersupplied.current 227221.00, high_runs_low_gasoline.gasoline_undersupplied.line 222659.00, high_runs_low_gasoline.gasoline_undersupplied.gap_in_typical_moves 1.08, high_runs_low_gasoline.gasoline_undersupplied.typical_move 4206.80, high_runs_low_gasoline.after_forming_week.fired_count 27.00, high_runs_low_gasoline.after_forming_week.weeks_count 83.00, high_runs_low_gasoline.after_forming_week.pct 32.50, high_runs_low_gasoline.after_one_short_week.fired_count 15.00, high_runs_low_gasoline.after_one_short_week.weeks_count 395.00, high_runs_low_gasoline.after_one_short_week.pct 3.80, cold_snap_low_distillate.heating_oil_cold_snap.gap 4.19, cold_snap_low_distillate.heating_oil_cold_snap.value -2.19, cold_snap_low_distillate.heating_oil_cold_snap.gap_in_typical_moves 2.48, cold_snap_low_distillate.heating_oil_cold_snap.typical_move 1.69, cold_snap_low_distillate.after_forming_week.fired_count 9.00, cold_snap_low_distillate.after_forming_week.weeks_count 54.00, cold_snap_low_distillate.after_forming_week.pct 16.70, cold_snap_low_distillate.after_one_short_week.fired_count 7.00, cold_snap_low_distillate.after_one_short_week.weeks_count 73.00, cold_snap_low_distillate.after_one_short_week.pct 9.60, supply_shock_signature.freight_extreme.gap 0.59, supply_shock_signature.freight_extreme.value 2.41, gasoline_undersupplied.threshold 20.00, heating_oil_cold_snap.threshold 2.00, freight_extreme.threshold 3.00."
+  "summary": "What is forming: the server's patterns, and the condition in the way of each on 2026-11-21: firing_count 2.00, forming_count 0.00, one_short_count 3.00, incomplete_count 5.00, off_count 8.00, patterns_total 18.00, checked_count 13.00, high_runs_low_gasoline.gasoline_undersupplied.gap 4562.00, high_runs_low_gasoline.gasoline_undersupplied.current 227221.00, high_runs_low_gasoline.gasoline_undersupplied.line 222659.00, high_runs_low_gasoline.gasoline_undersupplied.gap_in_typical_moves 1.08, high_runs_low_gasoline.gasoline_undersupplied.typical_move 4206.80, high_runs_low_gasoline.after_forming_week.fired_count 27.00, high_runs_low_gasoline.after_forming_week.weeks_count 83.00, high_runs_low_gasoline.after_forming_week.pct 32.50, high_runs_low_gasoline.after_one_short_week.fired_count 15.00, high_runs_low_gasoline.after_one_short_week.weeks_count 395.00, high_runs_low_gasoline.after_one_short_week.pct 3.80, cold_snap_low_distillate.heating_oil_cold_snap.gap 4.19, cold_snap_low_distillate.heating_oil_cold_snap.value -2.19, cold_snap_low_distillate.heating_oil_cold_snap.gap_in_typical_moves 2.48, cold_snap_low_distillate.heating_oil_cold_snap.typical_move 1.69, cold_snap_low_distillate.after_forming_week.fired_count 9.00, cold_snap_low_distillate.after_forming_week.weeks_count 54.00, cold_snap_low_distillate.after_forming_week.pct 16.70, cold_snap_low_distillate.after_one_short_week.fired_count 7.00, cold_snap_low_distillate.after_one_short_week.weeks_count 73.00, cold_snap_low_distillate.after_one_short_week.pct 9.60, supply_shock_signature.freight_extreme.gap 0.59, supply_shock_signature.freight_extreme.value 2.41, gasoline_undersupplied.threshold 20.00, heating_oil_cold_snap.threshold 2.00, freight_extreme.threshold 3.00, punishing_carry.threshold -15.00, cushing_building_fast.threshold 5.00, steep_backwardation.threshold -10.00, refinery_strong.threshold 92.00, distillate_undersupplied.threshold 20.00."
  },
  "freight_history": {
   "caveats": [],

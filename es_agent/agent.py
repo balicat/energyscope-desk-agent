@@ -76,7 +76,9 @@ How to work
   The EnergyScope server's own analytics, the same the Excel add-in shows: get_signals (which of the server's
   signals and contradictions fire now: the regime read), get_forming (what is forming: which of the server's
   patterns are one condition short of firing and how far off that condition is, which single conditions are close
-  to their line, and how often such a week was followed by firing), get_report (a standing weekly report with its written
+  to their line, and how often such a week was followed by firing; also HOW FAR a stock, a crack or a curve is
+  from the line of its condition: "how close are gasoline stocks to their seasonal low" is get_forming with view
+  conditions and about gasoline, which gives the gap itself, not get_seasonal), get_report (a standing weekly report with its written
   brief: US petroleum, natural gas, positioning, rigs), get_history (a series over several years: the data
   itself), get_stats, get_volatility, get_returns (returns and drawdown), get_correlation,
   get_rolling_correlation, get_spread_stats (a spread against its own history, with half-life), get_breakpoints
@@ -493,8 +495,8 @@ def get_forming(ctx: RunContext[Deps], view: Literal["patterns", "conditions"] =
     (gasoline, distillate, crude, cushing, crack, brent, freight, gas, weather): the conditions about that subject,
     however far off ('how close are gasoline stocks to their seasonal low').
     How to say it. Use the reading's state words and no others: a pattern is forming only where its text says
-    FORMING; one condition short is not forming. Say each condition in plain words, as the note gives it, not by
-    its name alone. Give a gap with its unit and, where the text gives it, in typical weekly moves. A record is the
+    FORMING; one condition short is not forming. Say each pattern and each condition in plain words, as the note
+    gives them: a name such as high_runs_low_gasoline may follow in brackets and never stands alone. Give a gap with its unit and, where the text gives it, in typical weekly moves. A record is the
     past, counted: give both rates as the text does ("in 27 of 83 weeks, 32.5%, against 15 of 395, 3.8%"), and
     where the text says the two rates are NOT apart, say that by its record a near miss has told nothing. A gap is
     to this week's line: never turn it into what the next report must show, or into how much a stock has to fall

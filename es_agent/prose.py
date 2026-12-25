@@ -1740,7 +1740,15 @@ def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
 #     forming", "the server's test for forming"), or of the past, straight after was, were or been;
 #   - an indirect question, with what, whether or anything among the three words before ("as for what is forming");
 #   - the word before week, weeks, episode, episodes or count ("after a forming week"), before means, meant, requires
-#     or needs ("forming means ..."), or in "a / any / each / every forming pattern" (said of such patterns at large).
+#     or needs ("forming means ...");
+#   - "forming pattern(s)" said of such patterns at large: not after the, this, that, these, those or a number ("how
+#     often forming patterns went on to fire", "a forming pattern"; "the forming pattern is ..." and "3 forming
+#     patterns" are claims);
+#   - a condition or a supposition: straight after when, while, once or if, or with would or could among the three
+#     words before ("once forming", "would be forming").
+# The last two were added after the paid check of 25 Dec 2026: "How often does a forming pattern go on to fire?" is a
+# question of the page, and one live answer to it was sent back three times by the form before (its drafts were not
+# kept; the second run, which kept them, passed at once with "a forming week was followed by firing ...").
 # It counts and does not name: with one pattern forming, calling another one forming passes. A synonym ("taking
 # shape") is not read. Grow these lists from a real answer, not from a guess.
 _FORMING_DENIAL = frozenset({"not", "no", "nothing", "none", "neither", "nor", "never", "without", "cannot", "isn", "aren",
@@ -1748,7 +1756,10 @@ _FORMING_DENIAL = frozenset({"not", "no", "nothing", "none", "neither", "nor", "
 _FORMING_NAMED_AFTER = frozenset({"of", "for", "as", "from", "called", "word", "term", "state", "was", "were", "been"})
 _FORMING_ASKED = frozenset({"what", "whether", "anything"})
 _FORMING_BEFORE = frozenset({"week", "weeks", "episode", "episodes", "count", "means", "meant", "requires", "needs"})
-_FORMING_AT_LARGE = frozenset({"a", "any", "each", "every"})
+_FORMING_ONE_NAMED = frozenset({"the", "this", "that", "these", "those", "one", "two", "three", "four", "five", "six", "seven",
+                                "eight", "nine", "ten"})
+_FORMING_SUPPOSED_AFTER = frozenset({"when", "while", "once", "if"})
+_FORMING_SUPPOSED = frozenset({"would", "could"})
 _NOTHING_FORMING = re.compile(r"\b(?:nothing|none|no (?:pattern|patterns|contradiction|contradictions))\b.{0,40}\bforming\b")
 
 
@@ -1761,7 +1772,10 @@ def _claims_forming(clause: str) -> bool:
         before, after = words[max(0, i - 6):i], words[i + 1:i + 2]
         if set(before) & _FORMING_DENIAL or (before and before[-1] in _FORMING_NAMED_AFTER) or set(before[-3:]) & _FORMING_ASKED:
             continue
-        if after and (after[0] in _FORMING_BEFORE or (after[0] in ("pattern", "patterns") and before and before[-1] in _FORMING_AT_LARGE)):
+        if (before and before[-1] in _FORMING_SUPPOSED_AFTER) or set(before[-3:]) & _FORMING_SUPPOSED:
+            continue
+        at_large = not before or not (before[-1] in _FORMING_ONE_NAMED or before[-1].isdigit())
+        if after and (after[0] in _FORMING_BEFORE or (after[0] in ("pattern", "patterns") and at_large)):
             continue
         return True
     return False

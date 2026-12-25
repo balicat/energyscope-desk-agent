@@ -1405,11 +1405,17 @@ def _fit(parts: list[tuple[str, str, dict, dict]], room: int) -> tuple[str, dict
     return " ".join(text), vals, vu, len(short)
 
 
-def _catalogue(source: DataSource) -> tuple[dict, dict]:
-    """The catalogue's signals (name -> its entry) and the series behind those that have a source: ({}, {}) when it
-    cannot be read. The reading then names conditions by their names alone and knows no unit of a measure."""
-    schema = _schema(source)
-    return schema, {name: list((spec.get("source_hint") or {}).get("series_ids") or []) for name, spec in schema.items()}
+def _catalogue(source: DataSource) -> tuple[dict, dict, dict]:
+    """The catalogue's signals (name -> its entry), the series behind those that have a source, and each pattern's
+    own sentence (name -> the catalogue's narrative): ({}, {}, {}) when it cannot be read. The reading then names
+    conditions and patterns by their names alone and knows no unit of a measure."""
+    try:
+        doc = source.action("derived_signals", {"schema": True})
+    except ServerError:
+        return {}, {}, {}
+    schema = doc.get("schema") or {}
+    said = {str(c.get("name")): str(c.get("narrative")) for c in doc.get("contradictions") or [] if c.get("name") and c.get("narrative")}
+    return schema, {name: list((spec.get("source_hint") or {}).get("series_ids") or []) for name, spec in schema.items()}, said
 
 
 def forming(source: DataSource, view: str = "patterns", about: str | None = None) -> Reading:
@@ -1423,21 +1429,33 @@ def forming(source: DataSource, view: str = "patterns", about: str | None = None
 
 def _forming(source, body):
     doc = source.outlook()
-    schema, behind_of = _catalogue(source)
+    schema, behind_of, narratives = _catalogue(source)
     signals, patterns = doc.get("signals") or {}, doc.get("contradictions") or {}
     behind = sorted({sid for name, sig in signals.items() if sig.get("active") is not None
                      for sid in (behind_of.get(name) or ([sig["series_id"]] if sig.get("series_id") else []))})
     shown: list[str] = []        # the conditions the text names, for the note and the units
+    told: list[str] = []         # the patterns the text writes out or says fire, for the note
     if body.get("view") == "conditions":
         values, vu, context, title, key = _forming_conditions(source, doc, schema, behind_of, body.get("about"), shown)
         table = []
     else:
-        values, vu, context, table = _forming_patterns(source, doc, schema, shown)
+        values, vu, context, table = _forming_patterns(source, doc, schema, shown, told)
         title, key = "What is forming: the server's patterns, and the condition in the way of each", "forming:patterns"
-    values.update(_thresholds(schema, shown))
-    vu.update(_threshold_units(schema, shown))
+    # the thresholds of the conditions named, and of every condition of a pattern whose sentence the note gives: that
+    # sentence quotes them ("refinery utilisation above 92%"), and a number of the note is no value by itself
+    legs = [leg for name in told for leg in (patterns.get(name) or {}).get("requires", []) + (patterns.get(name) or {}).get("excludes", [])]
+    lines = list(dict.fromkeys(shown + legs))
+    values.update(_thresholds(schema, lines))
+    vu.update(_threshold_units(schema, lines))
     words = [f"{name}: {schema[name]['desc']}" for name in shown if (schema.get(name) or {}).get("desc")]
     note = ("The conditions named, in the catalogue's own words: " + "; ".join(words) + ".") if words else ""
+    # The patterns too: the paid check of 25 Dec 2026 wrote "high_runs_low_gasoline" in five of eight answers, because
+    # the reading gave a pattern nothing but its name.
+    # Its first sentence only: what the pattern is. The catalogue's later sentences say how often it has been true
+    # ("in about 10% of weeks since 1992 ..."), figures that are no value of this reading and would be quoted.
+    stories = [f"{name}: {re.split(r'(?<=[.])\s', narratives[name].strip(), maxsplit=1)[0]}" for name in told if narratives.get(name)]
+    if stories:
+        note = ("The patterns named, in the catalogue's own words: " + " | ".join(stories) + (" " + note if note else "")).strip()
     labels = sorted({(schema.get(name) or {}).get("label", "") for name in shown} - {""})
     units = sorted({u for u in vu.values() if u not in ("1", "percent")})
     if body.get("about"):
@@ -1451,13 +1469,16 @@ def _forming(source, body):
     return reading
 
 
-def _forming_patterns(source, doc, schema, shown):
+def _forming_patterns(source, doc, schema, shown, told):
     signals, patterns = doc["signals"], doc["contradictions"]
     by_state = {state: [n for n, c in patterns.items() if c.get("state") == state] for state, _ in _STATES}
     values = {f"{state}_count": float(len(by_state[state])) for state, _ in _STATES}
     values["patterns_total"] = float(len(patterns))
+    # how many could be checked: the paid check of 25 Dec 2026 worked "13" out of 18 and 5 by itself and was sent back
+    values["checked_count"] = float(len(patterns) - len(by_state["incomplete"]))
     vu = {k: "1" for k in values}
-    counts = (f"Of the server's {len(patterns)} patterns: " + ", ".join(f"{len(by_state[s])} {w}" for s, w in _STATES) + ".")
+    counts = (f"Of the server's {len(patterns)} patterns: " + ", ".join(f"{len(by_state[s])} {w}" for s, w in _STATES)
+              + f"; {int(values['checked_count'])} could be checked.")
     firing = f"Firing: {', '.join(by_state['firing'])}." if by_state["firing"] else ""
     off = f"Off (more than one condition missing): {', '.join(by_state['off'])}." if by_state["off"] else ""
     # could not be checked: grouped by the condition without a value, each with its reason in fixed words
@@ -1511,6 +1532,7 @@ def _forming_patterns(source, doc, schema, shown):
     values.update(v)
     vu.update(u)
     shown.extend(leg for n, _, vals, _, leg in entries if leg and any(k.startswith(f"{n}.") for k in v))
+    told.extend(by_state["firing"] + [n for n, _, _, _, _ in entries if any(k.startswith(f"{n}.") for k in v)])
     context = " ".join(x for x in (counts, firing, none, detail, unchecked, off, closing) if x)
     table = [["Pattern", "State", "In the way", "Gap to its line", "In typical weekly moves"]]
     for state, word in _STATES:
