@@ -2585,6 +2585,125 @@ checks.append(("the signals reading tells the model that m1_m12 is M12 minus M1,
                and live.note.endswith("metric.m1_m12 is the twelfth month minus the first (M12 minus M1), whatever its name suggests: it is "
                                       "negative when the first month is the dearer (backwardation)")
                and _prose28.SERVER_GAPS == {"metric.m1_m12": ("M12", "M1")}, live.note))
+# 29. the standing report's new brief (flight site-list-2026-12-25; the tester's finding of 25 Dec 2026). The server
+# no longer counts in its headline what a table could not test: it says so in a sentence of its own
+# (signals.contradictions_note) and names every rule not tested (signals.not_tested). Read from the headline alone,
+# the reading stopped saying that anything went untested. And a position the catalogue ranks is written with its own
+# percentile and the weeks that rank is over ("percentile 4.6 of the last 260 weeks"), both in the row. The two
+# answers below are the server's new code over the lake of 25 Dec 2026 (fixtures/report_*_2026-12-25.json).
+import json as _json29
+
+
+class _NewReport:
+    """A source that answers the report action with a recorded answer of the new server; its catalogue has the
+    thresholds the answer's own trigger sentences state."""
+
+    def __init__(self, preset):
+        with open(f"fixtures/report_{preset}_2026-12-25.json", encoding="utf-8") as f:
+            self.doc = _json29.load(f)
+
+    def action(self, name, body):
+        if name == "report":
+            return self.doc
+        return {"schema": {"wti_specs_short": {"threshold": 10}, "brent_specs_short": {"threshold": 10},
+                           "production_at_seasonal_high": {"threshold": 99}, "refinery_strong": {"threshold": 92},
+                           "distillate_undersupplied": {"threshold": 20}, "cushing_building_fast": {"threshold": 5}}}
+
+
+def _not_passed(reading, sentences):
+    out = []
+    for x in sentences:
+        a = DeskAnswer(facts=[], readings=[reading], cites=[reading.key], summary=metrics.tidy(x))
+        found = metrics.untraceable_numbers(a) + metrics.direction_problems(a)
+        if found:
+            out.append(f"{x[:80]} -> {found[:2]}")
+    return out
+
+
+def _passed(reading, sentences):
+    return [x for x in sentences if not metrics.untraceable_numbers(DeskAnswer(facts=[], readings=[reading], cites=[reading.key], summary=x))]
+
+
+cot29, eia29 = engine.report(_NewReport("cot_weekly"), "cot_weekly"), engine.report(_NewReport("eia_weekly"), "eia_weekly")
+_counts29 = lambda r: {k: r.values[k] for k in sorted(r.values) if k.endswith("_count")}
+checks.append(("the positioning report counts what its table could test: 0 of 18 contradictions, 6 of 67 rules",
+               _counts29(cot29) == {"contradictions_not_evaluated_count": 18.0, "contradictions_tested_count": 0.0,
+                                    "contradictions_total_count": 18.0, "rules_in_catalogue_count": 67.0,
+                                    "rules_not_tested_count": 61.0, "rules_tested_count": 6.0, "signals_firing_count": 2.0}
+               and all(cot29.value_units.get(k) == "1" for k in _counts29(cot29)), str(_counts29(cot29))))
+checks.append(("the petroleum report: 5 of 18 contradictions, 21 of 67 rules, 4 signals firing",
+               _counts29(eia29) == {"contradictions_not_evaluated_count": 13.0, "contradictions_tested_count": 5.0,
+                                    "contradictions_total_count": 18.0, "rules_in_catalogue_count": 67.0,
+                                    "rules_not_tested_count": 46.0, "rules_tested_count": 21.0, "signals_firing_count": 4.0},
+               str(_counts29(eia29))))
+_note29 = "Contradictions: 0 of 18 contradictions tested: all 18 need figures this table does not hold."
+_rules29 = "Rules: 6 of the catalogue's 67 were tested on this table, 61 were not. Not tested is not quiet."
+checks.append(("the reading's text says both, before the lede, so that the cut cannot take them",
+               _note29 in cot29.context and _rules29 in cot29.context
+               and cot29.context.index(_note29) < cot29.context.index(_rules29) < cot29.context.index("Lede:")
+               and "Contradictions: 5 of 18 contradictions tested, none firing; 13 need figures this table does not hold." in eia29.context
+               and eia29.context.index("Rules: 21 of the catalogue's 67 were tested on this table, 46 were not.") < eia29.context.index("Lede:"),
+               cot29.context[:520]))
+_wti29, _brent29 = "WTI crude (managed money net)", "Brent crude (ICE) (managed money net)"
+checks.append(("a ranked position has its own percentile and the weeks it is over; no other row has them",
+               (cot29.values.get(f"{_wti29}.rank_percentile"), cot29.values.get(f"{_wti29}.window_weeks")) == (4.6, 260.0)
+               and (cot29.values.get(f"{_brent29}.rank_percentile"), cot29.values.get(f"{_brent29}.window_weeks")) == (7.3, 260.0)
+               and cot29.value_units.get(f"{_wti29}.window_weeks") == "weeks"
+               and sorted(k for k in cot29.values if k.endswith((".rank_percentile", ".window_weeks"))) == sorted(
+                   f"{row}.{k}" for row in (_wti29, _brent29) for k in ("rank_percentile", "window_weeks"))
+               and not [k for k in eia29.values if k.endswith((".rank_percentile", ".window_weeks"))],
+               str(sorted(k for k in cot29.values if "rank" in k or "window" in k))))
+checks.append(("the text says what the two new row values are, where a row has them",
+               cot29.context.rstrip().endswith("rank_percentile is a position's rank among its own last window_weeks weekly reports, "
+                                               "the percentile its rule reads.")
+               and "rank_percentile" not in eia29.context, cot29.context[-260:]))
+# every sentence of the two readings that holds a number, quoted back, passes; and sentences of ours with the same figures
+for _name, _r, _ours in (
+        ("positioning", cot29, ["WTI managed money net sits at percentile 4.6 of the last 260 weeks, at 9,680 contracts.",
+                                "Brent funds' net length is at percentile 7.3 of the last 260 weeks.",
+                                "None of the 18 contradictions could be tested on this table.",
+                                "6 of the catalogue's 67 rules were tested and 2 fire; the other 61 were not tested, which is not the same as quiet."]),
+        ("petroleum", eia29, ["5 of 18 contradictions were tested and none fired; 13 could not be tested on this table.",
+                              "21 of the catalogue's 67 rules were tested on this table; 46 were not.",
+                              "Cushing stocks rose 5.03 percent on the week, above the 5 threshold of its rule."])):
+    _own29 = [x.strip() for x in _re.split(r"(?<=[.])\s+(?=[A-Z])", _r.context) if _re.search(r"\d", x) and not x.startswith("Rows:")]
+    _bad29 = _not_passed(_r, _own29 + _ours)
+    checks.append((f"the new {_name} report's text quoted back, and sentences of ours: {len(_own29) + len(_ours) - len(_bad29)} of {len(_own29) + len(_ours)} pass",
+                   len(_own29) >= 9 and not _bad29, "; ".join(_bad29)[:700]))
+# the new values are counts and a window: none of them is a figure of the market
+_as_figures29 = ["Funds' net position in WTI crude rose by 260 contracts.",
+                 "Open interest in Brent crude rose by 260 contracts on the week.",
+                 "Funds' net position in Brent crude fell by 18 contracts on the week.",
+                 "Open interest in natural gas rose by 61 contracts.",
+                 "Funds' net position in RBOB gasoline rose by 67 contracts.",
+                 "WTI funds have been net long for 260 days."]
+_let29 = _passed(cot29, _as_figures29)
+checks.append((f"the window and the counts are refused as contracts or days: {len(_as_figures29) - len(_let29)} of {len(_as_figures29)}",
+               not _let29, f"passed: {_let29}"))
+_as_barrels29 = ["Crude stocks rose by 46 million barrels on the week.", "Distillate stocks fell by 13 million barrels.",
+                 "Crude imports rose by 21 thousand barrels per day.", "Gasoline stocks rose by 18 million barrels."]
+_let29 = _passed(eia29, _as_barrels29)
+checks.append((f"the petroleum report's counts are refused as barrels: {len(_as_barrels29) - len(_let29)} of {len(_as_barrels29)}",
+               not _let29, f"passed: {_let29}"))
+checks.append(("the Cushing change is the server's own figure, unrounded, as the live snapshot has it",
+               eia29.values.get("metric.cushing_7d_pct") == 5.025997, str(eia29.values.get("metric.cushing_7d_pct"))))
+# an answer of the server as it was (the stand-in of section 17: a headline with the bracket, none of the new fields)
+# reads as before
+checks.append(("a report of the server as it was has none of the new values and none of the new sentences",
+               not [k for k in cot.values if k.startswith(("contradictions_tested", "contradictions_total", "rules_")) or k.endswith((".rank_percentile", ".window_weeks"))]
+               and "Contradictions:" not in cot.context and "Rules:" not in cot.context and "rank_percentile" not in cot.context,
+               str(sorted(k for k in cot.values if k.endswith("_count")))))
+checks.append(("both new readings keep their closing line on the rows inside the room a reading's text has",
+               "Rows: value is the latest" in cot29.context and "Rows: value is the latest" in eia29.context
+               and engine.MAX_CONTEXT < len(cot29.context) <= engine.REPORT_MAX_CONTEXT - 200 and len(eia29.context) <= engine.MAX_CONTEXT,
+               f"{len(cot29.context)} and {len(eia29.context)} characters"))
+_long29 = _NewReport("cot_weekly")
+_long29.doc = dict(_long29.doc, narrative=dict(_long29.doc["narrative"], supporting=["A sentence that runs on. " * 400]))
+_cut29 = engine.report(_long29, "cot_weekly")
+checks.append(("a report's text is cut at its own bound, which lies between a reading's and the signals reading's",
+               engine.MAX_CONTEXT < engine.REPORT_MAX_CONTEXT <= 3000 < engine.SIGNALS_MAX_CONTEXT
+               and engine.MAX_CONTEXT < len(_cut29.context) <= engine.REPORT_MAX_CONTEXT + 4 and _note29 in _cut29.context and _rules29 in _cut29.context,
+               f"{len(_cut29.context)} characters, bound {engine.REPORT_MAX_CONTEXT}"))
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

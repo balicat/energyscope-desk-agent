@@ -33,6 +33,10 @@ MAX_CONTEXT = 2400       # characters of code-written text per reading
 # 3,200 until 22 Dec 2026; 250 more since the text points to the table under a firing contradiction, so that the
 # line takes no signal's sentence (on the frozen day the text is 3,188 characters with it).
 SIGNALS_MAX_CONTEXT = 3450
+# A standing report's text: the positioning report names the eight rows whose change is measured against an earlier
+# report, and since 25 Dec 2026 says what its table could test and how a ranked position is ranked. On that day it
+# was 2,561 characters, and the cut at 2,400 took the closing line that says what the row values are.
+REPORT_MAX_CONTEXT = 2800
 MAX_LINES = 12           # list items (breakpoints, outliers, events, signals) written into the context
 
 
@@ -727,6 +731,7 @@ def _report(source, body):
         return f"{label} ({str(r['section']).lower()})" if labels.count(label) > 1 and r.get("section") else label
 
     measured = {}   # (the report a change is measured from, days before the row's own date) -> row names
+    ranked = False  # does a row carry the server's rank over a window of its own
     for r in rows:
         label = row_name(r)
         # a series with two reports a week (the CFTC since 16 Dec 2026): the server measures its change against
@@ -742,6 +747,14 @@ def _report(source, body):
                     vu[f"{label}.{k}"] = r["units"]
                 elif k in ("move_z", "level_z"):
                     vu[f"{label}.{k}"] = "1"
+        # A position the catalogue ranks (WTI and ICE Brent managed money net) is written by the server with the
+        # percentile its rule reads and the weeks that rank is over: "percentile 4.6 of the last 260 weeks" (flight,
+        # site-list-2026-12-25). Both are in the row: the percentile is a rank, and the weeks are a window, written
+        # with their noun only (window_weeks is one of prose._META_KEYS, so "260 contracts" is refused).
+        if _num(r.get("rank_pctl")) is not None and _num(r.get("rank_weeks")) is not None:
+            values[f"{label}.rank_percentile"] = float(r["rank_pctl"])
+            values[f"{label}.window_weeks"], vu[f"{label}.window_weeks"] = float(r["rank_weeks"]), "weeks"
+            ranked = True
         # the brief writes stocks in the unit it shows them in (215.9 Million Barrels): those figures are values
         # too, so its sentences can be quoted and traced with their unit
         if r.get("display_units") and r.get("display_units") != r.get("units"):
@@ -765,15 +778,34 @@ def _report(source, body):
         if _num(sig.get("contradictions_skipped")) is not None:
             values["contradictions_not_evaluated_count"] = float(sig["contradictions_skipped"])
             vu["contradictions_not_evaluated_count"] = "1"
+        # Since flight site-list-2026-12-25 the headline no longer counts what was not tested: the server says it in
+        # a sentence of its own (contradictions_note: "5 of 18 contradictions tested, none firing; 13 need figures
+        # this table does not hold.") and names every rule the table could not test (not_tested). Read from the
+        # headline alone, the reading stopped saying that anything went untested (the tester, 25 Dec 2026). The
+        # counts of that sentence and of the rules are values, plain counts like the two above.
+        for theirs, ours in (("contradictions_tested", "contradictions_tested_count"),
+                             ("contradictions_total", "contradictions_total_count")):
+            if _num(sig.get(theirs)) is not None:
+                values[ours], vu[ours] = float(sig[theirs]), "1"
+        if isinstance(sig.get("not_tested"), list) and _num(sig.get("evaluated")) is not None:
+            tested, untested = int(sig["evaluated"]), len(sig["not_tested"])
+            for ours, count in (("rules_tested_count", tested), ("rules_not_tested_count", untested),
+                            ("rules_in_catalogue_count", tested + untested)):
+                values[ours], vu[ours] = float(count), "1"
     _catalogue, _firing = _schema(source), [a.get("id") for a in (sig.get("active") or [])]
     values.update(_thresholds(_catalogue, _firing))
     vu.update(_threshold_units(_catalogue, _firing))
     units = sorted({u for r in rows for u in (r.get("units"), r.get("display_units")) if u})
     parts = [f"Headline: {n.get('headline', '')}"]
-    # before the long lists, so that the cut at MAX_CONTEXT cannot take it
+    # before the long lists, so that the cut at REPORT_MAX_CONTEXT cannot take it
     parts += [f"Change on the week measured against the report of {before}, {days} days before the row's latest "
               f"(more than one report a week), for: {', '.join(names)}."
               for (before, days), names in measured.items()]
+    if sig.get("contradictions_note"):
+        parts.append(f"Contradictions: {sig['contradictions_note']}")
+    if "rules_not_tested_count" in values:
+        parts.append(f"Rules: {int(values['rules_tested_count'])} of the catalogue's {int(values['rules_in_catalogue_count'])} "
+                     f"were tested on this table, {int(values['rules_not_tested_count'])} were not. Not tested is not quiet.")
     parts += [f"Lede: {n.get('lede', '')}"]
     parts += [f"Also: {s}" for s in (n.get("supporting") or [])]
     parts += [f"Extreme: {s}" for s in (n.get("extremes") or [])]
@@ -784,12 +816,15 @@ def _report(source, body):
     parts.append("Rows: value is the latest; wow and yoy are the change on the week and on the year in the row's unit; "
                  "move_z is how unusual this week's move is; seasonal_percentile ranks the level against the same week of earlier years."
                  + (" days_to_compared_report is how many days before a row's latest report the report its wow is measured from was."
-                    if measured else ""))
+                    if measured else "")
+                 + (" rank_percentile is a position's rank among its own last window_weeks weekly reports, the percentile "
+                    "its rule reads." if ranked else ""))
     period = _period(doc, "latest_period")
     return _reading("report", "report", body, f"report:{body['preset']}" + (f":{body['as_of']}" if body.get("as_of") else ""),
                     f"{PRESETS[body['preset']].split(':')[0]}, standing report as of {period}", period,
                     "; ".join(units) or "as each row", sorted({r.get('series_id') for r in rows if r.get('series_id')}),
-                    values, " ".join(parts), "written by the server's rules, the same text on every run", value_units=vu)
+                    values, " ".join(parts), "written by the server's rules, the same text on every run", value_units=vu,
+                    most=REPORT_MAX_CONTEXT)
 
 
 def live_evaluation(source: DataSource) -> tuple[dict, dict, str]:

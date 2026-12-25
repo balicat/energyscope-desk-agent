@@ -486,7 +486,10 @@ def get_report(ctx: RunContext[Deps], preset: Literal["eia_weekly", "gas_weekly"
     the headline, lede, extremes and the signals firing. `as_of` gives the report as it read on that date.
     In cot_weekly every market has two rows, named "<market> (managed money net)" and "<market> (open interest)":
     a fund's position and its change are the first, never the second. Where the context says a change on the week
-    is measured against a named report, give that date with the change.
+    is measured against a named report, give that date with the change. Where the context says how many of the
+    catalogue's contradictions and rules this table could test, say it with what fires: a rule that was not tested
+    is not quiet. A position ranked over its own weeks is written as the context writes it ("percentile 4.6 of the
+    last 260 weeks").
     Use for 'what happened in this week's EIA report', 'give me the weekly', 'summarise the COT report'."""
     return _server(ctx, "get_report", {"preset": preset, "as_of": str(as_of) if as_of else None},
                    lambda: engine.report(ctx.deps.source, preset, str(as_of) if as_of else None))
