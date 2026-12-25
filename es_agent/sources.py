@@ -397,6 +397,10 @@ def ahead(source, series_id: str) -> list[tuple[dt.date, float]]:
 
 
 FROZEN_OUTLOOK = "outlook_2026-12-25.json"
+# The server's answer to the action `forming` (the outlook in a short form, for the add-in's ES.Forming) for that same
+# outlook: what flight's workspace_routes.forming_short gives for FROZEN_OUTLOOK, written by the server's own code and
+# pinned in the server's tests (flight/tests/forming_short_2026-12-25.json) and in forming_controls.py.
+FROZEN_FORMING = "forming_action_2026-12-25.json"
 
 
 class FixtureSource:
@@ -423,6 +427,13 @@ class FixtureSource:
         if self._outlook is None and os.path.exists(beside):
             with open(beside, encoding="utf-8") as f:
                 self._outlook = outlook_of(json.load(f))
+        # The action `forming` beside it, for the sheet under a forming answer: used only together with the frozen
+        # outlook (a recording that holds its own outlook was made with the action there, and holds its answer too).
+        self._forming = None
+        beside = os.path.join(os.path.dirname(path) or ".", FROZEN_FORMING)
+        if doc.get("outlook") is None and os.path.exists(beside):
+            with open(beside, encoding="utf-8") as f:
+                self._forming = json.load(f)
 
     def search(self, query: str, limit: int = 10, dataset: str | None = None) -> list[SeriesHit]:
         tokens = [t for t in _norm(query).split() if t]
@@ -442,6 +453,8 @@ class FixtureSource:
     def action(self, name: str, request: dict) -> dict | list:
         key = request_key(name, request)
         if key not in self._actions:
+            if name == "forming" and self._forming is not None:
+                return _checked(self._forming)
             raise ServerError(f"not in the recording: {key[:200]}")
         return _checked(self._actions[key])
 

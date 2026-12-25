@@ -73,8 +73,8 @@ ADDIN_URL = "https://energyscope.io/excel"
 ADDIN_VERSION = "3.2.0"   # the first with ES.Value
 ADDIN_FIELD_VERSION = "3.3.0"   # the first whose analytics functions take a field as their last argument
 # the first add-in a function's field needs, where it is later than ADDIN_FIELD_VERSION: The Librarian's own readings
-# as functions (3.4.0), a field as a path into the answer (3.5.0)
-ADDIN_NEEDS = {"Balance": "3.4.0", "Record": "3.4.0", "Volatility": "3.5.0", "Breakpoints": "3.5.0"}
+# as functions (3.4.0), a field as a path into the answer (3.5.0), what is forming (3.6.0)
+ADDIN_NEEDS = {"Balance": "3.4.0", "Record": "3.4.0", "Volatility": "3.5.0", "Breakpoints": "3.5.0", "Forming": "3.6.0"}
 TOLERANCE_ABS, TOLERANCE_REL = 5e-5, 1e-6   # a formula reproduces a reported value within the larger of these
 
 
@@ -247,6 +247,9 @@ FUNCTIONS = {
     # its values ("current.rolling_vol", "breakpoints.3.shift"; lists count from 1). Add-in 3.5.0.
     "volatility": ("Volatility", "volatility", ("series", "window", "start", "end"), None),
     "breakpoints": ("Breakpoints", "breakpoints", ("series", "n_bkps", "start", "end", "min_shift"), None),
+    # What is forming: ES.Forming("patterns.high_runs_low_gasoline.gap"), add-in 3.6.0. The function takes no argument
+    # of its own: the server's action answers with the whole outlook in a short form, and the field is a path into it.
+    "forming": ("Forming", "forming", (), None),
 }
 # the fields a sheet shows, with the words for them; a value_in_YYYY field is the row the add-in labels YYYY
 SHOWN = {
@@ -274,7 +277,23 @@ SHOWN = {
 }
 # function, its own arguments (every one, in order), the field. Only the functions above: =ES.Value("X","2026-11-17")
 # also ends in a quoted argument and is not one of these.
-_FN = re.compile(r'^=ES\.(' + "|".join(v[0] for v in FUNCTIONS.values()) + r')\((.*),"([^"]+)"\)$')
+_FN_ARGS = re.compile(r'^=ES\.(' + "|".join(v[0] for v in FUNCTIONS.values() if v[2]) + r')\((.*),"([^"]+)"\)$')
+# a function that takes no argument of its own (ES.Forming): the field is all it is given
+_FN_BARE = re.compile(r'^=ES\.(' + "|".join(v[0] for v in FUNCTIONS.values() if not v[2]) + r')\("([^"]+)"\)$')
+
+
+class _FN:
+    """One row's formula as a call of one of the functions above with a field: `match` gives None, or what a
+    regular expression's match gives by number: [1] the function, [2] its own arguments as written ("" for a
+    function that takes none), [3] the field."""
+
+    @staticmethod
+    def match(formula: str):
+        m = _FN_ARGS.match(formula)
+        if m:
+            return (m[0], m[1], m[2], m[3])
+        m = _FN_BARE.match(formula)
+        return (m[0], m[1], "", m[2]) if m else None
 
 
 def _arg(v) -> str:
@@ -298,6 +317,8 @@ def fn_formula(tool: str, body: dict, field: str) -> str:
     """One field of the function's table: =ES.Seasonal("PET.WCESTUS1.W",5,,"seasonal_avg"). Every argument of the
     function is written, so the field stands last whatever the request left out."""
     name, _, fields, _ = FUNCTIONS[tool]
+    if not fields:
+        return f"=ES.{name}({_arg(str(field))})"
     return f"=ES.{name}({','.join(_arg(body.get(f)) for f in fields)},{_arg(str(field))})"
 
 
@@ -312,7 +333,7 @@ def addin_version(sheets: list) -> str:
 
 def _function_sheet(r: Reading) -> Sheet | None:
     tool = (r.request or {}).get("tool")
-    if tool not in FUNCTIONS:
+    if tool not in FUNCTIONS or tool not in SHOWN:     # a function with a sheet of its own (forming) is not built here
         return None
     body = r.request["body"]
     rows = []
@@ -352,6 +373,77 @@ def _function_sheet(r: Reading) -> Sheet | None:
         return None
     # the function first: a tab name is cut at 31 characters, and several tabs of one answer share a series name
     return Sheet(title=f"ES.{FUNCTIONS[tool][0]}: {r.title}", rows=rows)
+
+
+# ---- what is forming: the add-in's ES.Forming, from the server's action `forming` --------------------------------
+# The action gives the signal outlook in a short form (flight workspace_routes.forming_short): the same figures the
+# forming reading read from the outlook itself, renamed and joined and not computed again. The reading names a value
+# <pattern>.<the condition in its way>.gap; the short form holds it at patterns.<pattern>.gap. `forming_path` is that
+# renaming and nothing else, and the sheet's check asks the action for every row before the sheet is shown: a name
+# that the two sides no longer share hides the sheet, it does not show a wrong figure.
+_FORMING_COUNTS = {
+    "firing_count": ("counts.firing", "Patterns firing"),
+    "forming_count": ("counts.forming", "Patterns forming"),
+    "one_short_count": ("counts.one_short", "Patterns one condition short"),
+    "incomplete_count": ("counts.incomplete", "Patterns that could not be checked"),
+    "off_count": ("counts.off", "Patterns that are off"),
+    "patterns_total": ("counts.patterns", "Patterns in all"),
+    "checked_count": ("counts.checked", "Patterns that could be checked"),
+    "conditions_total": ("counts.conditions", "Conditions in all"),
+    "holding_count": ("counts.holding", "Conditions that hold now"),
+    "close_count": ("counts.close", "Conditions within one typical weekly move of their line whose record tells such weeks from others"),
+    "within_one_move_count": ("counts.within_one_move", "Conditions that do not hold and are within one typical weekly move of their line"),
+    "with_a_distance_count": ("counts.with_a_distance", "Conditions whose gap is given in typical weekly moves"),
+}
+_FORMING_RATES = {   # a rate's name in the reading: where the short form holds it, and what it is
+    "after_forming_week": ("patterns", "after a week with that condition within one typical weekly move, the pattern fired within four weeks"),
+    "after_one_short_week": ("patterns", "after a week with that condition further off, the pattern fired within four weeks"),
+    "after_close_week": ("conditions", "after a week within one typical weekly move of its line, it started firing within four weeks"),
+    "after_far_week": ("conditions", "after a week further off, it started firing within four weeks"),
+}
+_FORMING_RATE_PARTS = {"fired_count": "in this many weeks", "weeks_count": "of this many weeks", "pct": "in percent"}
+_FORMING_FIGURES = {
+    "gap": "the gap to this week's line", "current": "its series now", "line": "this week's line",
+    "prior_years": "the prior years whose same-week values the line is taken from", "value": "its measure now",
+    "gap_in_typical_moves": "the gap in typical weekly moves", "typical_move": "one typical weekly move",
+    "past_its_line_by": "how far past its line it is", "threshold": "the rule's threshold", "low": "the rule's lower bound",
+    "high": "the rule's upper bound",
+}
+
+
+def forming_path(key: str) -> tuple[str, str] | None:
+    """Where the server's short form of the outlook holds one value of a forming reading, and the words for it:
+    (path, words). None for a value the short form does not hold: `matched_count`, how many conditions a word of
+    the question named, is the reading's own count."""
+    if key in _FORMING_COUNTS:
+        return _FORMING_COUNTS[key]
+    parts = key.split(".")
+    if len(parts) == 3 and parts[1] in _FORMING_RATES and parts[2] in _FORMING_RATE_PARTS:
+        group, words = _FORMING_RATES[parts[1]]
+        return f"{group}.{parts[0]}.{parts[1]}.{parts[2]}", f"{parts[0]}: {words}, {_FORMING_RATE_PARTS[parts[2]]}"
+    if len(parts) == 3 and parts[2] in _FORMING_FIGURES:      # <pattern>.<the condition in its way>.<figure>
+        return f"patterns.{parts[0]}.{parts[2]}", f"{parts[0]}, with {parts[1]} in the way: {_FORMING_FIGURES[parts[2]]}"
+    if len(parts) == 2 and parts[1] in _FORMING_FIGURES:      # <condition>.<figure>, the rule's threshold too
+        return f"conditions.{parts[0]}.{parts[1]}", f"{parts[0]}: {_FORMING_FIGURES[parts[1]]}"
+    return None
+
+
+def _forming(r: Reading) -> Sheet | None:
+    """A forming reading as rows of the add-in's ES.Forming: each figure the reading holds, by its path in the
+    server's short form of the outlook. The outlook is of this week: the tab moves with the next reports, as the
+    answer would."""
+    rows = []
+    for key, value in r.values.items():
+        at = forming_path(key)
+        if at is None:
+            continue
+        path, words = at
+        unit = (r.value_units or {}).get(key)
+        unit = f", {unit}" if unit and unit not in ("1", "percent") else ""
+        rows.append(Row(label=f"{words}{unit} ({path})", formula=fn_formula("forming", {}, path), value=value))
+    if not rows:
+        return None
+    return Sheet(title=f"ES.Forming: {r.title}", rows=rows)
 
 
 def _balance(r: Reading) -> Sheet:
@@ -854,6 +946,9 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
         return [_balance(r)]
     if kind == "survey":
         return _survey(r)
+    if kind == "forming":
+        sheet = _forming(r)
+        return [sheet] if sheet is not None else []
     built = [_function_sheet(r)]
     if kind == "percentile":
         built.append(_percentile(r, source))

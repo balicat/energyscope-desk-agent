@@ -498,6 +498,103 @@ else:
           not doc or ("one condition short is not forming" in doc and "never turn it into what the next report must show" in " ".join(doc.split())
                       and "keeps no memory of last week's" in " ".join(doc.split())), doc[:200])
 
+# ---- 9. the Excel sheet: the add-in's ES.Forming, from the server's action `forming` -----------------------------------------------
+# The action gives the outlook in a short form (flight workspace_routes.forming_short); a cell of the add-in picks one
+# value of it by its path. The frozen answer is what the server's own code gives for the frozen outlook; the server's
+# tests (flight/tests/test_forming_action.py) and the add-in's (FormingTests.cs) pin the same file.
+import hashlib  # noqa: E402
+
+from es_agent import excel  # noqa: E402
+
+
+def _canon(doc):
+    return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+with open("fixtures/forming_action_2026-12-25.json", encoding="utf-8") as f:
+    SHORT = json.load(f)
+check("9 the outlook, the catalogue and the action's answer are the three files the server's tests pin",
+      (_canon(OUTLOOK), _canon(SCHEMA), _canon(SHORT)) == ("6de21083d5981828c1c1ff54d84c068acbc7305782320f3b3b1a1616ff3a5ffe",
+                                                            "fd41514e506a5f0a311f5133d6bb5028890f21a6a3c17102135bd7a631b25bd6",
+                                                            "f081e2a239eab77373ae8cc1bcbd9ac46cf477d241b802525473474be23e6ea5"),
+      (_canon(OUTLOOK)[:12], _canon(SCHEMA)[:12], _canon(SHORT)[:12]))
+plain = FixtureSource("fixtures/series.json")
+Call = engine.forming(source, "conditions")
+# 40 rows for the patterns, counted by hand off the reading: 7 counts; 6 figures and 6 of the two rates for gasoline;
+# 4 and 6 for the cold snap; 2 for freight, which has no record; and the thresholds of the 9 conditions named
+for name, reading, rows, left_out in (("patterns", P, 40, []), ("conditions", Call, len(Call.values), []),
+                                      ("conditions about gasoline", Gs, len(Gs.values) - 1, ["matched_count"])):
+    made = excel.for_reading(reading, plain)
+    sheet = made[0] if made else None
+    check(f"9 {name}: one sheet of ES.Forming, a row for every value of the reading but {left_out or 'none'}",
+          len(made) == 1 and sheet.title.startswith("ES.Forming: ") and len(sheet.rows) == rows == len(reading.values) - len(left_out)
+          and [k for k in reading.values if excel.forming_path(k) is None] == left_out, (len(made), sheet and len(sheet.rows), len(reading.values)))
+    check(f"9 {name}: every row is one call of the function with a path, and holds the reading's own value",
+          sheet is not None and all(re.fullmatch(r'=ES\.Forming\("(counts|patterns|conditions)(\.[a-z0-9_]+)+"\)', r.formula) for r in sheet.rows)
+          and [r.value for r in sheet.rows] == [v for k, v in reading.values.items() if excel.forming_path(k)]
+          and [excel._FN.match(r.formula)[3] for r in sheet.rows] == [excel.forming_path(k)[0] for k in reading.values if excel.forming_path(k)])
+    check(f"9 {name}: the sheet reproduces from the action's answer, and needs add-in 3.6.0",
+          sheet is not None and excel.problems(sheet, plain) == [] and excel.addin_version([sheet]) == "3.6.0",
+          sheet and excel.problems(sheet, plain)[:2])
+for key, want in (("firing_count", "counts.firing"), ("one_short_count", "counts.one_short"), ("checked_count", "counts.checked"),
+                  ("patterns_total", "counts.patterns"), ("conditions_total", "counts.conditions"), ("holding_count", "counts.holding"),
+                  ("within_one_move_count", "counts.within_one_move"), ("close_count", "counts.close"),
+                  ("with_a_distance_count", "counts.with_a_distance"),
+                  (G + "gap", "patterns.high_runs_low_gasoline.gap"), (G + "current", "patterns.high_runs_low_gasoline.current"),
+                  (G + "line", "patterns.high_runs_low_gasoline.line"), (G + "prior_years", "patterns.high_runs_low_gasoline.prior_years"),
+                  (G + "gap_in_typical_moves", "patterns.high_runs_low_gasoline.gap_in_typical_moves"),
+                  (G + "typical_move", "patterns.high_runs_low_gasoline.typical_move"),
+                  ("made_up.some_leg.past_its_line_by", "patterns.made_up.past_its_line_by"),
+                  ("high_runs_low_gasoline.after_forming_week.fired_count", "patterns.high_runs_low_gasoline.after_forming_week.fired_count"),
+                  ("high_runs_low_gasoline.after_one_short_week.pct", "patterns.high_runs_low_gasoline.after_one_short_week.pct"),
+                  ("gasoline_undersupplied.gap", "conditions.gasoline_undersupplied.gap"),
+                  ("gasoline_undersupplied.threshold", "conditions.gasoline_undersupplied.threshold"),
+                  ("gasoline_undersupplied.after_close_week.weeks_count", "conditions.gasoline_undersupplied.after_close_week.weeks_count"),
+                  ("gasoline_undersupplied.after_far_week.pct", "conditions.gasoline_undersupplied.after_far_week.pct")):
+    check(f"9 the value {key} is asked at {want}", (excel.forming_path(key) or ("",))[0] == want, excel.forming_path(key))
+check("9 a value the short form does not hold has no path, and so no row",
+      all(excel.forming_path(k) is None for k in ("matched_count", "a.b.c.d", "x.y.unknown_figure", "x.after_forming_week.separate_firings", "x.unknown")))
+# by hand off the frozen outlook: the figures of the three patterns one condition short, as the action's answer names them
+for path, want in (("patterns.high_runs_low_gasoline.gap", 4562.0), ("patterns.high_runs_low_gasoline.current", 227221.0),
+                   ("patterns.high_runs_low_gasoline.line", 222659.0), ("patterns.high_runs_low_gasoline.gap_in_typical_moves", 1.084),
+                   ("patterns.high_runs_low_gasoline.after_forming_week.fired_count", 27.0),
+                   ("patterns.high_runs_low_gasoline.after_one_short_week.weeks_count", 395.0),
+                   ("patterns.cold_snap_low_distillate.gap", 4.188602), ("patterns.supply_shock_signature.gap", 0.587014),
+                   ("counts.one_short", 3.0), ("counts.checked", 13.0), ("conditions.gasoline_undersupplied.after_close_week.pct", 41.6)):
+    got = excel._function_value("Forming", "", path, plain)
+    check(f"9 the action's answer holds {want:g} at {path}", got == want, got)
+_sheet = excel.for_reading(P, plain)[0]
+_at = next(i for i, r in enumerate(_sheet.rows) if r.formula == '=ES.Forming("patterns.high_runs_low_gasoline.gap")')
+_off = _sheet.model_copy(update={"rows": [r.model_copy(update={"value": r.value + 1}) if i == _at else r for i, r in enumerate(_sheet.rows)]})
+check("9 a row whose value is not the action's is found, and the sheet is not shown",
+      len(excel.problems(_off, plain)) == 1 and "the formula gives 4562" in excel.problems(_off, plain)[0], excel.problems(_off, plain))
+_lost = _sheet.model_copy(update={"rows": [r.model_copy(update={"formula": '=ES.Forming("patterns.high_runs_low_gasoline.gapp")'}) if i == _at else r
+                                           for i, r in enumerate(_sheet.rows)]})
+check("9 a path the action's answer does not have is a problem, not a zero",
+      len(excel.problems(_lost, plain)) == 1 and "no number" in excel.problems(_lost, plain)[0], excel.problems(_lost, plain))
+
+
+class _NoAction(Frozen):
+    """A server that does not know the action yet (older than the function)."""
+
+    def action(self, name, request):
+        if name == "forming":
+            raise ServerError("Unknown action: forming")
+        return super().action(name, request)
+
+
+_good, _wrong = excel.sheets(answer_of([P]), _NoAction())
+check("9 against a server without the action the sheet is left out and said, and nothing else of the answer fails",
+      _good == [] and len(_wrong) == 1 and "Unknown action: forming" in _wrong[0], (_good, _wrong))
+_good, _wrong = excel.sheets(answer_of([P, Gs]), plain)
+check("9 an answer over two forming readings gets two sheets and no problem", len(_good) == 2 and _wrong == [], _wrong)
+check("9 the function is written with its field alone, and read back as that",
+      excel.fn_formula("forming", {}, "counts.firing") == '=ES.Forming("counts.firing")' and excel.fn_call("forming", {}) == "ES.Forming()"
+      and excel._FN.match('=ES.Forming("counts.firing")')[1:] == ("Forming", "", "counts.firing")
+      and excel._FN.match('=ES.Seasonal("PET.WCESTUS1.W",5,,"seasonal_avg")')[1:] == ("Seasonal", '"PET.WCESTUS1.W",5,', "seasonal_avg")
+      and excel._FN.match('=ES.Seasonal("PET.WCESTUS1.W")') is None and excel._FN.match('=ES.Forming("a","b")') is None
+      and excel._FN.match('=ES.Value("PET.RWTC.D","2026-11-17")') is None)
+
 wrong_n = 0
 for what, ok, detail in checks:
     wrong_n += not ok
