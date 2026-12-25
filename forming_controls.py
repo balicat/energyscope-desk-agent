@@ -595,6 +595,33 @@ check("9 the function is written with its field alone, and read back as that",
       and excel._FN.match('=ES.Seasonal("PET.WCESTUS1.W")') is None and excel._FN.match('=ES.Forming("a","b")') is None
       and excel._FN.match('=ES.Value("PET.RWTC.D","2026-11-17")') is None)
 
+# the frozen answer stands in only for the action `forming`, and only beside the frozen outlook
+try:
+    plain.action("no_such_action", {})
+    _refused = False
+except ServerError as e:
+    _refused = "not in the recording" in str(e)
+check("9 the frozen source still refuses an action its recording does not hold", _refused)
+import tempfile  # noqa: E402
+
+with open("fixtures/series.json", encoding="utf-8") as f:
+    _own = json.load(f)
+_own["outlook"] = sources.outlook_of(copy.deepcopy(OUTLOOK))     # a recording made with its own outlook
+_dir = tempfile.mkdtemp(prefix="forming-controls-")
+with open(os.path.join(_dir, "series.json"), "w", encoding="utf-8") as f:
+    json.dump(_own, f)
+for _name in (sources.FROZEN_OUTLOOK, sources.FROZEN_FORMING):
+    with open(os.path.join("fixtures", _name), encoding="utf-8") as f, open(os.path.join(_dir, _name), "w", encoding="utf-8") as g:
+        g.write(f.read())
+try:
+    FixtureSource(os.path.join(_dir, "series.json")).action("forming", {})
+    _refused = False
+except ServerError as e:
+    _refused = "not in the recording" in str(e)
+check("9 a recording that holds its own outlook is not answered from the frozen file of another day", _refused)
+check("9 the frozen names: the outlook and the action's answer of the same day",
+      (sources.FROZEN_OUTLOOK, sources.FROZEN_FORMING) == ("outlook_2026-12-25.json", "forming_action_2026-12-25.json"))
+
 wrong_n = 0
 for what, ok, detail in checks:
     wrong_n += not ok
