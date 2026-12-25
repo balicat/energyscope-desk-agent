@@ -1722,6 +1722,38 @@ def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
     return []
 
 
+# ---- the word "forming" over a forming reading ----
+# The forming reading (engine.forming) calls a pattern forming only where the server does: one condition in the way,
+# within one typical weekly move of its line, in a pattern whose record tells such weeks from others. "One condition
+# short" is not forming. On 25 Dec 2026 nothing was forming and three patterns were one short, one of them 1.084
+# typical moves off with a record that separates: "a gasoline squeeze is forming" was the likely slip, and every
+# number check would have passed it (the tester's review of the first form). So: over a reading that counts no
+# forming pattern (a conditions reading counts none), a sentence that says something IS forming is refused; over one
+# that counts some, a sentence that says nothing is forming is refused. A sentence that denies it, or that speaks of
+# the record or of what the word means ("in weeks when it was forming", "forming means"), is left alone. The word
+# lists are short on purpose: grow them from a real answer, not from a guess.
+_FORMING_DENIED = re.compile(r"\b(?:not|no|nothing|none|neither|nor|never|without|cannot|isn t|aren t|wasn t|can t)\b")
+_FORMING_OF_THE_PAST = re.compile(r"\b(?:record|when|after|means|meant|would|if|whether|once|times)\b")   # not "week": "this week" is now
+_NOTHING_FORMING = re.compile(r"\b(?:nothing|none|no (?:pattern|patterns|contradiction|contradictions))\b.{0,40}\bforming\b")
+
+
+def _forming_problems(answer: DeskAnswer, text: str) -> list[str]:
+    cited = [r for r in answer.readings if r.key.startswith("forming:")]
+    if not cited:
+        return []
+    counted = sum(r.values.get("forming_count", 0) for r in cited)
+    for sentence in re.split(r"(?<=[.!?])\s+", text.lower()):
+        plain = re.sub(r" +", " ", re.sub(r"[^a-z0-9 ]+", " ", sentence))
+        if not re.search(r"\bforming\b", plain):
+            continue
+        if not counted and not _FORMING_DENIED.search(plain) and not _FORMING_OF_THE_PAST.search(plain):
+            return ["the text says something is forming; the reading calls no pattern forming (one condition short is not "
+                    "forming). Say which patterns are one condition short and how far off, or that nothing is forming"]
+        if counted and _NOTHING_FORMING.search(plain):
+            return [f"the text says nothing is forming; the reading calls {int(counted)} forming. Name what its text marks FORMING"]
+    return []
+
+
 def _gap_words(answer: DeskAnswer) -> tuple[set[str], set[str], float] | None:
     """(the words that say the gap's change is a rise, those that say it is a fall, the change) for the one
     curve_move reading of an answer. The gap is first minus twelfth: in backwardation a wider gap is a rise, in
@@ -1845,7 +1877,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     lowered = [w.lower() for w in re.findall(r"[A-Za-z]+", text)]
     all_words = set(lowered)
     problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
-                + _table_problems(answer, text) + _minus_order_problems(answer, text))
+                + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text))
     changes = [c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     short_moves = _short_moves(answer)

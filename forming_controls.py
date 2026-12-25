@@ -112,13 +112,15 @@ check("1 its record: 27 of 83 weeks (32.5%) after a forming week, 15 of 395 (3.8
       (v[R + "after_forming_week.fired_count"], v[R + "after_forming_week.weeks_count"], v[R + "after_forming_week.pct"],
        v[R + "after_one_short_week.fired_count"], v[R + "after_one_short_week.weeks_count"], v[R + "after_one_short_week.pct"]) == (27, 83, 32.5, 15, 395, 3.8)
       and "Its record to 2026-12-11: after a week with that condition within one typical weekly move the pattern fired within four weeks "
-          "in 27 of 83 weeks (32.5%); after a week with it further off, in 15 of 395 weeks (3.8%). The two rates are apart beyond their bounds." in P.context)
+          "in 27 of 83 weeks (32.5%); after a week with it further off, in 15 of 395 weeks (3.8%). This week it is further off than one "
+          "typical move: the second rate is this week's. The two rates are apart beyond their bounds." in P.context)
 C = "cold_snap_low_distillate."
 check("1 the cold snap with low distillate: 9 of 54 (16.7%) against 7 of 73 (9.6%), and the text says they are NOT apart",
       (v[C + "after_forming_week.fired_count"], v[C + "after_forming_week.weeks_count"], v[C + "after_forming_week.pct"],
        v[C + "after_one_short_week.fired_count"], v[C + "after_one_short_week.weeks_count"], v[C + "after_one_short_week.pct"]) == (9, 54, 16.7, 7, 73, 9.6)
-      and "in 9 of 54 weeks (16.7%); after a week with it further off, in 7 of 73 weeks (9.6%). The two rates are NOT apart beyond their "
-          "bounds: by its record a near miss of this pattern has told nothing." in P.context)
+      and "in 9 of 54 weeks (16.7%); after a week with it further off, in 7 of 73 weeks (9.6%). This week it is further off than one typical "
+          "move: the second rate is this week's. The two rates are NOT apart beyond their bounds: by its record a near miss of this pattern "
+          "has told nothing." in P.context)
 check("1 its gap is the measure's own (a z-score: no unit), 4.188602 from the line, 2.482 typical moves",
       (v[C + "heating_oil_cold_snap.gap"], v[C + "heating_oil_cold_snap.gap_in_typical_moves"]) == (4.188602, 2.482)
       and P.value_units[C + "heating_oil_cold_snap.gap"] == "1", {k: x for k, x in v.items() if k.startswith(C + "heating")})
@@ -176,6 +178,37 @@ check("3 a pattern the server calls forming is written FORMING, first, and count
       Fm.values["forming_count"] == 1 and Fm.values["one_short_count"] == 2
       and "8 off. Firing: forced_storage_build, regime_curve_destruction. FORMING: high_runs_low_gasoline (refinery_strong holds)." in Fm.context
       and ["high_runs_low_gasoline", "forming", "gasoline_undersupplied", "3,786", "0.9"] in Fm.table, Fm.context[:330])
+check("3 and its text says that the first rate, of weeks within one typical move, is this week's",
+      "in 15 of 395 weeks (3.8%). This week it is within one typical move: the first rate is this week's. The two rates are apart" in Fm.context)
+# a condition the pattern EXCLUDES, in the way because it holds (the tester's review of the first form)
+doc = copy.deepcopy(OUTLOOK)
+doc["signals"]["diesel_crack_extreme"].update(active=True)
+doc["signals"]["distillate_oversupplied"] = {"key": "distillate_seasonal_pctl", "op": ">", "threshold": 90, "as_of": "2026-12-18", "active": True,
+                                             "value": 100.0, "rule_is_counted": True, "line": 122428.0, "current": 124428.0,
+                                             "series_id": "PET.WDISTUS1.W", "prior_years": 5, "margin_in": "series", "beyond": 2000.0}
+doc["contradictions"]["diesel_clean_long"] = {"requires": ["diesel_crack_extreme"], "excludes": ["distillate_oversupplied"], "state": "one_short",
+                                              "in_the_way": [{"leg": "distillate_oversupplied", "role": "excluded", "margin_in": "series",
+                                                              "beyond": 2000.0, "as_of": "2026-12-18"}]}
+Ex = engine.forming(Frozen(doc))
+check("3 a pattern one short because a condition it EXCLUDES holds: said that way round, with how far past its line it is",
+      "One condition short: diesel_clean_long (diesel_crack_extreme holds). In the way: distillate_oversupplied holds, and the pattern needs it "
+      "NOT to hold: it is past its line by 2,000 (Thousand Barrels) (as of 2026-12-18). It has no record with this condition in the way." in Ex.context
+      and "distillate_oversupplied does not hold" not in Ex.context
+      and Ex.values["diesel_clean_long.distillate_oversupplied.past_its_line_by"] == 2000.0
+      and Ex.value_units["diesel_clean_long.distillate_oversupplied.past_its_line_by"] == "Thousand Barrels"
+      and "diesel_clean_long.distillate_oversupplied.gap" not in Ex.values
+      and ["diesel_clean_long", "one condition short", "distillate_oversupplied (holds; the pattern needs it not to)", "past its line by 2,000", "not given"] in Ex.table
+      and every_number_is_a_value(Ex) == [], [row for row in Ex.table if row[0] == "diesel_clean_long"])
+doc = copy.deepcopy(OUTLOOK)
+doc["contradictions"]["high_runs_low_gasoline"]["in_the_way"][0]["no_distance"] = "the rule of gasoline_undersupplied has changed since the table was counted"
+doc["signals"]["gasoline_undersupplied"]["no_distance"] = doc["contradictions"]["high_runs_low_gasoline"]["in_the_way"][0]["no_distance"]
+for k in ("distance", "typical_move"):
+    doc["contradictions"]["high_runs_low_gasoline"]["in_the_way"][0].pop(k)
+    doc["signals"]["gasoline_undersupplied"].pop(k)
+Ch = engine.forming(Frozen(doc))
+check("3 a rule changed since its record was counted: said so in fixed words, not as the generic reason",
+      "the gap is 4,562 (Thousand Barrels); its record is not in use (the rule has changed since it was counted, or the count is too old)." in Ch.context,
+      Ch.context[300:560])
 doc = copy.deepcopy(OUTLOOK)
 for name in ("high_runs_low_gasoline", "cold_snap_low_distillate", "supply_shock_signature"):
     doc["contradictions"][name] = {"requires": doc["contradictions"][name]["requires"], "excludes": [], "state": "off",
@@ -245,6 +278,10 @@ check("5 the three whose record separates come first, then the two whose record 
 check("5 every number of its text is a value, it fits its bound, and it is the server's reading",
       every_number_is_a_value(Cn) == [] and len(Cn.context) <= engine.FORMING_MAX_CONTEXT and Cn.key == "forming:conditions"
       and Cn.request["body"] == {"view": "conditions"} and Cn.table == [], (every_number_is_a_value(Cn), len(Cn.context)))
+check("5 the conditions view closes with the line on this week's line and the line that these are no forecasts",
+      Cn.context.endswith(" ".join((engine.THIS_WEEKS_LINE, engine.NOT_FORECASTS))), Cn.context[-300:])
+check("5 a condition 0.776 moves off is told the first rate is this week's",
+      "after a week further off, in 60 of 1547 weeks (3.9%). This week it is within one typical move: the first rate is this week's." in Cn.context)
 Gs = engine.forming(source, "conditions", "Gasoline")
 g = Gs.values
 names = re.findall(r"(gasoline_\w+) does not hold", Gs.context)
@@ -254,6 +291,37 @@ check("5 about gasoline: five conditions, the nearest to its line first",
       and (g["gasoline_undersupplied.gap"], g["gasoline_undersupplied.gap_in_typical_moves"]) == (4562, 1.084)
       and (g["gasoline_undersupplied.after_close_week.fired_count"], g["gasoline_undersupplied.after_close_week.weeks_count"],
            g["gasoline_undersupplied.after_close_week.pct"]) == (82, 197, 41.6), (Gs.key, names))
+check("5 about gasoline: the head says how many matched, the record gives its span, a condition 1.084 moves off is told the second rate is this week's, and the two closing lines stand",
+      Gs.context.startswith("5 of the server's 67 conditions are about 'gasoline'. gasoline_oversupplied does not hold")
+      and "gasoline_undersupplied does not hold: its series PET.WGTSTUS1.W stood at 227,221 on 2026-12-18, this week's line is 222,659, the gap is "
+          "4,562 (Thousand Barrels), which is 1.084 typical weekly moves (one typical move: 4,206.8). Its record from 1993-12-31 to 2026-12-11: after "
+          "a week within one typical weekly move of its line it started firing within four weeks in 82 of 197 weeks (41.6%); after a week further "
+          "off, in 66 of 1198 weeks (5.5%). This week it is further off than one typical move: the second rate is this week's." in Gs.context
+      and Gs.context.endswith(" ".join((engine.THIS_WEEKS_LINE, engine.NOT_FORECASTS))), Gs.context[:200])
+Cr = engine.forming(source, "conditions", "crude")
+written = re.findall(r"(\w+) (?:does not hold|holds now|has no value)", Cr.context)
+later = re.search(r"Also about it, not written out: ([^.]*)\.", Cr.context)
+short = re.search(r"Not written out here: ([^.]*)\.", Cr.context)
+named_all = written + (short[1].split(", ") if short else []) + (later[1].split(", ") if later else [])
+check("5 about crude: twelve conditions; six are taken, and every one of the twelve is written out or named",
+      Cr.values["matched_count"] == 12 and Cr.context.startswith("12 of the server's 67 conditions are about 'crude'; the 6 nearest to their line that do not hold come first.")
+      and later and len(later[1].split(", ")) == 6 and len(named_all) == 12 == len(set(named_all)), (len(named_all), named_all))
+Ga = engine.forming(source, "conditions", "gas")
+check("5 about gas: whole words, so the two conditions on EU gas storage and no gasoline",
+      Ga.values["matched_count"] == 2 and re.findall(r"(\w+) does not hold", Ga.context) == ["eu_gas_stocks_comfortable", "eu_gas_stocks_tight"]
+      and "gasoline" not in Ga.context, Ga.context[:200])
+St = engine.forming(source, "conditions", "gasoline stock")
+check("5 stock finds stocks: a word and its plural are one",
+      St.values["matched_count"] == 3 and re.findall(r"(\w+) does not hold", St.context)[:2] == ["gasoline_oversupplied", "gasoline_undersupplied"], St.context[:160])
+On = engine.forming(source, "conditions", "opec demand downgraded")
+check("5 a condition exactly on its line says so, and one condition is 'is about'",
+      On.context.startswith("1 of the server's 67 conditions is about 'opec demand downgraded'. opec_demand_downgraded does not hold: its measure is 0 "
+                            "from its line (it reads -0.1), exactly on its line; the history of this rule has not been counted"), On.context[:260])
+try:
+    engine.forming(source, "conditions", "natural gas")
+    check("5 two words that no one condition holds are refused", False, "not refused")
+except ServerError as e:
+    check("5 two words that no one condition holds are refused", "no condition of the catalogue is about 'natural gas'" in str(e), e)
 check("5 a question about one subject shows that subject's series only",
       "PET.WGTSTUS1.W" in Gs.series_ids and "PET.WCESTUS1.W" not in Gs.series_ids and len(Gs.series_ids) < 10, Gs.series_ids)
 Ds = engine.forming(source, "conditions", "distillate")
@@ -315,9 +383,56 @@ FALSE = [
 for why, text in FALSE:
     check(f"6 refused ({why}): {text[:60]}", wrong(text, P) != [], "passed")
 
+# ---- 7. the word forming -----------------------------------------------------------------------------------------------------------
+NOT_FORMING_TRUE = [
+    "Nothing is forming this week; 3 patterns are one condition short.",
+    "No pattern is forming. High refinery runs with low gasoline is one condition short: gasoline stocks are 4,562 thousand barrels above the line.",
+    "It is not forming: the gap is more than one typical weekly move.",
+    "In weeks when that condition was within one typical move the pattern fired in 27 of 83 weeks, which is what forming would mean.",
+    "As for what is forming: nothing is, though 3 patterns are one condition short.",
+]
+for text in NOT_FORMING_TRUE:
+    check(f"7 passes over a reading with nothing forming: {text[:60]}", wrong(text, P) == [], wrong(text, P))
+for text in ("A gasoline squeeze is forming: stocks are 4,562 thousand barrels above the line.",
+             "High refinery runs with low gasoline is forming.",
+             "3 patterns are forming this week."):
+    check(f"7 refused over a reading with nothing forming: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))
+check("7 the same over a conditions reading, which calls no pattern forming",
+      any("forming" in x for x in wrong("Low gasoline stocks are forming.", Gs)) and wrong("Nothing here says a pattern is forming.", Gs) == [])
+check("7 over a reading that counts one forming, saying so passes and 'nothing is forming' is refused",
+      wrong("One pattern is forming: high refinery runs with low gasoline.", Fm) == []
+      and any("forming" in x for x in wrong("Nothing is forming this week.", Fm))
+      and any("forming" in x for x in wrong("No pattern is forming.", Fm)), wrong("Nothing is forming this week.", Fm))
+check("7 an answer that cites no forming reading is not touched by the rule", wrong("A base is forming in crude stocks.", engine.signals(FixtureSource("fixtures/series.json"))) == [
+      x for x in wrong("A base is building in crude stocks.", engine.signals(FixtureSource("fixtures/series.json")))])
+
+# ---- 8. the tool: the model is handed the reading without its table ------------------------------------------------------------------
+not_run = 0
+try:
+    import asyncio
+    from pydantic_ai.messages import ModelRequest, ToolReturnPart
+    from es_agent.agent import Deps, agent
+    from es_agent.scripted import scripted
+except ImportError as e:       # the agent needs pydantic_ai: CI and ms02 have it
+    not_run = 1
+    print(f"NOT RUN here ({e}): 8 the tool hands the model the reading without its table")
+else:
+    deps = Deps(source=source, enforce=True)
+    result = asyncio.run(agent.run("Is anything forming in the oil market this week?", model=scripted([("get_forming", {"view": "patterns"})]), deps=deps))
+    handed = [p.content for m in result.all_messages() if isinstance(m, ModelRequest) for p in m.parts
+              if isinstance(p, ToolReturnPart) and p.tool_name == "get_forming"]
+    kept = result.output.readings[0]
+    check("8 the tool hands the model the reading without its table; the reader's reading keeps all 19 rows, and nothing was sent back",
+          len(handed) == 1 and handed[0].table == [] and handed[0].context == kept.context and len(kept.table) == 19
+          and result.output.cites == ["forming:patterns"] and deps.rejections == [], (len(handed), len(kept.table), deps.rejections))
+    doc = agent._function_toolset.tools["get_forming"].function.__doc__ if hasattr(agent, "_function_toolset") else ""
+    check("8 the tool's own words to the model hold the three rules a number check cannot see",
+          not doc or ("one condition short is not forming" in doc and "never turn it into what the next report must show" in " ".join(doc.split())
+                      and "keeps no memory of last week's" in " ".join(doc.split())), doc[:200])
+
 wrong_n = 0
 for what, ok, detail in checks:
     wrong_n += not ok
     print(("ok    " if ok else "WRONG ") + what + ("" if ok else f": {detail}"))
-print(f"{len(checks) - wrong_n} of {len(checks)} as expected")
+print(f"{len(checks) - wrong_n} of {len(checks)} as expected" + (f"; {not_run} not run here (needs pydantic_ai)" if not_run else ""))
 sys.exit(1 if wrong_n else 0)

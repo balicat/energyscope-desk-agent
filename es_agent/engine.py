@@ -1327,9 +1327,22 @@ def _rate(vals: dict, vu: dict, key: str, rate: dict) -> str:
     return said
 
 
-def _pair_record(pattern: str, record: dict, counted_to: str) -> tuple[dict, dict, str]:
+def _this_weeks_rate(distance) -> str:
+    """Which of a record's two rates is this week's: the first is of weeks within one typical weekly move, the second
+    of weeks further off. Without it a reader takes the first rate given for the one that applies: gasoline stocks
+    were 1.084 moves off on 25 Dec 2026, a further-off week (15 of 395), and the text gave 27 of 83 first (the
+    tester's review of the first form)."""
+    d = _num(distance)
+    if d is None:
+        return ""
+    return (" This week it is within one typical move: the first rate is this week's." if d <= 1.0 else
+            " This week it is further off than one typical move: the second rate is this week's.")
+
+
+def _pair_record(pattern: str, record: dict, counted_to: str, distance=None) -> tuple[dict, dict, str]:
     """A pattern's own record with this condition in the way: after a forming week, and beside it after a week one
-    condition short. Both rates are given either way; whether they are apart is said in words."""
+    condition short. Both rates are given either way; whether they are apart is said in words, and which of the two
+    is this week's."""
     vals, vu = {}, {}
     if not record or not record.get("passes_gate"):
         if record and record.get("why_none"):
@@ -1341,13 +1354,15 @@ def _pair_record(pattern: str, record: dict, counted_to: str) -> tuple[dict, dic
     to = _iso_date(counted_to)
     said = (f"Its record{' to ' + to if to else ''}: after a week with that condition within one typical weekly move the "
             f"pattern fired within four weeks in {close}; after a week with it further off, in {far}.")
+    said += _this_weeks_rate(distance)
     said += (" The two rates are apart beyond their bounds." if record.get("separates") else
              " The two rates are NOT apart beyond their bounds: by its record a near miss of this pattern has told nothing.")
     return vals, vu, said
 
 
-def _own_record(name: str, record: dict, separates) -> tuple[dict, dict, str]:
-    """A single condition's record: after a week within one typical move of its line, and after a week further off."""
+def _own_record(name: str, record: dict, separates, distance=None) -> tuple[dict, dict, str]:
+    """A single condition's record: after a week within one typical move of its line, and after a week further off;
+    and which of the two rates is this week's."""
     vals, vu = {}, {}
     if not record:
         return vals, vu, ""
@@ -1359,6 +1374,7 @@ def _own_record(name: str, record: dict, separates) -> tuple[dict, dict, str]:
             if _iso_date(record.get("from")) and _iso_date(record.get("to")) else "")
     said = (f"Its record{span}: after a week within one typical weekly move of its line it started firing within four "
             f"weeks in {close}; after a week further off, in {far}.")
+    said += _this_weeks_rate(distance)
     said += (" The two rates are apart beyond their bounds." if separates else
              " The two rates are NOT apart beyond their bounds: by its record being close has told nothing.")
     return vals, vu, said
@@ -1460,8 +1476,23 @@ def _forming_patterns(source, doc, schema, shown):
         leg = str((legs[0] if legs else {}).get("leg") or "")
         sig = dict(signals.get(leg) or {}, **{k: v for k, v in (legs[0] if legs else {}).items() if k not in ("leg", "role")})
         state = "FORMING" if c.get("state") == "forming" else "One condition short"
-        v, u, gap = _gap_of(source, leg, sig, schema.get(leg) or {}, f"{n}.{leg}")
-        rv, ru, record = _pair_record(n, c.get("record") or {}, doc.get("counted_to") or "")
+        if (legs[0] if legs else {}).get("role") == "excluded":
+            # The pattern needs this condition NOT to hold, and it holds: the server gives how far it is past its line
+            # (`beyond`, the move back it needs) and no record. Written as a condition that "does not hold", it read
+            # the wrong way round (the tester's review of the first form; no pattern stood so on 25 Dec 2026).
+            v, u, unit = {}, {}, _gap_unit(source, sig, schema.get(leg) or {})
+            past = ""
+            if _num(sig.get("beyond")) is not None:
+                v[f"{n}.{leg}.past_its_line_by"] = float(sig["beyond"])
+                if unit:
+                    u[f"{n}.{leg}.past_its_line_by"] = unit
+                past = f": it is past its line by {_plain(sig['beyond'])}" + (f" ({unit})" if unit else "")
+            when = _iso_date(sig.get("as_of"))
+            gap = (f"{leg} holds, and the pattern needs it NOT to hold{past}{' (as of ' + when + ')' if when else ''}.")
+            rv, ru, record = {}, {}, "It has no record with this condition in the way."
+        else:
+            v, u, gap = _gap_of(source, leg, sig, schema.get(leg) or {}, f"{n}.{leg}")
+            rv, ru, record = _pair_record(n, c.get("record") or {}, doc.get("counted_to") or "", sig.get("distance"))
         holds = [x for x in (c.get("requires") or []) if x != leg]
         held = f" ({', '.join(holds)} {'holds' if len(holds) == 1 else 'hold'})" if holds else ""
         return n, f"{state}: {n}{held}. In the way: {gap} {record}", dict(v, **rv), dict(u, **ru), leg
@@ -1486,13 +1517,19 @@ def _forming_patterns(source, doc, schema, shown):
         for n in by_state[state]:
             c = patterns[n]
             legs = c.get("in_the_way") or []
-            if state in ("forming", "one_short") and legs:
+            def named(x: dict) -> str:      # a condition the pattern excludes is in the way because it HOLDS
+                return f"{x.get('leg')} (holds; the pattern needs it not to)" if x.get("role") == "excluded" else str(x.get("leg"))
+
+            if state in ("forming", "one_short") and legs and legs[0].get("role") == "excluded":
+                table.append([n, word, named(legs[0]),
+                              f"past its line by {_plain(legs[0]['beyond'])}" if _num(legs[0].get("beyond")) is not None else "", "not given"])
+            elif state in ("forming", "one_short") and legs:
                 table.append([n, word, str(legs[0].get("leg")), _plain(legs[0]["margin"]) if _num(legs[0].get("margin")) is not None else "",
                               _plain(legs[0]["distance"]) if _num(legs[0].get("distance")) is not None else "not given"])
             elif state == "incomplete":
                 table.append([n, word, ", ".join(f"{x.get('leg')} (no value)" for x in c.get("no_value") or []), "", ""])
             else:
-                table.append([n, word, ", ".join(str(x.get("leg")) for x in legs), "", ""])
+                table.append([n, word, ", ".join(named(x) for x in legs), "", ""])
     return values, vu, context, table
 
 
@@ -1520,19 +1557,25 @@ def _forming_conditions(source, doc, schema, behind_of, about, shown):
             when = _iso_date(sig.get("as_of"))
             return n, f"{n} holds now{past}{' (as of ' + when + ')' if when else ''}.", v, u
         v, u, gap = _gap_of(source, n, sig, spec, n)
-        rv, ru, record = _own_record(n, sig.get("record") or {}, sig.get("separates"))
+        rv, ru, record = _own_record(n, sig.get("record") or {}, sig.get("separates"), sig.get("distance"))
         return n, " ".join(x for x in (gap, record) if x), dict(v, **rv), dict(u, **ru)
 
     if about:
-        tokens = about.split()
+        def stem(word: str) -> str:      # stocks and stock, cracks and crack: one word
+            return word[:-1] if len(word) > 3 and word.endswith("s") else word
 
-        def hay(n: str) -> str:
-            # the condition's own name and the catalogue's words for it: the same on every source (a series' name is
-            # not in a recording for every series, so matching on it would differ between a frozen run and a live one)
+        tokens = [stem(w) for w in re.findall(r"[a-z0-9]+", about)]
+
+        def hay(n: str) -> set[str]:
+            # the WORDS of the condition's own name and of the catalogue's words for it: the same on every source (a
+            # series' name is not in a recording for every series, so matching on it would differ between a frozen
+            # run and a live one). Whole words: as a run of letters "gas" found the five gasoline conditions before
+            # the two on EU gas storage (the tester's review of the first form).
             spec = schema.get(n) or {}
-            return " ".join((n, str(spec.get("desc") or ""), str(spec.get("label") or ""))).lower().replace("_", " ")
+            text = " ".join((n, str(spec.get("desc") or ""), str(spec.get("label") or ""))).lower()
+            return {stem(w) for w in re.findall(r"[a-z0-9]+", text.replace("_", " "))}
 
-        matched = [n for n in signals if all(t in hay(n) for t in tokens)]
+        matched = [n for n in signals if tokens and all(t in hay(n) for t in tokens)]
         if not matched:
             raise ServerError(f"no condition of the catalogue is about '{about}': try one plain word (gasoline, distillate, "
                               "crude, cushing, crack, brent, freight, gas, weather) or leave it out")
@@ -1543,7 +1586,7 @@ def _forming_conditions(source, doc, schema, behind_of, about, shown):
             return (1 if s.get("active") else 0 if d is not None else 2, d if d is not None else 0.0, n)
 
         chosen = sorted(matched, key=rank)
-        head = (f"{len(matched)} of the server's {len(signals)} conditions are about '{about}'"
+        head = (f"{len(matched)} of the server's {len(signals)} conditions {'is' if len(matched) == 1 else 'are'} about '{about}'"
                 + (f"; the {FORMING_CONDITIONS} nearest to their line that do not hold come first" if len(matched) > FORMING_CONDITIONS else "") + ".")
         values["matched_count"] = float(len(matched))
         vu["matched_count"] = "1"
