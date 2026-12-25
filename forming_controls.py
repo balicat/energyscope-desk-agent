@@ -390,12 +390,28 @@ NOT_FORMING_TRUE = [
     "It is not forming: the gap is more than one typical weekly move.",
     "In weeks when that condition was within one typical move the pattern fired in 27 of 83 weeks, which is what forming would mean.",
     "As for what is forming: nothing is, though 3 patterns are one condition short.",
+    # the tester's second look: two true sentences the first form of the rule refused
+    "Three patterns are one condition short of forming.",
+    "The gasoline pattern doesn't meet the server's test for forming.",
+    "None of the 18 patterns is forming.",
+    "After a forming week the pattern fired within four weeks in 27 of 83 weeks.",
+    "Forming means every condition but one holds and the missing one is within one typical weekly move.",
+    "A forming pattern is one condition away, and by its record such weeks were followed by firing in 27 of 83 weeks.",
 ]
 for text in NOT_FORMING_TRUE:
     check(f"7 passes over a reading with nothing forming: {text[:60]}", wrong(text, P) == [], wrong(text, P))
 for text in ("A gasoline squeeze is forming: stocks are 4,562 thousand barrels above the line.",
              "High refinery runs with low gasoline is forming.",
-             "3 patterns are forming this week."):
+             "3 patterns are forming this week.",
+             # the tester's second look: four false claims the first form of the rule passed, freed by a word elsewhere
+             "Gasoline is forming, after a run of draws.",
+             "No surprise there: a gasoline squeeze is forming.",
+             "If anything, the gasoline pattern is forming.",
+             "The gasoline pattern is forming; its record shows such weeks fired 32.5% of the time.",
+             "The forming pattern is high refinery runs with low gasoline.",
+             # a denial in ANOTHER clause does not free the claim: the sentence is read clause by clause
+             "No, the gasoline pattern is forming.",
+             "Not yet firing, the gasoline pattern is forming."):
     check(f"7 refused over a reading with nothing forming: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))
 check("7 the same over a conditions reading, which calls no pattern forming",
       any("forming" in x for x in wrong("Low gasoline stocks are forming.", Gs)) and wrong("Nothing here says a pattern is forming.", Gs) == [])

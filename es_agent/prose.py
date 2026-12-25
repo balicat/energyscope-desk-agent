@@ -1727,14 +1727,44 @@ def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
 # within one typical weekly move of its line, in a pattern whose record tells such weeks from others. "One condition
 # short" is not forming. On 25 Dec 2026 nothing was forming and three patterns were one short, one of them 1.084
 # typical moves off with a record that separates: "a gasoline squeeze is forming" was the likely slip, and every
-# number check would have passed it (the tester's review of the first form). So: over a reading that counts no
-# forming pattern (a conditions reading counts none), a sentence that says something IS forming is refused; over one
-# that counts some, a sentence that says nothing is forming is refused. A sentence that denies it, or that speaks of
-# the record or of what the word means ("in weeks when it was forming", "forming means"), is left alone. The word
-# lists are short on purpose: grow them from a real answer, not from a guess.
-_FORMING_DENIED = re.compile(r"\b(?:not|no|nothing|none|neither|nor|never|without|cannot|isn t|aren t|wasn t|can t)\b")
-_FORMING_OF_THE_PAST = re.compile(r"\b(?:record|when|after|means|meant|would|if|whether|once|times)\b")   # not "week": "this week" is now
+# number check would have passed it (the tester's review of the first form). So: over forming readings that count no
+# forming pattern (a conditions reading counts none), a clause that CLAIMS something is forming is refused; over
+# readings that count some, a sentence that says nothing is forming is refused.
+#
+# What is no claim is read from the few words NEXT TO the word, clause by clause (a clause ends at a comma, a colon,
+# a semicolon, a bracket or a dash). The first form let a denial or a word of the past ANYWHERE in the sentence free
+# it: "No surprise there: a gasoline squeeze is forming" and "Gasoline is forming, after a run of draws" passed, and
+# "Three patterns are one condition short of forming" was refused (the tester's second look, 23 sentences). No claim:
+#   - a denial among the six words before it in its clause ("none of the 18 patterns is forming", "is not forming");
+#   - the word used as a name, straight after of, for, as, from, called, word, term or state ("one condition short of
+#     forming", "the server's test for forming"), or of the past, straight after was, were or been;
+#   - an indirect question, with what, whether or anything among the three words before ("as for what is forming");
+#   - the word before week, weeks, episode, episodes or count ("after a forming week"), before means, meant, requires
+#     or needs ("forming means ..."), or in "a / any / each / every forming pattern" (said of such patterns at large).
+# It counts and does not name: with one pattern forming, calling another one forming passes. A synonym ("taking
+# shape") is not read. Grow these lists from a real answer, not from a guess.
+_FORMING_DENIAL = frozenset({"not", "no", "nothing", "none", "neither", "nor", "never", "without", "cannot", "isn", "aren",
+                             "wasn", "weren", "doesn", "don", "didn", "hasn", "won"})
+_FORMING_NAMED_AFTER = frozenset({"of", "for", "as", "from", "called", "word", "term", "state", "was", "were", "been"})
+_FORMING_ASKED = frozenset({"what", "whether", "anything"})
+_FORMING_BEFORE = frozenset({"week", "weeks", "episode", "episodes", "count", "means", "meant", "requires", "needs"})
+_FORMING_AT_LARGE = frozenset({"a", "any", "each", "every"})
 _NOTHING_FORMING = re.compile(r"\b(?:nothing|none|no (?:pattern|patterns|contradiction|contradictions))\b.{0,40}\bforming\b")
+
+
+def _claims_forming(clause: str) -> bool:
+    """Does this clause claim that something is forming now (see the rules above)?"""
+    words = re.findall(r"[a-z0-9]+", clause)
+    for i, word in enumerate(words):
+        if word != "forming":
+            continue
+        before, after = words[max(0, i - 6):i], words[i + 1:i + 2]
+        if set(before) & _FORMING_DENIAL or (before and before[-1] in _FORMING_NAMED_AFTER) or set(before[-3:]) & _FORMING_ASKED:
+            continue
+        if after and (after[0] in _FORMING_BEFORE or (after[0] in ("pattern", "patterns") and before and before[-1] in _FORMING_AT_LARGE)):
+            continue
+        return True
+    return False
 
 
 def _forming_problems(answer: DeskAnswer, text: str) -> list[str]:
@@ -1743,13 +1773,12 @@ def _forming_problems(answer: DeskAnswer, text: str) -> list[str]:
         return []
     counted = sum(r.values.get("forming_count", 0) for r in cited)
     for sentence in re.split(r"(?<=[.!?])\s+", text.lower()):
-        plain = re.sub(r" +", " ", re.sub(r"[^a-z0-9 ]+", " ", sentence))
-        if not re.search(r"\bforming\b", plain):
+        if "forming" not in sentence:
             continue
-        if not counted and not _FORMING_DENIED.search(plain) and not _FORMING_OF_THE_PAST.search(plain):
+        if not counted and any(_claims_forming(clause) for clause in re.split(r"[,;:()\[\]\u2013\u2014]| - ", sentence)):
             return ["the text says something is forming; the reading calls no pattern forming (one condition short is not "
                     "forming). Say which patterns are one condition short and how far off, or that nothing is forming"]
-        if counted and _NOTHING_FORMING.search(plain):
+        if counted and _NOTHING_FORMING.search(re.sub(r" +", " ", re.sub(r"[^a-z0-9 ]+", " ", sentence))):
             return [f"the text says nothing is forming; the reading calls {int(counted)} forming. Name what its text marks FORMING"]
     return []
 
