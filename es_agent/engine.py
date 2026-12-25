@@ -1214,6 +1214,358 @@ def _history(source, body):
 
 # ---- rebuilding from the request -------------------------------------------------------------------------
 
+# ---- what is forming: the server's signal outlook (flight part C, GET /workspace/signal_outlook) -------------------
+# For each of the server's patterns (its contradictions): firing, forming, one condition short, could not be checked
+# or off; for the one condition in the way of a pattern its gap to its line and that gap in typical weekly moves; and
+# the pattern's own record of how often such a week was followed by firing. For a single condition (a signal) the
+# same gap and its record. Every figure is the server's, copied in; nothing is computed here. The page
+# thelibrarian.energy/forming shows a dated edition of the same answer; until 25 Dec 2026 the agent could not read it
+# and the ten questions of the page's group "What is forming" were marked "Working on".
+#
+# What the text never does:
+# - give a raw reason of the server's ("Need at least 10 data points, got 4", "switched off: the same-week average
+#   of ... is 1.9"): a reason is said in fixed words that hold no figure, as the signals reading's are (QUIET_REASONS);
+# - call a gap what the next report must show. A gap is to THIS week's line; for a rule on the same week of earlier
+#   years next week's line is another week of those years (TheLibrarian/ideas.md idea 184, the tester on the page).
+FORMING_MAX_CONTEXT = 3400
+FORMING_CONDITIONS = 6     # single conditions written out for one question
+_STATES = (("firing", "firing"), ("forming", "forming"), ("one_short", "one condition short"),
+           ("incomplete", "could not be checked"), ("off", "off"))
+FORMING_IS = ("Forming means: every condition of the pattern but one holds, the missing one is within one typical weekly "
+              "move of its line, and the pattern's own record tells such weeks from other weeks. One condition short: "
+              "every condition but one holds.")
+THIS_WEEKS_LINE = ("A gap is to this week's line. For a rule on the same week of earlier years the line of the week "
+                   "after is another one, so a gap is not what the report after this one has to show.")
+NOT_FORECASTS = ("The states describe the data and how often a state was followed by firing within four weeks; they "
+                 "are not forecasts.")
+
+
+def _no_value_words(why) -> str:
+    """Why a condition has no value, in fixed words with no figure of the server's in them."""
+    low = str(why or "").lower()
+    if "annual data" in low:
+        return "its series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data"
+    return "its measure could not be computed"
+
+
+def _no_distance_words(why) -> str:
+    """Why a gap is not given in typical weekly moves, in fixed words with no figure of the server's in them."""
+    low = str(why or "").lower()
+    if "switched off" in low:
+        return "its measure is switched off for now (out of season, or its own gate is closed), so it has no gap to climb"
+    if "no record" in low:
+        return "the history of this rule has not been counted, so there is no typical weekly move to measure the gap in"
+    if "changed since" in low or "too old" in low:
+        return "its record is not in use (the rule has changed since it was counted, or the count is too old)"
+    if "gate" in low:
+        return "the gate of its measure could not be read, so no distance is given"
+    return "no distance in typical weekly moves is given"
+
+
+def _iso_date(x) -> str:
+    """`x` when it is a whole date (2026-12-18), else nothing: a year or a month alone is not written as a date."""
+    return str(x) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(x or "")) else ""
+
+
+def _gap_unit(source: DataSource, sig: dict, spec: dict) -> str | None:
+    """The unit a condition's gap is in: its series' own when the server measured the gap on the series (a stock
+    level against the same week of earlier years), else its metric's, as the catalogue's label names it."""
+    if sig.get("margin_in") == "series":
+        hit = source.meta(str(sig.get("series_id") or ""))
+        return hit.units if hit else None
+    return metric_unit((spec or {}).get("label") or "")
+
+
+def _gap_of(source: DataSource, name: str, sig: dict, spec: dict, prefix: str) -> tuple[dict, dict, str]:
+    """One condition that does not hold: its gap to its line, as values named <prefix>.gap ..., their units, and the
+    sentence. `prefix` is the condition's name (a single condition) or <pattern>.<condition> (the one in the way)."""
+    vals, vu = {}, {}
+    unit = _gap_unit(source, sig, spec)
+
+    def put(key: str, x, u: str | None) -> bool:
+        if _num(x) is None:
+            return False
+        vals[f"{prefix}.{key}"] = float(x)
+        if u:
+            vu[f"{prefix}.{key}"] = u
+        return True
+
+    when = _iso_date(sig.get("as_of"))
+    on = f" on {when}" if when else ""
+    if sig.get("active") is None or _num(sig.get("margin")) is None:
+        why = sig.get("no_distance") if sig.get("active") is not None else sig.get("no_distance") or "no value"
+        words = _no_distance_words(why) if sig.get("active") is not None else _no_value_words(why)
+        return vals, vu, (f"{name} has no value: {words}." if sig.get("active") is None else f"{name} does not hold; {words}.")
+    put("gap", sig["margin"], unit)
+    if sig.get("margin_in") == "series" and put("current", sig.get("current"), unit) and put("line", sig.get("line"), unit):
+        said = (f"{name} does not hold: its series {sig.get('series_id')} stood at {_plain(sig['current'])}{on}, this week's "
+                f"line is {_plain(sig['line'])}, the gap is {_plain(sig['margin'])}" + (f" ({unit})" if unit else ""))
+    else:
+        put("value", sig.get("value"), metric_unit((spec or {}).get("label") or ""))
+        reads = f" (it reads {_plain(sig['value'])}{on})" if _num(sig.get("value")) is not None else ""
+        said = f"{name} does not hold: its measure is {_plain(sig['margin'])} from its line{reads}"
+    if sig.get("on_its_line"):
+        said += ", exactly on its line"
+    if put("gap_in_typical_moves", sig.get("distance"), "1") and put("typical_move", sig.get("typical_move"), unit):
+        said += f", which is {_plain(sig['distance'])} typical weekly moves (one typical move: {_plain(sig['typical_move'])})."
+    else:
+        said += f"; {_no_distance_words(sig.get('no_distance'))}."
+    return vals, vu, said
+
+
+def _rate(vals: dict, vu: dict, key: str, rate: dict) -> str:
+    """One rate of a record, "k of n weeks (pct%)", with its three values named <key>.fired_count, .weeks_count, .pct."""
+    k, n = _num((rate or {}).get("k")), _num((rate or {}).get("n"))
+    if k is None or n is None:
+        return ""
+    vals[f"{key}.fired_count"], vals[f"{key}.weeks_count"] = k, n
+    vu[f"{key}.fired_count"] = vu[f"{key}.weeks_count"] = "1"
+    said = f"{int(k)} of {int(n)} weeks"
+    if _num(rate.get("pct")) is not None:
+        vals[f"{key}.pct"] = float(rate["pct"])
+        said += f" ({_plain(rate['pct'])}%)"
+    return said
+
+
+def _pair_record(pattern: str, record: dict, counted_to: str) -> tuple[dict, dict, str]:
+    """A pattern's own record with this condition in the way: after a forming week, and beside it after a week one
+    condition short. Both rates are given either way; whether they are apart is said in words."""
+    vals, vu = {}, {}
+    if not record or not record.get("passes_gate"):
+        if record and record.get("why_none"):
+            return vals, vu, "It has no record with this condition in the way."
+        return vals, vu, ("Its record is too thin to give rates (too few forming weeks, or too few separate firings)."
+                          if record else "It has no record.")
+    close = _rate(vals, vu, f"{pattern}.after_forming_week", record.get("after_a_forming_week"))
+    far = _rate(vals, vu, f"{pattern}.after_one_short_week", record.get("after_a_one_short_week"))
+    to = _iso_date(counted_to)
+    said = (f"Its record{' to ' + to if to else ''}: after a week with that condition within one typical weekly move the "
+            f"pattern fired within four weeks in {close}; after a week with it further off, in {far}.")
+    said += (" The two rates are apart beyond their bounds." if record.get("separates") else
+             " The two rates are NOT apart beyond their bounds: by its record a near miss of this pattern has told nothing.")
+    return vals, vu, said
+
+
+def _own_record(name: str, record: dict, separates) -> tuple[dict, dict, str]:
+    """A single condition's record: after a week within one typical move of its line, and after a week further off."""
+    vals, vu = {}, {}
+    if not record:
+        return vals, vu, ""
+    close = _rate(vals, vu, f"{name}.after_close_week", record.get("after_a_close_week"))
+    far = _rate(vals, vu, f"{name}.after_far_week", record.get("after_a_far_week"))
+    if not close or not far:
+        return vals, vu, ""
+    span = (f" from {_iso_date(record.get('from'))} to {_iso_date(record.get('to'))}"
+            if _iso_date(record.get("from")) and _iso_date(record.get("to")) else "")
+    said = (f"Its record{span}: after a week within one typical weekly move of its line it started firing within four "
+            f"weeks in {close}; after a week further off, in {far}.")
+    said += (" The two rates are apart beyond their bounds." if separates else
+             " The two rates are NOT apart beyond their bounds: by its record being close has told nothing.")
+    return vals, vu, said
+
+
+def _fit(parts: list[tuple[str, str, dict, dict]], room: int) -> tuple[str, dict, dict, int]:
+    """Write the entries out while they fit in `room` characters: (text, values, units, how many kept their name only).
+    An entry is (name, sentence, values, units). One that does not fit keeps its name and gives no values: a figure
+    the text does not show is not handed to the model either."""
+    def left_out(names: list[str]) -> str:
+        return f"Not written out here: {', '.join(names)}." if names else ""
+
+    if sum(len(said) + 1 for _, said, _, _ in parts) > room:
+        # not all fit: the line that names the rest needs its own room, and at most it names every entry
+        room -= len(left_out([name for name, _, _, _ in parts])) + 1
+    text, vals, vu, short = [], {}, {}, []
+    used = 0
+    for name, said, v, u in parts:
+        if used + len(said) + 1 <= room:
+            text.append(said)
+            vals.update(v)
+            vu.update(u)
+            used += len(said) + 1
+        else:
+            short.append(name)
+    if short:
+        text.append(left_out(short))
+    return " ".join(text), vals, vu, len(short)
+
+
+def _catalogue(source: DataSource) -> tuple[dict, dict]:
+    """The catalogue's signals (name -> its entry) and the series behind those that have a source: ({}, {}) when it
+    cannot be read. The reading then names conditions by their names alone and knows no unit of a measure."""
+    schema = _schema(source)
+    return schema, {name: list((spec.get("source_hint") or {}).get("series_ids") or []) for name, spec in schema.items()}
+
+
+def forming(source: DataSource, view: str = "patterns", about: str | None = None) -> Reading:
+    """What is forming: the server's patterns and the condition in the way of each (view "patterns"), or the single
+    conditions close to their line, or those a word names (view "conditions")."""
+    body = {"view": "conditions" if view == "conditions" else "patterns"}
+    if body["view"] == "conditions" and about and about.strip():
+        body["about"] = " ".join(about.lower().split())[:60]
+    return _forming(source, body)
+
+
+def _forming(source, body):
+    doc = source.outlook()
+    schema, behind_of = _catalogue(source)
+    signals, patterns = doc.get("signals") or {}, doc.get("contradictions") or {}
+    behind = sorted({sid for name, sig in signals.items() if sig.get("active") is not None
+                     for sid in (behind_of.get(name) or ([sig["series_id"]] if sig.get("series_id") else []))})
+    shown: list[str] = []        # the conditions the text names, for the note and the units
+    if body.get("view") == "conditions":
+        values, vu, context, title, key = _forming_conditions(source, doc, schema, behind_of, body.get("about"), shown)
+        table = []
+    else:
+        values, vu, context, table = _forming_patterns(source, doc, schema, shown)
+        title, key = "What is forming: the server's patterns, and the condition in the way of each", "forming:patterns"
+    values.update(_thresholds(schema, shown))
+    vu.update(_threshold_units(schema, shown))
+    words = [f"{name}: {schema[name]['desc']}" for name in shown if (schema.get(name) or {}).get("desc")]
+    note = ("The conditions named, in the catalogue's own words: " + "; ".join(words) + ".") if words else ""
+    labels = sorted({(schema.get(name) or {}).get("label", "") for name in shown} - {""})
+    units = sorted({u for u in vu.values() if u not in ("1", "percent")})
+    if body.get("about"):
+        # a question about one subject is checked for age, and told its next release, on that subject's series alone
+        behind = sorted({sid for name in shown for sid in (behind_of.get(name) or
+                         ([signals[name]["series_id"]] if (signals.get(name) or {}).get("series_id") else []))}) or behind
+    reading = _reading("forming", "signal_outlook", body, key, title, clock.today(),
+                       "as each condition: " + "; ".join(labels + units), behind, values, context, note,
+                       value_units=vu, most=FORMING_MAX_CONTEXT)
+    reading.table = table
+    return reading
+
+
+def _forming_patterns(source, doc, schema, shown):
+    signals, patterns = doc["signals"], doc["contradictions"]
+    by_state = {state: [n for n, c in patterns.items() if c.get("state") == state] for state, _ in _STATES}
+    values = {f"{state}_count": float(len(by_state[state])) for state, _ in _STATES}
+    values["patterns_total"] = float(len(patterns))
+    vu = {k: "1" for k in values}
+    counts = (f"Of the server's {len(patterns)} patterns: " + ", ".join(f"{len(by_state[s])} {w}" for s, w in _STATES) + ".")
+    firing = f"Firing: {', '.join(by_state['firing'])}." if by_state["firing"] else ""
+    off = f"Off (more than one condition missing): {', '.join(by_state['off'])}." if by_state["off"] else ""
+    # could not be checked: grouped by the condition without a value, each with its reason in fixed words
+    groups: dict[tuple[str, str], list[str]] = {}
+    for n in by_state["incomplete"]:
+        for leg in patterns[n].get("no_value") or [{}]:
+            groups.setdefault((str(leg.get("leg") or "a condition"), _no_value_words(leg.get("why"))), []).append(n)
+    unchecked = " ".join(f"Could not be checked: {', '.join(names)} ({leg} has no value: {why})." for (leg, why), names in groups.items())
+    if unchecked:
+        unchecked += " A pattern that could not be checked is not quiet."
+    closing = " ".join((FORMING_IS, THIS_WEEKS_LINE, NOT_FORECASTS))
+
+    def entry(n: str):
+        c = patterns[n]
+        legs = c.get("in_the_way") or []
+        leg = str((legs[0] if legs else {}).get("leg") or "")
+        sig = dict(signals.get(leg) or {}, **{k: v for k, v in (legs[0] if legs else {}).items() if k not in ("leg", "role")})
+        state = "FORMING" if c.get("state") == "forming" else "One condition short"
+        v, u, gap = _gap_of(source, leg, sig, schema.get(leg) or {}, f"{n}.{leg}")
+        rv, ru, record = _pair_record(n, c.get("record") or {}, doc.get("counted_to") or "")
+        holds = [x for x in (c.get("requires") or []) if x != leg]
+        held = f" ({', '.join(holds)} {'holds' if len(holds) == 1 else 'hold'})" if holds else ""
+        return n, f"{state}: {n}{held}. In the way: {gap} {record}", dict(v, **rv), dict(u, **ru), leg
+
+    def nearness(n: str) -> float:
+        legs = patterns[n].get("in_the_way") or [{}]
+        d = _num(legs[0].get("distance"))
+        return d if d is not None else float("inf")
+
+    order = by_state["forming"] + sorted(by_state["one_short"], key=nearness)
+    entries = [entry(n) for n in order]
+    fixed = " ".join(x for x in (counts, firing, unchecked, off, closing) if x)
+    none = "" if order else "Nothing is forming and no pattern is one condition short."
+    detail, v, u, _ = _fit([(n, said, vals, units) for n, said, vals, units, _ in entries],
+                           FORMING_MAX_CONTEXT - len(fixed) - len(none) - 8)
+    values.update(v)
+    vu.update(u)
+    shown.extend(leg for n, _, vals, _, leg in entries if leg and any(k.startswith(f"{n}.") for k in v))
+    context = " ".join(x for x in (counts, firing, none, detail, unchecked, off, closing) if x)
+    table = [["Pattern", "State", "In the way", "Gap to its line", "In typical weekly moves"]]
+    for state, word in _STATES:
+        for n in by_state[state]:
+            c = patterns[n]
+            legs = c.get("in_the_way") or []
+            if state in ("forming", "one_short") and legs:
+                table.append([n, word, str(legs[0].get("leg")), _plain(legs[0]["margin"]) if _num(legs[0].get("margin")) is not None else "",
+                              _plain(legs[0]["distance"]) if _num(legs[0].get("distance")) is not None else "not given"])
+            elif state == "incomplete":
+                table.append([n, word, ", ".join(f"{x.get('leg')} (no value)" for x in c.get("no_value") or []), "", ""])
+            else:
+                table.append([n, word, ", ".join(str(x.get("leg")) for x in legs), "", ""])
+    return values, vu, context, table
+
+
+def _forming_conditions(source, doc, schema, behind_of, about, shown):
+    signals = doc["signals"]
+    active = [n for n, s in signals.items() if s.get("active")]
+    near = [n for n, s in signals.items() if not s.get("active") and _num(s.get("distance")) is not None and s["distance"] <= 1.0]
+    close = [n for n in near if signals[n].get("close")]          # the server's word: within a move AND the record separates
+    values = {"conditions_total": float(len(signals)), "holding_count": float(len(active)), "close_count": float(len(close)),
+              "within_one_move_count": float(len(near)),
+              "with_a_distance_count": float(sum(1 for s in signals.values() if _num(s.get("distance")) is not None))}
+    vu = {k: "1" for k in values}
+
+    def one(n: str):
+        sig, spec = signals[n], schema.get(n) or {}
+        if sig.get("active"):
+            v, u = {}, {}
+            unit = _gap_unit(source, sig, spec)
+            past = ""
+            if _num(sig.get("beyond")) is not None:
+                v[f"{n}.past_its_line_by"] = float(sig["beyond"])
+                if unit:
+                    u[f"{n}.past_its_line_by"] = unit
+                past = f", past its line by {_plain(sig['beyond'])}" + (f" ({unit})" if unit else "")
+            when = _iso_date(sig.get("as_of"))
+            return n, f"{n} holds now{past}{' (as of ' + when + ')' if when else ''}.", v, u
+        v, u, gap = _gap_of(source, n, sig, spec, n)
+        rv, ru, record = _own_record(n, sig.get("record") or {}, sig.get("separates"))
+        return n, " ".join(x for x in (gap, record) if x), dict(v, **rv), dict(u, **ru)
+
+    if about:
+        tokens = about.split()
+
+        def hay(n: str) -> str:
+            # the condition's own name and the catalogue's words for it: the same on every source (a series' name is
+            # not in a recording for every series, so matching on it would differ between a frozen run and a live one)
+            spec = schema.get(n) or {}
+            return " ".join((n, str(spec.get("desc") or ""), str(spec.get("label") or ""))).lower().replace("_", " ")
+
+        matched = [n for n in signals if all(t in hay(n) for t in tokens)]
+        if not matched:
+            raise ServerError(f"no condition of the catalogue is about '{about}': try one plain word (gasoline, distillate, "
+                              "crude, cushing, crack, brent, freight, gas, weather) or leave it out")
+
+        def rank(n: str):
+            s = signals[n]
+            d = _num(s.get("distance"))
+            return (1 if s.get("active") else 0 if d is not None else 2, d if d is not None else 0.0, n)
+
+        chosen = sorted(matched, key=rank)
+        head = (f"{len(matched)} of the server's {len(signals)} conditions are about '{about}'"
+                + (f"; the {FORMING_CONDITIONS} nearest to their line that do not hold come first" if len(matched) > FORMING_CONDITIONS else "") + ".")
+        values["matched_count"] = float(len(matched))
+        vu["matched_count"] = "1"
+        title, key = f"Conditions about {about}: how far each is from its line", f"forming:conditions:{about}"
+        parts = [one(n) for n in chosen[:FORMING_CONDITIONS]]
+        rest = chosen[FORMING_CONDITIONS:]
+    else:
+        head = (f"Of the server's {len(signals)} conditions {len(active)} hold now. {len(near)} that do not hold are within "
+                f"one typical weekly move of their line; for {len(close)} of them the record tells such weeks from others.")
+        title, key = "Conditions within one typical weekly move of their line", "forming:conditions"
+        parts = [one(n) for n in close + [n for n in near if n not in close]]
+        rest = []
+    closing = " ".join((THIS_WEEKS_LINE, NOT_FORECASTS))
+    more = f"Also about it, not written out: {', '.join(rest)}." if rest else ""
+    none = "" if parts else "No condition that does not hold is within one typical weekly move of its line."
+    detail, v, u, _ = _fit(parts, FORMING_MAX_CONTEXT - len(head) - len(more) - len(closing) - len(none) - 8)
+    values.update(v)
+    vu.update(u)
+    shown.extend(n for n, _, vals, _ in parts if not vals or any(k in v for k in vals))
+    return values, vu, " ".join(x for x in (head, none, detail, more, closing) if x), title, key
+
+
 def _years(body: dict, default: int = 3) -> int:
     try:
         return max(1, round((dt.date.fromisoformat(body["end"]) - dt.date.fromisoformat(body["start"])).days / 365.25))
@@ -1233,6 +1585,8 @@ REBUILD = {
     "maintenance": _maintenance,
     "changes": _changes,
     "history": _history,
+    # the outlook is read AGAIN, as the snapshot is for the signals
+    "forming": _forming,
 }
 for _tool, _fn in {"stats": stats, "volatility": volatility, "returns": returns, "breakpoints": breakpoints,
                    "outliers": outliers, "unit_root": unit_root, "acf": acf, "bubble_test": bubble_test,

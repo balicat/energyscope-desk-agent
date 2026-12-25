@@ -74,7 +74,9 @@ How to work
   Survey beside WTI futures: what producers need to drill a new well against the price now and a year ahead, or
   what oil executives forecast for WTI at a year's end against the futures contract for that time).
   The EnergyScope server's own analytics, the same the Excel add-in shows: get_signals (which of the server's
-  signals and contradictions fire now: the regime read), get_report (a standing weekly report with its written
+  signals and contradictions fire now: the regime read), get_forming (what is forming: which of the server's
+  patterns are one condition short of firing and how far off that condition is, which single conditions are close
+  to their line, and how often such a week was followed by firing), get_report (a standing weekly report with its written
   brief: US petroleum, natural gas, positioning, rigs), get_history (a series over several years: the data
   itself), get_stats, get_volatility, get_returns (returns and drawdown), get_correlation,
   get_rolling_correlation, get_spread_stats (a spread against its own history, with half-life), get_breakpoints
@@ -473,6 +475,38 @@ def get_signals(ctx: RunContext[Deps]) -> Reading:
     how often it has fired): point to it, and do not choose between its explanations."""
     # the reader's reading keeps the table; the model is handed the reading without it (contradictions.for_model)
     return contradictions.for_model(_server(ctx, "get_signals", {}, lambda: engine.signals(ctx.deps.source)))
+
+
+@agent.tool
+def get_forming(ctx: RunContext[Deps], view: Literal["patterns", "conditions"] = "patterns", about: str | None = None) -> Reading:
+    """What is forming: how near the server's patterns and single conditions are to firing (its signal outlook).
+    A condition is one fixed rule over one measure (a stock against the same week of earlier years, a crack, a
+    curve). A pattern is two or more conditions that tell a story when they hold together (a contradiction).
+    view "patterns": every pattern is firing, forming, one condition short, could not be checked, or off. For a
+    pattern that is forming or one condition short: the condition in the way, its gap to its line in its own unit
+    and in typical weekly moves, and the pattern's own record of how often such a week was followed by the pattern
+    firing within four weeks. Use for 'is anything forming', 'which patterns are one condition short and how far
+    off', 'how often does a forming pattern go on to fire', 'which near misses should I not lean on', 'which
+    patterns could not be checked, and why'.
+    view "conditions": the single conditions that do not hold and are within one typical weekly move of their line,
+    each with its own record ('which conditions are close to turning true'). With `about`, one plain word
+    (gasoline, distillate, crude, cushing, crack, brent, freight, gas, weather): the conditions about that subject,
+    however far off ('how close are gasoline stocks to their seasonal low').
+    How to say it. Use the reading's state words and no others: a pattern is forming only where its text says
+    FORMING; one condition short is not forming. Say each condition in plain words, as the note gives it, not by
+    its name alone. Give a gap with its unit and, where the text gives it, in typical weekly moves. A record is the
+    past, counted: give both rates as the text does ("in 27 of 83 weeks, 32.5%, against 15 of 395, 3.8%"), and
+    where the text says the two rates are NOT apart, say that by its record a near miss has told nothing. A gap is
+    to this week's line: never turn it into what the next report must show, or into how much a stock has to fall
+    or rise by next week; if that is asked, say this reading cannot give it. It holds this week's states only and
+    keeps no memory of last week's: if asked what changed since last week, say that it cannot tell. A pattern that
+    could not be checked is not quiet. Not a forecast: never say a pattern will fire. The page shows a table of
+    every pattern under your answer."""
+    reading = _server(ctx, "get_forming", {"view": view, "about": about},
+                      lambda: engine.forming(ctx.deps.source, view, about))
+    # the reader's reading keeps the table of every pattern; the model is handed the text, which says what the table
+    # says of the patterns it writes out (a gap the text does not show is not one of the reading's values)
+    return reading.model_copy(update={"table": []}) if reading.table else reading
 
 
 @agent.tool

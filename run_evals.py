@@ -124,6 +124,13 @@ SUITE = [
     # The EnergyScope server's own analytics, the same the Excel add-in shows (engine.py)
     ("regime_signals", "Which of the market signals and contradictions are firing right now?", [["PET.WCESTUS1.W"]],
      [("get_signals", {})], False),
+    # What is forming (engine.forming, the server's signal outlook): the patterns and the condition in the way of each,
+    # and one subject's conditions with how far each is from its line. Two of the ten questions the page's group
+    # "What is forming" lists; the frozen run replays the server's outlook of 25 Dec 2026 (sources.FROZEN_OUTLOOK).
+    ("forming_patterns", "Is anything forming in the oil market this week?", [["PET.WCESTUS1.W"]],
+     [("get_forming", {"view": "patterns"})], False),
+    ("forming_gasoline", "How close are gasoline stocks to their five-year low for the week?", [["PET.WGTSTUS1.W"]],
+     [("get_forming", {"view": "conditions", "about": "gasoline"})], False),
     # The balance (balance.py): which flows are behind a stock change, against the usual for the same weeks
     ("balance_crude", "Where did the barrels go: what is behind the change in US crude stocks over the last four weeks?",
      [US_CRUDE], [("get_balance", {"product": "crude"})], False),

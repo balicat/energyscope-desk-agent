@@ -67,6 +67,7 @@ class DataSource(Protocol):
     def history(self, series_id: str, start: dt.date | None = None) -> list[tuple[dt.date, float]]: ...
     def action(self, name: str, request: dict) -> dict | list: ...
     def snapshot(self) -> dict: ...
+    def outlook(self) -> dict: ...
 
 
 LOGIN_TIMEOUT_S = 10  # the Flight handshake; a call itself has 120 s
@@ -108,18 +109,34 @@ def snapshot_of(doc: dict) -> dict:
     return {"metrics": metrics, "fetched_at": meta.get("fetched_at", ""), "reasons": reasons}
 
 
+def outlook_of(doc: dict) -> dict:
+    """The server's signal outlook (GET /workspace/signal_outlook) as the forming reading takes it: for each
+    contradiction its state (firing, forming, one_short, incomplete, off), the condition in the way and the pair's
+    record; for each signal the move still needed before its rule fires. Only what the reading reads is kept, so a
+    recording of it stays small and a field the server adds later changes no recorded answer."""
+    if not isinstance(doc, dict) or not doc.get("ok") or not doc.get("contradictions") or not doc.get("signals"):
+        raise ServerError("the signal outlook is empty")
+    return {"contradictions": doc["contradictions"], "signals": doc["signals"],
+            "counted_to": (doc.get("table") or {}).get("counted_to") or "", "fetched_at": doc.get("fetched_at", "")}
+
+
 class Server:
     """The EnergyScope Flight server's actions, over pyarrow.flight (no other dependency).
 
     LIBRARIAN_FLIGHT is the address, LIBRARIAN_ES_KEY the API key, and LIBRARIAN_SNAPSHOT the URL of the server's
     live metric snapshot (its HTTP side). The defaults are the server beside the lake on ms02, where the service
     and its gate run; elsewhere set LIBRARIAN_FLIGHT=grpc+tls://data.energyscope.io:443 (the snapshot is not
-    published outside ms02, so get_signals then says it cannot be read)."""
+    published outside ms02, so get_signals then says it cannot be read). LIBRARIAN_OUTLOOK is the URL of the
+    server's signal outlook, at the same HTTP side (get_forming reads it; `include_slow=1` so that the measures on
+    the yearly European series are computed, as the Workspace page asks it)."""
 
-    def __init__(self, address: str | None = None, key: str | None = None, snapshot_url: str | None = None):
+    def __init__(self, address: str | None = None, key: str | None = None, snapshot_url: str | None = None,
+                 outlook_url: str | None = None):
         self.address = address or os.environ.get("LIBRARIAN_FLIGHT", "grpc://localhost:8815")
         self.key = key or os.environ.get("LIBRARIAN_ES_KEY", "demo")
         self.snapshot_url = snapshot_url or os.environ.get("LIBRARIAN_SNAPSHOT", "http://localhost:8816/workspace/live_snapshot")
+        self.outlook_url = outlook_url or os.environ.get(
+            "LIBRARIAN_OUTLOOK", "http://localhost:8816/workspace/signal_outlook?include_slow=1")
         self._client = None
         self._headers = []
         self._lock = threading.Lock()  # serve.py answers questions on several threads
@@ -195,6 +212,14 @@ class Server:
         except (OSError, ValueError) as e:
             raise ServerError(f"the live metric snapshot could not be read: {e}") from None
         return snapshot_of(doc)
+
+    def outlook(self) -> dict:
+        try:
+            with urllib.request.urlopen(self.outlook_url, timeout=90) as r:
+                doc = json.loads(r.read())
+        except (OSError, ValueError) as e:
+            raise ServerError(f"the signal outlook could not be read: {e}") from None
+        return outlook_of(doc)
 
 
 # Datasets the agent may search, with the one line the model is given about each.
@@ -327,6 +352,9 @@ class ParquetLakeSource:
     def snapshot(self) -> dict:
         return self.server.snapshot()
 
+    def outlook(self) -> dict:
+        return self.server.outlook()
+
 
 def _clean(rows, start: dt.date | None) -> list[tuple[dt.date, float]]:
     """Sorted (date, value) pairs: no nulls, no unreadable periods, nothing dated after today (forecasts)."""
@@ -368,6 +396,9 @@ def ahead(source, series_id: str) -> list[tuple[dt.date, float]]:
     return list(read(series_id)) if read is not None else []
 
 
+FROZEN_OUTLOOK = "outlook_2026-12-25.json"
+
+
 class FixtureSource:
     """A small frozen copy of the series the eval suite touches (fixtures/series.json).
 
@@ -383,6 +414,15 @@ class FixtureSource:
         self._data = {sid: [(dt.date.fromisoformat(d), v) for d, v in rows] for sid, rows in doc["data"].items()}
         self._actions = doc.get("actions", {})   # request_key -> the server's answer, or {"error": ...}
         self._snapshot = doc.get("snapshot")
+        # The server's signal outlook (get_forming). A recording made before 25 Dec 2026 holds none: the server could
+        # not give one for its day, and cannot give one for a past day now. Such a recording replays the outlook
+        # frozen beside it (FROZEN_OUTLOOK, the server's answer of the day in its name), so the suite's two forming
+        # cases run on frozen data; a recording that holds its own outlook uses its own.
+        self._outlook = doc.get("outlook")
+        beside = os.path.join(os.path.dirname(path) or ".", FROZEN_OUTLOOK)
+        if self._outlook is None and os.path.exists(beside):
+            with open(beside, encoding="utf-8") as f:
+                self._outlook = outlook_of(json.load(f))
 
     def search(self, query: str, limit: int = 10, dataset: str | None = None) -> list[SeriesHit]:
         tokens = [t for t in _norm(query).split() if t]
@@ -409,6 +449,11 @@ class FixtureSource:
         if not self._snapshot:
             raise ServerError("the recording holds no metric snapshot")
         return self._snapshot
+
+    def outlook(self) -> dict:
+        if not self._outlook:
+            raise ServerError("the recording holds no signal outlook")
+        return self._outlook
 
 
 class FlightSource:
@@ -455,6 +500,9 @@ class FlightSource:
     def snapshot(self) -> dict:
         return Server().snapshot()
 
+    def outlook(self) -> dict:
+        return Server().outlook()
+
 
 class RecordingSource:
     """Wraps a source and remembers every series it served, to write the fixture file from a real run."""
@@ -465,6 +513,7 @@ class RecordingSource:
         self._data: dict[str, dict[dt.date, float]] = {}
         self._actions: dict[str, dict | list] = {}
         self._snapshot: dict | None = None
+        self._outlook: dict | None = None
 
     def action(self, name: str, request: dict) -> dict | list:
         try:
@@ -479,6 +528,11 @@ class RecordingSource:
         if self._snapshot is None:
             self._snapshot = self.inner.snapshot()
         return self._snapshot
+
+    def outlook(self) -> dict:
+        if self._outlook is None:
+            self._outlook = self.inner.outlook()
+        return self._outlook
 
     def search(self, query: str, limit: int = 10, dataset: str | None = None) -> list[SeriesHit]:
         hits = self.inner.search(query, limit, dataset)
@@ -508,6 +562,8 @@ class RecordingSource:
             "actions": dict(sorted(self._actions.items())),
             "snapshot": self._snapshot,
         }
+        if self._outlook is not None:
+            doc["outlook"] = self._outlook
         with open(path, "w", encoding="utf-8") as f:
             json.dump(doc, f, separators=(",", ":"))
             f.write("\n")
@@ -552,6 +608,10 @@ class RecordingSource:
                     added["dated_for_undated"] += 1
                 doc.setdefault("actions", {})[key] = answer
                 added["actions"] += 1
+        # the signal outlook is added like a new request: only when the recording holds none
+        if self._outlook is not None and not doc.get("outlook"):
+            doc["outlook"] = self._outlook
+            added["outlook"] = 1
         doc["meta"] = [m for _, m in sorted(meta.items())]
         doc["data"] = dict(sorted(doc["data"].items()))
         doc["actions"] = dict(sorted(doc["actions"].items()))

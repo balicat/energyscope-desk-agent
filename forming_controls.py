@@ -1,0 +1,323 @@
+"""Control for the reading of what is forming (engine.forming, the tool get_forming): what it must say, what it must
+not say, and what the checks must catch in a sentence written over it.
+
+    python forming_controls.py        # exit 1 if any expectation fails
+
+No model, no server. The server's answers are frozen: its signal outlook and its catalogue as they stood on
+25 Dec 2026 (fixtures/outlook_2026-12-25.json, fixtures/schema_2026-12-25.json: GET /workspace/signal_outlook with
+include_slow=1, and the derived_signals action with schema true). Every expected figure below was read off the
+outlook file by hand, not taken from the code.
+"""
+import copy
+import json
+import os
+import re
+import sys
+
+os.environ.setdefault("LIBRARIAN_TODAY", "2026-12-25")
+
+from es_agent import engine, metrics, prose, sources  # noqa: E402
+from es_agent.models import DeskAnswer  # noqa: E402
+from es_agent.sources import FixtureSource, ServerError  # noqa: E402
+from es_agent.verify import verify  # noqa: E402
+
+with open("fixtures/outlook_2026-12-25.json", encoding="utf-8") as f:
+    OUTLOOK = json.load(f)
+with open("fixtures/schema_2026-12-25.json", encoding="utf-8") as f:
+    SCHEMA = json.load(f)
+
+
+class Frozen:
+    """The frozen series (their names and units) with the server's outlook and catalogue of 25 Dec 2026."""
+
+    def __init__(self, outlook=None, schema=SCHEMA):
+        self.inner = FixtureSource("fixtures/series.json")
+        self.doc = copy.deepcopy(OUTLOOK if outlook is None else outlook)
+        self.schema = schema
+
+    def outlook(self):
+        return sources.outlook_of(self.doc)
+
+    def action(self, name, request):
+        if name == "derived_signals" and request == {"schema": True}:
+            if self.schema is None:
+                raise ServerError("the catalogue cannot be read")
+            return self.schema
+        return self.inner.action(name, request)
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+
+source = Frozen()
+checks = []
+
+
+def check(what, ok, detail=""):
+    checks.append((what, bool(ok), str(detail)[:300]))
+
+
+def answer_of(readings, summary="The tables show it."):
+    return DeskAnswer(facts=[], readings=list(readings), cites=[r.key for r in readings], summary=summary)
+
+
+def wrong(text, *readings):
+    """What the validator's own two checks object to in a sentence over these readings."""
+    a = answer_of(readings, text)
+    return metrics.untraceable_numbers(a) + metrics.direction_problems(a)
+
+
+def numbers_in(text):
+    """Every number a text shows, dates taken out: (the number, how many decimals it is written with)."""
+    text = re.sub(r"\d{4}-\d{2}-\d{2}", " ", text)
+    text = re.sub(r"[A-Za-z_]+[A-Za-z0-9_.]*\d[A-Za-z0-9_.]*", " ", text)          # names: PET.WGTSTUS1.W, 20th
+    return [(float(m.replace(",", "")), len(m.split(".")[1]) if "." in m else 0) for m in re.findall(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?", text)]
+
+
+def every_number_is_a_value(reading):
+    """A server reading's text gives no number of its own: each one must be a value of the reading, rounded as shown."""
+    missing = [n for n, dp in numbers_in(reading.context)
+               if not any(abs(round(v, dp) - n) < 10 ** -(dp + 1) or abs(round(abs(v), dp) - abs(n)) < 10 ** -(dp + 1) for v in reading.values.values())]
+    return missing
+
+
+# ---- 1. the patterns: counts, the condition in the way, the record ------------------------------------------------
+P = engine.forming(source)
+v = P.values
+check("1 the reading is the server's, with its request, and is rebuilt by asking again",
+      P.key == "forming:patterns" and P.request == {"tool": "forming", "action": "signal_outlook", "body": {"view": "patterns"}}
+      and str(P.period) == "2026-12-25", (P.key, P.request, P.period))
+check("1 the states are counted as the server gives them: 2 firing, 0 forming, 3 one short, 5 not checked, 8 off, 18 in all",
+      (v["firing_count"], v["forming_count"], v["one_short_count"], v["incomplete_count"], v["off_count"], v["patterns_total"]) == (2, 0, 3, 5, 8, 18),
+      {k: x for k, x in v.items() if k.endswith(("_count", "_total")) and "." not in k})
+check("1 its first sentence says them in words",
+      P.context.startswith("Of the server's 18 patterns: 2 firing, 0 forming, 3 one condition short, 5 could not be checked, 8 off. "
+                           "Firing: forced_storage_build, regime_curve_destruction."), P.context[:200])
+G = "high_runs_low_gasoline.gasoline_undersupplied."
+R = "high_runs_low_gasoline."
+check("1 gasoline stocks, the condition in the way of high runs with low gasoline: level, line, gap, typical move",
+      (v[G + "current"], v[G + "line"], v[G + "gap"], v[G + "gap_in_typical_moves"], v[G + "typical_move"]) == (227221.0, 222659.0, 4562.0, 1.084, 4206.8),
+      {k: x for k, x in v.items() if k.startswith(G)})
+check("1 a record's counts are plain counts, with no unit of a stock or a price",
+      P.value_units[R + "after_forming_week.fired_count"] == "1" and P.value_units[R + "after_forming_week.weeks_count"] == "1"
+      and R + "after_forming_week.pct" not in P.value_units, {k: u for k, u in P.value_units.items() if "after_" in k})
+check("1 each in thousand barrels, the series' own unit; the distance has none",
+      all(P.value_units[G + k] == "Thousand Barrels" for k in ("current", "line", "gap", "typical_move"))
+      and P.value_units[G + "gap_in_typical_moves"] == "1", {k: u for k, u in P.value_units.items() if k.startswith(G)})
+check("1 written out with its date, and not called forming (1.084 moves is more than one)",
+      "One condition short: high_runs_low_gasoline (refinery_strong holds). In the way: gasoline_undersupplied does not hold: its series "
+      "PET.WGTSTUS1.W stood at 227,221 on 2026-12-18, this week's line is 222,659, the gap is 4,562 (Thousand Barrels), which is 1.084 "
+      "typical weekly moves (one typical move: 4,206.8)." in P.context and "FORMING" not in P.context, P.context[150:600])
+check("1 its record: 27 of 83 weeks (32.5%) after a forming week, 15 of 395 (3.8%) after a week one short, and they are apart",
+      (v[R + "after_forming_week.fired_count"], v[R + "after_forming_week.weeks_count"], v[R + "after_forming_week.pct"],
+       v[R + "after_one_short_week.fired_count"], v[R + "after_one_short_week.weeks_count"], v[R + "after_one_short_week.pct"]) == (27, 83, 32.5, 15, 395, 3.8)
+      and "Its record to 2026-12-11: after a week with that condition within one typical weekly move the pattern fired within four weeks "
+          "in 27 of 83 weeks (32.5%); after a week with it further off, in 15 of 395 weeks (3.8%). The two rates are apart beyond their bounds." in P.context)
+C = "cold_snap_low_distillate."
+check("1 the cold snap with low distillate: 9 of 54 (16.7%) against 7 of 73 (9.6%), and the text says they are NOT apart",
+      (v[C + "after_forming_week.fired_count"], v[C + "after_forming_week.weeks_count"], v[C + "after_forming_week.pct"],
+       v[C + "after_one_short_week.fired_count"], v[C + "after_one_short_week.weeks_count"], v[C + "after_one_short_week.pct"]) == (9, 54, 16.7, 7, 73, 9.6)
+      and "in 9 of 54 weeks (16.7%); after a week with it further off, in 7 of 73 weeks (9.6%). The two rates are NOT apart beyond their "
+          "bounds: by its record a near miss of this pattern has told nothing." in P.context)
+check("1 its gap is the measure's own (a z-score: no unit), 4.188602 from the line, 2.482 typical moves",
+      (v[C + "heating_oil_cold_snap.gap"], v[C + "heating_oil_cold_snap.gap_in_typical_moves"]) == (4.188602, 2.482)
+      and P.value_units[C + "heating_oil_cold_snap.gap"] == "1", {k: x for k, x in v.items() if k.startswith(C + "heating")})
+F = "supply_shock_signature.freight_extreme."
+check("1 freight, with no counted history: the gap and no distance, said in fixed words; no record",
+      v[F + "gap"] == 0.587014 and F + "gap_in_typical_moves" not in v
+      and "freight_extreme does not hold: its measure is 0.587014 from its line (it reads 2.413 on 2026-12-24); the history of this rule "
+          "has not been counted, so there is no typical weekly move to measure the gap in. It has no record with this condition in the way." in P.context)
+check("1 the nearest in typical moves comes first, one with no distance last",
+      P.context.index("high_runs_low_gasoline") < P.context.index("cold_snap_low_distillate (") < P.context.index("supply_shock_signature"))
+check("1 the five that could not be checked, by the condition without a value, and that this is not quiet",
+      "Could not be checked: arb_shut_but_eu_drawing, us_comfortable_eu_tight, global_stocks_tight (eu_oil_stocks_tight has no value: its "
+      "series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data)." in P.context
+      and "Could not be checked: eu_comfortable_us_tight (eu_oil_stocks_comfortable has no value" in P.context
+      and "Could not be checked: rotterdam_squeeze (nl_stocks_tight has no value" in P.context
+      and "A pattern that could not be checked is not quiet." in P.context)
+check("1 the server's raw reasons are not in the text", not re.search(r"Seasonal context|no record:|the metric has no value", P.context), P.context)
+check("1 the eight that are off, and the three closing lines whole",
+      "Off (more than one condition missing): refiner_margin_trap, diesel_clean_long, gasoline_overhang, freight_locked_arb, "
+      "crude_build_products_at_lows, fundamental_rally, flow_freight_divergence, opec_revision_vs_price." in P.context
+      and P.context.endswith(" ".join((engine.FORMING_IS, engine.THIS_WEEKS_LINE, engine.NOT_FORECASTS))), P.context[-400:])
+check("1 the text fits its bound and is not cut", len(P.context) <= engine.FORMING_MAX_CONTEXT and not P.context.endswith("..."), len(P.context))
+check("1 every number of the text is a value of the reading", every_number_is_a_value(P) == [], every_number_is_a_value(P))
+check("1 the thresholds of the conditions in the way are values, with their measure's unit",
+      (v["gasoline_undersupplied.threshold"], v["heating_oil_cold_snap.threshold"], v["freight_extreme.threshold"]) == (20, 2, 3)
+      and P.value_units["gasoline_undersupplied.threshold"] == "percent" and P.value_units["heating_oil_cold_snap.threshold"] == "1")
+check("1 the note gives each condition named in the catalogue's own words",
+      P.note.startswith("The conditions named, in the catalogue's own words: gasoline_undersupplied: Gasoline stocks < 20th seasonal percentile; "
+                        "heating_oil_cold_snap: "), P.note[:200])
+check("1 the series behind every condition that has a value are the reading's (crude, gasoline and distillate stocks among them)",
+      {"PET.WCESTUS1.W", "PET.WGTSTUS1.W", "PET.WDISTUS1.W"} <= set(P.series_ids) and len(P.series_ids) > 20, len(P.series_ids))
+check("1 the reader's table has every pattern with its state",
+      P.table[0] == ["Pattern", "State", "In the way", "Gap to its line", "In typical weekly moves"] and len(P.table) == 19
+      and ["high_runs_low_gasoline", "one condition short", "gasoline_undersupplied", "4,562", "1.084"] in P.table
+      and ["supply_shock_signature", "one condition short", "freight_extreme", "0.587014", "not given"] in P.table
+      and ["forced_storage_build", "firing", "", "", ""] in P.table
+      and ["rotterdam_squeeze", "could not be checked", "nl_stocks_tight (no value)", "", ""] in P.table, P.table[:4])
+
+# ---- 2. the independent check ------------------------------------------------------------------------------------------
+check("2 the independent check passes the reading as it is", verify(answer_of([P]), source) == [], verify(answer_of([P]), source))
+planted = [("a gap a thousand wider", P.model_copy(update={"values": dict(v, **{G + "gap": 5562.0})})),
+           ("a state word changed in the text", P.model_copy(update={"context": P.context.replace("One condition short: high_runs", "FORMING: high_runs", 1)})),
+           ("a row of the table changed", P.model_copy(update={"table": [P.table[0]] + [["forced_storage_build", "off", "", "", ""]] + P.table[2:]})),
+           ("the day before", P.model_copy(update={"period": P.period.replace(day=24)}))]
+missed = [name for name, r in planted if not any("differs from source" in x for x in verify(answer_of([r]), source))]
+check("2 a planted value, state word, table row or day is found by it: 4 of 4", not missed, missed)
+
+# ---- 3. the states follow the server's answer ----------------------------------------------------------------------------
+doc = copy.deepcopy(OUTLOOK)
+doc["contradictions"]["high_runs_low_gasoline"]["state"] = "forming"
+doc["contradictions"]["high_runs_low_gasoline"]["in_the_way"][0].update(distance=0.9, margin=3786.0)
+doc["signals"]["gasoline_undersupplied"].update(distance=0.9, margin=3786.0, current=226445.0)
+Fm = engine.forming(Frozen(doc))
+check("3 a pattern the server calls forming is written FORMING, first, and counted",
+      Fm.values["forming_count"] == 1 and Fm.values["one_short_count"] == 2
+      and "8 off. Firing: forced_storage_build, regime_curve_destruction. FORMING: high_runs_low_gasoline (refinery_strong holds)." in Fm.context
+      and ["high_runs_low_gasoline", "forming", "gasoline_undersupplied", "3,786", "0.9"] in Fm.table, Fm.context[:330])
+doc = copy.deepcopy(OUTLOOK)
+for name in ("high_runs_low_gasoline", "cold_snap_low_distillate", "supply_shock_signature"):
+    doc["contradictions"][name] = {"requires": doc["contradictions"][name]["requires"], "excludes": [], "state": "off",
+                                   "in_the_way": [{"leg": x, "role": "required"} for x in doc["contradictions"][name]["requires"]]}
+Nn = engine.forming(Frozen(doc))
+check("3 with nothing forming and nothing one short the text says so",
+      "Nothing is forming and no pattern is one condition short." in Nn.context and Nn.values["one_short_count"] == 0 and Nn.values["off_count"] == 11
+      and not any(k.count(".") for k in Nn.values), Nn.context[:300])
+doc = copy.deepcopy(OUTLOOK)
+doc["signals"]["gasoline_undersupplied"]["no_distance"] = ("switched off: the same-week average of PET.WGTSTUS1.W is 1.9, under the 30 the "
+                                                           "measure needs (out of season), so it reads 0 and the rule cannot fire")
+for k in ("distance", "typical_move"):
+    doc["signals"]["gasoline_undersupplied"].pop(k)
+    doc["contradictions"]["high_runs_low_gasoline"]["in_the_way"][0].pop(k)
+doc["contradictions"]["high_runs_low_gasoline"]["in_the_way"][0]["no_distance"] = doc["signals"]["gasoline_undersupplied"]["no_distance"]
+Sw = engine.forming(Frozen(doc))
+check("3 a reason of the server's that holds figures is said in fixed words: neither 1.9 nor 30 reaches the text",
+      "its measure is switched off for now (out of season, or its own gate is closed), so it has no gap to climb" in Sw.context
+      and "1.9" not in Sw.context and "under the 30" not in Sw.context and every_number_is_a_value(Sw) == [], every_number_is_a_value(Sw))
+doc = copy.deepcopy(OUTLOOK)
+template = doc["contradictions"]["high_runs_low_gasoline"]
+for i in range(12):
+    doc["contradictions"][f"made_up_pattern_{chr(97 + i)}"] = copy.deepcopy(template)
+Many = engine.forming(Frozen(doc))
+left = re.search(r"Not written out here: ([^.]*)\.", Many.context)
+left_names = left[1].split(", ") if left else []
+check("3 fifteen patterns one short: the text stays within its bound, the closing lines stay, the rest are named",
+      len(Many.context) <= engine.FORMING_MAX_CONTEXT and Many.context.endswith(engine.NOT_FORECASTS) and len(left_names) >= 8
+      and Many.values["one_short_count"] == 15, (len(Many.context), left_names))
+check("3 a pattern that is not written out gives no value: a figure the text does not show is not handed to the model",
+      left_names and not any(k.startswith(n + ".") for n in left_names for k in Many.values) and every_number_is_a_value(Many) == [],
+      [k for n in left_names for k in Many.values if k.startswith(n + ".")][:4])
+
+# ---- 4. what cannot be read ---------------------------------------------------------------------------------------------
+try:
+    engine.forming(FixtureSource("fixtures/series.json") if not FixtureSource("fixtures/series.json")._outlook else Frozen({"ok": False}))
+    check("4 without an outlook the reading is refused", False, "not refused")
+except ServerError as e:
+    check("4 without an outlook the reading is refused, in words the model can act on", "signal outlook" in str(e), e)
+try:
+    Frozen({"ok": True, "contradictions": {}, "signals": {}}).outlook()
+    check("4 an empty outlook is refused", False, "not refused")
+except ServerError as e:
+    check("4 an empty outlook is refused", "empty" in str(e), e)
+Bare = engine.forming(Frozen(schema=None))
+check("4 with the catalogue unreadable the reading still stands: names alone, no note, the series' unit still known",
+      Bare.note == "" and not any(k.endswith(".threshold") for k in Bare.values) and Bare.values[G + "gap"] == 4562.0
+      and Bare.value_units[G + "gap"] == "Thousand Barrels" and C + "heating_oil_cold_snap.gap" not in Bare.value_units
+      and "PET.WGTSTUS1.W" in Bare.series_ids, (Bare.note, sorted(Bare.series_ids)[:5]))
+
+# ---- 5. the single conditions -------------------------------------------------------------------------------------------------
+Cn = engine.forming(source, "conditions")
+c = Cn.values
+check("5 the counts: 67 conditions, 18 hold, 5 that do not hold are within one typical move, for 3 the record separates",
+      (c["conditions_total"], c["holding_count"], c["within_one_move_count"], c["close_count"], c["with_a_distance_count"]) == (67, 18, 5, 3, 29)
+      and Cn.context.startswith("Of the server's 67 conditions 18 hold now. 5 that do not hold are within one typical weekly move of their "
+                                "line; for 3 of them the record tells such weeks from others."), Cn.context[:220])
+check("5 crude stocks: 423,309 against a line of 416,779, a gap of 6,530, 0.776 moves; 97 of 189 (51.3%) against 60 of 1547 (3.9%)",
+      (c["crude_undersupplied.current"], c["crude_undersupplied.line"], c["crude_undersupplied.gap"], c["crude_undersupplied.gap_in_typical_moves"],
+       c["crude_undersupplied.after_close_week.fired_count"], c["crude_undersupplied.after_close_week.weeks_count"], c["crude_undersupplied.after_close_week.pct"],
+       c["crude_undersupplied.after_far_week.fired_count"], c["crude_undersupplied.after_far_week.weeks_count"], c["crude_undersupplied.after_far_week.pct"])
+      == (423309, 416779, 6530, 0.776, 97, 189, 51.3, 60, 1547, 3.9))
+order = [Cn.context.index(n + " does not hold") for n in ("gasoline_oversupplied", "crude_undersupplied", "weather_mild_winter", "crude_building", "crude_build_above_usual")]
+check("5 the three whose record separates come first, then the two whose record does not, and those two say so",
+      order == sorted(order) and Cn.context.count("The two rates are apart beyond their bounds.") == 3
+      and Cn.context.count("The two rates are NOT apart beyond their bounds: by its record being close has told nothing.") == 2, order)
+check("5 every number of its text is a value, it fits its bound, and it is the server's reading",
+      every_number_is_a_value(Cn) == [] and len(Cn.context) <= engine.FORMING_MAX_CONTEXT and Cn.key == "forming:conditions"
+      and Cn.request["body"] == {"view": "conditions"} and Cn.table == [], (every_number_is_a_value(Cn), len(Cn.context)))
+Gs = engine.forming(source, "conditions", "Gasoline")
+g = Gs.values
+names = re.findall(r"(gasoline_\w+) does not hold", Gs.context)
+check("5 about gasoline: five conditions, the nearest to its line first",
+      Gs.key == "forming:conditions:gasoline" and g["matched_count"] == 5 and Gs.request["body"] == {"view": "conditions", "about": "gasoline"}
+      and names == ["gasoline_oversupplied", "gasoline_undersupplied", "gasoline_supplied_weak", "gasoline_cover_thin", "gasoline_crack_extreme"]
+      and (g["gasoline_undersupplied.gap"], g["gasoline_undersupplied.gap_in_typical_moves"]) == (4562, 1.084)
+      and (g["gasoline_undersupplied.after_close_week.fired_count"], g["gasoline_undersupplied.after_close_week.weeks_count"],
+           g["gasoline_undersupplied.after_close_week.pct"]) == (82, 197, 41.6), (Gs.key, names))
+check("5 a question about one subject shows that subject's series only",
+      "PET.WGTSTUS1.W" in Gs.series_ids and "PET.WCESTUS1.W" not in Gs.series_ids and len(Gs.series_ids) < 10, Gs.series_ids)
+Ds = engine.forming(source, "conditions", "distillate")
+check("5 a condition that holds is said to hold, with how far past its line: distillate stocks, 764 thousand barrels",
+      "distillate_undersupplied holds now, past its line by 764 (Thousand Barrels) (as of 2026-12-18)." in Ds.context
+      and Ds.values["distillate_undersupplied.past_its_line_by"] == 764 and Ds.value_units["distillate_undersupplied.past_its_line_by"] == "Thousand Barrels"
+      and every_number_is_a_value(Ds) == [], Ds.context[:400])
+said = re.findall(r"(\w+) (does not hold|holds now)", Ds.context)
+check("5 about distillate: the two that do not hold come first, the nearer to its line before the other, then the two that hold",
+      said == [("distillate_oversupplied", "does not hold"), ("distillate_cover_thin", "does not hold"),
+               ("distillate_supplied_weak", "holds now"), ("distillate_undersupplied", "holds now")] and Ds.values["matched_count"] == 4, said)
+doc = copy.deepcopy(OUTLOOK)
+doc["signals"]["distillate_undersupplied"].update(distance=0.5, typical_move=1500.0)      # it holds: it is not "near its line"
+Hd = engine.forming(Frozen(doc), "conditions")
+check("5 a condition that holds is not counted among those near their line, whatever distance the server gives beside it",
+      Hd.values["within_one_move_count"] == 5 and "distillate_undersupplied" not in Hd.context, Hd.values["within_one_move_count"])
+doc = copy.deepcopy(OUTLOOK)
+doc["signals"]["gasoline_undersupplied"]["as_of"] = "2027"
+doc["contradictions"]["high_runs_low_gasoline"]["in_the_way"][0]["as_of"] = "2027"
+Yr = engine.forming(Frozen(doc))
+check("5 a period that is a year alone is not written as a date", "stood at 227,221, this week's line" in Yr.context and "2027" not in Yr.context,
+      Yr.context[200:420])
+Eu = engine.forming(source, "conditions", "eu oil stocks")
+check("5 a condition with no value says so in fixed words",
+      "eu_oil_stocks_tight has no value: its series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data." in Eu.context,
+      Eu.context[:400])
+try:
+    engine.forming(source, "conditions", "zebra")
+    check("5 a word no condition is about is refused with what to try", False, "not refused")
+except ServerError as e:
+    check("5 a word no condition is about is refused with what to try", "no condition of the catalogue is about 'zebra'" in str(e) and "gasoline" in str(e), e)
+check("5 the independent check passes the three conditions readings and finds a planted record",
+      verify(answer_of([Cn, Gs, Ds]), source) == []
+      and any("differs from source" in x for x in verify(answer_of([Gs.model_copy(update={"values": dict(g, **{"gasoline_undersupplied.after_close_week.pct": 51.6})})]), source)))
+
+# ---- 6. sentences over the reading: what the validator's checks pass and refuse ---------------------------------------------------
+TRUE = [
+    "2 of the 18 patterns are firing, none is forming and 3 are one condition short; 5 could not be checked.",
+    "Gasoline stocks stood at 227,221 thousand barrels on 2026-12-18, 4,562 thousand barrels above this week's line of 222,659, about 1.08 typical weekly moves.",
+    "The gap is about 4.56 million barrels.",
+    "After a week like that the pattern fired within four weeks in 27 of 83 weeks (32.5%), against 15 of 395 (3.8%).",
+    "For the cold snap pattern the rates are 16.7% and 9.6%, which its record does not tell apart.",
+    "Gasoline stocks would have to be below the 20th seasonal percentile.",
+]
+for text in TRUE:
+    check(f"6 passes: {text[:70]}", wrong(text, P) == [], wrong(text, P))
+FALSE = [
+    ("a gap in dollars", "The gap is 4,562 dollars a barrel."),
+    ("a rate given the unit of a stock", "Gasoline stocks are 32.5 thousand barrels above the line."),
+    ("a count written as a percent", "The pattern fired in 27% of such weeks."),
+    ("a count of weeks written as a percent", "It followed in 83% of the weeks."),
+    ("a figure no tool returned", "Stocks would have to fall by 5,000 thousand barrels."),
+    ("a record's count given the unit of a stock", "Gasoline stocks rose by 27 thousand barrels."),
+    ("a record's count given a price", "The gap is worth 83 dollars a barrel."),
+    ("a date no tool returned", "The line is for 2026-12-26."),
+    ("a month in words", "The record runs to December."),
+    ("a gap of a pattern that is not in the reading", "The gap for the refiner margin pattern is 12,400 thousand barrels."),
+]
+for why, text in FALSE:
+    check(f"6 refused ({why}): {text[:60]}", wrong(text, P) != [], "passed")
+
+wrong_n = 0
+for what, ok, detail in checks:
+    wrong_n += not ok
+    print(("ok    " if ok else "WRONG ") + what + ("" if ok else f": {detail}"))
+print(f"{len(checks) - wrong_n} of {len(checks)} as expected")
+sys.exit(1 if wrong_n else 0)

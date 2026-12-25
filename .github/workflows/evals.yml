@@ -28,6 +28,8 @@ jobs:
         run: python record_controls.py
       - name: Second look control, the balance with a hand-worked answer, which readings call for a look, what an answer owes
         run: python second_look_controls.py
+      - name: Forming control, the reading of the server's signal outlook on its frozen answer, and what the checks refuse in a sentence over it
+        run: python forming_controls.py
       - name: Positioning control, a market reported twice a week, on stand-in report dates worked by hand
         run: python positioning_controls.py
       - name: Engine control, the server readings refuse unlike spreads and their check re-reads the signals' inputs
