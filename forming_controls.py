@@ -106,8 +106,16 @@ check("1 each in thousand barrels, the series' own unit; the distance has none",
       and P.value_units[G + "gap_in_typical_moves"] == "1", {k: u for k, u in P.value_units.items() if k.startswith(G)})
 check("1 written out with its date, and not called forming (1.084 moves is more than one)",
       "One condition short: high_runs_low_gasoline (refinery_strong holds). In the way: gasoline_undersupplied does not hold: its series "
-      "PET.WGTSTUS1.W stood at 227,221 on 2026-12-18, this week's line is 222,659, the gap is 4,562 (Thousand Barrels), which is 1.084 "
-      "typical weekly moves (one typical move: 4,206.8)." in P.context and "FORMING" not in P.context, P.context[150:600])
+      "PET.WGTSTUS1.W stood at 227,221 on 2026-12-18, this week's line is 222,659 (the lowest of the same week in the 5 prior years), the gap is "
+      "4,562 (Thousand Barrels), which is 1.084 typical weekly moves (one typical move: 4,206.8)." in P.context and "FORMING" not in P.context
+      and v[G + "prior_years"] == 5, P.context[150:600])
+# which of the prior years' values a line is: the cases the server's own rule names (flight workspace_routes._outlook_seasonal_line),
+# and the two this reading was checked against on the live server on 25 Dec 2026 (gasoline: 222,659 the lowest and 228,489 the highest of
+# 2021 to 2025; crude: 416,779 the lowest)
+check("1 the word for a line follows the rule's own numbers: the lowest, the highest, or neither",
+      [engine._line_is(*x) for x in (("<", 20, 5), ("<", 10, 10), (">", 90, 5), (">", 80, 5), (">=", 99, 5), ("<", 50, 5), (">", 50, 10),
+                                     ("<", 20, None), ("~", 20, 5), ("<", 20, 1))]
+      == ["the lowest", "the lowest", "the highest", "the highest", "the highest", "", "", "", "", ""])
 check("1 its record: 27 of 83 weeks (32.5%) after a forming week, 15 of 395 (3.8%) after a week one short, and they are apart",
       (v[R + "after_forming_week.fired_count"], v[R + "after_forming_week.weeks_count"], v[R + "after_forming_week.pct"],
        v[R + "after_one_short_week.fired_count"], v[R + "after_one_short_week.weeks_count"], v[R + "after_one_short_week.pct"]) == (27, 83, 32.5, 15, 395, 3.8)
@@ -132,11 +140,12 @@ check("1 freight, with no counted history: the gap and no distance, said in fixe
 check("1 the nearest in typical moves comes first, one with no distance last",
       P.context.index("high_runs_low_gasoline") < P.context.index("cold_snap_low_distillate (") < P.context.index("supply_shock_signature"))
 check("1 the five that could not be checked, by the condition without a value, and that this is not quiet",
-      "Could not be checked: arb_shut_but_eu_drawing, us_comfortable_eu_tight, global_stocks_tight (eu_oil_stocks_tight has no value: its "
-      "series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data)." in P.context
-      and "Could not be checked: eu_comfortable_us_tight (eu_oil_stocks_comfortable has no value" in P.context
-      and "Could not be checked: rotterdam_squeeze (nl_stocks_tight has no value" in P.context
-      and "A pattern that could not be checked is not quiet." in P.context)
+      "Could not be checked: arb_shut_but_eu_drawing, us_comfortable_eu_tight, global_stocks_tight (eu_oil_stocks_tight has no value); "
+      "eu_comfortable_us_tight (eu_oil_stocks_comfortable has no value); rotterdam_squeeze (nl_stocks_tight has no value): the condition's "
+      "series is yearly, and a comparison with the same week of earlier years needs weekly or monthly data. A pattern that could not be "
+      "checked is not quiet. " + engine.SLOW_MEASURES in P.context and P.context.count("Could not be checked:") == 1)
+check("1 and it says that the signals reading, which leaves the yearly European measures out, can count more as not tested",
+      "the signals reading does not, so it can count more patterns as not tested than are counted here" in engine.SLOW_MEASURES)
 check("1 the server's raw reasons are not in the text", not re.search(r"Seasonal context|no record:|the metric has no value", P.context), P.context)
 check("1 the eight that are off, and the three closing lines whole",
       "Off (more than one condition missing): refiner_margin_trap, diesel_clean_long, gasoline_overhang, freight_locked_arb, "
@@ -311,7 +320,10 @@ check("5 about gasoline: five conditions, the nearest to its line first",
            g["gasoline_undersupplied.after_close_week.pct"]) == (82, 197, 41.6), (Gs.key, names))
 check("5 about gasoline: the head says how many matched, the record gives its span, a condition 1.084 moves off is told the second rate is this week's, and the two closing lines stand",
       Gs.context.startswith("5 of the server's 67 conditions are about 'gasoline'. gasoline_oversupplied does not hold")
-      and "gasoline_undersupplied does not hold: its series PET.WGTSTUS1.W stood at 227,221 on 2026-12-18, this week's line is 222,659, the gap is "
+      and "gasoline_oversupplied does not hold: its series PET.WGTSTUS1.W stood at 227,221 on 2026-12-18, this week's line is 228,489 (the "
+          "highest of the same week in the 5 prior years), the gap is 1,268" in Gs.context
+      and "gasoline_undersupplied does not hold: its series PET.WGTSTUS1.W stood at 227,221 on 2026-12-18, this week's line is 222,659 (the lowest "
+          "of the same week in the 5 prior years), the gap is "
           "4,562 (Thousand Barrels), which is 1.084 typical weekly moves (one typical move: 4,206.8). Its record from 1993-12-31 to 2026-12-11: after "
           "a week within one typical weekly move of its line it started firing within four weeks in 82 of 197 weeks (41.6%); after a week further "
           "off, in 66 of 1198 weeks (5.5%). This week it is further off than one typical move: the second rate is this week's." in Gs.context
@@ -420,6 +432,12 @@ NOT_FORMING_TRUE = [
     "For forming patterns the record is 32.5% and 16.7%.",
     "Once forming, the pattern fired within four weeks in 27 of 83 weeks.",
     "It would be forming if the gap were within one typical weekly move.",
+    # the one draft the second paid check sent back, whole: "0 are forming" was taken for a claim
+    "A forming pattern is one condition short of firing and within one typical weekly move of its line, and the server's record counts how "
+    "often such a week was followed by firing within four weeks. For high_runs_low_gasoline that happened in 27 of 83 weeks (32.5%), and for "
+    "cold_snap_low_distillate in 9 of 54 weeks (16.7%). Right now no pattern is forming: 0 are forming, 3 are one condition short, and 2 are firing.",
+    "Zero patterns are forming.",
+    "How often forming patterns went on to fire: in 27 of 83 weeks.",
 ]
 for text in NOT_FORMING_TRUE:
     check(f"7 passes over a reading with nothing forming: {text[:60]}", wrong(text, P) == [], wrong(text, P))
@@ -436,6 +454,14 @@ for text in ("A gasoline squeeze is forming: stocks are 4,562 thousand barrels a
              "3 forming patterns stand out.",
              "One forming pattern is the gasoline squeeze.",
              "These forming patterns are worth a look.",
+             # the tester's third look: direct claims the "at large" rule let through, and a claim with a hedge
+             "Gasoline and distillate are forming patterns this week.",
+             "Forming patterns stand out in gasoline.",
+             "High runs with low gasoline could well be forming.",
+             # a word of the record in the clause does not make a NAMED forming pattern a statement at large
+             "The forming pattern has a record of 27 of 83 weeks.",
+             "3 forming patterns have fired before.",
+             "Gasoline and distillate are forming patterns with a record of firing.",
              "No, the gasoline pattern is forming.",
              "Not yet firing, the gasoline pattern is forming."):
     check(f"7 refused over a reading with nothing forming: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))

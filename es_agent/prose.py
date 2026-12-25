@@ -1741,25 +1741,32 @@ def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
 #   - an indirect question, with what, whether or anything among the three words before ("as for what is forming");
 #   - the word before week, weeks, episode, episodes or count ("after a forming week"), before means, meant, requires
 #     or needs ("forming means ...");
-#   - "forming pattern(s)" said of such patterns at large: not after the, this, that, these, those or a number ("how
-#     often forming patterns went on to fire", "a forming pattern"; "the forming pattern is ..." and "3 forming
-#     patterns" are claims);
-#   - a condition or a supposition: straight after when, while, once or if, or with would or could among the three
-#     words before ("once forming", "would be forming").
-# The last two were added after the paid check of 25 Dec 2026: "How often does a forming pattern go on to fire?" is a
-# question of the page, and one live answer to it was sent back three times by the form before (its drafts were not
-# kept; the second run, which kept them, passed at once with "a forming week was followed by firing ...").
+#   - "forming pattern(s)" said of such patterns at large: after a, any, each or every ("a forming pattern is one
+#     condition short ..."), or in a clause that speaks of the record (record, fire, fired, fires, firing, followed,
+#     often, weeks, rate, rates, history: "how often forming patterns went on to fire"). Never after the, this, that,
+#     these, those, a number, is or are: "the forming pattern is ...", "3 forming patterns", "gasoline and
+#     distillate are forming patterns this week" are claims, and so is "forming patterns stand out in gasoline";
+#   - a condition or a supposition: straight after when, while, once or if, or with would among the three words
+#     before ("once forming", "would be forming if ..."). Not could: "could well be forming" is a claim with a hedge.
+# The last two came with the paid checks of 25 Dec 2026: "How often does a forming pattern go on to fire?" is a
+# question of the page, and a live answer to it was sent back three times (those drafts were not kept). The second
+# check kept its one refused draft: "Right now no pattern is forming: 0 are forming, 3 are one condition short" was
+# refused for "0 are forming", so a count of nought before the word is a denial. The tester's third look gave the
+# rest (is and are, the record words, could).
 # It counts and does not name: with one pattern forming, calling another one forming passes. A synonym ("taking
 # shape") is not read. Grow these lists from a real answer, not from a guess.
 _FORMING_DENIAL = frozenset({"not", "no", "nothing", "none", "neither", "nor", "never", "without", "cannot", "isn", "aren",
-                             "wasn", "weren", "doesn", "don", "didn", "hasn", "won"})
+                             "wasn", "weren", "doesn", "don", "didn", "hasn", "won", "0", "zero"})
 _FORMING_NAMED_AFTER = frozenset({"of", "for", "as", "from", "called", "word", "term", "state", "was", "were", "been"})
 _FORMING_ASKED = frozenset({"what", "whether", "anything"})
 _FORMING_BEFORE = frozenset({"week", "weeks", "episode", "episodes", "count", "means", "meant", "requires", "needs"})
 _FORMING_ONE_NAMED = frozenset({"the", "this", "that", "these", "those", "one", "two", "three", "four", "five", "six", "seven",
-                                "eight", "nine", "ten"})
+                                "eight", "nine", "ten", "is", "are"})
+_FORMING_AT_LARGE = frozenset({"a", "any", "each", "every"})
+_FORMING_RECORD = frozenset({"record", "records", "fire", "fired", "fires", "firing", "followed", "often", "weeks", "rate", "rates",
+                             "history"})
 _FORMING_SUPPOSED_AFTER = frozenset({"when", "while", "once", "if"})
-_FORMING_SUPPOSED = frozenset({"would", "could"})
+_FORMING_SUPPOSED = frozenset({"would"})
 _NOTHING_FORMING = re.compile(r"\b(?:nothing|none|no (?:pattern|patterns|contradiction|contradictions))\b.{0,40}\bforming\b")
 
 
@@ -1774,7 +1781,8 @@ def _claims_forming(clause: str) -> bool:
             continue
         if (before and before[-1] in _FORMING_SUPPOSED_AFTER) or set(before[-3:]) & _FORMING_SUPPOSED:
             continue
-        at_large = not before or not (before[-1] in _FORMING_ONE_NAMED or before[-1].isdigit())
+        named = bool(before) and (before[-1] in _FORMING_ONE_NAMED or before[-1].isdigit())
+        at_large = not named and ((bool(before) and before[-1] in _FORMING_AT_LARGE) or bool(set(words) & _FORMING_RECORD))
         if after and (after[0] in _FORMING_BEFORE or (after[0] in ("pattern", "patterns") and at_large)):
             continue
         return True

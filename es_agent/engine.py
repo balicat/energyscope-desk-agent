@@ -1227,7 +1227,9 @@ def _history(source, body):
 #   of ... is 1.9"): a reason is said in fixed words that hold no figure, as the signals reading's are (QUIET_REASONS);
 # - call a gap what the next report must show. A gap is to THIS week's line; for a rule on the same week of earlier
 #   years next week's line is another week of those years (TheLibrarian/ideas.md idea 184, the tester on the page).
-FORMING_MAX_CONTEXT = 3400
+# 3,400 at first; the text of 25 Dec 2026 (three patterns one short, five not checked) is 3,210 characters since each
+# line says which of the prior years' values it is, and a fourth pattern one short has to fit
+FORMING_MAX_CONTEXT = 3800
 FORMING_CONDITIONS = 6     # single conditions written out for one question
 _STATES = (("firing", "firing"), ("forming", "forming"), ("one_short", "one condition short"),
            ("incomplete", "could not be checked"), ("off", "off"))
@@ -1236,6 +1238,11 @@ FORMING_IS = ("Forming means: every condition of the pattern but one holds, the 
               "every condition but one holds.")
 THIS_WEEKS_LINE = ("A gap is to this week's line. For a rule on the same week of earlier years the line of the week "
                    "after is another one, so a gap is not what the report after this one has to show.")
+# The outlook is read with the measures on yearly European series computed; the live snapshot behind get_signals is
+# read without them. One answer that cited both said "6 of 18 contradictions were not tested" beside "5 could not be
+# checked" (the tester, on the paid answers of 25 Dec 2026).
+SLOW_MEASURES = ("(This reading computes the measures on yearly European series; the signals reading does not, so it "
+                 "can count more patterns as not tested than are counted here.)")
 NOT_FORECASTS = ("The states describe the data and how often a state was followed by firing within four weeks; they "
                  "are not forecasts.")
 
@@ -1276,6 +1283,30 @@ def _gap_unit(source: DataSource, sig: dict, spec: dict) -> str | None:
     return metric_unit((spec or {}).get("label") or "")
 
 
+def _line_is(op, threshold, years) -> str:
+    """Which of the same week's values in the prior years a seasonal rule's line is: "the lowest" or "the highest" of
+    them, or "" when it is another one or cannot be told.
+
+    The server takes the line from the sorted prior-year values (flight workspace_routes._outlook_seasonal_line; its
+    percentile is the count of prior values at or under the current one, over their number): for "<" the value at
+    place ceil(t) - 1, for "<=" and ">" at floor(t), for ">=" at ceil(t) - 1, with t = threshold * years / 100. Below
+    the 20th percentile on five years is place 0, the lowest; above the 90th on five years is place 4, the highest.
+    The same arithmetic is done here ONLY to choose a word; the line itself is the server's figure. Without the
+    word, a paid answer of 25 Dec 2026 told a reader who asked how close gasoline stocks were to their five-year low
+    that the line "is not the five-year low itself", which it was (222,659, the year 2021's)."""
+    import math
+    from fractions import Fraction
+    try:
+        n = int(years)
+        t = Fraction(str(threshold)) * n / 100
+    except (TypeError, ValueError):
+        return ""
+    place = {"<": math.ceil(t) - 1, "<=": math.floor(t), ">": math.floor(t), ">=": math.ceil(t) - 1}.get(str(op))
+    if place is None or n < 2:
+        return ""
+    return "the lowest" if place == 0 else "the highest" if place == n - 1 else ""
+
+
 def _gap_of(source: DataSource, name: str, sig: dict, spec: dict, prefix: str) -> tuple[dict, dict, str]:
     """One condition that does not hold: its gap to its line, as values named <prefix>.gap ..., their units, and the
     sentence. `prefix` is the condition's name (a single condition) or <pattern>.<condition> (the one in the way)."""
@@ -1298,8 +1329,14 @@ def _gap_of(source: DataSource, name: str, sig: dict, spec: dict, prefix: str) -
         return vals, vu, (f"{name} has no value: {words}." if sig.get("active") is None else f"{name} does not hold; {words}.")
     put("gap", sig["margin"], unit)
     if sig.get("margin_in") == "series" and put("current", sig.get("current"), unit) and put("line", sig.get("line"), unit):
+        # which of the prior years' same-week values the line is, where the rule's own numbers say it
+        years, which = _num(sig.get("prior_years")), ""
+        if years is not None and years == int(years) and put("prior_years", years, "1"):
+            place = _line_is(sig.get("op") or (spec or {}).get("op"), sig.get("threshold", (spec or {}).get("threshold")), years)
+            which = (f" ({place} of the same week in the {int(years)} prior years)" if place else
+                     f" (one of the same week's values in the {int(years)} prior years)")
         said = (f"{name} does not hold: its series {sig.get('series_id')} stood at {_plain(sig['current'])}{on}, this week's "
-                f"line is {_plain(sig['line'])}, the gap is {_plain(sig['margin'])}" + (f" ({unit})" if unit else ""))
+                f"line is {_plain(sig['line'])}{which}, the gap is {_plain(sig['margin'])}" + (f" ({unit})" if unit else ""))
     else:
         put("value", sig.get("value"), metric_unit((spec or {}).get("label") or ""))
         reads = f" (it reads {_plain(sig['value'])}{on})" if _num(sig.get("value")) is not None else ""
@@ -1482,13 +1519,16 @@ def _forming_patterns(source, doc, schema, shown, told):
     firing = f"Firing: {', '.join(by_state['firing'])}." if by_state["firing"] else ""
     off = f"Off (more than one condition missing): {', '.join(by_state['off'])}." if by_state["off"] else ""
     # could not be checked: grouped by the condition without a value, each with its reason in fixed words
-    groups: dict[tuple[str, str], list[str]] = {}
+    # one sentence for each reason, and in it the patterns by the condition without a value: the reason is said once
+    # (said once for each condition, five patterns with one reason took the room of a pattern written out)
+    groups: dict[str, dict[str, list[str]]] = {}
     for n in by_state["incomplete"]:
         for leg in patterns[n].get("no_value") or [{}]:
-            groups.setdefault((str(leg.get("leg") or "a condition"), _no_value_words(leg.get("why"))), []).append(n)
-    unchecked = " ".join(f"Could not be checked: {', '.join(names)} ({leg} has no value: {why})." for (leg, why), names in groups.items())
+            groups.setdefault(_no_value_words(leg.get("why")), {}).setdefault(str(leg.get("leg") or "a condition"), []).append(n)
+    unchecked = " ".join("Could not be checked: " + "; ".join(f"{', '.join(names)} ({leg} has no value)" for leg, names in legs.items())
+                         + f": {why.replace('its ', 'the condition\'s ', 1) if why.startswith('its ') else why}." for why, legs in groups.items())
     if unchecked:
-        unchecked += " A pattern that could not be checked is not quiet."
+        unchecked += " A pattern that could not be checked is not quiet. " + SLOW_MEASURES
     closing = " ".join((FORMING_IS, THIS_WEEKS_LINE, NOT_FORECASTS))
 
     def entry(n: str):
