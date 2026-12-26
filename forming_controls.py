@@ -516,7 +516,7 @@ with open("fixtures/forming_action_2026-12-25.json", encoding="utf-8") as f:
 check("9 the outlook, the catalogue and the action's answer are the three files the server's tests pin",
       (_canon(OUTLOOK), _canon(SCHEMA), _canon(SHORT)) == ("6de21083d5981828c1c1ff54d84c068acbc7305782320f3b3b1a1616ff3a5ffe",
                                                             "fd41514e506a5f0a311f5133d6bb5028890f21a6a3c17102135bd7a631b25bd6",
-                                                            "f081e2a239eab77373ae8cc1bcbd9ac46cf477d241b802525473474be23e6ea5"),
+                                                            "ca1cff0bd9eea97623f3592268a72e5aaf8fce1cbe271579b1c1bf2fa2b3b0a9"),
       (_canon(OUTLOOK)[:12], _canon(SCHEMA)[:12], _canon(SHORT)[:12]))
 plain = FixtureSource("fixtures/series.json")
 Call = engine.forming(source, "conditions")

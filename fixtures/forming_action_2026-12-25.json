@@ -570,7 +570,7 @@
    "as_of": "2026-12-24",
    "why": "the history of this rule has not been counted, so there is no typical weekly move",
    "close": false,
-   "what": "Tanker freight fund (BWET) price more than 3 standard deviations above its own average, measured on the log of the price. A level against its own history: it can hold for months (in 2026 on about three trading days in four)"
+   "what": "Tanker freight fund (BWET) price more than 3 standard deviations above its own average, measured on the log of the price."
   },
   "freight_collapsed": {
    "holds": false,
@@ -685,7 +685,7 @@
    "record_from": "2010-06-04",
    "record_to": "2026-12-11",
    "close": false,
-   "what": "WTI managed money net position above the 90th percentile of the last 260 weeks. True in about 17% of weeks since 2008"
+   "what": "WTI managed money net position above the 90th percentile of the last 260 weeks."
   },
   "wti_specs_short": {
    "holds": true,
@@ -694,7 +694,7 @@
    "threshold": 10,
    "as_of": "2026-12-21",
    "close": false,
-   "what": "WTI managed money net position below the 10th percentile of the last 260 weeks. True in about 13% of weeks since 2008"
+   "what": "WTI managed money net position below the 10th percentile of the last 260 weeks."
   },
   "wti_positioning_median": {
    "holds": false,
@@ -743,7 +743,7 @@
    "record_from": "2014-12-26",
    "record_to": "2026-12-11",
    "close": false,
-   "what": "ICE Brent managed money net > 90th percentile of ~5 years (ICE Futures Europe COT). True in about 24% of weeks since 2012"
+   "what": "ICE Brent managed money net > 90th percentile of ~5 years (ICE Futures Europe COT)."
   },
   "brent_specs_short": {
    "holds": true,
@@ -752,7 +752,7 @@
    "threshold": 10,
    "as_of": "2026-12-15",
    "close": false,
-   "what": "ICE Brent managed money net < 10th percentile of ~5 years (ICE Futures Europe COT). True in about 10% of weeks since 2012"
+   "what": "ICE Brent managed money net < 10th percentile of ~5 years (ICE Futures Europe COT)."
   },
   "brent_positioning_median": {
    "holds": false,
@@ -801,7 +801,7 @@
    "record_from": "1989-10-27",
    "record_to": "2026-12-11",
    "close": false,
-   "what": "The week's change in US crude stocks (excl. SPR) is more than 1.5 standard deviations of a weekly change above the usual change for that week of the year (the mean of the same week in the ten prior years). True in about 5.5% of weeks since 1987"
+   "what": "The week's change in US crude stocks (excl. SPR) is more than 1.5 standard deviations of a weekly change above the usual change for that week of the year (the mean of the same week in the ten prior years)."
   },
   "crude_draw_below_usual": {
    "holds": false,
@@ -825,7 +825,7 @@
    "record_from": "1989-10-27",
    "record_to": "2026-12-11",
    "close": false,
-   "what": "The week's change in US crude stocks (excl. SPR) is more than 1.5 standard deviations of a weekly change below the usual change for that week of the year (the mean of the same week in the ten prior years). True in about 6.5% of weeks since 1987"
+   "what": "The week's change in US crude stocks (excl. SPR) is more than 1.5 standard deviations of a weekly change below the usual change for that week of the year (the mean of the same week in the ten prior years)."
   },
   "gasoline_supplied_weak": {
    "holds": false,
@@ -853,7 +853,7 @@
    "record_from": "2003-03-07",
    "record_to": "2026-12-11",
    "close": false,
-   "what": "US gasoline product supplied (four-week average) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. Product supplied is not consumption and is net of exports. True in about 8% of the weeks that have ten prior years, 13% since 2010"
+   "what": "US gasoline product supplied (four-week average) below all ten prior years for the same week."
   },
   "distillate_supplied_weak": {
    "holds": true,
@@ -866,7 +866,7 @@
    "as_of": "2026-12-18",
    "series_id": "PET.WDIUPUS2.4",
    "close": false,
-   "what": "US distillate product supplied (four-week average) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. Product supplied is not consumption and is net of exports. True in about 7% of the weeks that have ten prior years, 9% since 2010"
+   "what": "US distillate product supplied (four-week average) below all ten prior years for the same week."
   },
   "crude_cover_thin": {
    "holds": true,
@@ -879,7 +879,7 @@
    "as_of": "2026-12-18",
    "series_id": "PET.W_EPC0_VSD_NUS_DAYS.W",
    "close": false,
-   "what": "US crude oil days of supply (stocks over refinery inputs) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. Thin cover beside normal stocks means high refinery runs. How often depends on the era: true in about 17% of the weeks that have ten prior years, but 1% since 2010, because before 2010 cover fell year after year"
+   "what": "US crude oil days of supply (stocks over refinery inputs) below all ten prior years for the same week."
   },
   "gasoline_cover_thin": {
    "holds": false,
@@ -907,7 +907,7 @@
    "record_from": "2003-03-07",
    "record_to": "2026-12-11",
    "close": false,
-   "what": "US gasoline days of supply (stocks over product supplied) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. How often depends on the era: true in about 11% of the weeks that have ten prior years, but 1% since 2010"
+   "what": "US gasoline days of supply (stocks over product supplied) below all ten prior years for the same week."
   },
   "distillate_cover_thin": {
    "holds": false,
@@ -935,7 +935,7 @@
    "record_from": "2003-03-07",
    "record_to": "2026-12-11",
    "close": false,
-   "what": "US distillate days of supply (stocks over product supplied) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. True in about 12% of the weeks that have ten prior years, the same since 2010"
+   "what": "US distillate days of supply (stocks over product supplied) below all ten prior years for the same week."
   },
   "jet_cover_thin": {
    "holds": false,
@@ -963,7 +963,7 @@
    "record_from": "2003-03-07",
    "record_to": "2026-12-11",
    "close": false,
-   "what": "US jet fuel days of supply (stocks over product supplied) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. True in about 11% of the weeks that have ten prior years, 12% since 2010"
+   "what": "US jet fuel days of supply (stocks over product supplied) below all ten prior years for the same week."
   },
   "cushing_below_20mb": {
    "holds": false,
@@ -986,7 +986,7 @@
    "record_from": "2013-01-04",
    "record_to": "2026-12-11",
    "close": false,
-   "what": "Cushing crude stocks below 20 million barrels. The EIA has written that stocks below 20 million barrels may be near tank bottom levels; it gives no exact floor. True in about 1.4% of weeks since 2011, in 3 episodes; before 2011 the tank farm was smaller and the level meant something else"
+   "what": "Cushing crude stocks below 20 million barrels."
   },
   "oil_and_volatility_up": {
    "holds": true,
@@ -995,7 +995,7 @@
    "threshold": 0.2,
    "as_of": "2026-12-24",
    "close": false,
-   "what": "Oil and equity volatility have been rising together: the 60-day correlation of the daily changes of the VIX and of WTI is above 0.2 while WTI is above its level of 20 trading days before. It observes co-movement, not a cause. True in about 5.6% of weeks since 1990, in 25 episodes"
+   "what": "Oil and equity volatility have been rising together: the 60-day correlation of the daily changes of the VIX and of WTI is above 0.2 while WTI is above its level of 20 trading days before."
   },
   "hormuz_transits_low": {
    "holds": true,
@@ -1004,7 +1004,7 @@
    "threshold": 0.5,
    "as_of": "2026-12-20",
    "close": false,
-   "what": "Tanker transits through the Strait of Hormuz, the mean of the last 7 days of data, below half their mean of 2022 (IMF PortWatch, counted from ship positions). It counts tanker transits and claims nothing about freight rates or cargo volumes. No figure is given when the data is more than 12 days old. True in about 21% of weeks since 2023, in 2 episodes"
+   "what": "Tanker transits through the Strait of Hormuz, the mean of the last 7 days of data, below half their mean of 2022 (IMF PortWatch, counted from ship positions)."
   },
   "babelmandeb_transits_low": {
    "holds": true,
@@ -1013,7 +1013,7 @@
    "threshold": 0.5,
    "as_of": "2026-12-20",
    "close": false,
-   "what": "Tanker transits through Bab el-Mandeb, the mean of the last 7 days of data, below half their mean of 2022 (IMF PortWatch, counted from ship positions). It counts tanker transits and claims nothing about freight rates or cargo volumes. No figure is given when the data is more than 12 days old. True in about 31% of weeks since 2023, in 6 episodes"
+   "what": "Tanker transits through Bab el-Mandeb, the mean of the last 7 days of data, below half their mean of 2022 (IMF PortWatch, counted from ship positions)."
   },
   "cape_diversion": {
    "holds": true,
@@ -1022,7 +1022,7 @@
    "threshold": 15,
    "as_of": "2026-12-20",
    "close": false,
-   "what": "Tanker capacity passing the Cape of Good Hope as a share of Cape plus Suez, over the last 28 days of data, more than 15 points above its mean of 2022 (IMF PortWatch). A state that has lasted: true in about 65% of weeks since 2023, in 3 episodes. It counts tanker capacity and claims nothing about freight rates or cargo volumes. No figure is given when the data is more than 12 days old"
+   "what": "Tanker capacity passing the Cape of Good Hope as a share of Cape plus Suez, over the last 28 days of data, more than 15 points above its mean of 2022 (IMF PortWatch)."
   },
   "eu_oil_stocks_tight": {
    "holds": null,
@@ -1154,7 +1154,7 @@
    "threshold": 0,
    "latest_period": "2027Q4",
    "close": false,
-   "what": "Call on DoC crude rising quarter-over-quarter. NOTE: the call series extends past the last realized quarter, so this reads the shape of OPEC's own FORECAST, not an observed change \u2014 a legitimate thing to watch, but not a realized q/q move"
+   "what": "Call on DoC crude rising quarter-over-quarter."
   },
   "opec_production_gap": {
    "holds": true,
@@ -1163,7 +1163,7 @@
    "threshold": 2.0,
    "latest_period": "2027Q4",
    "close": false,
-   "what": "Call on DoC crude minus OPEC crude production > 2 mb/d, on the most recent quarter BOTH series cover (structural undersupply on OPEC own figures). Period-aligned since 2026-08-11: it previously differenced last-vs-last, which took a forecast quarter against a print six quarters earlier"
+   "what": "Call on DoC crude minus OPEC crude production > 2 mb/d, on the most recent quarter BOTH series cover (structural undersupply on OPEC own figures)."
   },
   "crude_price_extreme": {
    "holds": false,
@@ -1307,7 +1307,7 @@
    "as_of": "2026-12-18",
    "why": "its measure could not be computed",
    "close": false,
-   "what": "Refinery runs z-score below -2 \u2014 a utilization trough. Turnarounds are the usual cause but an unplanned outage or weak demand looks identical here; the signal does not distinguish them (refining desk signal \u2014 populate via maintenance_signal())"
+   "what": "Refinery runs z-score below -2 \u2014 a utilization trough."
   },
   "bubble_detected": {
    "holds": null,
@@ -1315,7 +1315,7 @@
    "as_of": "2026-12-22",
    "why": "its measure could not be computed",
    "close": false,
-   "what": "Peak BSADF of an ONGOING explosive episode (within 21 days) exceeds its 95% critical value, and the move is upward. The test detects explosive roots in either direction \u2014 downward episodes are excluded here because they are crashes, not bubbles. Absent when the last episode is stale, which is the usual state. Populate via bubble_test()"
+   "what": "Peak BSADF of an ONGOING explosive episode (within 21 days) exceeds its 95% critical value, and the move is upward."
   }
  },
  "table": [
@@ -1760,7 +1760,7 @@
    19.6,
    "no",
    "",
-   "The week's change in US crude stocks (excl. SPR) is more than 1.5 standard deviations of a weekly change above the usual change for that week of the year (the mean of the same week in the ten prior years). True in about 5.5% of weeks since 1987"
+   "The week's change in US crude stocks (excl. SPR) is more than 1.5 standard deviations of a weekly change above the usual change for that week of the year (the mean of the same week in the ten prior years)."
   ],
   [
    "crude_undersupplied",
@@ -1860,7 +1860,7 @@
    21.9,
    "no",
    "",
-   "The week's change in US crude stocks (excl. SPR) is more than 1.5 standard deviations of a weekly change below the usual change for that week of the year (the mean of the same week in the ten prior years). True in about 6.5% of weeks since 1987"
+   "The week's change in US crude stocks (excl. SPR) is more than 1.5 standard deviations of a weekly change below the usual change for that week of the year (the mean of the same week in the ten prior years)."
   ],
   [
    "weather_cold_extreme",
@@ -1940,7 +1940,7 @@
    6.3,
    "yes",
    "",
-   "US distillate days of supply (stocks over product supplied) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. True in about 12% of the weeks that have ten prior years, the same since 2010"
+   "US distillate days of supply (stocks over product supplied) below all ten prior years for the same week."
   ],
   [
    "spread_wide",
@@ -2000,7 +2000,7 @@
    2.4,
    "yes",
    "",
-   "US gasoline product supplied (four-week average) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. Product supplied is not consumption and is net of exports. True in about 8% of the weeks that have ten prior years, 13% since 2010"
+   "US gasoline product supplied (four-week average) below all ten prior years for the same week."
   ],
   [
    "crude_price_extreme",
@@ -2040,7 +2040,7 @@
    6.2,
    "yes",
    "",
-   "US jet fuel days of supply (stocks over product supplied) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. True in about 11% of the weeks that have ten prior years, 12% since 2010"
+   "US jet fuel days of supply (stocks over product supplied) below all ten prior years for the same week."
   ],
   [
    "spread_inverted",
@@ -2100,7 +2100,7 @@
    1.9,
    "yes",
    "",
-   "US gasoline days of supply (stocks over product supplied) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. How often depends on the era: true in about 11% of the weeks that have ten prior years, but 1% since 2010"
+   "US gasoline days of supply (stocks over product supplied) below all ten prior years for the same week."
   ],
   [
    "cushing_below_20mb",
@@ -2120,7 +2120,7 @@
    "",
    "yes",
    "",
-   "Cushing crude stocks below 20 million barrels. The EIA has written that stocks below 20 million barrels may be near tank bottom levels; it gives no exact floor. True in about 1.4% of weeks since 2011, in 3 episodes; before 2011 the tank farm was smaller and the level meant something else"
+   "Cushing crude stocks below 20 million barrels."
   ],
   [
    "brent_specs_extended",
@@ -2140,7 +2140,7 @@
    4.8,
    "yes",
    "",
-   "ICE Brent managed money net > 90th percentile of ~5 years (ICE Futures Europe COT). True in about 24% of weeks since 2012"
+   "ICE Brent managed money net > 90th percentile of ~5 years (ICE Futures Europe COT)."
   ],
   [
    "diesel_crack_extreme",
@@ -2240,7 +2240,7 @@
    3.4,
    "yes",
    "",
-   "WTI managed money net position above the 90th percentile of the last 260 weeks. True in about 17% of weeks since 2008"
+   "WTI managed money net position above the 90th percentile of the last 260 weeks."
   ],
   [
    "cushing_tight",
@@ -2460,7 +2460,7 @@
    "",
    "",
    "the history of this rule has not been counted, so there is no typical weekly move",
-   "Tanker freight fund (BWET) price more than 3 standard deviations above its own average, measured on the log of the price. A level against its own history: it can hold for months (in 2026 on about three trading days in four)"
+   "Tanker freight fund (BWET) price more than 3 standard deviations above its own average, measured on the log of the price."
   ],
   [
    "opec_demand_downgraded",
@@ -2560,7 +2560,7 @@
    "",
    "",
    "",
-   "Tanker transits through Bab el-Mandeb, the mean of the last 7 days of data, below half their mean of 2022 (IMF PortWatch, counted from ship positions). It counts tanker transits and claims nothing about freight rates or cargo volumes. No figure is given when the data is more than 12 days old. True in about 31% of weeks since 2023, in 6 episodes"
+   "Tanker transits through Bab el-Mandeb, the mean of the last 7 days of data, below half their mean of 2022 (IMF PortWatch, counted from ship positions)."
   ],
   [
    "brent_specs_short",
@@ -2580,7 +2580,7 @@
    "",
    "",
    "",
-   "ICE Brent managed money net < 10th percentile of ~5 years (ICE Futures Europe COT). True in about 10% of weeks since 2012"
+   "ICE Brent managed money net < 10th percentile of ~5 years (ICE Futures Europe COT)."
   ],
   [
    "cape_diversion",
@@ -2600,7 +2600,7 @@
    "",
    "",
    "",
-   "Tanker capacity passing the Cape of Good Hope as a share of Cape plus Suez, over the last 28 days of data, more than 15 points above its mean of 2022 (IMF PortWatch). A state that has lasted: true in about 65% of weeks since 2023, in 3 episodes. It counts tanker capacity and claims nothing about freight rates or cargo volumes. No figure is given when the data is more than 12 days old"
+   "Tanker capacity passing the Cape of Good Hope as a share of Cape plus Suez, over the last 28 days of data, more than 15 points above its mean of 2022 (IMF PortWatch)."
   ],
   [
    "crude_cover_thin",
@@ -2620,7 +2620,7 @@
    "",
    "",
    "",
-   "US crude oil days of supply (stocks over refinery inputs) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. Thin cover beside normal stocks means high refinery runs. How often depends on the era: true in about 17% of the weeks that have ten prior years, but 1% since 2010, because before 2010 cover fell year after year"
+   "US crude oil days of supply (stocks over refinery inputs) below all ten prior years for the same week."
   ],
   [
    "cushing_building_fast",
@@ -2660,7 +2660,7 @@
    "",
    "",
    "",
-   "US distillate product supplied (four-week average) below all ten prior years for the same week. A yes-or-no rule: it does not say how far below. Product supplied is not consumption and is net of exports. True in about 7% of the weeks that have ten prior years, 9% since 2010"
+   "US distillate product supplied (four-week average) below all ten prior years for the same week."
   ],
   [
    "distillate_undersupplied",
@@ -2720,7 +2720,7 @@
    "",
    "",
    "",
-   "Tanker transits through the Strait of Hormuz, the mean of the last 7 days of data, below half their mean of 2022 (IMF PortWatch, counted from ship positions). It counts tanker transits and claims nothing about freight rates or cargo volumes. No figure is given when the data is more than 12 days old. True in about 21% of weeks since 2023, in 2 episodes"
+   "Tanker transits through the Strait of Hormuz, the mean of the last 7 days of data, below half their mean of 2022 (IMF PortWatch, counted from ship positions)."
   ],
   [
    "oil_and_volatility_up",
@@ -2740,7 +2740,7 @@
    "",
    "",
    "",
-   "Oil and equity volatility have been rising together: the 60-day correlation of the daily changes of the VIX and of WTI is above 0.2 while WTI is above its level of 20 trading days before. It observes co-movement, not a cause. True in about 5.6% of weeks since 1990, in 25 episodes"
+   "Oil and equity volatility have been rising together: the 60-day correlation of the daily changes of the VIX and of WTI is above 0.2 while WTI is above its level of 20 trading days before."
   ],
   [
    "opec_call_rising",
@@ -2760,7 +2760,7 @@
    "",
    "",
    "",
-   "Call on DoC crude rising quarter-over-quarter. NOTE: the call series extends past the last realized quarter, so this reads the shape of OPEC's own FORECAST, not an observed change \u2014 a legitimate thing to watch, but not a realized q/q move"
+   "Call on DoC crude rising quarter-over-quarter."
   ],
   [
    "opec_compliance_gap_extreme",
@@ -2800,7 +2800,7 @@
    "",
    "",
    "",
-   "Call on DoC crude minus OPEC crude production > 2 mb/d, on the most recent quarter BOTH series cover (structural undersupply on OPEC own figures). Period-aligned since 2026-08-11: it previously differenced last-vs-last, which took a forecast quarter against a print six quarters earlier"
+   "Call on DoC crude minus OPEC crude production > 2 mb/d, on the most recent quarter BOTH series cover (structural undersupply on OPEC own figures)."
   ],
   [
    "production_at_seasonal_high",
@@ -2900,7 +2900,7 @@
    "",
    "",
    "",
-   "WTI managed money net position below the 10th percentile of the last 260 weeks. True in about 13% of weeks since 2008"
+   "WTI managed money net position below the 10th percentile of the last 260 weeks."
   ],
   [
    "bubble_detected",
@@ -2920,7 +2920,7 @@
    "",
    "",
    "its measure could not be computed",
-   "Peak BSADF of an ONGOING explosive episode (within 21 days) exceeds its 95% critical value, and the move is upward. The test detects explosive roots in either direction \u2014 downward episodes are excluded here because they are crashes, not bubbles. Absent when the last episode is stale, which is the usual state. Populate via bubble_test()"
+   "Peak BSADF of an ONGOING explosive episode (within 21 days) exceeds its 95% critical value, and the move is upward."
   ],
   [
    "eu_oil_stocks_comfortable",
@@ -2980,7 +2980,7 @@
    "",
    "",
    "its measure could not be computed",
-   "Refinery runs z-score below -2 \u2014 a utilization trough. Turnarounds are the usual cause but an unplanned outage or weak demand looks identical here; the signal does not distinguish them (refining desk signal \u2014 populate via maintenance_signal())"
+   "Refinery runs z-score below -2 \u2014 a utilization trough."
   ],
   [
    "nl_stocks_tight",
