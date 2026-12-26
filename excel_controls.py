@@ -995,6 +995,7 @@ for _raw, _shown in (
         ("  spaces   kept    single  ", "spaces kept single"),
         ("x" * 5000, "x" * 600),
         ("word " * 400, " ".join(["word"] * 120)),
+        (" " * 300 + "y" * 700, "y" * 600),          # cleaned first, then cut: the spaces do not count against the 600
         ("oil \u77f3\u6cb9 \u00fcber \U0001f6e2", None)):
     _shown = _raw if _shown is None else _shown
     try:
@@ -1007,8 +1008,11 @@ for _raw, _shown in (
     readme += [f"the question {_raw[:40]!r}: {x}" for x in _found[:2]]
 # a question with nothing in it is no question: the file is the one written without
 for _raw in (None, "", "   ", "\r\n\t", "\x00\x01", "\ud800"):
-    if excel.workbook(_two, GIVEN_AT, _raw) != _plain_two:
-        readme.append(f"the empty question {_raw!r} changed the workbook")
+    try:
+        if excel.workbook(_two, GIVEN_AT, _raw) != _plain_two:
+            readme.append(f"the empty question {_raw!r} changed the workbook")
+    except Exception as e:
+        readme.append(f"the empty question {_raw!r}: no workbook: {type(e).__name__}: {e}"[:160])
 # a sheet whose own title is "Read me" keeps that name, and the Read me tab takes another, which the pointer names
 _own = [_two[0].model_copy(update={"title": "Read me"}), _two[1]]
 readme += [f"a sheet titled Read me: {x}" for x in
