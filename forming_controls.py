@@ -495,6 +495,8 @@ NOT_FORMING_TRUE = [
     "Not a single pattern is forming yet.",
     "Gasoline is close but not forming.",
     "It's not forming yet.",
+    # the turn word itself stays among the six: a supposition straight after "while" is no claim
+    "While forming, the pattern fired within four weeks in 27 of 83 weeks.",
     # (two more of the tester's true sentences are refused, as they were at the released head: "No pattern is, so far,
     # forming." and "No pattern, however close, is forming." The commas end the clause before the word. Known, not mended.)
 ]
@@ -507,6 +509,12 @@ for text in ("0 of the server's patterns are firing and 3 are forming.",
              "None of the patterns is off so the gasoline one is forming.",
              "With 0 of its conditions missing the gasoline pattern is forming.",      # a count of nought that is not the clause's head
              "No longer off the gasoline pattern is now forming.",
+             # the head's count of nought does not reach past a turn, with no word of another state in the clause
+             "None of the patterns has moved and gasoline is forming.",
+             "No pattern has changed while gasoline is forming.",
+             "No pattern has changed because gasoline is forming.",
+             "No pattern has changed so gasoline is forming.",
+             "No longer quiet at all this week the gasoline pattern is forming.",    # "no" alone counts nothing of the patterns
              "3 of the server's 18 patterns are forming.",                             # a count that is not nought
              "The server's gasoline pattern is forming."):
     check(f"7 refused, a count of nought that does not reach the word: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))
