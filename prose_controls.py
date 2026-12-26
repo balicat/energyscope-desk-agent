@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import sys
 
 from es_agent import metrics
@@ -1012,11 +1013,196 @@ LIMIT = [  # wrong, and still accepted: what the checks cannot see
      gold("us_crude_yoy", summary="Stocks are counted in the U.S. As of 2026-11-13, crude oil stocks were 424,155 thousand barrels.")),
 ]
 
+# ---- true forms the check could not read (26 Dec 2026) --------------------------------------------------------------
+# From the public answers of 23 to 26 Dec 2026, read with why.py: 29 questions had a draft sent back for "numbers that
+# match no value", and in 22 of them the draft had written a true thing in a form the check could not read. The RIGHT
+# sentences below are those drafts' own (shortened to the part that was refused); each WRONG one is the false
+# neighbour of a form that now passes, with the reason it must still be refused for.
+D11, D26 = dt.date(2026, 12, 11), dt.date(2026, 12, 26)
+_DAYS = "Number of Days"
+cover = SeriesFact(series_id="PET.W_EPC0_VSD_NUS_DAYS.W", name="U.S. Days of Supply of Crude Oil excluding SPR, Weekly",
+                   units=_DAYS, latest_period=D11, latest_value=24.4)
+cover_season = Reading(
+    key="seasonal:PET.W_EPC0_VSD_NUS_DAYS.W:5", period=D11, units=_DAYS, series_ids=["PET.W_EPC0_VSD_NUS_DAYS.W"],
+    title="U.S. Days of Supply of Crude Oil excluding SPR, Weekly: latest against the same week of 5 earlier years",
+    values={"current_value": 24.4, "lookback_years": 5.0, "years_of_history": 5.0, "seasonal_avg": 26.1, "seasonal_min": 25.3,
+            "seasonal_max": 27.4, "delta_vs_avg": -1.7, "pct_vs_avg": -6.51341, "percentile": 0.0, "value_in_2021": 26.9,
+            "value_in_2022": 25.6, "value_in_2023": 27.4, "value_in_2024": 25.3, "value_in_2025": 25.3},
+    value_units={k: _DAYS for k in ("current_value", "seasonal_avg", "seasonal_min", "seasonal_max", "delta_vs_avg",
+                                    "value_in_2021", "value_in_2022", "value_in_2023", "value_in_2024", "value_in_2025")},
+    context="Same week (week=50) in each of 5 earlier years: 2021 26.9, 2022 25.6, 2023 27.4, 2024 25.3, 2025 25.3. "
+            "The latest value is below the range of those years.",
+    request={"tool": "seasonal", "action": "seasonal", "body": {}})
+cover_opec = SeriesFact(series_id="OPEC.MOMR11_1.DAYS_FWD.COMMERCIAL_ONLAND_STOCKS.A", name="Days of forward cover: commercial onland stocks",
+                        units="days", latest_period=dt.date(2025, 1, 1), latest_value=61.0)
+runs = SeriesFact(series_id="PET.WCRRIUS2.W", name="U.S. Refiner Net Input of Crude Oil, Weekly", units="Thousand Barrels per Day",
+                  latest_period=D11, latest_value=24.4)
+cdd = SeriesFact(series_id="WEATHER.CDD.POP.US.SEASON.W", name="US cooling degree days, season to date", units="degree days (°F, base 65)",
+                 latest_period=dt.date(2026, 12, 19), latest_value=1539.0)
+demand = SeriesFact(series_id="OPEC.MOMR4_1.TOTAL_WORLD.A", name="World oil demand: Total world", units="mb/d",
+                    latest_period=dt.date(2026, 1, 1), latest_value=105.64, lookback_days=365, base_period=dt.date(2025, 1, 1),
+                    base_value=105.52, change_abs=0.12, change_pct=0.113722)
+demand_rows = Reading(key="history:OPEC.MOMR4_1.TOTAL_WORLD.A:3", title="World oil demand: Total world, last 3 years", period=dt.date(2026, 1, 1),
+                      units="mb/d", series_ids=["OPEC.MOMR4_1.TOTAL_WORLD.A"], values={"latest": 105.64, "first": 103.84},
+                      value_units={"latest": "mb/d", "first": "mb/d"},
+                      context="Rows: 2024-01-01 103.84; 2025-01-01 105.52; 2026-01-01 105.64. The table was first published on 2022-07-12.")
+demand_now = SeriesFact(series_id="OPEC.MOMR4_1.TOTAL_WORLD.A", name="World oil demand: Total world", units="mb/d",
+                        latest_period=dt.date(2026, 1, 1), latest_value=105.64)
+# the series card of a yearly series, as a public answer of 26 Dec 2026 cited it: its coverage is written in years
+demand_card = Reading(key="describe:OPEC.MOMR4_1.TOTAL_WORLD.A", title="World oil demand: Total World: the series card", period=dt.date(2026, 1, 1),
+                      units="mb/d", series_ids=["OPEC.MOMR4_1.TOTAL_WORLD.A"],
+                      values={"latest.value": 105.64, "latest.previous.value": 105.52, "latest.change": 0.12, "latest.change_pct": 0.113723,
+                              "coverage.observations": 2.0},
+                      value_units={"latest.value": "mb/d", "latest.previous.value": "mb/d", "latest.change": "mb/d"},
+                      context="OPEC Monthly Oil Market Report Table 4-1 \u2014 World oil demand: Total World Source: OPEC; publisher OPEC Monthly "
+                              "Oil Market Report. Coverage 2025 to 2026. Health: ok. Used by: no standing report; contradictions none.",
+                      request={"tool": "describe", "action": "describe", "body": {"series_id": "OPEC.MOMR4_1.TOTAL_WORLD.A"}})
+stocks_card = Reading(key="describe:PET.WCESTUS1.W", title="US crude stocks: the series card", period=dt.date(2026, 12, 18), units="Thousand Barrels",
+                      series_ids=["PET.WCESTUS1.W"], values={"latest.value": 414417.0}, value_units={"latest.value": "Thousand Barrels"},
+                      context="U.S. Ending Stocks excluding SPR of Crude Oil. Coverage 2025 to 2026. Health: ok.",   # made up: no weekly card says this
+                      request={"tool": "describe", "action": "describe", "body": {"series_id": "PET.WCESTUS1.W"}})
+wti_card = Reading(key="describe:PET.RWTC.D", title="WTI spot: the series card", period=dt.date(2026, 12, 22), units="Dollars per Barrel",
+                   series_ids=["PET.RWTC.D"], values={"latest.value": 86.64}, value_units={"latest.value": "Dollars per Barrel"},
+                   context="Cushing, OK WTI Spot Price FOB. Coverage 1986-01-02 to 2026-12-22. Health: ok.",
+                   request={"tool": "describe", "action": "describe", "body": {"series_id": "PET.RWTC.D"}})
+exports = SeriesFact(series_id="PET.MCREX_NUS-NNL_2.A", name="U.S. Exports to Netherlands of Crude Oil, Annual", units="Thousand Barrels per Day",
+                     latest_period=dt.date(2025, 1, 1), latest_value=862.0)
+doc_month = SeriesFact(series_id="OPEC.MOMR5_7.TOTAL_DOC.M", name="Crude oil production, secondary sources: Total DoC", units="kb/d",
+                       latest_period=dt.date(2026, 11, 1), latest_value=41450.0)
+wti_first = SeriesFact(series_id="PET.RWTC.D", name="WTI spot", units="USD/bbl", latest_period=dt.date(2026, 11, 1), latest_value=88.10)
+stocks_first = SeriesFact(series_id="PET.WCESTUS1.W", name="US ending stocks excluding SPR of crude oil", units="Thousand Barrels",
+                          latest_period=dt.date(2026, 1, 1), latest_value=414417.0)
+calendar = Reading(
+    key="events:14", title="Scheduled events, next 14 days", period=D26, units="", series_ids=[], values={"count": 6.0},
+    context="Events: date 2026-12-29 21:30 UTC, label API Weekly Oil Stocks, category API, days_out 3.3, basis usual day, note the API "
+            "publishes no schedule; date 2026-12-30 15:30 UTC, label EIA Weekly Petroleum Status Report, category EIA, days_out 4.0; "
+            "date 2026-12-30 20:30 UTC, label CFTC Commitments of Traders (positions of 2026-12-28), category CFTC, days_out 4.2; "
+            "date 2026-12-31 15:30 UTC, label EIA Weekly Natural Gas Storage, category EIA, days_out 5.0; date 2027-01-04 20:30 UTC, "
+            "label CFTC Commitments of Traders, category CFTC, days_out 9.2, note the Friday report, delayed to Monday by a federal "
+            "holiday; date 2027-01-18 10:00 UTC, label OPEC Monthly Oil Market Report, category OPEC, days_out 22.6.",
+    note="Days and hours are the publishers' own schedules as the server's calendar holds them (read on 2026-12-23).",
+    request={"tool": "events", "action": "upcoming_events", "body": {"days": 14}})
+
+FORMS_RIGHT = [
+    # a figure measured in days, with its unit (the two public drafts of 23 Dec 2026, and the hyphened form of one)
+    dict(facts=[cover], readings=[cover_season],
+         summary="At 24.4 days on 2026-12-11, US crude stocks excluding the SPR sit 1.7 days below the same week's five-year average "
+                 "of 26.1 days, and below the range of 25.3 to 27.4 days seen in those years."),
+    dict(facts=[cover], readings=[cover_season],
+         summary="US crude stocks excluding the SPR covered 24.4 days on 2026-12-11, which is 1.7 days below the 26.1-day average for "
+                 "the same week over the previous five years."),
+    dict(facts=[cover], summary="US crude days of supply were 24.4 days on 2026-12-11."),
+    dict(facts=[cover_opec], summary="Commercial onland stocks covered 61 days of forward demand at 2025-01-01."),
+    # the year of a yearly figure, where a year goes (the public drafts of 23 and 26 Dec 2026)
+    dict(facts=[demand], summary="World oil demand is 105.64 mb/d for 2026 against 105.52 mb/d for 2025, a rise of 0.12 mb/d."),
+    dict(facts=[demand], summary="The table holds 105.64 mb/d for 2026-01-01, so the 2026 figure rose 0.12 against 2025."),
+    dict(facts=[demand], summary="The annual 2026 figure is 105.64 mb/d."),
+    dict(facts=[demand], summary="World oil demand for the year 2026 is 105.64 mb/d."),
+    dict(facts=[exports], summary="The Netherlands took the most US crude in 2025 at 862 thousand barrels per day."),
+    dict(facts=[], readings=[demand_rows], summary="World oil demand was 103.84 mb/d in 2024 and 105.64 mb/d in 2026."),
+    dict(facts=[demand], summary="World oil demand is 105.64 mb/d at 2026-01-01."),   # the date stays good
+    dict(facts=[demand_now], readings=[demand_card],   # the public draft of 26 Dec 2026, on the card's own two years
+         summary="World oil demand is 105.64 mb/d for 2026 against 105.52 mb/d for 2025, a rise of 0.12 mb/d."),
+    # the month of a monthly figure, as the data counts it
+    dict(facts=[doc_month], summary="OPEC+ crude production was 41,450 kb/d in 2026-11 (the latest month)."),
+    dict(facts=[doc_month], summary="OPEC+ crude production was 41,450 kb/d at 2026-11-01."),
+    # a time of day the calendar gives, beside its day (the public drafts of 24 and 26 Dec 2026)
+    dict(facts=[], readings=[calendar],
+         summary="The next scheduled release is the API Weekly Oil Stocks report on 2026-12-29 at 21:30 UTC, followed by the EIA Weekly "
+                 "Petroleum Status Report on 2026-12-30 at 15:30 UTC and the CFTC Commitments of Traders (positions of 2026-12-28) on "
+                 "2026-12-30 at 20:30 UTC. The EIA Weekly Natural Gas Storage report follows on 2026-12-31 at 15:30 UTC."),
+    dict(facts=[], readings=[calendar],
+         summary="The next checks are the API weekly oil stocks on 2026-12-29 (21:30 UTC) and the EIA Weekly Petroleum Status Report on "
+                 "2026-12-30 (15:30 UTC), with the CFTC positioning report the same day at 20:30 UTC."),
+    dict(facts=[], readings=[calendar], summary="The delayed CFTC report comes at 20:30 UTC on 2027-01-04."),
+    dict(facts=[], readings=[calendar], summary="The next OPEC Monthly Oil Market Report is scheduled for 2027-01-18 at 10:00 UTC."),
+    dict(facts=[], readings=[calendar], summary="The EIA report at 15:30 UTC and the CFTC report at 20:30 UTC are both on 2026-12-30."),
+    # the day written straight after a time is its day, not the last one before it
+    dict(facts=[], readings=[calendar], summary="After the API report on 2026-12-29, the EIA report comes at 15:30 UTC on 2026-12-30."),
+    # a weekday beside a date that falls on it
+    dict(facts=[], readings=[calendar], summary="The EIA report is listed for 2026-12-30 at 15:30 UTC, the usual Wednesday slot."),
+    dict(facts=[], readings=[calendar], summary="The CFTC report is delayed to Monday, 2027-01-04."),
+]
+_NO_TIME = "the calendar gives nothing at that time"
+FORMS_WRONG = [  # (what is wrong, the answer, the reason it must be refused for)
+    ("days: a whole number of days for a cover of 24.4", dict(facts=[cover], summary="Crude stocks have fallen for 24 days."), "24"),
+    ("days: a cover of 25.3 written as 'the last 25 days'", dict(facts=[cover], readings=[cover_season],
+                                                                  summary="Stocks fell in each of the last 25 days."), "25"),
+    ("days: a rate per day is not a figure in days", dict(facts=[runs], summary="Refinery runs rose for 24.4 days."), "24.4"),
+    ("days: degree days are not days", dict(facts=[cdd], summary="The cooling season has run for 1,539 days."), "1,539"),
+    ("days: a number no tool returned, before 'days'", dict(facts=[cover], summary="Cover was 31.2 days on 2026-12-11."), "31.2"),
+    ("days: a cover's figure as money", dict(facts=[cover], summary="WTI rose by $24.4 a barrel."), "24.4"),
+    ("year: a year that is no period of the yearly series", dict(facts=[demand], summary="World oil demand was 105.52 mb/d for 2024."), "2024"),
+    ("year: the year as a quantity", dict(facts=[demand], summary="World oil demand could rise to 2026."), "2026"),
+    ("year: the year with a unit", dict(facts=[demand], summary="World oil demand is 2026 mb/d."), "2026"),
+    ("year: the year where a year goes, with a unit after it",
+     dict(facts=[demand], summary="World oil demand stood at 105.64 mb/d in 2026 dollars."), "2026"),
+    ("year: the year of a WEEKLY series' date", dict(facts=[stocks_first], summary="US crude stocks were 414,417 thousand barrels for 2026."), "2026"),
+    ("year: a date in a yearly reading's text that is no first of January",
+     dict(facts=[], readings=[demand_rows], summary="World oil demand was 105.64 mb/d against 2022."), "2022"),
+    ("year: a year the yearly card does not name", dict(facts=[demand_now], readings=[demand_card],
+                                                         summary="World oil demand was 105.52 mb/d for 2024."), "2024"),
+    ("year: the first year of a DAILY series' card", dict(facts=[], readings=[wti_card], summary="WTI spot is 86.64 dollars per barrel, up since 1986."), "1986"),
+    ("year: years in the text of a card that is not a yearly series'", dict(facts=[], readings=[stocks_card],
+                                                                            summary="US crude stocks were 414,417 thousand barrels in 2025."), "2025"),
+    ("month: another month than the monthly series' own", dict(facts=[doc_month], summary="OPEC+ crude production was 41,450 kb/d in 2026-10."), "2026"),
+    ("month: the month of a DAILY series' date", dict(facts=[wti_first], summary="WTI spot was 88.10 USD/bbl in 2026-11."), "2026"),
+    ("month: a contract no tool returned, by a monthly series' month",
+     dict(facts=[doc_month], summary="The 2026-11 contract settled at 41,450."), "2026"),
+    ("time: the API's hour on the EIA's day", dict(facts=[], readings=[calendar],
+                                                    summary="The EIA Weekly Petroleum Status Report is due on 2026-12-30 at 21:30 UTC."), _NO_TIME),
+    ("time: an hour the calendar does not hold", dict(facts=[], readings=[calendar],
+                                                       summary="The EIA Weekly Petroleum Status Report is due on 2026-12-30 at 16:00 UTC."), _NO_TIME),
+    ("time: no UTC after it", dict(facts=[], readings=[calendar], summary="The EIA report is due on 2026-12-30 at 15:30."), "with UTC after it"),
+    ("time: another zone", dict(facts=[], readings=[calendar], summary="The EIA report is due on 2026-12-30 at 10:30 ET."), "with UTC after it"),
+    ("time: no date in its sentence", dict(facts=[], readings=[calendar], summary="The EIA report comes out at 15:30 UTC."), "beside its date"),
+    ("time: the day written after it is another event's", dict(facts=[], readings=[calendar],
+                                                               summary="On 2026-12-30 the CFTC report is out; the API follows at 21:30 UTC on 2026-12-31."), _NO_TIME),
+    ("time: no calendar is cited", dict(facts=[cover], summary="Days of supply were 24.4 days on 2026-12-11 at 15:30 UTC."), "15"),
+    ("weekday: not the weekday of the date beside it", dict(facts=[], readings=[calendar],
+                                                            summary="The EIA report is listed for 2026-12-30, the usual Thursday slot."), "Thursday"),
+    ("weekday: no date in its sentence", dict(facts=[], readings=[calendar], summary="The shift would come from a Monday holiday."), "Monday"),
+    ("weekday: beside a date no tool returned", dict(facts=[], readings=[calendar], summary="The report came on Wednesday 2026-12-16."), "Wednesday"),
+    ("weekday: a month's name is still refused beside a date", dict(facts=[], readings=[calendar],
+                                                                     summary="The December report is listed for 2026-12-30."), "December"),
+]
+
 
 def problems(kw: dict) -> list[str]:
     a = DeskAnswer(**{"facts": [], **kw})
     a.summary = metrics.tidy(a.summary)
     return metrics.untraceable_numbers(a) + metrics.direction_problems(a)
+
+
+def _positions_label() -> int:
+    """The calendar's label "(Monday positions)" as a date, written by code (engine._positions_dated): for every day
+    of two years and each weekday's name, the day it writes falls on that weekday, before the release and within a
+    week of it. And the cases seen: the report of 2026-12-30 holds the positions of 2026-12-28."""
+    from es_agent import engine
+    names = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    bad = []
+    for n in range(730):
+        release = dt.date(2026, 1, 1) + dt.timedelta(days=n)
+        for i, name in enumerate(names):
+            out = engine._positions_dated({"date": f"{release} 20:30 UTC", "label": f"CFTC Commitments of Traders ({name} positions)"})
+            m = re.fullmatch(r"CFTC Commitments of Traders \(positions of (\d{4}-\d{2}-\d{2})\)", out["label"])
+            day = dt.date.fromisoformat(m[1]) if m else None
+            if day is None or day.weekday() != i or not (1 <= (release - day).days <= 7):
+                bad.append((str(release), name, out["label"]))
+    seen = [({"date": "2026-12-30 20:30 UTC", "label": "CFTC Commitments of Traders (Monday positions)", "category": "CFTC"},
+             "CFTC Commitments of Traders (positions of 2026-12-28)"),
+            ({"date": "2027-01-08T20:30:00Z", "label": "CFTC Commitments of Traders (Wednesday positions)"},
+             "CFTC Commitments of Traders (positions of 2027-01-06)"),
+            ({"date": "2027-01-04 20:30 UTC", "label": "CFTC Commitments of Traders"}, "CFTC Commitments of Traders"),
+            ({"date": "", "label": "CFTC Commitments of Traders (Monday positions)"}, "CFTC Commitments of Traders (Monday positions)"),
+            ({"date": "2026-12-30 15:30 UTC", "label": "EIA Weekly Petroleum Status Report"}, "EIA Weekly Petroleum Status Report")]
+    for event, want in seen:
+        got = engine._positions_dated(event)
+        if got["label"] != want or {k: v for k, v in got.items() if k != "label"} != {k: v for k, v in event.items() if k != "label"}:
+            bad.append((event, got))
+    print(f"{'dated    ' if not bad else 'NOT DATED'} the calendar's positions label, 730 release days by 7 weekdays and 5 cases"
+          + ("" if not bad else f": {bad[:3]}"))
+    return 1 if bad else 0
 
 
 def main() -> int:
@@ -1037,6 +1223,19 @@ def main() -> int:
         if found:
             print(f"REJECTED a correct answer: {kw['summary']}\n          -> {found}")
         failed += bool(found)
+    # true forms (26 Dec 2026): each form that now passes, and beside it the false neighbour refused for its own reason
+    for kw in FORMS_RIGHT:
+        found = problems(kw)
+        if found:
+            print(f"REJECTED a true form: {kw['summary']}\n          -> {found}")
+        failed += bool(found)
+    for label, kw, why in FORMS_WRONG:
+        found = problems(kw)
+        ok = any(why in p for p in found)
+        print(f"{'rejected ' if ok else 'ACCEPTED ' if not found else 'WRONG REASON'} {label}"
+              + ("" if ok or not found else f"\n          -> {found} (expected '{why}')"))
+        failed += not ok
+    failed += _positions_label()
     # a caveat that only looks like code's is the model's, and the validator drops it however it reads (until 25 Nov
     # 2026 only an exact copy of code's opening was dropped)
     from es_agent import prose
@@ -1114,7 +1313,7 @@ def main() -> int:
         if found:
             print(f"REJECTED the recorded answer {name}: {found}")
         failed += bool(found)
-    print(f"{len(WRONG) + len(FIXES_LF2B)} wrong answers, {len(RIGHT) + len(FIXES_LF2B_RIGHT)} right answers "
+    print(f"{len(WRONG) + len(FIXES_LF2B) + len(FORMS_WRONG)} wrong answers, {len(RIGHT) + len(FIXES_LF2B_RIGHT) + len(FORMS_RIGHT)} right answers "
           f"({len(RIGHT_BB2C261) + len(RIGHT_89AB3AD) + len(RIGHT_7510ED6)} of them also as caveats), {len(golden)} recorded answers, "
           f"{len(LIMIT)} known limits; "
           f"{failed} expectation(s) not met")

@@ -39,8 +39,26 @@ def quarter_end(d: dt.date) -> dt.date:
 
 def is_annual(series_id: str) -> bool:
     """An annual series: its id ends in .A. True of every series with f = A among those that hold values after
-    today (OPEC's and the IEA's tables, 151 series): checked on the lake, 23 Dec 2026."""
+    today (OPEC's and the IEA's tables, 151 series): checked on the lake, 23 Dec 2026. And of all 233,867 series
+    with f = A in the 29 listed datasets, and of none with another frequency: checked on the lake, 26 Dec 2026."""
     return str(series_id).endswith(".A")
+
+
+def all_annual(series_ids) -> bool:
+    ids = list(series_ids or [])
+    return bool(ids) and all(is_annual(s) for s in ids)
+
+
+def is_monthly(series_id: str) -> bool:
+    """A monthly series: its id ends in .M. True of 115,987 of the 119,328 series with f = M in the 29 listed
+    datasets and of none with another frequency: checked on the lake, 26 Dec 2026. (The 3,341 monthly series whose
+    id ends otherwise are simply not read as monthly: their month is written as its first day, as before.)"""
+    return str(series_id).endswith(".M")
+
+
+def all_monthly(series_ids) -> bool:
+    ids = list(series_ids or [])
+    return bool(ids) and all(is_monthly(s) for s in ids)
 
 
 def period_end(series_id: str, d: dt.date) -> dt.date | None:

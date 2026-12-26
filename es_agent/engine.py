@@ -1094,6 +1094,7 @@ def _events(source, body):
     shown = []
     for e in ev:
         row = {k: v for k, v in e.items() if k != "basis"} if releases.from_publisher(e) else e
+        row = _positions_dated(row)
         shown.append({**row, "caution": c} if (c := releases.holiday_caution(e)[0]) else row)
     text, n = _event_lines(shown)
     note = releases.calendar_note(ev, doc)
@@ -1102,6 +1103,31 @@ def _events(source, body):
                  f"the other {len(shown) - n} run to {_event_day(shown[-1])}.")
     return _reading("events", "upcoming_events", body, f"events:{body['days']}", f"Scheduled events, next {body['days']} days",
                     clock.today(), "", [], {"count": float(doc.get("count", len(ev)))}, text, note=note)
+
+
+_POSITIONS_OF = re.compile(r"\((Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) positions\)")
+_WEEKDAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def _positions_dated(event):
+    """The server labels the CFTC's two reports a week by the weekday of their positions, "CFTC Commitments of
+    Traders (Monday positions)", and an answer may not write a weekday's name on its own (a date in words cannot be
+    held to the data). Made to drop it, the model wrote "(positions as of 2026-12-30)" for the report OF 2026-12-30,
+    which holds the positions of 2026-12-28, and that date passed the check: two public answers, 23 and 26 Dec 2026.
+    Code writes the day instead, as the label names it: the last such weekday before the day of the release. A label
+    of another shape, or an event without a day, is left as it is."""
+    if not isinstance(event, dict):
+        return event
+    m = _POSITIONS_OF.search(str(event.get("label", "")))
+    try:
+        release = dt.date.fromisoformat(str(event.get("date", ""))[:10])
+    except ValueError:
+        return event
+    if not m:
+        return event
+    back = (release.weekday() - _WEEKDAY_NAMES.index(m[1]) - 1) % 7 + 1      # 1 to 7 days: never the release's own day
+    day = release - dt.timedelta(days=back)
+    return {**event, "label": event["label"][:m.start()] + f"(positions of {day})" + event["label"][m.end():]}
 
 
 def _event_day(event) -> str:

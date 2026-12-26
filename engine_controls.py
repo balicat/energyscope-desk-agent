@@ -2209,7 +2209,7 @@ checks.append(("each of those releases says so in its own line of the list, and 
                and _xl[2].endswith("label CFTC Commitments of Traders, category CFTC, days_out 2.0, caution listed for Christmas Day, a US public holiday: expect another day")
                and _xl[7].endswith("label US Non-Farm Payrolls, category MACRO, days_out 8.8, caution listed for New Year's Day, a US public holiday: expect another day")
                and _xl[8].endswith("category CFTC, days_out 9.0, caution listed for New Year's Day, a US public holiday: expect another day") and _xl[10].endswith("days_out 13.8.")
-               and _xl[0] == "Events: date 2026-12-23 19:30 UTC, label CFTC Commitments of Traders (Monday positions), category CFTC, days_out 0.0", _er.context))
+               and _xl[0] == "Events: date 2026-12-23 19:30 UTC, label CFTC Commitments of Traders (positions of 2026-12-21), category CFTC, days_out 0.0", _er.context))
 checks.append(("the reading is otherwise what it was: its key, its count, its request, one question to the server, and the same reading when it is made again",
                _er.key == "events:14" and _er.values == {"count": 11.0} and _er.request == {"tool": "events", "action": "upcoming_events", "body": {"days": 14}}
                and _xs.asked == [("upcoming_events", {"days": 14})] and engine.events(_Over({"upcoming_events": {"count": len(_xm), "events": _xm}}), 14) == _er
@@ -2380,7 +2380,19 @@ _long = [{"date": f"{_D(2027, 3, 1) + _dt.timedelta(days=7 * w + d)} {hm} UTC", 
 _long = sorted(_long + [{"date": f"{d} UTC", "label": lb, "category": cat, "days_out": 9.9, "basis": "publisher", **({"note": nt} if nt else {})} for d, lb, cat, nt in _mo],
                key=lambda e: e["date"])
 _lr = engine.events(_Over({"upcoming_events": {"count": len(_long), "days": 40, "calendar": _pc, "events": _long}}), 40)
-_li = [engine._item({k: v for k, v in e.items() if not (k == "basis" and v == "publisher")}) for e in _long]
+def _dated(e):
+    """Worked apart from the code: the label "(Monday positions)" with the day it names, found by stepping back from
+    the day of the release one day at a time (since 26 Dec 2026 the reading writes that day, not the weekday)."""
+    for i, name in enumerate(("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")):
+        if f"({name} positions)" in e.get("label", ""):
+            day = _dt.date.fromisoformat(e["date"][:10]) - _dt.timedelta(days=1)
+            while day.weekday() != i:
+                day -= _dt.timedelta(days=1)
+            return {**e, "label": e["label"].replace(f"({name} positions)", f"(positions of {day})")}
+    return e
+
+
+_li = [engine._item(_dated({k: v for k, v in e.items() if not (k == "basis" and v == "publisher")})) for e in _long]
 def _fit(items, last):
     """Worked apart from the code: the most whole events, 20 at most, whose list with its closing words fits 2,400."""
     return next(n for n in range(min(20, len(items)), 0, -1)
@@ -2395,7 +2407,7 @@ checks.append(("a month of the new calendar (31 events) is cut at whole events: 
                and "label FOMC Decision, category FED" in _lr.context, f"{_ln_} | {len(_lr.context)} | {_lr.context[-200:]}"))
 _late31 = [{**e, "basis": "usual day", "note": "the publisher's schedule is not in the calendar for this day"} for e in _long]
 _tr = engine.events(_Over({"upcoming_events": {"count": 31, "calendar": _pc, "events": _late31}}), 40)
-_ti = [engine._item(e) for e in _late31]
+_ti = [engine._item(_dated(e)) for e in _late31]
 _tn = _fit(_ti, "2027-04-02")
 checks.append(("when the lines are longer the room cuts before the twentieth event, still at a whole event and with the count: one event more would not fit",
                10 <= _tn < 20 and len(_tr.context) <= 2400 and _tr.context == "Events: " + "; ".join(_ti[:_tn]) + f" (and {31 - _tn} more, to 2027-04-02)."
