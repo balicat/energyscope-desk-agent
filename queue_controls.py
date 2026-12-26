@@ -198,6 +198,26 @@ steady = lambda out: json.dumps({k: v for k, v in out.items() if k not in VOLATI
 check(alone.answered() and alone.places() == [] and [n for n, _, _ in alone.events] == ["tool", "answer"],
       "one visitor alone is answered as before, with no word of a line", str([n for n, _, _ in alone.events]))
 check(steady(alone.body) == steady(direct), "and the answer is the one serve.answer gives")
+import base64  # noqa: E402
+import io  # noqa: E402
+import re  # noqa: E402
+import zipfile  # noqa: E402
+
+
+def asked_in(out) -> str | None:
+    """The question on the Read me tab of the workbook an answer carries: the tab is the last worksheet, the
+    question the text under its line "The question". None when there is no workbook or no such line."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(out["excel_file"]["xlsx"]))) as z:
+            sheets = [n for n in z.namelist() if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)]
+            texts = re.findall(r'<t xml:space="preserve">(.*?)</t>', z.read(max(sheets, key=lambda n: int(re.search(r"\d+", n)[0]))).decode("utf-8"))
+        return texts[texts.index("The question") + 1]
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+
+
+check(asked_in(alone.body) == "visitor alone" and asked_in(direct) == "visitor alone",
+      "the workbook a visitor is sent holds the question that was asked, on its Read me tab", f"{asked_in(alone.body)!r} {asked_in(direct)!r}")
 line = log_lines()[n0]
 check(set(line) == {"at", "status", "question", "detail", "answer"}, "its log line has no new key (no conversation was sent, nobody was ahead)", str(sorted(line)))
 
@@ -205,6 +225,8 @@ check(set(line) == {"at", "status", "question", "detail", "answer"}, "its log li
 n0 = fresh()
 five = ask_all([{"question": f"visitor {i}"} for i in range(5)])
 check(all(v.answered() for v in five), "five visitors at once are all answered", str([v.status for v in five]))
+check([asked_in(v.body) for v in five] == [f"visitor {i}" for i in range(5)], "and each one's workbook holds their own question, not a neighbour's",
+      str([asked_in(v.body) for v in five]))
 check(STARTED == [f"visitor {i}" for i in range(5)] and RUNNING["most"] == 1,
       "one at a time, in the order they came", f"{STARTED} most at once {RUNNING['most']}")
 check([v.places()[:1] for v in five] == [[], [1], [2], [3], [4]], "each waiting visitor is told at once how many are ahead",

@@ -1568,8 +1568,78 @@ C1_NOTE = ("The Date in cell C1 belongs to the rows whose Date cell shows the sa
            "the history beside them jumps to the first year of the series.")
 
 
+# The notes stand ONCE, on a tab of their own, the last one: "Read me". Until 26 Dec 2026 every tab carried all of
+# them under its rows (nine paragraphs, about twenty lines), which the owner, opening the files himself, called messy:
+# "it can go on a separate readme sheet in the workbook. also, the workbook can include somewhere what the question
+# was." A data tab now keeps one line that points there. The Read me tab holds, in this order: the question as it
+# was asked and when it was answered (when the service gives a question), the tabs of the file by number with
+# their full titles (a tab name is cut at 31 characters), the notes, and the note on the history for the tabs that
+# have one, by its kind. Tabs are named by their number in that list, counted from the left: a list of cut names
+# ("On the tabs Cushing, OK WTI Spot Price FOB,; Brent spot minus WTI spot.") was hard to read.
+# It is the LAST tab and the last sheet file: the data tabs keep their places and numbers, the file opens on the
+# first of them as before, and `read_back` reads the data tabs alone.
+# Every cell of it is a text in column A, written as an inline string: Excel never reads one as a formula, so a
+# question that starts with = is shown as it was typed.
+README_TAB = "Read me"
+README_TITLE = "The Librarian: about this workbook"
+README_QUESTION, README_TABS, README_USE, README_HISTORY = ("The question", "The tabs of this workbook",
+                                                            "How to use the tabs", "The history beside the rows")
+README_ANSWERED = "The Librarian answered it on {given_at}."
+# the one line a data tab keeps under its rows; it names the question only when the file holds one
+TAB_POINTER = 'How to use this tab: see the tab "{tab}", the last one.'
+TAB_POINTER_ASKED = 'The question this workbook answers, and how to use this tab: see the tab "{tab}", the last one.'
+QUESTION_MOST = 600     # the service takes a question of up to 300 characters; a cut here is a second fence
+# what XML 1.0 cannot hold (Excel refuses to open a file with one); a line end or a tab becomes a space with the rest
+_NOT_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
+
+
+def plain_line(text) -> str:
+    """A visitor's text as one line a workbook can hold: nothing XML refuses, one space for any run of spaces or
+    line ends, cut at QUESTION_MOST. It is written as an inline string, which Excel never reads as a formula."""
+    return " ".join(_NOT_XML.sub(" ", str(text or "")).split())[:QUESTION_MOST].rstrip()
+
+
+def _tabs_in_words(numbers: list[int]) -> str:
+    """[6] -> "On tab 6."; [1, 2, 13] -> "On tabs 1, 2 and 13."."""
+    if len(numbers) == 1:
+        return f"On tab {numbers[0]}."
+    return "On tabs " + ", ".join(str(n) for n in numbers[:-1]) + f" and {numbers[-1]}."
+
+
+def _readme(good: list[Sheet], given_at: str, question: str | None) -> str:
+    """The Read me tab as a worksheet: one column of text, a bold line over each part, an empty row between
+    paragraphs."""
+    lines: list[tuple[str, int]] = [(README_TITLE, _STYLE_HEAD), ("", 0)]
+    asked = plain_line(question)
+    if asked:
+        lines += ([(README_QUESTION, _STYLE_HEAD)] + [(x, 0) for x in note_lines(asked)] + [("", 0)]
+                  + [(README_ANSWERED.format(given_at=given_at), 0), ("", 0)])
+    lines.append((README_TABS, _STYLE_HEAD))
+    for i, sheet in enumerate(good, 1):
+        lines += [(x, 0) for x in note_lines(f"{i}. {sheet.title}")]
+    lines += [("", 0), (README_USE, _STYLE_HEAD)]
+    for note in notes(given_at, addin_version(good)):
+        if note != HISTORY_NOTE:
+            lines += [(x, 0) for x in note_lines(note)] + [("", 0)]
+    numbered = list(enumerate(good, 1))
+    kinds = [(HISTORY_NOTE, [i for i, s in numbered if tab_series(s) and s.window is None]),
+             (WINDOW_NOTE, [i for i, s in numbered if tab_series(s) and s.window is not None and not s.window.step_days]),
+             (WINDOW_NOTE_WEEKLY, [i for i, s in numbered if tab_series(s) and s.window is not None and s.window.step_days])]
+    if any(tabs for _, tabs in kinds):
+        lines.append((README_HISTORY, _STYLE_HEAD))
+        for note, tabs in kinds:
+            if tabs:
+                lines += [(x, 0) for x in note_lines(_tabs_in_words(tabs))] + [(x, 0) for x in note_lines(note)] + [("", 0)]
+    rows = "".join(f'<row r="{i}">{_text(f"A{i}", text, style)}</row>' for i, (text, style) in enumerate(lines, 1) if text)
+    return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<cols><col min="1" max="1" width="140" customWidth="1"/></cols>'
+            f'<sheetData>{rows}</sheetData></worksheet>')
+
+
 def notes(given_at: str, version: str = ADDIN_VERSION) -> list[str]:
-    """What a reader needs under the rows of every tab. `given_at` is when the answer was given, as text;
+    """What a reader needs to use the tabs: the notes of the Read me tab (the note on the history stands for
+    its kinds there). `given_at` is when the answer was given, as text;
     `version` the add-in version the workbook's formulas need (`addin_version`)."""
     return [
         "If Excel shows a yellow bar saying Protected View, click Enable Editing first: until then nothing here calculates.",
@@ -1596,13 +1666,15 @@ def notes(given_at: str, version: str = ADDIN_VERSION) -> list[str]:
     ]
 
 
-def workbook(good: list[Sheet], given_at: str) -> bytes:
-    """One .xlsx, a tab for each sheet. Written by hand so the service needs no spreadsheet library: an .xlsx
-    is a zip of small XML files."""
-    names = _tab_names([s.title for s in good])
-    below = notes(given_at, addin_version(good))
+def workbook(good: list[Sheet], given_at: str, question: str | None = None) -> bytes:
+    """One .xlsx, a tab for each sheet and a last tab "Read me" with the question (when one is given) and the
+    notes. Written by hand so the service needs no spreadsheet library: an .xlsx is a zip of small XML files."""
+    named = _tab_names([s.title for s in good] + [README_TAB])     # the Read me tab last: a sheet's title cannot take its name
+    names, readme_name = named[:-1], named[-1]
+    below = [(TAB_POINTER_ASKED if plain_line(question) else TAB_POINTER).format(tab=readme_name)]
     n = range(1, len(good) + 1)
-    styles_id = len(good) + 1
+    readme_id = len(good) + 1
+    styles_id = len(good) + 2
     # a tab that fetches has a history table and up to three charts over it
     drawn, overrides, charts = {}, [], 0
     for i, name, sheet in zip(n, names, good):
@@ -1630,7 +1702,7 @@ def workbook(good: list[Sheet], given_at: str) -> bytes:
             '<Default Extension="xml" ContentType="application/xml"/>'
             '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
             '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
-            + "".join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in n)
+            + "".join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in [*n, readme_id])
             + '<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/>'
             + "".join(overrides) + "</Types>",
         "_rels/.rels":
@@ -1643,12 +1715,13 @@ def workbook(good: list[Sheet], given_at: str) -> bytes:
             '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             '<bookViews><workbookView/></bookViews><sheets>'
-            + "".join(f'<sheet name="{escape(name, {chr(34): "&quot;"})}" sheetId="{i}" r:id="rId{i}"/>' for i, name in zip(n, names))
+            + "".join(f'<sheet name="{escape(name, {chr(34): "&quot;"})}" sheetId="{i}" r:id="rId{i}"/>'
+                      for i, name in zip([*n, readme_id], [*names, readme_name]))
             + '</sheets><calcPr fullCalcOnLoad="1"/></workbook>',
         "xl/_rels/workbook.xml.rels":
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            + "".join(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in n)
+            + "".join(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in [*n, readme_id])
             + f'<Relationship Id="rId{styles_id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
             + f'<Relationship Id="rId{styles_id + 1}" Type="{_REL}/sheetMetadata" Target="metadata.xml"/>'
             + "</Relationships>",
@@ -1658,6 +1731,7 @@ def workbook(good: list[Sheet], given_at: str) -> bytes:
     files.update(drawn)
     for i, sheet in zip(n, good):
         files[f"xl/worksheets/sheet{i}.xml"] = _worksheet(sheet, below)
+    files[f"xl/worksheets/sheet{readme_id}.xml"] = _readme(good, given_at, question)
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for name, text in files.items():
@@ -1697,6 +1771,8 @@ def read_back(data: bytes) -> list[list[tuple[str, str, float]]]:
         for name in sorted((n for n in z.namelist() if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
                            key=lambda n: int(re.search(r"(\d+)", n)[1])):
             xml = z.read(name).decode("utf-8")
+            if f">{escape(README_TITLE)}</t>" in xml[:600]:
+                continue      # the Read me tab holds words and no row of a sheet
             top = _FILE_TOP.search(xml)
             rows = []
             for r, label, series_id, serial, refers, formula, value in _FILE_ROW.findall(xml):

@@ -498,9 +498,16 @@ C1 of the crack tab set to another day all three legs and the spread moved and C
 back, every row read "same" again. Values show with thousands separators and two decimals while the cells keep every
 digit; dates are real dates. Check says "same" when Value equals Reported to within 0.00005 or one part in a
 million, which is the service's own check, and gives the difference otherwise; it is not rounded for display,
-because at two decimals a real difference of 0.003 would read 0.00. Under the rows the tab says what a reader
-needs: Enable Editing, Refresh All, when the answer was given, what does not follow an edit, and the add-in
-version. The page still shows each sheet in its plain form, with the series and date written inside the formula.
+because at two decimals a real difference of 0.003 would read 0.00. What a reader needs to use the tabs
+(Enable Editing, Refresh All, when the answer was given, what does not follow an edit, the add-in version)
+stands once, on a last tab named "Read me", with the question the workbook answers and the tabs by number with
+their full titles. Until 26 Dec 2026 all of it stood under the rows of every tab, about twenty lines, which the
+owner, opening the files himself, called messy: "it can go on a separate readme sheet in the workbook. also, the
+workbook can include somewhere what the question was." A tab keeps one line under its rows that points there.
+The question is a visitor's text: it is cleaned of what XML refuses (Excel does not open a file with a control
+character in it), put on one line, cut at 600 characters and written as an inline string, which Excel never
+reads as a formula; the Read me tab is the last one, so a file opens on its first data tab as before.
+The page still shows each sheet in its plain form, with the series and date written inside the formula.
 The control checks the workbook two ways: it reads it back into the plain form, and it states cell by cell what
 the layout must hold, from the sheets alone and without the writer's helpers. The second was added because the
 reviewer broke the writer fourteen ways and the first let six through: arithmetic left in the pasted form's

@@ -357,7 +357,7 @@ def _answer(question: str, session: str | None, emit, private: dict | None) -> d
         if good:  # the same sheets as one workbook, which every locale of Excel reads the same way
             try:
                 given_at = time.strftime("%d %B %Y, %H:%M UTC", time.gmtime())
-                out["excel_file"] = {"xlsx": base64.b64encode(excel.workbook(good, given_at)).decode("ascii"),
+                out["excel_file"] = {"xlsx": base64.b64encode(excel.workbook(good, given_at, question)).decode("ascii"),
                                      "given_at": given_at, "addin": excel.addin_version(good)}
             except Exception as e:  # the file is an extra: without it the sheets above are still shown
                 print(f"excel: workbook not written: {type(e).__name__}: {e}"[:300], file=sys.stderr, flush=True)

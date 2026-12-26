@@ -532,6 +532,9 @@ _C1_NOTE = ("The Date in cell C1 belongs to the rows whose Date cell shows the s
             "C1 alone changes what is compared. C1 must hold a date: emptied, the rows that follow it find no value and "
             "the history beside them jumps to the first year of the series.")
 _HEAD, _FIRST = 3, 4
+# the one line under a tab's rows, without a question in the file and with one
+_POINTER = 'How to use this tab: see the tab "Read me", the last one.'
+_POINTER_ASKED = 'The question this workbook answers, and how to use this tab: see the tab "Read me", the last one.'
 _serial = lambda day: (_dt.date.fromisoformat(day) - _dt.date(1899, 12, 30)).days
 for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
     c = _cells(_xml)
@@ -678,17 +681,17 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
         layout.append(f"tab {_t}: the Date, Value or Reported column is too narrow to show its values: {widths}")
     c = _cells(_xml)
     notes, _longest, _beside = _notes(c, _FIRST + len(_sheet.rows))
-    # a note line must end before column G, or it runs under the charts; nothing may stand beside it, or it is cut
+    # Under its rows a tab keeps ONE line, which sends the reader to the Read me tab. Until 26 Dec 2026 all nine
+    # notes stood under every tab, about twenty lines, and the owner, opening the files himself, asked for them on
+    # a tab of their own. The line must end before column G, or it runs under the charts; nothing may stand
+    # beside it, or it is cut. This workbook was written without a question, so the line names none.
     if _longest > 130 or _beside:
         layout.append(f"tab {_t}: a note line of {_longest} characters, or cells beside the notes {_beside[:3]}: "
                       "the text would run under the charts or be cut")
-    for needed, why in (("Protected View", "what to do when nothing calculates"), (GIVEN_AT, "when the answer was given"),
-                        (excel.addin_version(list(good.values())), "which add-in the formulas need"),
-                        ("Refresh All", "how to make the values appear")):
-        if not any(needed in n for n in notes):
-            layout.append(f"tab {_t}: no note says {why} ({needed!r})")
-    if _C1_NOTE not in notes:
-        layout.append(f"tab {_t}: the note on C1 is not the one that says which rows follow and which do not move")
+    _at = ("A", _FIRST + len(_sheet.rows) + 1)
+    if notes != [_POINTER] or c.get(_at, (None, "", ""))[1:] != ("text", _POINTER) or _bold(c[_at][0]):
+        layout.append(f"tab {_t}: under the rows there should be one plain line, the pointer to the Read me tab, one "
+                      f"row below them; the file has {len(notes)} notes: {[n[:70] for n in notes[:2]]}")
 # ---- The history: a table from column R and charts in columns H to P. Stated here, from the sheets alone.
 # On every tab that fetches: H1 a label; R3 "Date" and from S3 one cell per series of the tab, in the order the
 # rows name them, each a REFERENCE to the Series cell of the first row naming it with the ID stored beside it;
@@ -786,10 +789,7 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
     if (f'<conditionalFormatting sqref="S{_FIRST}:{last}{_end}"><cfRule type="containsErrors" dxfId="0" priority="1">'
             f'<formula>ISERROR(S{_FIRST})</formula></cfRule></conditionalFormatting>') not in _xml:
         layout.append(f"{where}: the history's days without a value are not shown in grey over S{_FIRST}:{last}{_end}")
-    notes = _notes(c, _FIRST + len(_sheet.rows))[0]
-    _note = _HISTORY_NOTE if _sheet.window is None else _WINDOW_NOTE_WEEKLY if _sheet.window.step_days else _WINDOW_NOTE
-    if _note not in notes or sum(n in notes for n in (_WINDOW_NOTE, _WINDOW_NOTE_WEEKLY, _HISTORY_NOTE)) != 1:
-        layout.append(f"{where}: the note on the history is missing, reworded or the wrong one for this tab")
+    # the note on the history stands on the Read me tab, for the tabs of its kind: see _read_me below
     # the charts
     name = _unx(_named[_t - 1][0]) if _t <= len(_named) else ""
     q = "'" + name.replace("'", "''") + "'"
@@ -836,6 +836,191 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
 if not _tabs or not _styles:
     layout.append("the workbook has no worksheets or no styles")
 failures += layout[:6]
+
+# ---- The Read me tab: the notes once, the question, the tabs by their full titles. Stated here, from the sheets.
+# The LAST tab, named "Read me", on the last worksheet file, so that every data tab keeps its place and the file
+# opens on the first of them. Every cell a text in column A, written as an inline string: no formula, no value,
+# no drawing (a visitor's question stands there, and a text that starts with = must stay a text). A bold line
+# over each part, an empty row between paragraphs, no line over 130 characters unless it is one unbroken word.
+# In this order:
+#   "The Librarian: about this workbook"
+#   "The question"                 only when the file was written with one: the question on one line of text, cleaned
+#                                  (nothing XML refuses, one space for a run of spaces or line ends, 600 characters
+#                                  at most), then "The Librarian answered it on <when>."
+#   "The tabs of this workbook"    one entry a tab, in the tabs' order: its number counted from the left, a full
+#                                  stop, and the sheet's WHOLE title (a tab's name is cut at 31 characters)
+#   "How to use the tabs"          eight notes: all that stood under a tab but the one on the history
+#   "The history beside the rows"  only when a tab fetches: for each KIND of history that some tab has (the year to
+#                                  C1; a window; a window of one value a week), the tabs of that kind by number
+#                                  ("On tab 6.", "On tabs 1, 2 and 13.") and the kind's note, word for word. A kind
+#                                  no tab has is not explained.
+import textwrap as _wrap, xml.etree.ElementTree as _ET
+_lines = lambda text: _wrap.wrap(text, 130, break_long_words=False, break_on_hyphens=False)
+_one = lambda text: " ".join(text.split())
+_tab_name = lambda title: _re.sub(r"[\[\]:*?/\\]", " ", title).strip().strip("'")[:31].rstrip()
+
+
+def _read_me(data, sheets, names, asked, when, called="Read me"):
+    """What is wrong with the Read me tab of the workbook `data`, written for `sheets` whose tabs are named `names`:
+    `asked` is the question as the tab must show it (None: the file must hold none), `when` the time the answer
+    was given, `called` the tab's own name. Also: every part of the file must be XML, and under each data tab's
+    rows stands the one pointer line, naming the Read me tab by its name."""
+    out = []
+    with _zip.ZipFile(_io.BytesIO(data)) as z:
+        parts = {n: z.read(n).decode("utf-8") for n in z.namelist()}
+    for n, text in parts.items():
+        try:
+            _ET.fromstring(text)
+        except _ET.ParseError as e:
+            out.append(f"{n} is not XML, Excel would refuse the file: {e}")
+    k = len(sheets) + 1
+    files = [n for n in parts if _re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)]
+    named = _re.findall(r'<sheet name="([^"]*)" sheetId="(\d+)" r:id="(rId\d+)"/>', parts.get("xl/workbook.xml", ""))
+    targets = dict(_re.findall(r'<Relationship Id="(rId\d+)"[^>]*Target="([^"]+)"', parts.get("xl/_rels/workbook.xml.rels", "")))
+    if sorted(files) != sorted(f"xl/worksheets/sheet{i}.xml" for i in range(1, k + 1)):
+        out.append(f"{len(files)} worksheet files for {len(sheets)} sheets and the Read me tab")
+    if ([_unx(n) for n, _, _ in named] != [*names, called] or len({i for _, i, _ in named}) != k
+            or [targets.get(r) for _, _, r in named] != [f"worksheets/sheet{i}.xml" for i in range(1, k + 1)]):
+        out.append(f"the tabs should be {[*names, called][-3:]} in that order, each on its own worksheet file, the "
+                   f"Read me tab last; the file names {[_unx(n) for n, _, _ in named][-3:]}")
+    if f'"/xl/worksheets/sheet{k}.xml"' not in parts.get("[Content_Types].xml", ""):
+        out.append("the Read me tab's file has no content type: Excel would refuse the workbook")
+    pointer = (_POINTER_ASKED if asked else _POINTER).replace('"Read me"', f'"{called}"')
+    for t, sheet in enumerate(sheets, 1):
+        c = _cells(parts.get(f"xl/worksheets/sheet{t}.xml", ""))
+        if _notes(c, _FIRST + len(sheet.rows))[0] != [pointer]:
+            out.append(f"tab {t}: the one line under the rows should be {pointer!r}, the file has "
+                       f"{[n[:80] for n in _notes(c, _FIRST + len(sheet.rows))[0][:2]]}")
+    xml = parts.get(f"xl/worksheets/sheet{k}.xml", "")
+    c = _cells(xml)
+    if ("<f" in xml or "<v>" in xml or "<drawing" in xml or "<hyperlink" in xml or xml.count("<c ") != len(c)
+            or any(col != "A" or kind != "text" for (col, _r), (_s, kind, _text) in c.items())):
+        out.append("the Read me tab holds something that is not a text in column A (a formula, a number, a drawing)")
+    width = dict((int(lo), float(w)) for lo, hi, w in _re.findall(r'<col min="(\d+)" max="(\d+)" width="([\d.]+)"', xml))
+    if width.get(1, 0) < 135:
+        out.append(f"the Read me tab's column A is {width.get(1, 0)} wide: a line of 130 characters would not fit")
+    # put back into parts: a bold line opens one; in it, lines on consecutive rows are one paragraph
+    doc, last = [], None
+    for r in sorted(r for (_c, r) in c):
+        style, _kind, text = c[("A", r)]
+        if _bold(style):
+            doc.append([text, []])
+        elif not doc:
+            out.append(f"the Read me tab starts with a line that is not a bold heading: {text[:60]!r}")
+            doc.append(["", [[text]]])
+        elif last == r - 1 and doc[-1][1] and not _bold(c[("A", last)][0]):
+            doc[-1][1][-1].append(text)
+        else:
+            doc[-1][1].append([text])
+        if len(text) > 130 and " " in text:
+            out.append(f"the Read me tab: a line of {len(text)} characters")
+        last = r
+    if sorted(r for (_c, r) in c)[:1] != [1]:
+        out.append("the Read me tab does not start in its first row")
+    kinds = [(note, [str(i) for i, s in enumerate(sheets, 1) if any(_FETCH.match(row.formula) for row in s.rows) and pick(s)])
+             for note, pick in ((_HISTORY_NOTE, lambda s: s.window is None),
+                                (_WINDOW_NOTE, lambda s: s.window is not None and not s.window.step_days),
+                                (_WINDOW_NOTE_WEEKLY, lambda s: s.window is not None and bool(s.window.step_days)))]
+    heads = (["The Librarian: about this workbook"] + (["The question"] if asked else [])
+             + ["The tabs of this workbook", "How to use the tabs"]
+             + (["The history beside the rows"] if any(tabs for _, tabs in kinds) else []))
+    if [h for h, _ in doc] != heads:
+        out.append(f"the Read me tab's parts should be {heads}, the file has {[h for h, _ in doc]}")
+        return out
+    part = dict((h, [_one(" ".join(lines)) for lines in paragraphs]) for h, paragraphs in doc)
+    # the question as its lines hold it, a single space between two lines and nothing put right: a run of spaces
+    # or a line end kept in it must show
+    question = [" ".join(lines) for lines in dict(doc).get("The question", [])]
+    if part[heads[0]]:
+        out.append(f"the Read me tab: text between its title and its first part: {part[heads[0]][0][:60]!r}")
+    if asked and question != [asked, f"The Librarian answered it on {when}."]:
+        out.append(f"the Read me tab should give the question as {asked[:70]!r} and then when it was answered ({when}); "
+                   f"the file has {[x[:70] for x in question[:3]]}")
+    if not asked and ("The question" in xml or "answered it on" in xml):
+        out.append("the Read me tab speaks of a question in a file written without one")
+    listed = [line for lines in dict(doc)["The tabs of this workbook"] for line in lines]
+    should = [line for i, sheet in enumerate(sheets, 1) for line in _lines(f"{i}. {sheet.title}")]
+    if listed != should:
+        out.append(f"the Read me tab should list the tabs as {should[:2]} ..., the file has {listed[:2]} ...")
+    use = part["How to use the tabs"]
+    for needed, why in (("Protected View", "what to do when nothing calculates"), (when, "when the answer was given"),
+                        (excel.addin_version(list(sheets)), "which add-in the formulas need"),
+                        ("Refresh All", "how to make the values appear"), ("Reported stays what the answer said", "what Check shows after an edit"),
+                        ("Write dates as 2026-11-17", "how to write a date")):
+        if sum(needed in n for n in use) != 1:
+            out.append(f"the Read me tab: not exactly one note says {why} ({needed!r})")
+    if _C1_NOTE not in use:
+        out.append("the Read me tab: the note on C1 is not the one that says which rows follow and which do not move")
+    if len(use) != 8 or len(set(use)) != 8 or any(n in use for n in (_HISTORY_NOTE, _WINDOW_NOTE, _WINDOW_NOTE_WEEKLY)):
+        out.append(f"the Read me tab: {len(use)} notes on using the tabs, eight expected, each once, none of them on the history")
+    told = part.get("The history beside the rows", [])
+    due = [_one((f"On tab {tabs[0]}." if len(tabs) == 1 else "On tabs " + ", ".join(tabs[:-1]) + f" and {tabs[-1]}.") + " " + note)
+           for note, tabs in kinds if tabs]
+    if told != due:
+        out.append(f"the Read me tab: the history should be explained as {[d[:60] for d in due]}, the file has {[d[:60] for d in told]}")
+    for note, tabs in kinds:
+        if not tabs and note[:60] in _one(" ".join(text for (_s, _k, text) in c.values())):
+            out.append(f"the Read me tab explains a kind of history no tab has: {note[:60]!r}")
+    return out
+
+
+_sheets = list(good.values())
+_names = [_tab_name(s.title) for s in _sheets]        # no repeats among these titles
+readme = _read_me(book, _sheets, _names, None, GIVEN_AT)
+# the three kinds of history must each be among the sheets, or the control above checks less than it says
+if not all(any(any(_FETCH.match(r.formula) for r in s.rows) and pick(s) for s in _sheets)
+           for pick in (lambda s: s.window is None, lambda s: s.window is not None and not s.window.step_days,
+                        lambda s: s.window is not None and bool(s.window.step_days))) or all(n == s.title for n, s in zip(_names, _sheets)):
+    readme.append("the control's sheets no longer hold all three kinds of history, or no title longer than its tab name")
+# With a question. It stands on the Read me tab as it was asked, the pointer under each tab names it, and nothing
+# else in the file differs: the rows read back the same.
+QUESTION = 'Are US gasoline stocks tight for the time of year, & is <anything> "forming"?'
+asked_book = excel.workbook(_sheets, GIVEN_AT, QUESTION)
+readme += [f"with a question: {x}" for x in _read_me(asked_book, _sheets, _names, QUESTION, GIVEN_AT)]
+if excel.read_back(asked_book) != want or excel.workbook(_sheets, GIVEN_AT, QUESTION) != asked_book or asked_book == book:
+    readme.append("with a question: the rows do not read back as the sheets, the same question gave two files, or the question changed nothing")
+# What a visitor can type. Each must give a file that is XML in every part, with the question as text and cleaned
+# as stated HERE (not by the writer's own cleaner): Excel refuses a file with a control character in it, and a
+# question must never become a cell of its own, a formula or a second row.
+_two = _sheets[:2]
+_two_names = _names[:2]
+_plain_two = excel.workbook(_two, GIVEN_AT)
+for _raw, _shown in (
+        ('</t></is></c><c r="B1"><f>1+1</f></c><row r="99">', None),
+        ("=1+1", None), ("@SUM(1,2)", None), ("+cmd|' /C calc'!A0", None), ("-2+3", None),
+        ("]]>&amp;&#x41;&lt;", None),
+        ("a\x00b\x0bc\x1fd\x7f e\ud800f\ufffe", "a b c d e f"),
+        ("\x01 why \x02", "why"),
+        ("one\r\ntwo\tthree \u2028four\x0c five", "one two three four five"),
+        ("  spaces   kept    single  ", "spaces kept single"),
+        ("x" * 5000, "x" * 600),
+        ("word " * 400, " ".join(["word"] * 120)),
+        ("oil \u77f3\u6cb9 \u00fcber \U0001f6e2", None)):
+    _shown = _raw if _shown is None else _shown
+    try:
+        _data = excel.workbook(_two, GIVEN_AT, _raw)
+        _found = _read_me(_data, _two, _two_names, _shown, GIVEN_AT)
+        if excel.read_back(_data) != want[:2] or excel.workbook(_two, GIVEN_AT, _raw) != _data:
+            _found.append("the rows do not read back as the sheets, or the same question gave two files")
+    except Exception as e:
+        _found = [f"no workbook: {type(e).__name__}: {e}"[:160]]
+    readme += [f"the question {_raw[:40]!r}: {x}" for x in _found[:2]]
+# a question with nothing in it is no question: the file is the one written without
+for _raw in (None, "", "   ", "\r\n\t", "\x00\x01", "\ud800"):
+    if excel.workbook(_two, GIVEN_AT, _raw) != _plain_two:
+        readme.append(f"the empty question {_raw!r} changed the workbook")
+# a sheet whose own title is "Read me" keeps that name, and the Read me tab takes another, which the pointer names
+_own = [_two[0].model_copy(update={"title": "Read me"}), _two[1]]
+readme += [f"a sheet titled Read me: {x}" for x in
+           _read_me(excel.workbook(_own, GIVEN_AT, QUESTION), _own, ["Read me", _two_names[1]], QUESTION, GIVEN_AT, called="Read me (3)")]
+# and a workbook of sheets that fetch nothing has no part on the history
+_calc = [s for s in _sheets if not any(_FETCH.match(r.formula) for r in s.rows)][:1]
+if _calc:
+    readme += [f"a workbook that fetches nothing: {x}" for x in
+               _read_me(excel.workbook(_calc, GIVEN_AT), _calc, [_tab_name(_calc[0].title)], None, GIVEN_AT)]
+else:
+    readme.append("the control's sheets hold none that fetches nothing")
+failures += readme[:8]
 # Twelve tabs, so that a repeat falls at a two-digit position: the first version made a 32-character name there
 # and Excel refused the file. Long titles, repeats in another case, characters Excel forbids, an empty title.
 long = "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly: latest against the same time of year"
@@ -848,6 +1033,7 @@ for line in failures:
     print(line)
 print(f"excel control: {len(planted) + len(planted_net) - len(missed)} of {len(planted) + len(planted_net)} planted errors reported; "
       f"{len(good)} true sheets reproduce; the workbook "
-      + ("reads back as the sheets and every cell is as the layout says" if back == want and not layout
-         else "DOES NOT match the sheets or the layout") + f" ({len(book)} bytes)")
+      + ("reads back as the sheets, every cell is as the layout says and the Read me tab is as stated"
+         if back == want and not layout and not readme else "DOES NOT match the sheets, the layout or the Read me tab")
+      + f" ({len(book)} bytes)")
 sys.exit(1 if failures else 0)
