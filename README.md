@@ -526,6 +526,11 @@ value, tried in that Excel. `ES.Table`'s weekly grid keeps one weekday and does 
 another (the reason for the daily table, 20 Nov), so a tab is weekly only when `excel.weekly_history` has read
 every report of its year and found them all on the weekday of the tab's date; a tab with a window, a daily or
 monthly series beside the weekly one, or a series it cannot read keeps the row for every day.
+The date at the top of a tab, C1, is the cell a reader changes, and it now looks like one (the look of Excel's
+"Input" cell style) and has a dropdown: the dates on which the tab's first series has a value, newest first, from
+a year before the date in C1 to a year after it, so a reader who has gone back can come forward again. The list is
+one formula far to the right (column AZ), written as Excel itself stored it when it was made by hand in the
+owner's Excel; a date that is not on the list can still be typed.
 The control checks the workbook two ways: it reads it back into the plain form, and it states cell by cell what
 the layout must hold, from the sheets alone and without the writer's helpers. The second was added because the
 reviewer broke the writer fourteen ways and the first let six through: arithmetic left in the pasted form's

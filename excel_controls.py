@@ -542,7 +542,7 @@ with _zip.ZipFile(_io.BytesIO(book)) as _z:
     _book_xml = _z.read("xl/workbook.xml").decode("utf-8")
     _rels_xml = _z.read("xl/_rels/workbook.xml.rels").decode("utf-8")
 _codes = dict(_re.findall(r'<numFmt numFmtId="(\d+)" formatCode="([^"]*)"', _styles))
-_xfs = _re.findall(r'<xf numFmtId="(\d+)" fontId="(\d+)"[^>]*xfId="0"[^>]*/>', _styles)      # cellXfs, in order
+_xfs = _re.findall(r'<xf numFmtId="(\d+)" fontId="(\d+)" fillId="(\d+)" borderId="(\d+)"[^>]*xfId="0"[^>]*/>', _styles)      # cellXfs, in order
 _shown = lambda style: _codes.get(_xfs[int(style)][0], "General") if style is not None and int(style) < len(_xfs) else "General"
 _fonts = _re.findall(r"<font>(.*?)</font>", _styles)      # in order; a style names one by its number
 _font = lambda style: _fonts[int(_xfs[int(style)][1])] if style is not None and int(style) < len(_xfs) and int(_xfs[int(style)][1]) < len(_fonts) else ""
@@ -552,6 +552,30 @@ _bold = lambda style: "<b/>" in _font(style)
 # row that fetches, the Value cell of an add-in function's row, and the one formula of the history table. No
 # other cell: a calculated row, a label, a date, Reported and Check are plain Excel and stay black.
 _blue = lambda style: 'rgb="FF0070C0"' in _font(style)
+# The INPUT cell: the date at the top of a tab is the cell a reader changes, and it has the look of Excel's own
+# "Input" cell style (the owner: "cell C1 is an input cell for dates ... format it as an input cell"): a filled
+# cell (FFCC99), its text 3F3F76, a thin border on its four sides, still shown as a date. C1, and on a tab with
+# a window C2, and no other cell.
+_fills = _re.findall(r"<fill>(.*?)</fill>", _styles)
+_borders = _re.findall(r"<border>(.*?)</border>", _styles)
+_xf = lambda style: _xfs[int(style)] if style is not None and int(style) < len(_xfs) else ("0", "0", "0", "0")
+_input = lambda style: ('patternType="solid"><fgColor rgb="FFFFCC99"/>' in (_fills[int(_xf(style)[2])] if int(_xf(style)[2]) < len(_fills) else "")
+                        and 'rgb="FF3F3F76"' in _font(style) and not _bold(style)
+                        and (_borders[int(_xf(style)[3])] if int(_xf(style)[3]) < len(_borders) else "").count('style="thin"><color rgb="FF7F7F7F"/>') == 4)
+# Its DROPDOWN: the dates on which the tab's first series has a value, newest first, from a year before the date in
+# C1 to a year after it (so a reader who has gone back can come forward). One formula in AZ4, far right of the
+# history, under a bold label in AZ3: the first series as ES.Table gives it over those two years with a row a
+# day, the days with a value kept, sorted newest first; written as Excel stores LET, FILTER and SORT (it was made
+# by hand in the owner's Excel and the file read). C1's list is what that formula fills. A date that is not on
+# the list can be typed: the rule has no error message. A tab that fetches nothing has none of this.
+_DATES = ('AZ4: _xlfn.LET(_xlpm.t,_xll.ES.Table($S$3:$S$3,$C$1-365,$C$1+365,"#N/A","D"),'
+          "_xlfn._xlws.SORT(_xlfn._xlws.FILTER(INDEX(_xlpm.t,0,1),ISNUMBER(INDEX(_xlpm.t,0,2))),,-1))")
+_DROPDOWN = ('<dataValidations count="1"><dataValidation type="list" errorStyle="information" allowBlank="1" showInputMessage="1" '
+             'promptTitle="The tab\'s date" prompt="Pick a date the first series has a value on, or type any date as 2026-12-18." '
+             'sqref="C1"><formula1>_xlfn.ANCHORARRAY($AZ$4)</formula1></dataValidation></dataValidations>')
+_INPUT_NOTE = ("The shaded cell at the top of a tab, C1, is the one to change. Its list offers the dates on which the tab's "
+               "first series has a value, the newest first, from a year before the date in C1 to a year after it (they stand "
+               "in column AZ); any other date can be typed. The list needs Excel 365 or Excel 2021.")
 layout = []
 # Where things are, stated here and not taken from the writer: the tab's date in C1 beside a label in A1, the
 # header in row 3 (frozen), the sheet's rows from row 4.
@@ -584,6 +608,15 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
             layout.append(f"{where}: A1 does not say, in bold, that {_k} of {_n} fetched rows follow C1")
         if top[1:] != ("value", str(_serial(shared))) or _shown(top[0]) != "yyyy-mm-dd":
             layout.append(f"{where}: C1 is not the tab's date {shared} as a real date shown yyyy-mm-dd")
+        if not _input(top[0]):
+            layout.append(f"{where}: C1 does not look like an input cell (filled FFCC99, text 3F3F76, a thin border)")
+    # the dropdown of C1: on a tab that fetches, exactly as stated, after the grey rule and before the charts
+    if (_xml.count("<dataValidation") != (2 if days else 0) or (bool(days) and _DROPDOWN not in _xml) or "showErrorMessage" in _xml
+            or (bool(days) and not _xml.index("</conditionalFormatting>") < _xml.index(_DROPDOWN) < _xml.index("<drawing"))):
+        layout.append(f"{where}: {'C1 should have the one dropdown, the list that AZ4 fills, with no error for a typed date' if days else 'a tab that fetches nothing has a dropdown'}")
+    inputs = sorted(k for k, v in c.items() if _input(v[0]))
+    if inputs != ([("C", 1)] + ([("C", 2)] if _sheet.window is not None else []) if days else []):
+        layout.append(f"{where}: the cells that look like input cells are {inputs[:4]}")
     if [c.get((col, _HEAD), (None, "", ""))[2] for col in "ABCDEF"] != ["What", "Series", "Date", "Value", "Reported", "Check"]:
         layout.append(f"{where}: row {_HEAD} is not the header What | Series | Date | Value | Reported | Check")
     if not all(_bold(c.get((col, _HEAD), (None,))[0]) for col in "ABCDEF"):
@@ -680,15 +713,16 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
         above |= {("A", 2), ("C", 2)}
         start = c.get(("C", 2), (None, "", ""))
         if (c.get(("A", 2), (None, "", ""))[1:] != ("text", _WINDOW_LABEL) or not _bold(c.get(("A", 2), (None,))[0])
-                or start[1:] != ("value", str(_serial(str(_sheet.window.start)))) or _shown(start[0]) != "yyyy-mm-dd"):
+                or start[1:] != ("value", str(_serial(str(_sheet.window.start)))) or _shown(start[0]) != "yyyy-mm-dd" or not _input(start[0])):
             layout.append(f"{where}: row 2 is not the window's start {_sheet.window.start}, labelled in bold, as a real date")
     stray = sorted(k for k in c if k[1] < _FIRST and len(k[0]) == 1 and k[0] <= "F" and k not in above)
     if stray:
         layout.append(f"{where}: unexpected cells above the rows: {stray[:4]}")
     # blue nowhere else: only a Value cell (checked row by row above) and the history's one formula in R4
+    # blue nowhere else: the history's one formula in R4, and the one formula of the list of dates in AZ4
     blues = sorted(k for k, v in c.items() if _blue(v[0]) and k[0] != "D")
-    if blues != ([("R", _FIRST)] if days else []):
-        layout.append(f"{where}: the cells in blue outside the Value column should be {'R4 alone' if days else 'none'}, the file has {blues[:4]}")
+    if blues != ([("AZ", _FIRST), ("R", _FIRST)] if days else []):
+        layout.append(f"{where}: the cells in blue outside the Value column should be {'R4 and AZ4' if days else 'none'}, the file has {blues[:4]}")
 # What holds for the workbook as a whole. The reviewer's second set, written before it had read the control:
 # tabs named in reverse (the tab called "U.S. Ending Stocks" held the crack rows), names attached to the wrong
 # worksheet through workbook.xml, the 1904 calendar switched on (Date read 2030-11-07 beside the value of
@@ -811,6 +845,9 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
               ("R", _FIRST): ("spill", f'R{_FIRST}: _xll.ES.Table(S{_HEAD}:{last}{_HEAD},{_from},$C$1,'
                                        f'"{"ffill" if _sheet.window is not None and _sheet.window.step_days else "#N/A"}",'
                                        f'"{"W" if _sheet.weekly and _sheet.window is None else "D"}")', False, "yyyy-mm-dd")}
+    # the list of dates for C1's dropdown: a bold label and the one formula, far right of the history
+    stated[("AZ", _HEAD)] = ("text", "Dates to choose from", True, None)
+    stated[("AZ", _FIRST)] = ("spill", _DATES, False, "yyyy-mm-dd")
     for k, sid in enumerate(ids):
         # never empty, never a number: an emptied Series cell must reach ES.Table as a name it does not know,
         # which keeps the column's place (a number is skipped, an empty text at either end is trimmed, and the
@@ -829,6 +866,8 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
             cols[n] = (float(w), st or None)
     if cols.get(18, (0, None))[0] < 10 or _shown(cols.get(18, (0, None))[1]) != "yyyy-mm-dd":
         layout.append(f"{where}: column R would not show the history's dates as yyyy-mm-dd")
+    if cols.get(52, (0, None))[0] < 12 or _shown(cols.get(52, (0, None))[1]) != "yyyy-mm-dd":
+        layout.append(f"{where}: column AZ would not show the dates to choose from as yyyy-mm-dd")
     # a series column must hold its ID in bold (the header) and a value like 1,234,567.89
     if any(cols.get(19 + k, (0, None))[0] < max(14, len(sid) + 4) or _shown(cols.get(19 + k, (0, None))[1]) != "#,##0.00"
            for k, sid in enumerate(ids)):
@@ -896,8 +935,8 @@ failures += layout[:6]
 #                                  at most), then "The Librarian answered it on <when>."
 #   "The tabs of this workbook"    one entry a tab, in the tabs' order: its number counted from the left, a full
 #                                  stop, and the sheet's WHOLE title (a tab's name is cut at 31 characters)
-#   "How to use the tabs"          nine notes: all that stood under a tab but the one on the history, and the one
-#                                  on what a cell in blue is
+#   "How to use the tabs"          ten notes: all that stood under a tab but the one on the history, the one on
+#                                  what a cell in blue is, and the one on the cell to change and its list
 #   "The history beside the rows"  only when a tab fetches: for each KIND of history that some tab has (the year to
 #                                  C1 with a row a day; the same with a row a week; a window; a window of one value
 #                                  a week), the tabs of that kind by number
@@ -1003,8 +1042,10 @@ def _read_me(data, sheets, names, asked, when, called="Read me"):
         out.append("the Read me tab: the note on C1 is not the one that says which rows follow and which do not move")
     if _BLUE_NOTE not in use:
         out.append("the Read me tab: no note says, word for word, what a cell in blue is")
-    if len(use) != 9 or len(set(use)) != 9 or any(n in use for n in (_HISTORY_NOTE, _HISTORY_NOTE_WEEKLY, _WINDOW_NOTE, _WINDOW_NOTE_WEEKLY)):
-        out.append(f"the Read me tab: {len(use)} notes on using the tabs, nine expected, each once, none of them on the history")
+    if _INPUT_NOTE not in use:
+        out.append("the Read me tab: no note says, word for word, which cell to change and what its list offers")
+    if len(use) != 10 or len(set(use)) != 10 or any(n in use for n in (_HISTORY_NOTE, _HISTORY_NOTE_WEEKLY, _WINDOW_NOTE, _WINDOW_NOTE_WEEKLY)):
+        out.append(f"the Read me tab: {len(use)} notes on using the tabs, ten expected, each once, none of them on the history")
     told = part.get("The history beside the rows", [])
     due = [_one((f"On tab {tabs[0]}." if len(tabs) == 1 else "On tabs " + ", ".join(tabs[:-1]) + f" and {tabs[-1]}.") + " " + note)
            for note, tabs in kinds if tabs]

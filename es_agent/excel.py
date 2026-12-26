@@ -1326,8 +1326,32 @@ _EPOCH = dt.date(1899, 12, 30)   # day 0 of Excel's calendar
 # Where a cell's formula calls the add-in (ES.Value, an add-in function's row, the history's ES.Table) its text is
 # BLUE: the owner made one such cell blue in Excel and asked for all of them, "to show where ES formulae exist"
 # (26 Dec 2026; the blue is his, RGB 0,112,192). The cells that calculate in plain Excel stay black.
-_STYLE_NUMBER, _STYLE_DATE, _STYLE_HEAD, _STYLE_NUMBER_ES, _STYLE_DATE_ES = 1, 2, 3, 4, 5
+_STYLE_NUMBER, _STYLE_DATE, _STYLE_HEAD, _STYLE_NUMBER_ES, _STYLE_DATE_ES, _STYLE_INPUT = 1, 2, 3, 4, 5, 6
 ES_BLUE = "FF0070C0"
+# The date at the top of a tab is the cell a reader changes, and it looks like one: the look of Excel's own
+# "Input" cell style (the owner, 26 Dec 2026: "cell C1 is an input cell for dates. can we have a dropdown of
+# potential dates there and format it as an input cell"). Its dropdown lists the dates on which the tab's first
+# series has a value, newest first, from a year before the date in the cell to a year after it, so that a reader who
+# has gone back can come forward again. The list is one formula in a column far to the right (DATES_COLUMN): the
+# first series over those two years as ES.Table gives it, the days with a value kept, sorted newest first. It is
+# written as Excel itself stored it when it was made by hand in the owner's Excel (the names _xlfn.LET, _xlpm.t,
+# _xlfn._xlws.FILTER and SORT, and the list as _xlfn.ANCHORARRAY of the formula's cell). A date outside the list can
+# still be typed: the list offers, it does not refuse. It needs Excel 365 or 2021, as the history does.
+INPUT_FILL, INPUT_TEXT, INPUT_BORDER = "FFFFCC99", "FF3F3F76", "FF7F7F7F"
+DATES_COLUMN = 52                                    # AZ; the history ends at most at AY (33 series)
+DATES_LABEL = "Dates to choose from"
+DATES_TITLE = "The tab's date"
+DATES_PROMPT = "Pick a date the first series has a value on, or type any date as 2026-12-18."
+INPUT_NOTE = ("The shaded cell at the top of a tab, C1, is the one to change. Its list offers the dates on which the tab's "
+              "first series has a value, the newest first, from a year before the date in C1 to a year after it (they stand "
+              "in column AZ); any other date can be typed. The list needs Excel 365 or Excel 2021.")
+
+
+def dates_formula(first: str) -> str:
+    """The one formula of the list of dates, as the file stores it: the days on which the series in the history's
+    first column (`first`, its header cell) has a value, newest first, a year either side of C1."""
+    return (f'_xlfn.LET(_xlpm.t,_xll.ES.Table({first}:{first},$C$1-{HISTORY_DAYS},$C$1+{HISTORY_DAYS},"#N/A","D"),'
+            "_xlfn._xlws.SORT(_xlfn._xlws.FILTER(INDEX(_xlpm.t,0,1),ISNUMBER(INDEX(_xlpm.t,0,2))),,-1))")
 # A note is written as LINES, one row each, with an empty row between notes. Left as one long cell it ran on to
 # the right under the charts; as a merged, wrapped cell its tall row ran through the history table and stretched
 # a chart (seen in a picture of the tab in Excel). A line of 130 characters ends well inside columns A to F,
@@ -1481,11 +1505,11 @@ def _worksheet(sheet: Sheet, notes: list[str]) -> str:
     xml = []
     if shared is not None:
         xml.append(f'<row r="1">{_text("A1", date_label(days.count(shared), len(days)), _STYLE_HEAD)}'
-                   f'<c r="C1" s="{_STYLE_DATE}"><v>{_serial(shared)}</v></c>'
+                   f'<c r="C1" s="{_STYLE_INPUT}"><v>{_serial(shared)}</v></c>'
                    f'{_text("H1", HISTORY_LABEL_WINDOW if sheet.window else HISTORY_LABEL, _STYLE_HEAD)}</row>')
     if sheet.window is not None:
         xml.append(f'<row r="2">{_text("A2", WINDOW_LABEL, _STYLE_HEAD)}'
-                   f'<c r="C2" s="{_STYLE_DATE}"><v>{_serial(str(sheet.window.start))}</v></c></row>')
+                   f'<c r="C2" s="{_STYLE_INPUT}"><v>{_serial(str(sheet.window.start))}</v></c></row>')
         notes = [(WINDOW_NOTE_WEEKLY if sheet.window.step_days else WINDOW_NOTE) if note == HISTORY_NOTE else note for note in notes]
     # the history's header: each series cell REFERS to the Series cell of the first row that names it (the ID is
     # stored beside the reference, as the date is beside =$C$1, for Protected View). The reference is never
@@ -1506,6 +1530,11 @@ def _worksheet(sheet: Sheet, notes: list[str]) -> str:
             + "".join(f'<c r="{_column(HISTORY_COLUMN + 1 + k)}{HEADER_ROW}" s="{_STYLE_HEAD}" t="str">'
                       f'<f>IF(B{named[sid]}="","(empty)",B{named[sid]}&amp;"")</f><v>{escape(sid)}</v></c>'
                       for k, sid in enumerate(series))) if series else ""
+    # the list of dates for the dropdown of C1, far to the right of the history (which may reach column AY)
+    listed = bool(series) and HISTORY_COLUMN + len(series) < DATES_COLUMN
+    z = _column(DATES_COLUMN)
+    if listed:
+        head += _text(f"{z}{HEADER_ROW}", DATES_LABEL, _STYLE_HEAD)
     xml.append(f'<row r="{HEADER_ROW}">'
                + "".join(_text(f"{col}{HEADER_ROW}", name, _STYLE_HEAD) for col, name in zip("ABCDEF", HEADER))
                + head + "</row>")
@@ -1524,6 +1553,9 @@ def _worksheet(sheet: Sheet, notes: list[str]) -> str:
         # the history's one formula sits at the end of the first row; cm="1" and t="array" let it fill other cells
         table = (f'<c r="{d}{r}" s="{_STYLE_DATE_ES}" cm="1"><f t="array" ref="{d}{r}">{history_formula(len(series), sheet.window is not None, bool(sheet.window and sheet.window.step_days), sheet.weekly)}</f></c>'
                  if i == 0 and series else "")
+        if i == 0 and listed:
+            table += (f'<c r="{z}{r}" s="{_STYLE_DATE_ES}" cm="1"><f t="array" ref="{z}{r}">'
+                      f'{escape(dates_formula(f"${_column(HISTORY_COLUMN + 1)}${HEADER_ROW}"))}</f></c>')
         xml.append(f'<row r="{r}">{_text(f"A{r}", row.label)}{inputs}'
                    f'<c r="E{r}" s="{_STYLE_NUMBER}"><v>{row.value!r}</v></c>'
                    f'<c r="F{r}"><f>{escape(_same(r))}</f></c>{table}</row>')
@@ -1538,7 +1570,13 @@ def _worksheet(sheet: Sheet, notes: list[str]) -> str:
         first, last = _column(HISTORY_COLUMN + 1), _column(HISTORY_COLUMN + len(series))
         history = (f'<conditionalFormatting sqref="{first}{FIRST_ROW}:{last}{history_last_row(sheet)}">'
                    f'<cfRule type="containsErrors" dxfId="0" priority="1"><formula>ISERROR({first}{FIRST_ROW})</formula>'
-                   '</cfRule></conditionalFormatting><drawing r:id="rId1"/>')
+                   '</cfRule></conditionalFormatting>'
+                   # the dropdown of C1, where Excel's schema wants it: after the conditional format, before the drawing.
+                   # No showErrorMessage: a date that is not on the list can be typed.
+                   + (f'<dataValidations count="1"><dataValidation type="list" errorStyle="information" allowBlank="1" '
+                      f'showInputMessage="1" promptTitle="{escape(DATES_TITLE)}" prompt="{escape(DATES_PROMPT)}" sqref="C1">'
+                      f'<formula1>_xlfn.ANCHORARRAY(${z}${FIRST_ROW})</formula1></dataValidation></dataValidations>' if listed else "")
+                   + '<drawing r:id="rId1"/>')
     return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
@@ -1552,6 +1590,7 @@ def _worksheet(sheet: Sheet, notes: list[str]) -> str:
             # a series column is as wide as its ID in bold: at a fixed 20 the longer IDs were cut in the header
             + "".join(f'<col min="{HISTORY_COLUMN + 1 + k}" max="{HISTORY_COLUMN + 1 + k}" width="{max(16, len(sid) + 6)}" '
                       f'style="{_STYLE_NUMBER}" customWidth="1"/>' for k, sid in enumerate(series))
+            + (f'<col min="{DATES_COLUMN}" max="{DATES_COLUMN}" width="20" style="{_STYLE_DATE}" customWidth="1"/>' if listed else "")
             + '</cols>'
             f'<sheetData>{"".join(xml)}</sheetData>{history}</worksheet>')
 
@@ -1562,17 +1601,22 @@ _STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
            '<numFmt numFmtId="165" formatCode="yyyy-mm-dd"/></numFmts>'
            '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font>'
            '<font><b/><sz val="11"/><name val="Calibri"/></font>'
-           f'<font><sz val="11"/><color rgb="{ES_BLUE}"/><name val="Calibri"/></font></fonts>'     # a cell that calls the add-in
-           '<fills count="2"><fill><patternFill patternType="none"/></fill>'
-           '<fill><patternFill patternType="gray125"/></fill></fills>'
-           '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+           f'<font><sz val="11"/><color rgb="{ES_BLUE}"/><name val="Calibri"/></font>'     # a cell that calls the add-in
+           f'<font><sz val="11"/><color rgb="{INPUT_TEXT}"/><name val="Calibri"/></font></fonts>'     # the input cell
+           '<fills count="3"><fill><patternFill patternType="none"/></fill>'
+           '<fill><patternFill patternType="gray125"/></fill>'
+           f'<fill><patternFill patternType="solid"><fgColor rgb="{INPUT_FILL}"/></patternFill></fill></fills>'
+           '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
+           + "<border>" + "".join(f'<{side} style="thin"><color rgb="{INPUT_BORDER}"/></{side}>' for side in ("left", "right", "top", "bottom"))
+           + "<diagonal/></border></borders>"
            '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-           '<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+           '<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
            '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
            '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
            '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
            '<xf numFmtId="164" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>'
-           '<xf numFmtId="165" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs>'
+           '<xf numFmtId="165" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>'
+           '<xf numFmtId="165" fontId="3" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>'
            '<dxfs count="1"><dxf><font><color rgb="FFB0B0B0"/></font></dxf></dxfs>'       # #N/A in the history, grey
            '</styleSheet>')
 
@@ -1741,6 +1785,7 @@ def notes(given_at: str, version: str = ADDIN_VERSION) -> list[str]:
         "what The Librarian said. Check says \"same\" when they agree to within 0.00005 or one part in a million, "
         "which is the check the service applies; otherwise it is Value minus Reported.",
         BLUE_NOTE,
+        INPUT_NOTE,
         C1_NOTE,
         HISTORY_NOTE,
         "Change a Date or a Series ID and Value follows; Reported stays what the answer said, so Check will then "
