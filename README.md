@@ -512,6 +512,20 @@ reads `_xHHHH_` inside a cell's text as one escaped character (`_x0041_` shows A
 the underscore that opens such a run, in every text it writes, so a text is shown as it was typed (the
 reviewer, from the file format's standard; not seen in Excel).
 The page still shows each sheet in its plain form, with the series and date written inside the formula.
+
+Three things came from the owner's first look at a forming workbook in his own Excel (26 Dec 2026). The labels of a
+forming sheet were cut on screen: a label has room for about 100 characters before the Value column, 25 of 40 were
+longer (the longest 213), and a pattern's six record rows differed only at their cut end. A label now says the
+catalogue's ids as words, leaves the path to the formula beside it, puts a record row's own words first
+("High runs low gasoline: weeks within one typical move that were followed by firing within 4 weeks") and is
+held to 100 characters by the control. A cell whose formula calls the add-in (`ES.Value`, an add-in function's
+row, the history's `ES.Table`) is shown in blue, "to show where ES formulae exist"; the cells that calculate in
+plain Excel stay black, and the Read me tab says so. And the history table of a tab whose series are all reported
+weekly has a row a week (`"W"`) where it had a row a day and 313 of 366 rows of #N/A: 53 Fridays, each with a
+value, tried in that Excel. `ES.Table`'s weekly grid keeps one weekday and does not show a report dated on
+another (the reason for the daily table, 20 Nov), so a tab is weekly only when `excel.weekly_history` has read
+every report of its year and found them all on the weekday of the tab's date; a tab with a window, a daily or
+monthly series beside the weekly one, or a series it cannot read keeps the row for every day.
 The control checks the workbook two ways: it reads it back into the plain form, and it states cell by cell what
 the layout must hold, from the sheets alone and without the writer's helpers. The second was added because the
 reviewer broke the writer fourteen ways and the first let six through: arithmetic left in the pasted form's

@@ -644,6 +644,13 @@ for name, reading, rows, left_out in (("patterns", P, 40, []), ("conditions", Ca
     check(f"9 {name}: the sheet reproduces from the action's answer, and needs add-in 3.6.0",
           sheet is not None and excel.problems(sheet, plain) == [] and excel.addin_version([sheet]) == "3.6.0",
           sheet and excel.problems(sheet, plain)[:2])
+    # A label is read in the tab, where about 100 characters show before the Value column (seen in the owner's
+    # Excel, 26 Dec 2026: 25 of 40 labels were cut, and a pattern's six record rows differed only at their cut end).
+    labels = [r.label for r in sheet.rows] if sheet else []
+    check(f"9 {name}: every label fits the tab (100 characters), no two are alike, none holds an id or a path, each starts with a capital",
+          bool(labels) and max(map(len, labels)) <= 100 and len(set(labels)) == len(labels)
+          and not any("_" in x or "patterns." in x or "conditions." in x or "counts." in x for x in labels)
+          and all(x[:1].isupper() for x in labels), sorted(labels, key=len)[-1:])
 for key, want in (("firing_count", "counts.firing"), ("one_short_count", "counts.one_short"), ("checked_count", "counts.checked"),
                   ("patterns_total", "counts.patterns"), ("conditions_total", "counts.conditions"), ("holding_count", "counts.holding"),
                   ("within_one_move_count", "counts.within_one_move"), ("close_count", "counts.close"),
@@ -660,6 +667,31 @@ for key, want in (("firing_count", "counts.firing"), ("one_short_count", "counts
                   ("gasoline_undersupplied.after_close_week.weeks_count", "conditions.gasoline_undersupplied.after_close_week.weeks_count"),
                   ("gasoline_undersupplied.after_far_week.pct", "conditions.gasoline_undersupplied.after_far_week.pct")):
     check(f"9 the value {key} is asked at {want}", (excel.forming_path(key) or ("",))[0] == want, excel.forming_path(key))
+# the words of a row, written out by hand: a pattern's figure names the pattern and the condition in its way, a
+# record row says which weeks it counts first, a condition's own figure names the condition
+for key, unit, want in (
+        ("firing_count", None, "Patterns firing"),
+        (G + "gap", "Thousand Barrels", "High runs low gasoline / gasoline undersupplied: gap to this week's line, Thousand Barrels"),
+        (G + "current", "Thousand Barrels", "High runs low gasoline / gasoline undersupplied: the series now, Thousand Barrels"),
+        (G + "prior_years", "1", "High runs low gasoline / gasoline undersupplied: prior years the line is taken from"),
+        (G + "gap_in_typical_moves", None, "High runs low gasoline / gasoline undersupplied: gap in typical weekly moves"),
+        ("high_runs_low_gasoline.after_forming_week.fired_count", None,
+         "High runs low gasoline: weeks within one typical move that were followed by firing within 4 weeks"),
+        ("high_runs_low_gasoline.after_forming_week.weeks_count", None, "High runs low gasoline: all weeks with the condition within one typical move"),
+        ("high_runs_low_gasoline.after_forming_week.pct", "percent",
+         "High runs low gasoline: percent of weeks within one typical move followed by firing within 4 weeks"),
+        ("high_runs_low_gasoline.after_one_short_week.fired_count", None, "High runs low gasoline: weeks further off that were followed by firing within 4 weeks"),
+        ("high_runs_low_gasoline.after_one_short_week.weeks_count", None, "High runs low gasoline: all weeks with the condition further off"),
+        ("high_runs_low_gasoline.after_one_short_week.pct", None, "High runs low gasoline: percent of weeks further off followed by firing within 4 weeks"),
+        ("gasoline_undersupplied.threshold", None, "Gasoline undersupplied: the rule's threshold"),
+        ("steep_backwardation.threshold", "dollars per barrel", "Steep backwardation: the rule's threshold, dollars per barrel"),
+        ("gasoline_undersupplied.after_close_week.pct", None, "Gasoline undersupplied: percent of weeks within one typical move followed by firing within 4 weeks"),
+        ("gasoline_undersupplied.after_far_week.weeks_count", None, "Gasoline undersupplied: all weeks with the condition further off"),
+        # a label that would be longer than the tab shows leaves the condition's name out, never the figure's words
+        ("a_pattern_with_a_very_long_name.a_condition_with_a_long_name_too.typical_move", "Thousand Barrels",
+         "A pattern with a very long name: one typical weekly move, Thousand Barrels"),
+        ("matched_count", None, None)):
+    check(f"9 the label of {key}", excel.forming_label(key, unit) == want, excel.forming_label(key, unit))
 check("9 a value the short form does not hold has no path, and so no row",
       all(excel.forming_path(k) is None for k in ("matched_count", "a.b.c.d", "x.y.unknown_figure", "x.after_forming_week.separate_firings", "x.unknown")))
 # by hand off the frozen outlook: the figures of the three patterns one condition short, as the action's answer names them

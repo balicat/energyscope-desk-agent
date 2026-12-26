@@ -47,6 +47,22 @@ def fact_sheet(percent_places: int) -> excel.Sheet:
                                      change_pct=round(c.change_pct, percent_places)))
 
 
+def weekly_fact() -> SeriesFact:
+    """A series reported once a week, on Fridays (EIA's weekly crude stocks), against its value 28 days earlier."""
+    weekly = "PET.WCESTUS1.W"
+    c = metrics.change_over(source.meta(weekly), source.history(weekly), 28)
+    return SeriesFact(series_id=weekly, name=c.name, units=c.units, latest_period=c.latest_period,
+                      latest_value=c.latest_value, lookback_days=28, base_period=c.base_period,
+                      base_value=c.base_value, change_abs=c.change_abs, change_pct=round(c.change_pct, 6))
+
+
+def weekly_fact_sheet() -> excel.Sheet:
+    """Its sheet: two fetched rows on two Fridays. Its history table has a row a week."""
+    sheet = excel.for_fact(weekly_fact())
+    sheet.weekly = excel.weekly_history(sheet, source)
+    return sheet
+
+
 def one(sheets: list, add_in: bool) -> excel.Sheet | None:
     """Of a reading's sheets, the one that calls the add-in's own function, or the one in plain Excel."""
     picked = [x for x in sheets if any(excel._FN.match(r.formula) for r in x.rows) == add_in]
@@ -87,6 +103,8 @@ good = {
     "survey_breakeven": excel.for_reading(readings.survey(source, "breakeven"), source)[0],
     "survey_forecast": excel.for_reading(readings.survey(source, "forecast"), source)[0],
     "survey_asked": excel.for_reading(readings.survey(source, "forecast"), source)[1],
+    # a tab whose history has a row a week: every report of its one series falls on a Friday
+    "fact_weekly": weekly_fact_sheet(),
 }
 failures = []
 for name, sheet in good.items():
@@ -526,7 +544,14 @@ with _zip.ZipFile(_io.BytesIO(book)) as _z:
 _codes = dict(_re.findall(r'<numFmt numFmtId="(\d+)" formatCode="([^"]*)"', _styles))
 _xfs = _re.findall(r'<xf numFmtId="(\d+)" fontId="(\d+)"[^>]*xfId="0"[^>]*/>', _styles)      # cellXfs, in order
 _shown = lambda style: _codes.get(_xfs[int(style)][0], "General") if style is not None and int(style) < len(_xfs) else "General"
-_bold = lambda style: style is not None and int(style) < len(_xfs) and _xfs[int(style)][1] != "0"
+_fonts = _re.findall(r"<font>(.*?)</font>", _styles)      # in order; a style names one by its number
+_font = lambda style: _fonts[int(_xfs[int(style)][1])] if style is not None and int(style) < len(_xfs) and int(_xfs[int(style)][1]) < len(_fonts) else ""
+_bold = lambda style: "<b/>" in _font(style)
+# Blue: the text of a cell whose formula calls the add-in (the owner made one such cell blue in his own Excel,
+# RGB 0,112,192, and asked for all of them, "to show where ES formulae exist"). Stated here: the Value cell of a
+# row that fetches, the Value cell of an add-in function's row, and the one formula of the history table. No
+# other cell: a calculated row, a label, a date, Reported and Check are plain Excel and stay black.
+_blue = lambda style: 'rgb="FF0070C0"' in _font(style)
 layout = []
 # Where things are, stated here and not taken from the writer: the tab's date in C1 beside a label in A1, the
 # header in row 3 (frozen), the sheet's rows from row 4.
@@ -636,6 +661,8 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
                 layout.append(f"{at}: a calculated row has something in Series or Date")
         if _shown(value[0]) != "#,##0.00":
             layout.append(f"{at}: Value is shown as {_shown(value[0])}, not #,##0.00")
+        if _blue(value[0]) != bool(fetch or excel._FN.match(row.formula)) or _bold(value[0]):
+            layout.append(f"{at}: Value should be {'blue: its formula calls the add-in' if fetch or excel._FN.match(row.formula) else 'black: it is plain Excel'}")
         reported = c.get(("E", r), (None, "", ""))
         if reported[1] != "value" or float(reported[2] or "nan") != row.value or _shown(reported[0]) != "#,##0.00":
             layout.append(f"{at}: Reported is not {row.value!r} shown as #,##0.00")
@@ -658,6 +685,10 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
     stray = sorted(k for k in c if k[1] < _FIRST and len(k[0]) == 1 and k[0] <= "F" and k not in above)
     if stray:
         layout.append(f"{where}: unexpected cells above the rows: {stray[:4]}")
+    # blue nowhere else: only a Value cell (checked row by row above) and the history's one formula in R4
+    blues = sorted(k for k, v in c.items() if _blue(v[0]) and k[0] != "D")
+    if blues != ([("R", _FIRST)] if days else []):
+        layout.append(f"{where}: the cells in blue outside the Value column should be {'R4 alone' if days else 'none'}, the file has {blues[:4]}")
 # What holds for the workbook as a whole. The reviewer's second set, written before it had read the control:
 # tabs named in reverse (the tab called "U.S. Ending Stocks" held the crack rows), names attached to the wrong
 # worksheet through workbook.xml, the 1904 calendar switched on (Date read 2030-11-07 beside the value of
@@ -730,6 +761,13 @@ _HISTORY_NOTE = ("To the right: the history of this sheet's series over the year
                  "first three series) and as a table from column R, filled by the one formula in R4. Both follow "
                  "C1 and the Series cells. The table has a row for every day; a day with no value shows #N/A in grey. Do not type inside it. "
                  "This part needs Excel 365 or Excel 2021.")
+_HISTORY_NOTE_WEEKLY = ("To the right: the history of this sheet's series over the year to the date in C1, as charts (the "
+                        "first three series) and as a table from column R, filled by the one formula in R4. Both follow "
+                        "C1 and the Series cells. The table has a row for every week, on the weekday of the first report in it; "
+                        "a report dated on another weekday is not shown. To see every day, write \"D\" for \"W\" at the end of the "
+                        "formula in R4. Do not type inside the table. This part needs Excel 365 or Excel 2021.")
+_BLUE_NOTE = ("A cell in blue holds a function of the EnergyScope add-in (ES.Value, ES.Table and the like): that is where "
+              "the workbook fetches from the server. Every other cell is plain Excel.")
 _num = lambda col: sum((ord(ch) - 64) * 26 ** i for i, ch in enumerate(reversed(col)))
 
 
@@ -768,8 +806,11 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
     stated = {("H", 1): ("text", _HISTORY_LABEL_WINDOW if _sheet.window is not None else _HISTORY_LABEL, True, None),
               ("R", _HEAD): ("text", "Date", True, None),
               # a window of one value a week reads a table in which every day shows the last value reported
+              # a row for every day ("D"), or on a tab marked weekly (no window, every report of its year on one
+              # weekday) a row a week ("W")
               ("R", _FIRST): ("spill", f'R{_FIRST}: _xll.ES.Table(S{_HEAD}:{last}{_HEAD},{_from},$C$1,'
-                                       f'"{"ffill" if _sheet.window is not None and _sheet.window.step_days else "#N/A"}","D")', False, "yyyy-mm-dd")}
+                                       f'"{"ffill" if _sheet.window is not None and _sheet.window.step_days else "#N/A"}",'
+                                       f'"{"W" if _sheet.weekly and _sheet.window is None else "D"}")', False, "yyyy-mm-dd")}
     for k, sid in enumerate(ids):
         # never empty, never a number: an emptied Series cell must reach ES.Table as a name it does not know,
         # which keeps the column's place (a number is skipped, an empty text at either end is trimmed, and the
@@ -855,9 +896,11 @@ failures += layout[:6]
 #                                  at most), then "The Librarian answered it on <when>."
 #   "The tabs of this workbook"    one entry a tab, in the tabs' order: its number counted from the left, a full
 #                                  stop, and the sheet's WHOLE title (a tab's name is cut at 31 characters)
-#   "How to use the tabs"          eight notes: all that stood under a tab but the one on the history
+#   "How to use the tabs"          nine notes: all that stood under a tab but the one on the history, and the one
+#                                  on what a cell in blue is
 #   "The history beside the rows"  only when a tab fetches: for each KIND of history that some tab has (the year to
-#                                  C1; a window; a window of one value a week), the tabs of that kind by number
+#                                  C1 with a row a day; the same with a row a week; a window; a window of one value
+#                                  a week), the tabs of that kind by number
 #                                  ("On tab 6.", "On tabs 1, 2 and 13.") and the kind's note, word for word. A kind
 #                                  no tab has is not explained.
 import textwrap as _wrap, xml.etree.ElementTree as _ET
@@ -924,7 +967,8 @@ def _read_me(data, sheets, names, asked, when, called="Read me"):
     if sorted(r for (_c, r) in c)[:1] != [1]:
         out.append("the Read me tab does not start in its first row")
     kinds = [(note, [str(i) for i, s in enumerate(sheets, 1) if any(_FETCH.match(row.formula) for row in s.rows) and pick(s)])
-             for note, pick in ((_HISTORY_NOTE, lambda s: s.window is None),
+             for note, pick in ((_HISTORY_NOTE, lambda s: s.window is None and not s.weekly),
+                                (_HISTORY_NOTE_WEEKLY, lambda s: s.window is None and s.weekly),
                                 (_WINDOW_NOTE, lambda s: s.window is not None and not s.window.step_days),
                                 (_WINDOW_NOTE_WEEKLY, lambda s: s.window is not None and bool(s.window.step_days)))]
     heads = (["The Librarian: about this workbook"] + (["The question"] if asked else [])
@@ -957,27 +1001,95 @@ def _read_me(data, sheets, names, asked, when, called="Read me"):
             out.append(f"the Read me tab: not exactly one note says {why} ({needed!r})")
     if _C1_NOTE not in use:
         out.append("the Read me tab: the note on C1 is not the one that says which rows follow and which do not move")
-    if len(use) != 8 or len(set(use)) != 8 or any(n in use for n in (_HISTORY_NOTE, _WINDOW_NOTE, _WINDOW_NOTE_WEEKLY)):
-        out.append(f"the Read me tab: {len(use)} notes on using the tabs, eight expected, each once, none of them on the history")
+    if _BLUE_NOTE not in use:
+        out.append("the Read me tab: no note says, word for word, what a cell in blue is")
+    if len(use) != 9 or len(set(use)) != 9 or any(n in use for n in (_HISTORY_NOTE, _HISTORY_NOTE_WEEKLY, _WINDOW_NOTE, _WINDOW_NOTE_WEEKLY)):
+        out.append(f"the Read me tab: {len(use)} notes on using the tabs, nine expected, each once, none of them on the history")
     told = part.get("The history beside the rows", [])
     due = [_one((f"On tab {tabs[0]}." if len(tabs) == 1 else "On tabs " + ", ".join(tabs[:-1]) + f" and {tabs[-1]}.") + " " + note)
            for note, tabs in kinds if tabs]
     if told != due:
         out.append(f"the Read me tab: the history should be explained as {[d[:60] for d in due]}, the file has {[d[:60] for d in told]}")
+    # (the whole note, in the order of the rows: two of the notes begin with the same words)
+    whole = _one(" ".join(c[("A", r)][2] for r in sorted(r for (_c, r) in c)))
     for note, tabs in kinds:
-        if not tabs and note[:60] in _one(" ".join(text for (_s, _k, text) in c.values())):
-            out.append(f"the Read me tab explains a kind of history no tab has: {note[:60]!r}")
+        if not tabs and _one(note) in whole:
+            out.append(f"the Read me tab explains a kind of history no tab has: {note[-90:]!r}")
     return out
 
 
 _sheets = list(good.values())
 _names = [_tab_name(s.title) for s in _sheets]        # no repeats among these titles
 readme = _read_me(book, _sheets, _names, None, GIVEN_AT)
-# the three kinds of history must each be among the sheets, or the control above checks less than it says
+# the four kinds of history must each be among the sheets, or the control above checks less than it says
 if not all(any(any(_FETCH.match(r.formula) for r in s.rows) and pick(s) for s in _sheets)
-           for pick in (lambda s: s.window is None, lambda s: s.window is not None and not s.window.step_days,
+           for pick in (lambda s: s.window is None and not s.weekly, lambda s: s.window is None and s.weekly,
+                        lambda s: s.window is not None and not s.window.step_days,
                         lambda s: s.window is not None and bool(s.window.step_days))) or all(n == s.title for n, s in zip(_names, _sheets)):
-    readme.append("the control's sheets no longer hold all three kinds of history, or no title longer than its tab name")
+    readme.append("the control's sheets no longer hold all four kinds of history, or no title longer than its tab name")
+# ---- Which tab is weekly. `excel.weekly_history` reads the data: a tab's history has a row a week only when the
+# tab has no window, every series it fetches is reported weekly, and every report of each in the year to the tab's
+# date falls on that date's weekday. ES.Table's weekly grid keeps one weekday, and a report on another weekday
+# would not be shown (the reason the table had a row for every day). Stated for the control's own sheets, and for
+# a made-up source that the frozen data cannot give: one report on a Thursday in a year of Fridays.
+for _name, _sheet in good.items():
+    _due = _name == "fact_weekly"
+    if excel.weekly_history(_sheet, source) != _due or _sheet.weekly != _due:
+        readme.append(f"the {_name} sheet: a row a week should be {_due} (weekly_history says {excel.weekly_history(_sheet, source)}, the sheet says {_sheet.weekly})")
+_wk = good["fact_weekly"]
+_wk_days = sorted({_dt.date.fromisoformat(m[2]) for m in (_FETCH.match(r.formula) for r in _wk.rows) if m})
+if len(_wk_days) != 2 or {d.weekday() for d in _wk_days} != {4}:
+    readme.append(f"the weekly sheet no longer fetches on two Fridays: {_wk_days}")
+
+
+class _Made:
+    """A source of one series: its frequency and its reports, as given."""
+    def __init__(self, frequency, days, fail=False):
+        self.frequency, self.days, self.fail = frequency, days, fail
+
+    def meta(self, series_id):
+        import types
+        return None if self.frequency is None else types.SimpleNamespace(frequency=self.frequency)
+
+    def history(self, series_id, start=None):
+        if self.fail:
+            raise RuntimeError("the series cannot be read")
+        return [(d, 1.0) for d in self.days if start is None or d >= start]
+
+
+_top = _wk_days[-1]
+_fridays = [_top - _dt.timedelta(days=7 * k) for k in range(60)]
+_one_off = [d - _dt.timedelta(days=1) if k == 20 else d for k, d in enumerate(_fridays)]       # one report on a Thursday
+_before = [d - _dt.timedelta(days=1) if k == 55 else d for k, d in enumerate(_fridays)]        # a Thursday, more than a year back
+for _what, _made, _due in (("every report on a Friday", _Made("W", _fridays), True),
+                           ("a four-week average, every report on a Friday", _Made("4", _fridays), True),
+                           ("one report of the year on a Thursday", _Made("W", _one_off), False),
+                           ("a Thursday report from before the year the table shows", _Made("W", _before), True),
+                           ("a daily series", _Made("D", [_top - _dt.timedelta(days=k) for k in range(400)]), False),
+                           ("a daily series whose reports all fall on Fridays", _Made("D", _fridays), False),
+                           ("a monthly series", _Made("M", _fridays), False),
+                           ("a series the source does not know", _Made(None, _fridays), False),
+                           ("a series that cannot be read", _Made("W", _fridays, fail=True), False),
+                           ("one report in the year", _Made("W", _fridays[:1]), False),
+                           ("every report on a Thursday, the tab's date a Friday", _Made("W", [d - _dt.timedelta(days=1) for d in _fridays]), False)):
+    if excel.weekly_history(_wk, _made) != _due:
+        readme.append(f"weekly_history, {_what}: should be {_due}")
+if excel.weekly_history(good["positioning"], _Made("W", _fridays)) or excel.weekly_history(good["seasonal"], _Made("W", _fridays)):
+    readme.append("weekly_history: a tab with a window, or one that fetches nothing, is given a row a week")
+# the sheets of an ANSWER are marked as they are made: the service calls excel.sheets and writes what it returns
+from es_agent.models import DeskAnswer
+_c = metrics.change_over(source.meta(WTI), source.history(WTI), 30)
+_daily = SeriesFact(series_id=WTI, name=_c.name, units=_c.units, latest_period=_c.latest_period, latest_value=_c.latest_value,
+                    lookback_days=30, base_period=_c.base_period, base_value=_c.base_value, change_abs=_c.change_abs,
+                    change_pct=round(_c.change_pct, 6))
+_made_sheets, _made_wrong = excel.sheets(DeskAnswer(facts=[weekly_fact(), _daily], summary="two facts"), source)
+if _made_wrong or [s.weekly for s in _made_sheets] != [True, False]:
+    readme.append(f"excel.sheets: of a weekly fact and a daily one the first alone has a row a week; it gave {[s.weekly for s in _made_sheets]} {_made_wrong[:1]}")
+# and the formula itself: a row a week only without a window
+if (not excel.history_formula(1, weekly=True).endswith('"#N/A","W")') or not excel.history_formula(1).endswith('"#N/A","D")')
+        or not excel.history_formula(1, windowed=True, weekly=True).endswith('"#N/A","D")')
+        or not excel.history_formula(1, windowed=True, carried=True, weekly=True).endswith('"ffill","D")')):
+    readme.append("the history formula: a row a week belongs to a tab without a window, and to no other")
 # With a question. It stands on the Read me tab as it was asked, the pointer under each tab names it, and nothing
 # else in the file differs: the rows read back the same.
 QUESTION = 'Are US gasoline stocks tight for the time of year, & is <anything> "forming"?'

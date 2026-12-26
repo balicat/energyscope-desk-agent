@@ -100,9 +100,12 @@ class Window(BaseModel):
 
 
 class Sheet(BaseModel):
+    """`weekly`: the tab's history table has a row a week, not a row a day (`weekly_history` decides it from the
+    data when the sheets of an answer are made; it changes the workbook's tab and nothing a row says)."""
     title: str
     rows: list[Row]
     window: Window | None = None
+    weekly: bool = False
 
 
 def _get(series_id: str, d: dt.date) -> str:
@@ -395,20 +398,35 @@ _FORMING_COUNTS = {
     "within_one_move_count": ("counts.within_one_move", "Conditions that do not hold and are within one typical weekly move of their line"),
     "with_a_distance_count": ("counts.with_a_distance", "Conditions whose gap is given in typical weekly moves"),
 }
-_FORMING_RATES = {   # a rate's name in the reading: where the short form holds it, and what it is
-    "after_forming_week": ("patterns", "after a week with that condition within one typical weekly move, the pattern fired within four weeks"),
-    "after_one_short_week": ("patterns", "after a week with that condition further off, the pattern fired within four weeks"),
-    "after_close_week": ("conditions", "after a week within one typical weekly move of its line, it started firing within four weeks"),
-    "after_far_week": ("conditions", "after a week further off, it started firing within four weeks"),
+# The words of a row. A label is read in the tab, where it has room for about 100 characters before the Value
+# column (columns A, B and C; the owner's Excel, 26 Dec 2026: 25 of 40 labels were cut, the longest was 213, and a
+# pattern's six record rows differed only at their cut end). So: no path in the label (the formula beside it holds
+# it), the catalogue's ids as words ("high runs low gasoline"), a pattern's figure as "<pattern> / <the condition in
+# its way>: <figure>", and short words for the record, each row's own first.
+FORMING_LABEL_MOST = 100
+_FORMING_RATES = {   # a rate's name in the reading: where the short form holds it, and which weeks it counts
+    "after_forming_week": ("patterns", "within one typical move"),
+    "after_one_short_week": ("patterns", "further off"),
+    "after_close_week": ("conditions", "within one typical move"),
+    "after_far_week": ("conditions", "further off"),
 }
-_FORMING_RATE_PARTS = {"fired_count": "in this many weeks", "weeks_count": "of this many weeks", "pct": "in percent"}
+_FORMING_RATE_PARTS = {
+    "fired_count": "weeks {which} that were followed by firing within 4 weeks",
+    "weeks_count": "all weeks with the condition {which}",
+    "pct": "percent of weeks {which} followed by firing within 4 weeks",
+}
 _FORMING_FIGURES = {
-    "gap": "the gap to this week's line", "current": "its series now", "line": "this week's line",
-    "prior_years": "the prior years whose same-week values the line is taken from", "value": "its measure now",
-    "gap_in_typical_moves": "the gap in typical weekly moves", "typical_move": "one typical weekly move",
-    "past_its_line_by": "how far past its line it is", "threshold": "the rule's threshold", "low": "the rule's lower bound",
+    "gap": "gap to this week's line", "current": "the series now", "line": "this week's line",
+    "prior_years": "prior years the line is taken from", "value": "the measure now",
+    "gap_in_typical_moves": "gap in typical weekly moves", "typical_move": "one typical weekly move",
+    "past_its_line_by": "how far past its line", "threshold": "the rule's threshold", "low": "the rule's lower bound",
     "high": "the rule's upper bound",
 }
+
+
+def _spoken(name: str) -> str:
+    """A catalogue id as words: "high_runs_low_gasoline" -> "high runs low gasoline"."""
+    return name.replace("_", " ")
 
 
 def forming_path(key: str) -> tuple[str, str] | None:
@@ -419,13 +437,28 @@ def forming_path(key: str) -> tuple[str, str] | None:
         return _FORMING_COUNTS[key]
     parts = key.split(".")
     if len(parts) == 3 and parts[1] in _FORMING_RATES and parts[2] in _FORMING_RATE_PARTS:
-        group, words = _FORMING_RATES[parts[1]]
-        return f"{group}.{parts[0]}.{parts[1]}.{parts[2]}", f"{parts[0]}: {words}, {_FORMING_RATE_PARTS[parts[2]]}"
+        group, which = _FORMING_RATES[parts[1]]
+        return f"{group}.{parts[0]}.{parts[1]}.{parts[2]}", f"{_spoken(parts[0])}: {_FORMING_RATE_PARTS[parts[2]].format(which=which)}"
     if len(parts) == 3 and parts[2] in _FORMING_FIGURES:      # <pattern>.<the condition in its way>.<figure>
-        return f"patterns.{parts[0]}.{parts[2]}", f"{parts[0]}, with {parts[1]} in the way: {_FORMING_FIGURES[parts[2]]}"
+        return f"patterns.{parts[0]}.{parts[2]}", f"{_spoken(parts[0])} / {_spoken(parts[1])}: {_FORMING_FIGURES[parts[2]]}"
     if len(parts) == 2 and parts[1] in _FORMING_FIGURES:      # <condition>.<figure>, the rule's threshold too
-        return f"conditions.{parts[0]}.{parts[1]}", f"{parts[0]}: {_FORMING_FIGURES[parts[1]]}"
+        return f"conditions.{parts[0]}.{parts[1]}", f"{_spoken(parts[0])}: {_FORMING_FIGURES[parts[1]]}"
     return None
+
+
+def forming_label(key: str, unit: str | None = None) -> str | None:
+    """The label of a forming sheet's row: the words for the value and its unit, a capital first. Where that is
+    longer than a tab shows (FORMING_LABEL_MOST) and the row is a pattern's figure, the condition's name is left
+    out: the figure's words must not be the part that is cut."""
+    at = forming_path(key)
+    if at is None:
+        return None
+    unit = f", {unit}" if unit and unit not in ("1", "percent") else ""
+    words = at[1] + unit
+    parts = key.split(".")
+    if len(words) > FORMING_LABEL_MOST and len(parts) == 3 and parts[2] in _FORMING_FIGURES:
+        words = f"{_spoken(parts[0])}: {_FORMING_FIGURES[parts[2]]}{unit}"
+    return words[:1].upper() + words[1:]
 
 
 def _forming(r: Reading) -> Sheet | None:
@@ -437,10 +470,7 @@ def _forming(r: Reading) -> Sheet | None:
         at = forming_path(key)
         if at is None:
             continue
-        path, words = at
-        unit = (r.value_units or {}).get(key)
-        unit = f", {unit}" if unit and unit not in ("1", "percent") else ""
-        rows.append(Row(label=f"{words}{unit} ({path})", formula=fn_formula("forming", {}, path), value=value))
+        rows.append(Row(label=forming_label(key, (r.value_units or {}).get(key)), formula=fn_formula("forming", {}, at[0]), value=value))
     if not rows:
         return None
     return Sheet(title=f"ES.Forming: {r.title}", rows=rows)
@@ -1168,6 +1198,7 @@ def sheets(answer: DeskAnswer, source: DataSource) -> tuple[list[Sheet], list[st
         if found:
             wrong.extend(found)
         else:
+            sheet.weekly = weekly_history(sheet, source)
             good.append(sheet)
     return good, wrong
 
@@ -1279,8 +1310,24 @@ HISTORY_NOTE = ("To the right: the history of this sheet's series over the year 
                 "first three series) and as a table from column R, filled by the one formula in R4. Both follow "
                 "C1 and the Series cells. The table has a row for every day; a day with no value shows #N/A in grey. Do not type inside it. "
                 "This part needs Excel 365 or Excel 2021.")
+# A tab whose series are all reported once a week on one weekday (EIA's weekly reports are dated on Fridays) has
+# a row a WEEK: 53 rows, each with a value, where the daily table had 366 rows and 313 of them #N/A (the owner,
+# looking at a gasoline stocks tab in Excel, 26 Dec 2026: "could this be ... "W" for weekly?"; tried in that Excel:
+# 53 Fridays, each with a value, and the chart drew the same year). ES.Table's weekly grid keeps ONE weekday, that
+# of the first report in the window, and a report dated on another weekday is not on it (the reason for the daily
+# table, 20 Nov 2026). So a tab is weekly only when `weekly_history` has read every report of its year and found
+# them all on the weekday of the tab's date; the note says what a reader who moves C1 has to know.
+HISTORY_NOTE_WEEKLY = ("To the right: the history of this sheet's series over the year to the date in C1, as charts (the "
+                       "first three series) and as a table from column R, filled by the one formula in R4. Both follow "
+                       "C1 and the Series cells. The table has a row for every week, on the weekday of the first report in it; "
+                       "a report dated on another weekday is not shown. To see every day, write \"D\" for \"W\" at the end of the "
+                       "formula in R4. Do not type inside the table. This part needs Excel 365 or Excel 2021.")
 _EPOCH = dt.date(1899, 12, 30)   # day 0 of Excel's calendar
-_STYLE_NUMBER, _STYLE_DATE, _STYLE_HEAD = 1, 2, 3
+# Where a cell's formula calls the add-in (ES.Value, an add-in function's row, the history's ES.Table) its text is
+# BLUE: the owner made one such cell blue in Excel and asked for all of them, "to show where ES formulae exist"
+# (26 Dec 2026; the blue is his, RGB 0,112,192). The cells that calculate in plain Excel stay black.
+_STYLE_NUMBER, _STYLE_DATE, _STYLE_HEAD, _STYLE_NUMBER_ES, _STYLE_DATE_ES = 1, 2, 3, 4, 5
+ES_BLUE = "FF0070C0"
 # A note is written as LINES, one row each, with an empty row between notes. Left as one long cell it ran on to
 # the right under the charts; as a merged, wrapped cell its tall row ran through the history table and stretched
 # a chart (seen in a picture of the tab in Excel). A line of 130 characters ends well inside columns A to F,
@@ -1317,16 +1364,41 @@ def _column(n: int) -> str:
     return s
 
 
-def history_formula(count: int, windowed: bool = False, carried: bool = False) -> str:
+def history_formula(count: int, windowed: bool = False, carried: bool = False, weekly: bool = False) -> str:
     """The one formula of the history table, as the file stores it, for a tab with `count` series: the year to
     C1, or from C2 to C1 on a tab whose statistics are taken over the table. `carried`: every day shows the last
-    value reported (fill "ffill") instead of #N/A between values, for a window of one value a week."""
+    value reported (fill "ffill") instead of #N/A between values, for a window of one value a week. `weekly`: a
+    row a week, for a tab without a window whose reports all fall on one weekday (`weekly_history`)."""
     first, last = _column(HISTORY_COLUMN + 1), _column(HISTORY_COLUMN + count)
     start = "$C$2" if windowed else f"$C$1-{HISTORY_DAYS}"
-    # The frequency is "D", a row for every day. Left to itself ES.Table puts a weekly series on a regular
-    # weekly grid counted from its first date, and a report dated on another weekday (a holiday week) falls
-    # off it: 155 of 156 weekly positioning reports, seen in Excel. On a daily grid nothing can fall off.
-    return f'_xll.ES.Table({first}{HEADER_ROW}:{last}{HEADER_ROW},{start},$C$1,"{"ffill" if carried else "#N/A"}","D")'
+    # The frequency is "D", a row for every day, unless the tab is `weekly`. Left to itself ES.Table puts a
+    # weekly series on a regular weekly grid counted from its first date, and a report dated on another weekday
+    # (a holiday week) falls off it: 155 of 156 weekly positioning reports, seen in Excel. On a daily grid nothing
+    # can fall off. A table the statistics are taken over (`windowed`) is never weekly.
+    grid = "W" if weekly and not windowed else "D"
+    return f'_xll.ES.Table({first}{HEADER_ROW}:{last}{HEADER_ROW},{start},$C$1,"{"ffill" if carried else "#N/A"}","{grid}")'
+
+
+def weekly_history(sheet: Sheet, source: DataSource) -> bool:
+    """Whether a tab's history table can have a row a week without losing a report: the tab has no window, every
+    series it fetches is reported weekly, and every report of each in the year to the tab's date falls on that
+    date's weekday. Anything it cannot read, or one report on another weekday, keeps the row for every day."""
+    try:
+        day, series = tab_date(sheet), tab_series(sheet)
+        if sheet.window is not None or day is None or not series:
+            return False
+        top = dt.date.fromisoformat(day)
+        start = top - dt.timedelta(days=HISTORY_DAYS)
+        for series_id in series:
+            hit = source.meta(series_id)
+            if hit is None or hit.frequency not in ("W", "4"):       # "4": EIA's four-week averages, one a week
+                return False
+            days = [d for d, _ in source.history(series_id, start) if start <= d <= top]
+            if len(days) < 2 or any(d.weekday() != top.weekday() for d in days):
+                return False
+        return True
+    except Exception:  # noqa: BLE001 - a series that cannot be read keeps the table that loses nothing
+        return False
 
 
 WINDOW_LAST_ROW = FIRST_ROW + 366 * 11       # the longest window a reading uses is ten years; one more to move C2
@@ -1445,11 +1517,12 @@ def _worksheet(sheet: Sheet, notes: list[str]) -> str:
             # the date is stored beside the reference too: Protected View calculates nothing and showed blanks
             date = f"<f>$C$1</f><v>{_serial(day)}</v>" if day == shared else f"<v>{_serial(day)}</v>"
             inputs = (f'{_text(f"B{r}", series_id)}<c r="C{r}" s="{_STYLE_DATE}">{date}</c>'
-                      f'<c r="D{r}" s="{_STYLE_NUMBER}"><f>_xll.ES.Value(B{r},C{r})</f></c>')
+                      f'<c r="D{r}" s="{_STYLE_NUMBER_ES}"><f>_xll.ES.Value(B{r},C{r})</f></c>')
         else:
-            inputs = f'<c r="D{r}" s="{_STYLE_NUMBER}"><f>{escape(_moved(row.formula, sheet))}</f></c>'
+            moved = _moved(row.formula, sheet)
+            inputs = f'<c r="D{r}" s="{_STYLE_NUMBER_ES if "_xll.ES." in moved else _STYLE_NUMBER}"><f>{escape(moved)}</f></c>'
         # the history's one formula sits at the end of the first row; cm="1" and t="array" let it fill other cells
-        table = (f'<c r="{d}{r}" s="{_STYLE_DATE}" cm="1"><f t="array" ref="{d}{r}">{history_formula(len(series), sheet.window is not None, bool(sheet.window and sheet.window.step_days))}</f></c>'
+        table = (f'<c r="{d}{r}" s="{_STYLE_DATE_ES}" cm="1"><f t="array" ref="{d}{r}">{history_formula(len(series), sheet.window is not None, bool(sheet.window and sheet.window.step_days), sheet.weekly)}</f></c>'
                  if i == 0 and series else "")
         xml.append(f'<row r="{r}">{_text(f"A{r}", row.label)}{inputs}'
                    f'<c r="E{r}" s="{_STYLE_NUMBER}"><v>{row.value!r}</v></c>'
@@ -1487,16 +1560,19 @@ _STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
            '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
            '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/>'
            '<numFmt numFmtId="165" formatCode="yyyy-mm-dd"/></numFmts>'
-           '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>'
-           '<font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+           '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font>'
+           '<font><b/><sz val="11"/><name val="Calibri"/></font>'
+           f'<font><sz val="11"/><color rgb="{ES_BLUE}"/><name val="Calibri"/></font></fonts>'     # a cell that calls the add-in
            '<fills count="2"><fill><patternFill patternType="none"/></fill>'
            '<fill><patternFill patternType="gray125"/></fill></fills>'
            '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
            '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-           '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+           '<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
            '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
            '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
-           '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+           '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+           '<xf numFmtId="164" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>'
+           '<xf numFmtId="165" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs>'
            '<dxfs count="1"><dxf><font><color rgb="FFB0B0B0"/></font></dxf></dxfs>'       # #N/A in the history, grey
            '</styleSheet>')
 
@@ -1570,6 +1646,8 @@ def _drawing(count: int) -> str:
             f'xmlns:a="{_MAIN}">' + "".join(anchors) + '</xdr:wsDr>')
 
 
+BLUE_NOTE = ("A cell in blue holds a function of the EnergyScope add-in (ES.Value, ES.Table and the like): that is where "
+             "the workbook fetches from the server. Every other cell is plain Excel.")
 C1_NOTE = ("The Date in cell C1 belongs to the rows whose Date cell shows the same date: change C1 and those rows "
            "follow, with everything calculated from them. A row with another date keeps its own cell and does not "
            "move, so where a tab compares dates (a change over thirty days, the same week of earlier years) moving "
@@ -1631,7 +1709,8 @@ def _readme(good: list[Sheet], given_at: str, question: str | None) -> str:
         if note != HISTORY_NOTE:
             lines += [(x, 0) for x in note_lines(note)] + [("", 0)]
     numbered = list(enumerate(good, 1))
-    kinds = [(HISTORY_NOTE, [i for i, s in numbered if tab_series(s) and s.window is None]),
+    kinds = [(HISTORY_NOTE, [i for i, s in numbered if tab_series(s) and s.window is None and not s.weekly]),
+             (HISTORY_NOTE_WEEKLY, [i for i, s in numbered if tab_series(s) and s.window is None and s.weekly]),
              (WINDOW_NOTE, [i for i, s in numbered if tab_series(s) and s.window is not None and not s.window.step_days]),
              (WINDOW_NOTE_WEEKLY, [i for i, s in numbered if tab_series(s) and s.window is not None and s.window.step_days])]
     if any(tabs for _, tabs in kinds):
@@ -1661,6 +1740,7 @@ def notes(given_at: str, version: str = ADDIN_VERSION) -> list[str]:
         "Value is fetched from the Series and Date beside it, or calculated from the Value cells above. Reported is "
         "what The Librarian said. Check says \"same\" when they agree to within 0.00005 or one part in a million, "
         "which is the check the service applies; otherwise it is Value minus Reported.",
+        BLUE_NOTE,
         C1_NOTE,
         HISTORY_NOTE,
         "Change a Date or a Series ID and Value follows; Reported stays what the answer said, so Check will then "
