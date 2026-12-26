@@ -1641,8 +1641,9 @@ the EIA's hour, "the report with the positions of 2026-12-28 comes out on Monday
 - **A figure measured in days.** A number before "days" was held against counts alone, so with days of supply of
   24.4 in the answer "were 24.4" passed and "were 24.4 days" was refused. Now it may also be a value whose own
   unit IS days ("Number of Days", "days": 53 series of the lake), a whole number only for a whole value. Not a
-  rate per day, not degree days, and not where the words make it a length of time: after for, last, past, next,
-  over, within, after, in, every, each and their like, or before "in a row", "ago", "earlier", "later".
+  rate per day, not degree days, and not where the words make it a length of time: after for, during, last, past,
+  next, over, within, in, every, each and their like; before "in a row", "ago", "earlier", "later", "streak"; or
+  with straight, consecutive or successive between the number and "days".
 
 And the calendar reading writes the server's label "CFTC Commitments of Traders (Monday positions)" with the day
 it names, "(positions of 2026-12-28)": the last such weekday before the day of the release (`engine._positions_dated`).
@@ -1660,7 +1661,7 @@ A sentence that denies ("the EIA report is not at 15:30 UTC") is read as one tha
 when a word of another release stands between a release's name and its time ("the CFTC report, which covers
 positions in crude stocks, comes at 20:30 UTC": stocks names the API's report). The words that make "N
 days" a length of time are a list, and a length of time said with other words ("took 24.4 days") passes.
-`prose_controls.py` holds 30 true forms and 60 false neighbours, each refused for its own reason, the tester's
+`prose_controls.py` holds 30 true forms and 65 false neighbours, each refused for its own reason, the tester's
 fourteen among them, and the label for every release day of two years.
 
 ## Files

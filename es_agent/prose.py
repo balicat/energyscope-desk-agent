@@ -190,7 +190,9 @@ _LOOSE_DATE = re.compile(
     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|q[1-4])\b|\bmay \d|\d(?:st|nd|rd|th)? may\b", re.I)
 _MONEY = re.compile(r"\s*(?:usd|us\$|\$|dollars?|cents?|eur|euros?|€|£|gbp)", re.I)
 _PCT = re.compile(r"\s*(?:%|percent|per cent)", re.I)
-_COUNT = re.compile(r"[\s-]*(?:days?|weeks?|years?|months?|lines?|observations?|reports?)\b", re.I)
+# "61 straight days", "61 consecutive weeks": the word between does not make the number anything but a count (the
+# tester, 26 Dec 2026: beside a cover of 61 days "stocks built for 61 straight days" passed as a bare number)
+_COUNT = re.compile(r"[\s-]*(?:(?:straight|consecutive|successive)[\s-]+)?(?:days?|weeks?|years?|months?|lines?|observations?|reports?)\b", re.I)
 # The nouns a window or count of the data is written with: "5 years", "747 observations", "a 90-day window". Not a
 # bare "points": "Henry Hub could fall 747 points" reads as an index level (the adversary, 24 Nov 2026); "data points" stays
 _META_NOUNS = (r"(?:trading[\s-]+days?|data[\s-]+points?|days?|weeks?|years?|months?|observations?|obs|values?|"
@@ -850,9 +852,10 @@ _DAYS_UNIT = re.compile(r"\s*(?:number\s+of\s+)?days?\s*", re.I)
 _DAYS_AFTER = re.compile(r"[\s-]*days?\b", re.I)
 # "N days" is a LENGTH OF TIME, never a figure measured in days, after one of these words or before one of those: "have
 # risen for 24.4 days in a row", "the last 61 days" (the tester's, 26 Dec 2026, each beside a cover of that size)
-_DURATION_BEFORE = re.compile(r"\b(?:for|last|past|next|over|within|after|in|every|each|another|further|first|previous|"
-                              r"prior|recent|consecutive|straight)\s+(?:(?:the|a|an|some|about|nearly|almost|just)\s+)*$", re.I)
-_DURATION_AFTER = re.compile(r"[\s-]*days?\s+(?:in\s+a\s+row|ago|earlier|later|running|straight|consecutive|before|after|since)\b", re.I)
+_DURATION_BEFORE = re.compile(r"\b(?:for|during|last|past|next|over|within|after|in|every|each|another|further|first|previous|"
+                              r"prior|recent|consecutive|straight|successive)\s+(?:(?:the|a|an|some|about|nearly|almost|just)\s+)*$", re.I)
+_DURATION_AFTER = re.compile(r"[\s-]*days?\s+(?:in\s+a\s+row|ago|earlier|later|running|straight|consecutive|before|after|since|"
+                             r"streak|run|stretch|spell)\b", re.I)
 # after these too, the year of a yearly series' own period stands as a year: "105.64 mb/d for 2026 against 105.52 for
 # 2025", "the annual 2026 figure" (both from public drafts of 26 Dec 2026). Not for a key's year, and never "to".
 _PERIOD_YEAR_WORDS = {"against", "annual"}

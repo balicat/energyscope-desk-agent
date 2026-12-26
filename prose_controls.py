@@ -1182,6 +1182,12 @@ FORMS_WRONG = [  # (what is wrong, the answer, the reason it must be refused for
     ("days: a cover written as a count of days", dict(facts=[cover], summary="US crude stocks have risen for 24.4 days in a row."), "24.4"),
     ("days: a cover as a length of time", dict(facts=[cover_opec], summary="Stocks have been building for 61 days."), "61"),
     ("days: a cover as 'the last 61 days'", dict(facts=[cover_opec], summary="Commercial onland stocks covered the last 61 days of demand."), "61"),
+    # the tester's second set (26 Dec 2026): a length of time said with the word before "days", with "during", as a streak
+    ("days: a cover as '61 straight days'", dict(facts=[cover_opec], summary="Stocks have built for 61 straight days."), "61"),
+    ("days: a cover as '61 consecutive days'", dict(facts=[cover_opec], summary="Stocks rose on 61 consecutive days."), "61"),
+    ("days: a cover as '61 successive days'", dict(facts=[cover_opec], summary="Stocks rose on 61 successive days."), "61"),
+    ("days: a cover as 'during 61 days'", dict(facts=[cover_opec], summary="Stocks rose during 61 days."), "61"),
+    ("days: a cover as 'a 61-day streak'", dict(facts=[cover_opec], summary="Stocks are on a 61-day streak."), "61"),
     ("days: a cover as 'days ago'", dict(facts=[cover_opec], summary="The low was 61 days ago."), "61"),
     ("time: the right time of another release, the same day", dict(facts=[], readings=[calendar],
                                                                   summary="The CFTC report comes at 15:30 UTC on 2026-12-30."), "not the time of the release named"),
