@@ -481,6 +481,22 @@ NOT_FORMING_TRUE = [
     "The server's count of forming patterns is 0.",
     "It's not forming.",
     "What's forming? Nothing.",
+    # T: "yet", "so" and "however" are adverbs as often as turns; the six words do not stop at them (the tester's second
+    # look at the mend, words_n3.py and its older words_f2.py: the first form of the cut refused these)
+    "The gasoline pattern is not yet forming, though it is one condition short.",
+    "The gasoline pattern is not yet forming.",
+    "High runs with low gasoline is one condition short, not yet forming.",
+    "No pattern is yet forming.",
+    "None of the patterns is yet forming.",
+    "Nothing is so far forming.",
+    "No pattern so far is forming.",
+    "The gasoline pattern has not yet started forming.",
+    "None is forming yet.",
+    "Not a single pattern is forming yet.",
+    "Gasoline is close but not forming.",
+    "It's not forming yet.",
+    # (two more of the tester's true sentences are refused, as they were at the released head: "No pattern is, so far,
+    # forming." and "No pattern, however close, is forming." The commas end the clause before the word. Known, not mended.)
 ]
 for text in NOT_FORMING_TRUE:
     check(f"7 passes over a reading with nothing forming: {text[:60]}", wrong(text, P) == [], wrong(text, P))
@@ -518,7 +534,12 @@ for text in ("No pattern other than high runs with low gasoline is forming.",
              "No pattern is firing and the gasoline pattern is forming.",
              "0 are firing and 3 are forming.",                          # idea 340's sentence: the six words stop at the turn
              "Zero of the patterns are firing, so three are forming.",
-             "No new pattern fired, and gasoline is forming."):
+             "No new pattern fired, and gasoline is forming.",
+             # T: the tester's words_n3.py
+             "Nothing is firing but gasoline is forming.",
+             "The gasoline pattern is not firing, it is forming.",
+             "Crude is not short and gasoline is forming.",
+             "Not one is firing and three are forming."):
     check(f"7 refused, T: a count of nought of another state: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))
 for text in ("A gasoline squeeze is forming: stocks are 4,562 thousand barrels above the line.",
              "High refinery runs with low gasoline is forming.",
