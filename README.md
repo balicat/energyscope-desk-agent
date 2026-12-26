@@ -502,11 +502,14 @@ because at two decimals a real difference of 0.003 would read 0.00. What a reade
 (Enable Editing, Refresh All, when the answer was given, what does not follow an edit, the add-in version)
 stands once, on a last tab named "Read me", with the question the workbook answers and the tabs by number with
 their full titles. Until 26 Dec 2026 all of it stood under the rows of every tab, about twenty lines, which the
-owner, opening the files himself, called messy: "it can go on a separate readme sheet in the workbook. also, the
+owner, opening the files, called messy: "it can go on a separate readme sheet in the workbook. also, the
 workbook can include somewhere what the question was." A tab keeps one line under its rows that points there.
 The question is a visitor's text: it is cleaned of what XML refuses (Excel does not open a file with a control
 character in it), put on one line, cut at 600 characters and written as an inline string, which Excel never
-reads as a formula; the Read me tab is the last one, so a file opens on its first data tab as before.
+reads as a formula; the Read me tab is the last one, so a file opens on its first data tab as before. Excel
+reads `_xHHHH_` inside a cell's text as one escaped character (`_x0041_` shows A): the writer puts `_x005F_` for
+the underscore that opens such a run, in every text it writes, so a text is shown as it was typed (the
+reviewer, from the file format's standard; not seen in Excel).
 The page still shows each sheet in its plain form, with the series and date written inside the formula.
 The control checks the workbook two ways: it reads it back into the plain form, and it states cell by cell what
 the layout must hold, from the sheets alone and without the writer's helpers. The second was added because the

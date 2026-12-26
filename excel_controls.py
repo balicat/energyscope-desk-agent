@@ -457,6 +457,12 @@ _CELL = _re.compile(r'<c r="([A-Z]+)(\d+)"(?: s="(\d+)")?((?: [a-zA-Z]+="[^"]*")
 _FETCH = _re.compile(r'^=ES\.Value\("([^"]+)","(\d{4}-\d{2}-\d{2})"\)$')
 
 
+# What Excel SHOWS for a cell's text: "_xHHHH_" in it is one character, the one with that code (ECMA-376,
+# ST_Xstring). A text is compared as shown, so a writer that leaves a visitor's "_x0041_" as typed is seen to
+# show "A", and its "_x0000_" a NUL.
+_as_shown = lambda text: _re.sub(r"_x([0-9a-fA-F]{4})_", lambda m: chr(int(m[1], 16)), text)
+
+
 def _cells(xml):
     """{(column, row): (style or None, kind, content)} of one worksheet. Kinds: 'text', 'formula', 'value';
     'stored' (a formula with its result beside it: "$C$1 = 46337"); 'stored text' (the same, a text result);
@@ -477,7 +483,7 @@ def _cells(xml):
             for kind, pat in (("text", r"<is><t[^>]*>(.*?)</t></is>"), ("formula", r"<f>(.*?)</f>"), ("value", r"<v>(.*?)</v>")):
                 m = _re.fullmatch(pat, body)
                 if m and attrs == (' t="inlineStr"' if kind == "text" else ""):
-                    out[key] = (style, kind, un(m[1]))
+                    out[key] = (style, kind, _as_shown(un(m[1])) if kind == "text" else un(m[1]))
     return out
 
 
@@ -682,7 +688,7 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
     c = _cells(_xml)
     notes, _longest, _beside = _notes(c, _FIRST + len(_sheet.rows))
     # Under its rows a tab keeps ONE line, which sends the reader to the Read me tab. Until 26 Dec 2026 all nine
-    # notes stood under every tab, about twenty lines, and the owner, opening the files himself, asked for them on
+    # notes stood under every tab, about twenty lines, and the owner, opening the files, asked for them on
     # a tab of their own. The line must end before column G, or it runs under the charts; nothing may stand
     # beside it, or it is cut. This workbook was written without a question, so the line names none.
     if _longest > 130 or _beside:
@@ -996,7 +1002,11 @@ for _raw, _shown in (
         ("x" * 5000, "x" * 600),
         ("word " * 400, " ".join(["word"] * 120)),
         (" " * 300 + "y" * 700, "y" * 600),          # cleaned first, then cut: the spaces do not count against the 600
-        ("oil \u77f3\u6cb9 \u00fcber \U0001f6e2", None)):
+        ("oil \u77f3\u6cb9 \u00fcber \U0001f6e2", None),
+        # what Excel would read as an escaped character must be shown as it was typed
+        ("Why is _x0041_ shown", None), ("a_x000D_b and c_x000a_d", None), ("nul _x0000_ here", None),
+        ("_x005F_x0041_", None), ("_x0041_x0042_x0043_", None), ("__x0041__", None),
+        ("not one: _X0041_ _x41_ _x004g_ x0041_", None)):
     _shown = _raw if _shown is None else _shown
     try:
         _data = excel.workbook(_two, GIVEN_AT, _raw)
@@ -1013,6 +1023,15 @@ for _raw in (None, "", "   ", "\r\n\t", "\x00\x01", "\ud800"):
             readme.append(f"the empty question {_raw!r} changed the workbook")
     except Exception as e:
         readme.append(f"the empty question {_raw!r}: no workbook: {type(e).__name__}: {e}"[:160])
+# the same for a row's label, which reads back as it was given
+_lab = _two[0].model_copy(deep=True)
+_lab.rows[0].label = "A label with _x0041_, _x005F_x000D_ and _x0041_x0042_ in it"
+_lab_book = excel.workbook([_lab], GIVEN_AT)
+with _zip.ZipFile(_io.BytesIO(_lab_book)) as _z:
+    _lab_cells = _cells(_z.read("xl/worksheets/sheet1.xml").decode("utf-8"))
+if _lab_cells.get(("A", _FIRST), (None, "", ""))[2] != _lab.rows[0].label or excel.read_back(_lab_book)[0][0][0] != _lab.rows[0].label:
+    readme.append(f"a label with _xHHHH_ in it is shown as {_lab_cells.get(('A', _FIRST), (None, '', ''))[2]!r} "
+                  f"and read back as {excel.read_back(_lab_book)[0][0][0]!r}")
 # a sheet whose own title is "Read me" keeps that name, and the Read me tab takes another, which the pointer names
 _own = [_two[0].model_copy(update={"title": "Read me"}), _two[1]]
 readme += [f"a sheet titled Read me: {x}" for x in

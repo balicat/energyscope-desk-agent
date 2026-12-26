@@ -1385,9 +1385,18 @@ def _same(r: int) -> str:
             f'"same",D{r}-E{r}),"")')
 
 
+# Excel reads "_xHHHH_" inside a cell's text as ONE character, the one with that code (ECMA-376, ST_Xstring):
+# "Why is _x0041_ shown" would show "Why is A shown", "_x000D_" a line end and "_x0000_" a NUL. A text is shown
+# as it was written when the "_" that opens such a run is itself written as "_x005F_" (the reviewer, 26 Dec 2026,
+# from the standard; XlsxWriter does the same for its in-line strings). Every such "_" is written so, also the
+# one that closes a run and opens the next ("_x005F_x0041_"), so no reading of the text finds a run in it.
+_X_RUN = re.compile(r"_(?=x[0-9a-fA-F]{4}_)")
+_X_BACK = re.compile(r"_x005F_(?=x[0-9a-fA-F]{4}_)")
+
+
 def _text(ref: str, text: str, style: int = 0) -> str:
     s = f' s="{style}"' if style else ""
-    return f'<c r="{ref}"{s} t="inlineStr"><is><t xml:space="preserve">{escape(text)}</t></is></c>'
+    return f'<c r="{ref}"{s} t="inlineStr"><is><t xml:space="preserve">{escape(_X_RUN.sub("_x005F_", text))}</t></is></c>'
 
 
 def _serial(day: str) -> int:
@@ -1569,7 +1578,7 @@ C1_NOTE = ("The Date in cell C1 belongs to the rows whose Date cell shows the sa
 
 
 # The notes stand ONCE, on a tab of their own, the last one: "Read me". Until 26 Dec 2026 every tab carried all of
-# them under its rows (nine paragraphs, about twenty lines), which the owner, opening the files himself, called messy:
+# them under its rows (nine paragraphs, about twenty lines), which the owner, opening the files, called messy:
 # "it can go on a separate readme sheet in the workbook. also, the workbook can include somewhere what the question
 # was." A data tab now keeps one line that points there. The Read me tab holds, in this order: the question as it
 # was asked and when it was answered (when the service gives a question), the tabs of the file by number with
@@ -1764,7 +1773,8 @@ def read_back(data: bytes) -> list[list[tuple[str, str, float]]]:
     (label, formula as a sheet row writes it, value). A fetching row is rebuilt from the series in its cell and
     the date in its cell or, where that cell refers to the top of the tab, the date in C1; a calculating row has
     its references moved back. For the control that the file and the page say the same thing."""
-    unescape = lambda s: s.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    # a text as it was given to `_text`: the XML escapes back, and the "_" that `_text` wrote as "_x005F_"
+    unescape = lambda s: _X_BACK.sub("_", s.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
     tabs = []
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         # the worksheets themselves: beside them now sit their relation parts (xl/worksheets/_rels/...)
