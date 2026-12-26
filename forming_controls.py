@@ -462,6 +462,10 @@ NOT_FORMING_TRUE = [
     "There are no patterns among the eighteen the server follows that it calls forming this week.",
     "Not one of the 18 patterns the server follows is in a forming state this week.",
     "0 of 18 patterns meet the forming test.",
+    # the draft that passed, the fourth: its first sentence as the live service gave it
+    "Nothing is forming in the server's count, which has 0 patterns forming.",
+    # a possessive is one word: the denial is the sixth word before, and was the seventh while "server's" counted as two
+    "Nothing in the server's count is forming.",
 ]
 for text in NOT_FORMING_TRUE:
     check(f"7 passes over a reading with nothing forming: {text[:60]}", wrong(text, P) == [], wrong(text, P))
@@ -469,7 +473,8 @@ for text in NOT_FORMING_TRUE:
 for text in ("0 of the server's patterns are firing and 3 are forming.",
              "Zero of the server's patterns fired last week while the gasoline pattern is forming.",
              "No pattern fired because the gasoline pattern is forming.",
-             "None of the patterns is off, so the gasoline one is forming.",
+             "None of the patterns is off so the gasoline one is forming.",
+             "With 0 of its conditions missing the gasoline pattern is forming.",      # a count of nought that is not the clause's head
              "No longer off the gasoline pattern is now forming.",
              "The server's gasoline pattern is forming."):
     check(f"7 refused, a count of nought that does not reach the word: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))
