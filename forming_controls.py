@@ -438,9 +438,41 @@ NOT_FORMING_TRUE = [
     "cold_snap_low_distillate in 9 of 54 weeks (16.7%). Right now no pattern is forming: 0 are forming, 3 are one condition short, and 2 are firing.",
     "Zero patterns are forming.",
     "How often forming patterns went on to fire: in 27 of 83 weeks.",
+    # 26 Dec 2026, the day of the release, on the LIVE service: the three drafts of the page's first question that were
+    # sent back, whole, as the question log kept them. Each is true. The count of nought stood more than six words
+    # before the word ("server's" counted as two words), and three is the limit of drafts
+    "Nothing is forming in the oil market in this snapshot: 0 of the server's patterns is forming, while 2 are firing, "
+    "forced_storage_build (Cushing stocks building fast while the curve pays not to store) and regime_curve_destruction (the 12-month "
+    "Brent curve in steep backwardation by both measures). Three patterns are one condition short: high_runs_low_gasoline is 4,562 "
+    "thousand barrels from its gasoline-stocks line (1.08 typical weekly moves), cold_snap_low_distillate is 2.48 typical weekly "
+    "moves from its heating-oil cold-snap line, and supply_shock_signature is 0.587 from its freight line, which has no record to "
+    "measure it against.",
+    "No pattern is in the FORMING state in this snapshot: 0 of the server's patterns is forming. Two patterns are firing, "
+    "forced_storage_build and regime_curve_destruction (the 12-month Brent curve in steep backwardation by both measures). Three "
+    "patterns are one condition short: high_runs_low_gasoline is 4,562 thousand barrels from its gasoline-stocks line (1.08 typical "
+    "weekly moves), cold_snap_low_distillate is 2.48 typical weekly moves from its heating-oil cold-snap line, and "
+    "supply_shock_signature is 0.587 from its freight line, which has no record to measure it against.",
+    "Zero of the server's patterns meet its forming test in this snapshot, and no pattern is held back only by a condition that is "
+    "close to its line. Two patterns are firing, forced_storage_build and regime_curve_destruction (the 12-month Brent curve in steep "
+    "backwardation by both measures). Three patterns are one condition short: high_runs_low_gasoline is 4,562 thousand barrels from "
+    "its gasoline-stocks line (1.08 typical weekly moves), cold_snap_low_distillate is 2.48 typical weekly moves from its heating-oil "
+    "cold-snap line, and supply_shock_signature is 0.587 from its freight line, which has no record to measure it against.",
+    # the same count of nought, however far before the word
+    "None of the server's eighteen patterns is currently forming.",
+    "There are no patterns among the eighteen the server follows that it calls forming this week.",
+    "Not one of the 18 patterns the server follows is in a forming state this week.",
+    "0 of 18 patterns meet the forming test.",
 ]
 for text in NOT_FORMING_TRUE:
     check(f"7 passes over a reading with nothing forming: {text[:60]}", wrong(text, P) == [], wrong(text, P))
+# a count of nought at the head of a clause frees the word only while the clause does not turn to something else
+for text in ("0 of the server's patterns are firing and 3 are forming.",
+             "Zero of the server's patterns fired last week while the gasoline pattern is forming.",
+             "No pattern fired because the gasoline pattern is forming.",
+             "None of the patterns is off, so the gasoline one is forming.",
+             "No longer off the gasoline pattern is now forming.",
+             "The server's gasoline pattern is forming."):
+    check(f"7 refused, a count of nought that does not reach the word: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))
 for text in ("A gasoline squeeze is forming: stocks are 4,562 thousand barrels above the line.",
              "High refinery runs with low gasoline is forming.",
              "3 patterns are forming this week.",
