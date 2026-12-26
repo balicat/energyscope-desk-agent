@@ -1590,6 +1590,7 @@ the records are on; its report holds visitors' questions and stays there.
 
     python why.py                              # today's questions that did not simply get an answer, and a summary
     python why.py --since 2026-12-23 --summary
+    python why.py --since 2026-12-20 --until 2026-12-21    # one day: --until names the first day that is not read
     python why.py --id 1990793e2bbd
 
 Over the 109 questions from 23 Dec 2026 to 26 Dec, 15:44 UTC (a trace is kept for 101 of the 102 that were
@@ -1598,7 +1599,9 @@ answered at all. Of the things a draft wrote that no tool had
 returned, 38 were small whole numbers, 20 a date or a number in words, 16 numbers with decimals, 13 a year or a
 month. What no record can say: whether an answer with figures answered the question that was asked. And two
 reasons are in no record yet: why a reading has no Excel sheet, and the answers of a release gate's live run.
-`why_controls.py` (in CI) holds the reader to made-up records with one of each kind.
+`why_controls.py` (in CI) holds the reader to made-up records with one of each kind. A search that was never run
+is known by how the tool's own sentence begins, so the control reads that sentence out of `es_agent/agent.py` as
+it is written there: a change of its wording, or of the budget, turns the control red.
 
 ## Files
 

@@ -5,6 +5,7 @@
     python why.py --id 1990793e2bbd                 # one answer, by its id
     python why.py --grep "saudi" --since 2026-12-01
     python why.py --since 2026-12-19 --summary      # the summary alone
+    python why.py --since 2026-12-20 --until 2026-12-21     # one day: --until names the first day that is NOT read
 
 The service keeps two records, on the machine it runs on and nowhere else:
 
@@ -47,6 +48,10 @@ HOME = os.path.expanduser("~")
 LOG = os.environ.get("LIBRARIAN_LOG") or os.path.join(HOME, "librarian", "questions.jsonl")
 TRACES = os.environ.get("LIBRARIAN_TRACES") or os.path.join(HOME, "librarian-otel", "out")
 NOT_ANSWERED = {429: "TURNED AWAY", 400: "REFUSED", 499: "LEFT", 424: "ERROR", 502: "ERROR"}
+# How a search that was never run is told from a tool that answered in words: by how the tool's sentence begins
+# (es_agent/agent.py, `search_series`, past its budget). The control reads that sentence out of agent.py itself, so a
+# change of its wording there turns the control red and not this reader silently wrong.
+NOT_RUN = "Search budget"
 
 
 # ---- reading the two records
@@ -174,7 +179,7 @@ def step(span: dict) -> dict:
         out.update(kind="values", words="figures (" + ", ".join(sorted(doc)[:4]) + ", ...)")
     else:       # the tool answered the model in words: its own reason
         text = str(result)
-        not_run = text.startswith("Search budget")
+        not_run = text.startswith(NOT_RUN)
         out.update(kind="not run" if not_run else "said", words=("NOT RUN: " if not_run else "SAID: ") + _short(text, 150))
     if a.get("pydantic_ai.tool.retry.cause") or failed:
         out["words"] += " [the model was told to try again]"
@@ -290,7 +295,8 @@ def summary(seen: list[dict]) -> list[str]:
     labels = collections.Counter(re.sub(r"AFTER \d+ SENT BACK", "AFTER SOME SENT BACK", x["label"]) for x in seen)
     for label, n in labels.most_common():
         out.append(f"  {n:>4}  {label}")
-    answered = [x for x in seen if x["line"].get("status") == 200]
+    # answered: status 200 AND an answer that is one (as `outcome` reads it; a 200 with anything else is an ERROR there)
+    answered = [x for x in seen if x["line"].get("status") == 200 and isinstance(x["line"].get("answer"), dict)]
     out.append(f"  a trace is kept for {sum(x['traced'] for x in answered)} of the {len(answered)} that were answered")
     costs = [x["line"]["answer"].get("usd") for x in answered if isinstance(x["line"]["answer"].get("usd"), (int, float))]
     times = sorted(x["line"]["answer"].get("seconds") for x in answered if isinstance(x["line"]["answer"].get("seconds"), (int, float)))
@@ -351,7 +357,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--log", default=LOG, help="the question log (default: %(default)s)")
     ap.add_argument("--traces", default=TRACES, help="the folder of the collector's traces*.jsonl (default: %(default)s)")
     ap.add_argument("--since", default=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"), help="from this day or time, UTC (default: today)")
-    ap.add_argument("--until", default="9999", help="up to this day or time, UTC")
+    ap.add_argument("--until", default="9999", help="before this day or time, UTC: a day leaves that day itself out, so "
+                    "--since 2026-12-20 --until 2026-12-21 is the one day 2026-12-20 (default: no end)")
     ap.add_argument("--id", help="one answer, by its id")
     ap.add_argument("--grep", help="questions that hold this text")
     ap.add_argument("--all", action="store_true", help="every question, also those that were simply answered")

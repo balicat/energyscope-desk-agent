@@ -4,6 +4,7 @@ question and of each kind of step, and what the reader must say of each, written
     python why_controls.py
 
 The reader must also change nothing: the two records have the same bytes after it as before."""
+import ast
 import contextlib
 import hashlib
 import io
@@ -15,6 +16,7 @@ import tempfile
 import why
 
 FAILS: list[str] = []
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def check(ok: bool, what: str, detail: str = "") -> None:
@@ -65,6 +67,32 @@ def tool(trace, start, name, arguments, result=None, **more):
 
 
 BUDGET = "Search budget of 4 used; this search was not run. Answer from what you have, or return no facts and say in caveats that the data does not hold it."
+
+
+def said_past_the_budget() -> list[str]:
+    """What `search_series` answers once its budget is used, read out of es_agent/agent.py as it is written there (the
+    file is parsed, not imported: this control needs nothing but the standard library). One sentence is expected."""
+    tree = ast.parse(open(os.path.join(HERE, "es_agent", "agent.py"), encoding="utf-8").read())
+    budget = [n.value.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
+              and any(isinstance(t, ast.Name) and t.id == "SEARCH_BUDGET" for t in n.targets)]
+    said = []
+    for n in ast.walk(tree):
+        if not (isinstance(n, ast.If) and any(isinstance(x, ast.Name) and x.id == "SEARCH_BUDGET" for x in ast.walk(n.test))):
+            continue
+        for r in (x for part in n.body for x in ast.walk(part)):
+            if isinstance(r, ast.Return) and isinstance(r.value, ast.JoinedStr):
+                parts = []
+                for v in r.value.values:
+                    if isinstance(v, ast.Constant):
+                        parts.append(str(v.value))
+                    elif isinstance(v.value, ast.Name) and v.value.id == "SEARCH_BUDGET" and len(budget) == 1:
+                        parts.append(str(budget[0]))
+                    else:
+                        parts.append("{?}")
+                said.append("".join(parts))
+            elif isinstance(r, ast.Return) and isinstance(r.value, ast.Constant):
+                said.append(str(r.value.value))
+    return said
 SPANS = [
     # the question without figures: in the order they began, though written here out of order
     tool("t1", 30, "search_series", {"query": "Saudi crude oil exports", "dataset": "JODI", "limit": 10}, "[]"),
@@ -134,6 +162,17 @@ with tempfile.TemporaryDirectory() as folder:
     only_found = why.steps([SPANS[2] | {"name": "execute_tool search_series", "start": 1, "attributes": {"gen_ai.tool.name": "search_series",
                             "gen_ai.tool.call.arguments": "{}", "gen_ai.tool.call.result": '[{"series_id": "A.B"}]'}, "events": [], "status": {}}])
     check(why.why(lines[4], only_found, True) == "1 search found series and the model read none of them", "2 series found and none read", why.why(lines[4], only_found, True))
+    # "not run" is known by how the tool's own sentence begins: the sentence is taken from agent.py, not from this file
+    theirs = said_past_the_budget()
+    check(theirs == [BUDGET], "2 the sentence of a search past its budget is here as es_agent/agent.py writes it", theirs)
+    as_traced = [why.step({"name": "execute_tool search_series", "start": 1, "events": [], "status": {}, "attributes": {
+        "gen_ai.tool.name": "search_series", "gen_ai.tool.call.arguments": '{"query": "x"}', "gen_ai.tool.call.result": t}}) for t in theirs]
+    check(bool(as_traced) and all(s["kind"] == "not run" and s["words"].startswith("NOT RUN: " + why.NOT_RUN) for s in as_traced),
+          "2 agent.py's own sentence is read as a search that was not run", [(s["kind"], s["words"][:60]) for s in as_traced])
+    check(why.step({"name": "execute_tool search_series", "start": 1, "events": [], "status": {}, "attributes": {
+        "gen_ai.tool.name": "search_series", "gen_ai.tool.call.arguments": '{"query": "x", "dataset": "NOPE"}',
+        "gen_ai.tool.call.result": "Unknown dataset 'NOPE'. Choose from: PET, NG."}})["kind"] == "said",
+          "2 another sentence of the same tool is a tool that answered in words, not a search that was not run")
 
     # 3. the report: a question that was simply answered is left out unless asked for, and the summary counts
     def run(*argv):
@@ -169,6 +208,17 @@ with tempfile.TemporaryDirectory() as folder:
     check("SUMMARY of 1 questions" in run("--since", "2026-12-01", "--grep", "SAUDI"), "3 --grep picks by the question's words, in any case")
     check("SUMMARY of 13 questions" in run("--since", "2026-12-01") and "SUMMARY of 2 questions" in run("--since", "2026-12-01", "--until", "2026-12-26"),
           "3 --since and --until pick by time")
+    check("SUMMARY of 13 questions" in run("--since", "2026-12-01", "--until", "2026-12-27")
+          and "SUMMARY of 2 questions" in run("--since", "2026-12-20", "--until", "2026-12-21")
+          and "SUMMARY of 10 questions" in run("--since", "2026-12-26", "--until", "2026-12-26T09:10"),
+          "3 --until names the first day or time that is NOT read: the day before it is whole, the minute itself left out")
+    helped = io.StringIO()
+    with contextlib.redirect_stdout(helped):
+        try:
+            why.main(["--help"])
+        except SystemExit:
+            pass
+    check("before this day or time" in " ".join(helped.getvalue().split()), "3 the help says that --until is the first day not read")
     only = run("--since", "2026-12-26", "--summary")
     check("  Q: " not in only and only.strip().startswith("=" * 20), "3 --summary gives the summary alone")
     old = run("--since", "2026-12-20", "--until", "2026-12-21", "--all")
@@ -177,6 +227,26 @@ with tempfile.TemporaryDirectory() as folder:
     said = run("--since", "2026-12-26", "--out", file)
     check(open(file, encoding="utf-8").read() == day and "lines written to" in said and "  Q: " not in said, "3 --out writes the report to a file and prints only where")
     os.remove(file)
+
+    # 3b. a line with status 200 whose answer is no answer (a text, or nothing): never seen in the log, and the reader
+    # must say ERROR of it and still give its summary, with the cost counted from the real answers alone
+    odd = os.path.join(folder, "odd.jsonl")
+    with open(odd, "w", encoding="utf-8") as f:
+        f.write("\n".join(json.dumps(x) for x in (
+            {"at": "2026-12-26T10:00:00+00:00", "status": 200, "question": "a text where the answer should be", "detail": None, "answer": "a text"},
+            {"at": "2026-12-26T10:01:00+00:00", "status": 200, "question": "nothing where the answer should be", "detail": None, "answer": None},
+            {"at": "2026-12-26T10:02:00+00:00", "status": 200, "question": "a real one", "detail": None, "answer": answer("r1")})) + "\n")
+    out, crashed = io.StringIO(), ""
+    with contextlib.redirect_stdout(out):
+        try:
+            why.main(["--log", odd, "--traces", traces, "--since", "2026-12-26"])
+        except Exception as e:      # the fault this control is for was an AttributeError in the summary
+            crashed = f"{type(e).__name__}: {e}"
+    odd_said = out.getvalue()
+    check(not crashed and "SUMMARY of 3 questions" in odd_said and "     2  ERROR (200)" in odd_said and "     1  ANSWERED" in odd_said
+          and "  a trace is kept for 0 of the 1 that were answered" in odd_said and "  cost $0.0020 in all, $0.0020 a question" in odd_said,
+          "3 a status 200 whose answer is no answer is an ERROR, and the summary is still given", crashed or odd_said[-600:])
+    os.remove(odd)
 
     # 4. like reasons count together, particulars taken out
     check(why.mask("Not enough history in PET.RWTC.D for a 30-day change.") == why.mask("Not enough history in NG.RNGWHHD.D for a 7-day change.")
