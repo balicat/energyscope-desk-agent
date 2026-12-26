@@ -597,6 +597,10 @@ class Handler(BaseHTTPRequestHandler):
             with _state_lock:     # not written: the vote does not count against the visitor, who may give it again
                 _wanted[address].discard(row)
                 _wants_day["count"] -= 1
+                try:
+                    _wants_by_address[address].remove(now)     # nor against the hour's votes of that address
+                except ValueError:
+                    pass
             return self._send(424, {"error": "Could not note that just now."})   # not a 5xx: the proxy replaces those
         self._send(200, {"ok": True})
 

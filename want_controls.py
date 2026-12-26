@@ -157,6 +157,40 @@ got = conn.getresponse()
 got.read()
 check(got.status == 404, "A10 the votes cannot be read from the service", got.status)
 
+
+def unwritten(n: int, address: str) -> int:
+    """One vote while the record cannot be written: its status."""
+    serve.WANTS_LOG = tmp
+    try:
+        return post("/want", {"row": row(n)}, address=address)[0]
+    finally:
+        serve.WANTS_LOG = WANTS
+
+
+# A vote that could not be written costs its address nothing of its hour (the tester's finding of 26 Dec 2026: the slot
+# was kept, so the vote given again was turned away). An address at one short of its hour: the vote that fails, the same
+# vote again, and only then the hour is full.
+FIFTH = "198.51.100.24"
+first = [post("/want", {"row": row(100 + i)}, address=FIFTH)[0] for i in range(PER_HOUR - 1)]
+failed = unwritten(110, FIFTH)
+again, _ = post("/want", {"row": row(110)}, address=FIFTH)
+over, _ = post("/want", {"row": row(111)}, address=FIFTH)
+check(first == [200] * (PER_HOUR - 1) and failed == 424 and again == 200 and over == 429 and len(serve._wants_by_address[FIFTH]) == PER_HOUR,
+      "A11 a vote that could not be written takes nothing of its address's hour", (first, failed, again, over, len(serve._wants_by_address[FIFTH])))
+
+# ... and nothing of the day's cap for everybody. Today's votes so far are the lines written since A8's new day; fill the
+# day to one short of its cap, fail one, and the next vote is still the last the day takes.
+today = len(lines(WANTS)) - PER_DAY                                     # A8's line is the first of the new day
+check(serve._wants_day["count"] == today, "A12 the day's count is the number of votes written today", (serve._wants_day["count"], today))
+fill = [post("/want", {"row": row(120 + i)}, address=ADDRESSES[1])[0] for i in range(PER_DAY - 1 - today)]
+failed = unwritten(140, ADDRESSES[0])
+counted = serve._wants_day["count"]
+last_one, _ = post("/want", {"row": row(140)}, address=ADDRESSES[0])
+over, _ = post("/want", {"row": row(141)}, address=ADDRESSES[0])
+check(0 < len(fill) <= PER_HOUR - 1 and fill == [200] * len(fill) and failed == 424 and counted == PER_DAY - 1 and last_one == 200 and over == 429
+      and len(lines(WANTS)) == 2 * PER_DAY,
+      "A12 a vote that could not be written takes nothing of the day's cap", (fill, failed, counted, last_one, over, len(lines(WANTS))))
+
 # ---- B. how a question came, and by whom of us
 from run_evals import PLANS  # noqa: E402
 

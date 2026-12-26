@@ -1625,11 +1625,14 @@ about them: it sees only what somebody types. It could not tell a visitor's ques
 
 What this does not do. It does not tell an unmarked check of ours from a visitor: a check has to say `by`. A vote
 is one click from one browser on one day; the page remembers it in that browser, and the service counts one a day
-from an address, but a person on two networks is two. And the votes are not shown on the page.
+from an address, but a person on two networks is two. The service does not know the page's rows: a code nobody
+has is taken as a vote and counts towards the day's cap, so a few addresses that send made-up codes can fill a
+day (the reader names only the rows the page has). And the votes are not shown on the page.
 
 `want_controls.py` (in CI) asks the service's own handler over HTTP: the record holds the time and the code alone,
-sixteen bodies that are not a code are refused, the limits hold, a vote that could not be written does not count
-against the visitor, and no address is written anywhere.
+sixteen bodies that are not a code are refused, the limits hold, a vote that could not be written takes nothing
+of its address's hour or of the day's cap (the first form kept the hour's slot: the tester's finding), and no
+address is written anywhere.
 
 ## True forms the check could not read
 
