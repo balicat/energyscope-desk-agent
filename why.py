@@ -1,0 +1,390 @@
+"""Why did a question get the answer it got? A reader of the service's own records. It changes nothing.
+
+    python why.py                                   # today's questions that did not simply get an answer, then a summary
+    python why.py --since 2026-12-20 --all          # every question since that day
+    python why.py --id 1990793e2bbd                 # one answer, by its id
+    python why.py --grep "saudi" --since 2026-12-01
+    python why.py --since 2026-12-19 --summary      # the summary alone
+
+The service keeps two records, on the machine it runs on and nowhere else:
+
+  the question log   one line a question: the question, the whole answer, the drafts the output check sent back
+                     with the problems it found (questions.jsonl; serve.py `_log`)
+  the traces         one trace a question: each request to the model, each tool call WITH THE ARGUMENTS THE MODEL
+                     WROTE and what the tool gave back, each read of the data, each check (es_agent/tracing.py)
+
+The answer's own trail shows only what a tool validated, so a search that found nothing and a search that was never
+run look the same in it: an empty call. The reason is in the trace. This reader joins the two by the answer's id
+and says, in fixed words, what happened to each question and at each step:
+
+  ANSWERED                    figures were given and every check passed at the first draft
+  ANSWERED AFTER n SENT BACK  the same, after the output check refused n drafts (their problems are listed)
+  NO FIGURES                  the answer holds no fact, spread or reading: it said it could not answer
+  NUMBERS ONLY                the model's words were refused to the end and the tables alone were sent (degraded)
+  NOT CHECKED                 the live check found a problem in what was sent
+  TURNED AWAY, REFUSED, LEFT, ERROR    the question was not answered at all (the HTTP status says which)
+
+and for a step: "7 series", "nothing found", "NOT RUN: ..." or "SAID: ..." with the tool's own words, "a reading".
+
+What the records do not hold, and this reader therefore cannot say: why a reading has no Excel sheet (the service
+writes that to its error output only), and anything about a release gate's live run (it keeps counts).
+
+The report holds visitors' questions. It is for the machine the records are on: do not send it anywhere.
+Only the standard library, so it runs with any Python 3.10 or later.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import datetime as dt
+import glob
+import json
+import os
+import re
+import sys
+
+HOME = os.path.expanduser("~")
+LOG = os.environ.get("LIBRARIAN_LOG") or os.path.join(HOME, "librarian", "questions.jsonl")
+TRACES = os.environ.get("LIBRARIAN_TRACES") or os.path.join(HOME, "librarian-otel", "out")
+NOT_ANSWERED = {429: "TURNED AWAY", 400: "REFUSED", 499: "LEFT", 424: "ERROR", 502: "ERROR"}
+
+
+# ---- reading the two records
+
+def read_log(path: str) -> list[dict]:
+    """The lines of the question log, oldest first. A line that is not JSON is passed over."""
+    lines = []
+    with open(path, encoding="utf-8") as f:
+        for text in f:
+            try:
+                line = json.loads(text)
+            except ValueError:
+                continue
+            if isinstance(line, dict) and "at" in line:
+                lines.append(line)
+    return lines
+
+
+def _value(v: dict):
+    for kind in ("stringValue", "intValue", "doubleValue", "boolValue"):
+        if kind in v:
+            return v[kind]
+    return None
+
+
+def read_traces(folder: str) -> dict[str, list[dict]]:
+    """{answer id: the spans of its trace, in the order they began}. A span here is {name, start, attributes,
+    events, status}. Reads every traces*.jsonl of the collector's folder (the file being written and the full ones)."""
+    by_trace: dict[str, list[dict]] = collections.defaultdict(list)
+    for path in sorted(glob.glob(os.path.join(folder, "traces*.jsonl"))):
+        with open(path, encoding="utf-8") as f:
+            for text in f:
+                try:
+                    doc = json.loads(text)
+                except ValueError:
+                    continue
+                for resource in doc.get("resourceSpans", []):
+                    for scope in resource.get("scopeSpans", []):
+                        for s in scope.get("spans", []):
+                            by_trace[s.get("traceId", "")].append({
+                                "name": s.get("name", ""), "start": int(s.get("startTimeUnixNano", 0)),
+                                "attributes": {a["key"]: _value(a.get("value", {})) for a in s.get("attributes", [])},
+                                "events": s.get("events", []), "status": s.get("status") or {}})
+    by_id = {}
+    for spans in by_trace.values():
+        spans.sort(key=lambda s: s["start"])
+        for s in spans:
+            if s["name"] == "librarian.question" and s["attributes"].get("librarian.id"):
+                by_id[str(s["attributes"]["librarian.id"])] = spans
+    return by_id
+
+
+# ---- what happened, in fixed words
+
+def outcome(line: dict) -> str:
+    """One of the labels of this file's heading, from the log line alone."""
+    status, answer = line.get("status"), line.get("answer")
+    if status != 200 or not isinstance(answer, dict):
+        return f"{NOT_ANSWERED.get(status, 'ERROR')} ({status})"
+    if answer.get("degraded"):
+        return "NUMBERS ONLY"
+    if answer.get("checked") is False or answer.get("check_problems"):
+        return "NOT CHECKED"
+    if not (answer.get("facts") or answer.get("spreads") or answer.get("readings")):
+        return "NO FIGURES"
+    # the drafts themselves are kept since 23 Dec 2026; before that the answer's own count of them is all there is
+    back = len(line.get("sent_back") or []) or int(answer.get("retries") or 0)
+    return f"ANSWERED AFTER {back} SENT BACK" if back else "ANSWERED"
+
+
+def _short(text, most: int) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= most else text[:most - 3].rstrip() + "..."
+
+
+def asked(tool: str, arguments) -> str:
+    """A tool call's arguments as the model wrote them, on one line."""
+    try:
+        args = json.loads(arguments) if isinstance(arguments, str) else dict(arguments or {})
+    except (ValueError, TypeError):
+        return _short(arguments, 90)
+    if not isinstance(args, dict):
+        return _short(arguments, 90)
+    if tool == "search_series":
+        where = f" in {args['dataset']}" if args.get("dataset") else ""
+        return f'"{_short(args.get("query", ""), 70)}"{where}'
+    return _short(", ".join(f"{k}={json.dumps(v) if not isinstance(v, str) else v}" for k, v in args.items() if k != "limit"), 100)
+
+
+def step(span: dict) -> dict:
+    """One tool call of a trace: {tool, asked, kind, words}. `kind` is one of: found, nothing, not run, said,
+    failed, reading, values."""
+    a = span["attributes"]
+    tool = str(a.get("gen_ai.tool.name") or span["name"].replace("execute_tool ", ""))
+    out = {"tool": tool, "asked": asked(tool, a.get("gen_ai.tool.call.arguments")), "query": None, "dataset": None}
+    try:
+        args = json.loads(a.get("gen_ai.tool.call.arguments") or "{}")
+        if tool == "search_series" and isinstance(args, dict):
+            out["query"], out["dataset"] = str(args.get("query") or "").strip().lower(), args.get("dataset")
+    except (ValueError, TypeError):
+        pass
+    failed = [e for e in span["events"] if e.get("name") == "exception"]
+    result = a.get("gen_ai.tool.call.result")
+    try:
+        doc = json.loads(result) if isinstance(result, str) else result
+    except ValueError:
+        doc = None
+    if result is None:
+        why = ""
+        for e in failed:
+            for x in e.get("attributes", []):
+                if x.get("key") == "exception.message":
+                    why = str(_value(x.get("value", {})))
+        out.update(kind="failed", words="FAILED" + (f": {_short(why, 140)}" if why else " (the trace holds no result)"))
+    elif isinstance(doc, list) and not doc:
+        out.update(kind="nothing", words="nothing found")
+    elif isinstance(doc, list) and tool == "search_series":
+        first = doc[0] if isinstance(doc[0], dict) else {}
+        out.update(kind="found", words=f"{len(doc)} series (first: {first.get('series_id', '?')}, {_short(first.get('name', ''), 60)})")
+    elif isinstance(doc, list):
+        out.update(kind="values", words=f"{len(doc)} value{'s' if len(doc) != 1 else ''}")
+    elif isinstance(doc, dict) and doc.get("key"):
+        out.update(kind="reading", words=f"a reading ({_short(doc['key'], 70)})")
+    elif isinstance(doc, dict):
+        out.update(kind="values", words="figures (" + ", ".join(sorted(doc)[:4]) + ", ...)")
+    else:       # the tool answered the model in words: its own reason
+        text = str(result)
+        not_run = text.startswith("Search budget")
+        out.update(kind="not run" if not_run else "said", words=("NOT RUN: " if not_run else "SAID: ") + _short(text, 150))
+    if a.get("pydantic_ai.tool.retry.cause") or failed:
+        out["words"] += " [the model was told to try again]"
+    return out
+
+
+def steps(spans: list[dict] | None) -> list[dict]:
+    return [step(s) for s in spans or [] if s["name"].startswith("execute_tool")]
+
+
+def why(line: dict, made: list[dict], traced: bool) -> str:
+    """The reason a question got no figures, from its steps, in fixed words."""
+    if not traced:
+        return "no trace is kept for this question (it is from before the traces, or they were off)"
+    if not made:
+        return "the model called no tool"
+    parts = []
+    searches = [s for s in made if s["tool"] == "search_series"]
+    nothing = sum(s["kind"] == "nothing" for s in searches)
+    not_run = sum(s["kind"] == "not run" for s in made)
+    said = sum(s["kind"] == "said" for s in made)
+    failed = sum(s["kind"] == "failed" for s in made)
+    found = sum(s["kind"] == "found" for s in searches)
+    ran = [s for s in searches if s["kind"] != "not run"]
+    if nothing:
+        parts.append(f"{nothing} of the {len(ran)} searches that ran found nothing")
+    if not_run:
+        parts.append(f"{not_run} call{'s' if not_run != 1 else ''} not run (the budget was used)")
+    if said:
+        parts.append(f"{said} call{'s' if said != 1 else ''} answered in words, not figures")
+    if failed:
+        parts.append(f"{failed} call{'s' if failed != 1 else ''} failed")
+    if found and not any(s["kind"] in ("reading", "values") for s in made):
+        parts.append(f"{found} search{'es' if found != 1 else ''} found series and the model read none of them")
+    return "; ".join(parts) or "every call gave figures and the model used none"
+
+
+def number_kind(written: str) -> str:
+    """What kind of thing a draft wrote that no tool had returned: the output check names each one in its problem
+    ("Summary numbers ['12', '1994'] match no value ..."). In fixed words, so that like slips count together."""
+    w = written.strip()
+    if re.fullmatch(r"(19|20)\d\d-\d\d-\d\d", w):
+        return "a date (2026-11-11)"
+    if re.fullmatch(r"(19|20)\d\d(-\d\d)?", w):
+        return "a year or a month (1994, 2026-11)"
+    if re.search(r"[A-Za-z]{3}", w):
+        return "a date or a number written in words (May 2)"
+    if re.fullmatch(r"-?\d{1,2}", w):
+        return "a small whole number (12)"
+    if re.fullmatch(r"-?\d+", w.replace(",", "")):
+        return "a whole number (1,250)"
+    if re.fullmatch(r"-?[\d,]*\.\d+", w):
+        return "a number with decimals (2.49)"
+    return "something else"
+
+
+def unmatched(problem: str) -> list[str]:
+    """The things a "Summary numbers [...]" problem names, each as the draft wrote it."""
+    m = re.match(r"Summary numbers \[(.*?)\] (match no value|are in readings)", problem)
+    return re.findall(r"'([^']*)'", m[1]) if m and m[2] == "match no value" else []
+
+
+def mask(text: str) -> str:
+    """A sentence with its particulars taken out, so that like reasons count together."""
+    text = re.sub(r"'[^']*'|\"[^\"]*\"|\[[^\]]*\]", "...", str(text))
+    text = re.sub(r"\b[A-Z][A-Z0-9_]+(?:\.[A-Za-z0-9_\-]+)+\b", "SERIES", text)
+    return _short(re.sub(r"\d+(?:[,.:\-]\d+)*", "N", text), 110)
+
+
+# ---- the report
+
+def one(line: dict, by_id: dict) -> tuple[list[str], dict]:
+    """The lines of the report for one question, and what the summary counts of it."""
+    answer = line.get("answer") if isinstance(line.get("answer"), dict) else {}
+    ident = str(answer.get("id") or "")
+    spans = by_id.get(ident)
+    made = steps(spans)
+    label = outcome(line)
+    head = f"{line['at'][:19].replace('T', ' ')}  {ident or '-':<12}  {label}"
+    if answer:
+        head += (f"  ({len(answer.get('trail') or [])} tool calls, {answer.get('seconds', '?')} s"
+                 + (f", ${answer['usd']:.4f}" if isinstance(answer.get("usd"), (int, float)) else "") + ")")
+    out = [head, f"  Q: {_short(line.get('question', ''), 300)}"]
+    if line.get("status") != 200:
+        out.append(f"  why: {_short(line.get('detail') or answer or line.get('answer') or 'no detail was kept', 200)}")
+    elif label in ("NO FIGURES", "NUMBERS ONLY", "NOT CHECKED"):
+        if label == "NUMBERS ONLY":
+            out.append(f"  why: {_short(answer.get('degraded_reason') or 'no reason was kept', 200)}")
+        if label == "NOT CHECKED":
+            out += [f"  check: {_short(p, 200)}" for p in (answer.get("check_problems") or [])[:4]]
+        if label == "NO FIGURES":
+            out.append(f"  why: {why(line, made, spans is not None)}")
+    for n, s in enumerate(made, 1):
+        out.append(f"  {n:>2}. {s['tool']:<22} {s['asked']:<60} -> {s['words']}")
+    if spans is None and answer.get("trail"):
+        out.append("      (no trace; the answer's own trail, which shows only what a tool validated:)")
+        for n, call in enumerate(answer["trail"], 1):
+            out.append(f"  {n:>2}. {call.get('tool', '?'):<22} {_short(json.dumps(call.get('args', {})), 110)}")
+    for n, draft in enumerate(line.get("sent_back") or [], 1):
+        for problem in (draft.get("problems") or [])[:4]:
+            out.append(f"  draft {n} sent back: {_short(problem, 220)}")
+    if answer.get("summary"):
+        out.append(f"  answer: {_short(answer['summary'], 320)}")
+    if answer:
+        sheets, readings = len(answer.get("excel") or []), len(answer.get("readings") or [])
+        out.append(f"  sheets: {sheets} for {len(answer.get('facts') or [])} facts, {len(answer.get('spreads') or [])} spreads, {readings} readings")
+    return out, {"label": label, "steps": made, "traced": spans is not None, "line": line}
+
+
+def summary(seen: list[dict]) -> list[str]:
+    out = ["", "=" * 100, f"SUMMARY of {len(seen)} questions"
+           + (f", {seen[0]['line']['at'][:10]} to {seen[-1]['line']['at'][:10]}" if seen else "")]
+    labels = collections.Counter(re.sub(r"AFTER \d+ SENT BACK", "AFTER SOME SENT BACK", x["label"]) for x in seen)
+    for label, n in labels.most_common():
+        out.append(f"  {n:>4}  {label}")
+    answered = [x for x in seen if x["line"].get("status") == 200]
+    out.append(f"  a trace is kept for {sum(x['traced'] for x in answered)} of the {len(answered)} that were answered")
+    costs = [x["line"]["answer"].get("usd") for x in answered if isinstance(x["line"]["answer"].get("usd"), (int, float))]
+    times = sorted(x["line"]["answer"].get("seconds") for x in answered if isinstance(x["line"]["answer"].get("seconds"), (int, float)))
+    if costs and times:
+        out.append(f"  cost ${sum(costs):.4f} in all, ${sum(costs) / len(costs):.4f} a question; half were answered within {times[len(times) // 2]:.1f} s, "
+                   f"the slowest took {times[-1]:.1f} s")
+
+    def table(title: str, counts: collections.Counter, questions: dict, most: int = 25) -> None:
+        if not counts:
+            return
+        out.extend(["", title])
+        for key, n in counts.most_common(most):
+            out.append(f"  {n:>4}  in {len(questions[key]):>3} question{'s' if len(questions[key]) != 1 else ' '}  {key}")
+        if len(counts) > most:
+            out.append(f"        ... and {len(counts) - most} more")
+
+    groups = {k: (collections.Counter(), collections.defaultdict(set)) for k in ("nothing", "not run", "said", "failed", "back")}
+    for q, x in enumerate(seen):
+        for s in x["steps"]:
+            if s["kind"] == "nothing" and s["tool"] == "search_series":
+                key = f'"{s["query"]}"' + (f" in {s['dataset']}" if s["dataset"] else " (every dataset)")
+            elif s["kind"] in ("not run", "said", "failed"):
+                key = f"{s['tool']}: {mask(re.sub(r'^(NOT RUN|SAID|FAILED): ', '', s['words']))}"
+            else:
+                continue
+            groups[s["kind"]][0][key] += 1
+            groups[s["kind"]][1][key].add(q)
+        for draft in x["line"].get("sent_back") or []:
+            for problem in draft.get("problems") or []:
+                groups["back"][0][mask(problem)] += 1
+                groups["back"][1][mask(problem)].add(q)
+    table("SEARCHES THAT FOUND NOTHING (the words the model searched for)", *groups["nothing"])
+    table("CALLS THAT WERE NOT RUN", *groups["not run"])
+    table("WHAT A TOOL SAID INSTEAD OF GIVING FIGURES (its own words, particulars taken out)", *groups["said"])
+    table("CALLS THAT FAILED", *groups["failed"])
+    table("WHY DRAFTS WERE SENT BACK (particulars taken out)", *groups["back"])
+    kinds, where = collections.Counter(), collections.defaultdict(set)
+    for q, x in enumerate(seen):
+        for draft in x["line"].get("sent_back") or []:
+            for problem in draft.get("problems") or []:
+                for written in unmatched(problem):
+                    kinds[number_kind(written)] += 1
+                    where[number_kind(written)].add(q)
+    table("WHAT A DRAFT WROTE THAT NO TOOL HAD RETURNED, by its kind (the most common reason a draft is sent back)", kinds, where)
+    none = [x for x in seen if x["label"] == "NO FIGURES"]
+    if none:
+        out.extend(["", "QUESTIONS THAT GOT NO FIGURES"])
+        for x in none:
+            out.append(f"  {x['line']['at'][:16].replace('T', ' ')}  {_short(x['line'].get('question', ''), 90):<92} {why(x['line'], x['steps'], x['traced'])}")
+    out.extend(["", "NOT IN THE RECORDS, so not here: why a reading has no Excel sheet; a release gate's live answers.",
+                "NOT TO BE HAD FROM RECORDS AT ALL: whether an answer with figures answered the question that was asked. "
+                "ANSWERED means figures were given and the checks passed."])
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Why did a question get the answer it got? Reads the question log and the traces.")
+    ap.add_argument("--log", default=LOG, help="the question log (default: %(default)s)")
+    ap.add_argument("--traces", default=TRACES, help="the folder of the collector's traces*.jsonl (default: %(default)s)")
+    ap.add_argument("--since", default=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"), help="from this day or time, UTC (default: today)")
+    ap.add_argument("--until", default="9999", help="up to this day or time, UTC")
+    ap.add_argument("--id", help="one answer, by its id")
+    ap.add_argument("--grep", help="questions that hold this text")
+    ap.add_argument("--all", action="store_true", help="every question, also those that were simply answered")
+    ap.add_argument("--summary", action="store_true", help="the summary alone")
+    ap.add_argument("--out", help="write the report to this file and print only its last lines")
+    args = ap.parse_args(argv)
+    lines = read_log(args.log)
+    by_id = read_traces(args.traces) if os.path.isdir(args.traces) else {}
+    picked = []
+    for line in lines:
+        ident = str((line.get("answer") or {}).get("id") if isinstance(line.get("answer"), dict) else "")
+        if args.id and ident != args.id:
+            continue
+        if not args.id and not (args.since <= line["at"] < args.until):
+            continue
+        if args.grep and args.grep.lower() not in str(line.get("question", "")).lower():
+            continue
+        picked.append(line)
+    report, seen = [], []
+    for line in picked:
+        text, counted = one(line, by_id)
+        seen.append(counted)
+        if not args.summary and (args.all or args.id or counted["label"] != "ANSWERED"):
+            report.extend(text + [""])
+    report.extend(summary(seen))
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            f.write("\n".join(report) + "\n")
+        print(f"{len(report)} lines written to {args.out}")
+    else:
+        print("\n".join(report))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1568,11 +1568,44 @@ leave them out, and the trace's id sent to the provider. It waits for whole trac
 tester's finding). On today's lake, 14 questions of the suite gave the same answer and the same log with tracing
 on as with it off (480 spans, the server's own actions among them).
 
+## Reading the records: why a question got the answer it got
+
+The owner, 26 Dec 2026: "Do we need to improve our logging so reasons are apparent? We will be using the logs to
+improve TheLibrarian." Most reasons were recorded already and were not apparent. They sat in two places that
+nothing joined: the question log keeps the answer and the drafts the output check sent back, with the problem of
+each; the traces keep every tool call with the arguments the model wrote and what the tool gave back. And the
+answer's own trail shows only what a tool validated, so in it a search that found nothing and a search that was
+never run are the same empty call. That morning a question on Saudi crude exports had answered that the data
+holds no such series, and nobody could say why from the answer: the trace had it (two searches of the JODI
+dataset found nothing, because its crude series were named by codes, and two more were never run, because the
+budget of four searches was used).
+
+`why.py` reads both records, joins them by the answer's id and says in fixed words what happened to each question
+(ANSWERED, ANSWERED AFTER n SENT BACK, NO FIGURES, NUMBERS ONLY, NOT CHECKED, or not answered at all) and at each
+step ("7 series", "nothing found", "NOT RUN: ...", "SAID: ..." with the tool's own words, "a reading"). Its summary
+counts like reasons together: the words of the searches that found nothing, what tools said instead of giving
+figures, why drafts were sent back, and what kind of thing a draft wrote that no tool had returned (a small whole
+number, a year, a date in words). It changes nothing, needs only the standard library, and runs on the machine
+the records are on; its report holds visitors' questions and stays there.
+
+    python why.py                              # today's questions that did not simply get an answer, and a summary
+    python why.py --since 2026-12-23 --summary
+    python why.py --id 1990793e2bbd
+
+Over the 109 questions from 23 Dec 2026 to 26 Dec, 15:44 UTC (a trace is kept for 101 of the 102 that were
+answered): 61 answered at the first draft, 36 after one or more drafts were sent back, 5 without figures, 7 not
+answered at all. Of the things a draft wrote that no tool had
+returned, 38 were small whole numbers, 20 a date or a number in words, 16 numbers with decimals, 13 a year or a
+month. What no record can say: whether an answer with figures answered the question that was asked. And two
+reasons are in no record yet: why a reading has no Excel sheet, and the answers of a release gate's live run.
+`why_controls.py` (in CI) holds the reader to made-up records with one of each kind.
+
 ## Files
 
 ```
 es_agent/agent.py     the agent: instructions, 43 tools, the output validator
 es_agent/tracing.py   optional OpenTelemetry traces of a question; off unless a collector is named
+why.py                the reader of the question log and the traces: what happened to a question and at each step, in fixed words
 es_agent/engine.py    readings the EnergyScope server computes: one request to one Flight action each, kept on the reading
 es_agent/models.py    typed shapes: tool returns and the answer
 es_agent/metrics.py   change and spread arithmetic, the number-tracing rule
