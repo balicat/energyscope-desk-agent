@@ -1756,8 +1756,14 @@ def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
 #   - a count of nought of the patterns at the head of the clause, however far before the word: "0 of the server's
 #     patterns is forming", "zero of the server's patterns meet its forming test", "none of the eighteen patterns
 #     the server follows is forming". Not when the clause turns before the word (and, but, while ...): "0 of the
-#     patterns are firing and 3 are forming" is a claim. And a possessive is no word of its own ("server's" is one
-#     word, where it counted as two and pushed the 0 out of the six).
+#     patterns are firing and 3 are forming" is a claim. Not when the head counts nought of ANOTHER state, or leaves
+#     one out, before the word (firing, fired, live, off, short, other than, besides, apart from, only): "no pattern
+#     is firing now that three are forming" and "no pattern other than high runs with low gasoline is forming" are
+#     claims (the tester's review of the first form of this rule: 13 of its 23 new false claims passed it).
+#     And a possessive is no word of its own ("server's" is one word, where it counted as two and pushed the 0 out
+#     of the six); "there's", "it's", "what's" are not possessives.
+#   - the six words do not reach back past a turn of the clause: in "0 are firing and 3 are forming" the 0 stands
+#     before the "and" and denies nothing after it (the tester's low point of 25 Dec 2026, idea 340).
 # That one came from the live service on the day of the release, 26 Dec 2026: the page's first question, "Is anything
 # forming in the oil market this week?", had three drafts sent back, each of them TRUE ("... 0 of the server's
 # patterns is forming, while 2 are firing ..."; "No pattern is in the FORMING state in this snapshot: 0 of the
@@ -1778,22 +1784,28 @@ _FORMING_RECORD = frozenset({"record", "records", "fire", "fired", "fires", "fir
 _FORMING_SUPPOSED_AFTER = frozenset({"when", "while", "once", "if"})
 _FORMING_SUPPOSED = frozenset({"would"})
 # a clause that begins by counting nought of the patterns, and the words at which a clause turns to something else
-_FORMING_NOUGHT_OF = re.compile(r"(?:there (?:is|are) )?(?:(?:0|zero|none|neither|not one) of\b"
+_FORMING_NOUGHT_OF = re.compile(r"(?:there (?:is|are|s) )?(?:(?:0|zero|none|neither|not one) of\b"
                                 r"|(?:0|zero|no|none)(?: [a-z0-9]+)? (?:pattern|patterns|contradiction|contradictions)\b)")
 _FORMING_TURN = frozenset({"and", "but", "while", "whereas", "though", "although", "yet", "so", "because", "however", "except"})
+# words that say the head's count of nought is of another state, or that it leaves something out
+_FORMING_OTHER = frozenset({"firing", "fired", "fire", "fires", "live", "active", "off", "short", "holding", "held", "other",
+                            "besides", "beside", "apart", "than", "only"})
+# a possessive, to be read as the word alone; not the short forms of "is" ("there's no pattern", "it's not forming")
+_POSSESSIVE = re.compile(r"\b(?!(?:there|it|that|what|here|who|he|she|let)['\u2019]s\b)([a-z0-9]+)['\u2019]s\b")
 _NOTHING_FORMING = re.compile(r"\b(?:nothing|none|no (?:pattern|patterns|contradiction|contradictions))\b.{0,40}\bforming\b")
 
 
 def _claims_forming(clause: str) -> bool:
     """Does this clause claim that something is forming now (see the rules above)?"""
-    words = re.findall(r"[a-z0-9]+", re.sub(r"['\u2019]s\b", "", clause))     # a possessive is no word of its own
+    words = re.findall(r"[a-z0-9]+", _POSSESSIVE.sub(r"\1", clause))     # a possessive is no word of its own
     nought_of = bool(_FORMING_NOUGHT_OF.match(" ".join(words)))
     for i, word in enumerate(words):
         if word != "forming":
             continue
-        if nought_of and not set(words[:i]) & _FORMING_TURN:
-            continue      # the clause counts nought of the patterns, and does not turn before the word
-        before, after = words[max(0, i - 6):i], words[i + 1:i + 2]
+        if nought_of and not set(words[:i]) & (_FORMING_TURN | _FORMING_OTHER):
+            continue      # the clause counts nought of the patterns, of no other state, and does not turn before the word
+        turn = max((k for k in range(i) if words[k] in _FORMING_TURN), default=0)   # the six words stop at a turn (the turn word stays)
+        before, after = words[max(turn, i - 6):i], words[i + 1:i + 2]
         if set(before) & _FORMING_DENIAL or (before and before[-1] in _FORMING_NAMED_AFTER) or set(before[-3:]) & _FORMING_ASKED:
             continue
         if (before and before[-1] in _FORMING_SUPPOSED_AFTER) or set(before[-3:]) & _FORMING_SUPPOSED:

@@ -466,6 +466,21 @@ NOT_FORMING_TRUE = [
     "Nothing is forming in the server's count, which has 0 patterns forming.",
     # a possessive is one word: the denial is the sixth word before, and was the seventh while "server's" counted as two
     "Nothing in the server's count is forming.",
+    # T: the tester's true sentences for the mend (its review of 26 Dec 2026, words_n.py)
+    "0 of the server's patterns is forming, while 2 are firing.",
+    "Zero of the server's patterns meet its forming test in this snapshot.",
+    "None of the eighteen patterns the server follows is forming.",
+    "Not one of the server's 18 patterns is forming this week.",
+    "There are no patterns that the server counts as forming this week.",
+    "No pattern in the server's list of eighteen is at present forming.",
+    "There's no pattern among the server's eighteen that is forming.",      # "there's" is no possessive
+    "No pattern is firing and none is forming.",
+    "No pattern is firing or forming.",
+    "Nothing in the server\u2019s list is forming.",
+    "Of the server's 18 patterns, 0 is forming.",
+    "The server's count of forming patterns is 0.",
+    "It's not forming.",
+    "What's forming? Nothing.",
 ]
 for text in NOT_FORMING_TRUE:
     check(f"7 passes over a reading with nothing forming: {text[:60]}", wrong(text, P) == [], wrong(text, P))
@@ -479,6 +494,32 @@ for text in ("0 of the server's patterns are firing and 3 are forming.",
              "3 of the server's 18 patterns are forming.",                             # a count that is not nought
              "The server's gasoline pattern is forming."):
     check(f"7 refused, a count of nought that does not reach the word: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))
+# T: the tester's false claims for the mend (26 Dec 2026): the clause opens with a count of nought, of ANOTHER state or
+# with something left out, and still says that something is forming. The first form of the mend let 13 of these pass.
+for text in ("No pattern other than high runs with low gasoline is forming.",
+             "No pattern besides the gasoline one is forming this week.",
+             "No pattern apart from the gasoline squeeze is forming.",
+             "No pattern is firing now that three are forming.",
+             "No pattern is firing whilst three are forming.",
+             "Zero patterns are firing as three are forming.",
+             "0 of the 18 patterns are firing with 3 forming.",
+             "No pattern is firing even as the gasoline pattern is forming.",
+             "No contradiction is live since the gasoline pattern is forming.",
+             "No pattern has fired this week which leaves the gasoline pattern forming.",
+             "Not one of the patterns is firing this week as gasoline is forming.",
+             "No pattern is firing then the gasoline pattern is forming.",
+             "None of the patterns is firing; meanwhile gasoline is forming.",
+             "No pattern is firing meanwhile gasoline is forming.",
+             "None of the patterns fired, only the gasoline one is forming.",
+             "No pattern is firing, only the gasoline one is forming.",
+             "There is no pattern firing, the gasoline one is forming.",
+             "No pattern is firing yet the gasoline pattern is forming.",
+             "None of the patterns is firing but the gasoline pattern is forming.",
+             "No pattern is firing and the gasoline pattern is forming.",
+             "0 are firing and 3 are forming.",                          # idea 340's sentence: the six words stop at the turn
+             "Zero of the patterns are firing, so three are forming.",
+             "No new pattern fired, and gasoline is forming."):
+    check(f"7 refused, T: a count of nought of another state: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))
 for text in ("A gasoline squeeze is forming: stocks are 4,562 thousand barrels above the line.",
              "High refinery runs with low gasoline is forming.",
              "3 patterns are forming this week.",
