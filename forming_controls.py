@@ -619,6 +619,22 @@ try:
 except ServerError as e:
     _refused = "not in the recording" in str(e)
 check("9 a recording that holds its own outlook is not answered from the frozen file of another day", _refused)
+# the server's own failure answer ({"error": ...}) is a refusal here too, and the sheet is then left out
+_dir2 = tempfile.mkdtemp(prefix="forming-controls-")
+for _name in ("series.json", sources.FROZEN_OUTLOOK):
+    with open(os.path.join("fixtures", _name), encoding="utf-8") as f, open(os.path.join(_dir2, _name), "w", encoding="utf-8") as g:
+        g.write(f.read())
+with open(os.path.join(_dir2, sources.FROZEN_FORMING), "w", encoding="utf-8") as g:
+    json.dump({"error": "the signal outlook could not be computed just now"}, g)
+_failing = FixtureSource(os.path.join(_dir2, "series.json"))
+try:
+    _failing.action("forming", {})
+    _refused = False
+except ServerError as e:
+    _refused = str(e) == "the signal outlook could not be computed just now"
+_good, _wrong = excel.sheets(answer_of([P]), _failing)
+check("9 the server's failure answer is a refusal, and the sheet is left out with the server's words",
+      _refused and _good == [] and len(_wrong) == 1 and "could not be computed just now" in _wrong[0], (_refused, _wrong))
 check("9 the frozen names: the outlook and the action's answer of the same day",
       (sources.FROZEN_OUTLOOK, sources.FROZEN_FORMING) == ("outlook_2026-12-25.json", "forming_action_2026-12-25.json"))
 
