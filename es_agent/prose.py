@@ -1753,6 +1753,16 @@ def _table_problems(answer: DeskAnswer, text: str) -> list[str]:
 # check kept its one refused draft: "Right now no pattern is forming: 0 are forming, 3 are one condition short" was
 # refused for "0 are forming", so a count of nought before the word is a denial. The tester's third look gave the
 # rest (is and are, the record words, could).
+#   - a count of nought of the patterns at the head of the clause, however far before the word: "0 of the server's
+#     patterns is forming", "zero of the server's patterns meet its forming test", "none of the eighteen patterns
+#     the server follows is forming". Not when the clause turns before the word (and, but, while ...): "0 of the
+#     patterns are firing and 3 are forming" is a claim. And a possessive is no word of its own ("server's" is one
+#     word, where it counted as two and pushed the 0 out of the six).
+# That one came from the live service on the day of the release, 26 Dec 2026: the page's first question, "Is anything
+# forming in the oil market this week?", had three drafts sent back, each of them TRUE ("... 0 of the server's
+# patterns is forming, while 2 are firing ..."; "No pattern is in the FORMING state in this snapshot: 0 of the
+# server's patterns is forming."; "Zero of the server's patterns meet its forming test in this snapshot ..."), and
+# three is the limit: one more and the visitor would have had figures without a sentence. The question log kept them.
 # It counts and does not name: with one pattern forming, calling another one forming passes. A synonym ("taking
 # shape") is not read. Grow these lists from a real answer, not from a guess.
 _FORMING_DENIAL = frozenset({"not", "no", "nothing", "none", "neither", "nor", "never", "without", "cannot", "isn", "aren",
@@ -1767,15 +1777,22 @@ _FORMING_RECORD = frozenset({"record", "records", "fire", "fired", "fires", "fir
                              "history"})
 _FORMING_SUPPOSED_AFTER = frozenset({"when", "while", "once", "if"})
 _FORMING_SUPPOSED = frozenset({"would"})
+# a clause that begins by counting nought of the patterns, and the words at which a clause turns to something else
+_FORMING_NOUGHT_OF = re.compile(r"(?:there (?:is|are) )?(?:(?:0|zero|none|neither|not one) of\b"
+                                r"|(?:0|zero|no|none)(?: [a-z0-9]+)? (?:pattern|patterns|contradiction|contradictions)\b)")
+_FORMING_TURN = frozenset({"and", "but", "while", "whereas", "though", "although", "yet", "so", "because", "however", "except"})
 _NOTHING_FORMING = re.compile(r"\b(?:nothing|none|no (?:pattern|patterns|contradiction|contradictions))\b.{0,40}\bforming\b")
 
 
 def _claims_forming(clause: str) -> bool:
     """Does this clause claim that something is forming now (see the rules above)?"""
-    words = re.findall(r"[a-z0-9]+", clause)
+    words = re.findall(r"[a-z0-9]+", re.sub(r"['\u2019]s\b", "", clause))     # a possessive is no word of its own
+    nought_of = bool(_FORMING_NOUGHT_OF.match(" ".join(words)))
     for i, word in enumerate(words):
         if word != "forming":
             continue
+        if nought_of and not set(words[:i]) & _FORMING_TURN:
+            continue      # the clause counts nought of the patterns, and does not turn before the word
         before, after = words[max(0, i - 6):i], words[i + 1:i + 2]
         if set(before) & _FORMING_DENIAL or (before and before[-1] in _FORMING_NAMED_AFTER) or set(before[-3:]) & _FORMING_ASKED:
             continue
