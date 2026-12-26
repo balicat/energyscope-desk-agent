@@ -182,7 +182,6 @@ def _normal_answer(answer: DeskAnswer) -> DeskAnswer:
     return answer if folded == data else DeskAnswer.model_validate(folded)
 
 _ISO = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-_COVERAGE_YEARS = re.compile(r"\bCoverage ((?:19|20)\d\d) to ((?:19|20)\d\d)\.")   # a yearly series' card, see Pool.periods_in
 _DIGITS = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _TOKEN = re.compile(r"(?P<num>\d[\d,]*(?:\.\d+)?)|(?P<word>[A-Za-z][A-Za-z0-9]*)")
 _LOOSE_DATE = re.compile(
@@ -361,16 +360,20 @@ class Pool:
     dates: set[dt.date] = field(default_factory=set)
     # the periods of quarterly series, by their first day: written as the quarter ("2026Q4", in `tokens`), not as a date
     quarters: dict[dt.date, str] = field(default_factory=dict)
-    # The years of the periods of YEARLY series (ids ending .A): a value for 2026 is dated 2026-01-01 and is written
-    # "for 2026", where a year goes. And the months of MONTHLY series (.M) as the data counts them, "2026-11". Until
-    # 26 Dec 2026 neither could be written: seven of the 29 public questions whose draft was sent back that week for
-    # "a number no tool returned" had written exactly this, and went out as "the annual figure dated 2026-01-01".
-    years: set[str] = field(default_factory=set)
-    months: set[str] = field(default_factory=set)
-    # The clock times a cited calendar gives, each with its day: ("2026-12-30", "15:30"). A time is written only
-    # beside that day (`_clock_problems`). Until 26 Dec 2026 "at 15:30 UTC" was refused for its 15 and its 30: eight
-    # of the same 29 questions, and the largest single cause.
-    times: set[tuple[str, str]] = field(default_factory=set)
+    # The figures the data gives FOR a year of a yearly series (ids ending .A), by that year ("2026"), and for a
+    # month of a monthly one (.M), by that month as the data counts it ("2026-11"). A value for 2026 is dated
+    # 2026-01-01 and may be written "105.64 mb/d for 2026": the year passes only beside a figure that is ITS OWN
+    # (`_tied`). Until 26 Dec 2026 a year could not be written at all: seven of the 29 public questions whose draft
+    # was sent back that week for "a number no tool returned" had written this, and went out as "the annual figure
+    # dated 2026-01-01".
+    period_values: dict[str, list[float]] = field(default_factory=dict)
+    # ... and the change that is measured FROM a period: said of that period only as its base, after "against", "from"
+    # or "since" ("rose 0.12 against 2025"; never "rose 0.12 in 2025", when it rose in 2026)
+    period_bases: dict[str, list[float]] = field(default_factory=dict)
+    # The releases a cited calendar lists: (day, "HH:MM", the words that name the release). A time is written only
+    # after the release it belongs to and beside its day (`_clock_problems`). Until 26 Dec 2026 "at 15:30 UTC" was
+    # refused for its 15 and its 30: eight of the same 29 questions, and the largest single cause.
+    events: list[tuple[str, str, frozenset[str]]] = field(default_factory=list)
     names: set[str] = field(default_factory=set)    # plain numbers that are part of a name or of code-written text
     # ... and the words beside each in the text it came from: a name's number may be written only beside one of them
     # ("S&P 500", "No. 2 heating oil"), never on its own ("Brent could fall to 500": the adversary's L1, 24 Nov 2026)
@@ -403,9 +406,8 @@ class Pool:
     # number with none (a z-score, a correlation), None where code does not know it (a reading of mixed units)
     tagged: list[tuple[float, str, str | None]] = field(default_factory=list)
 
-    def period(self, d: dt.date | None, quarterly: bool, yearly: bool = False, monthly: bool = False) -> None:
-        """A period of the data itself: a date the prose may write, or for a quarterly series a quarter. The period
-        of a yearly series may also be written as its year, of a monthly one as its month (the date stays good)."""
+    def period(self, d: dt.date | None, quarterly: bool) -> None:
+        """A period of the data itself: a date the prose may write, or for a quarterly series a quarter."""
         if d is None:
             return
         if quarterly:
@@ -414,28 +416,19 @@ class Pool:
         else:
             self.dates.add(d)
         self.data_dates.add(d)
-        if yearly:
-            self.years.add(str(d.year))
-        if monthly and d.day == 1:
-            self.months.add(f"{d:%Y-%m}")
 
-    def periods_in(self, text: str, yearly: bool, monthly: bool) -> None:
-        """The periods a reading of yearly or of monthly series writes in its own text (a history's rows): the first
-        day of a year is that year, the first day of a month that month. Only of such a reading: in any other text
-        a first of January is a day. A yearly series' card gives its first and last period as the server writes
-        them, as years ("Coverage 2025 to 2026.", engine._describe): those two are periods too."""
-        for d in _ISO.findall(text or ""):
-            try:
-                day = dt.date.fromisoformat(d)
-            except ValueError:
-                continue
-            if yearly and (day.month, day.day) == (1, 1):
-                self.years.add(str(day.year))
-            if monthly and day.day == 1:
-                self.months.add(f"{day:%Y-%m}")
-        if yearly:
-            for first, last in _COVERAGE_YEARS.findall(text or ""):
-                self.years |= {first, last}
+    def figures_for(self, d: dt.date | None, yearly: bool, monthly: bool, values, measured_from=()) -> None:
+        """The figures the data gives for the period that starts on `d`, of a yearly or a monthly series: kept by the
+        year ("2026") or by the month ("2026-11"), the only forms such a period may take besides its date.
+        `measured_from`: changes that start at this period and end at a later one."""
+        if d is None or not (yearly or (monthly and d.day == 1)):
+            return
+        label = str(d.year) if yearly else f"{d:%Y-%m}"
+
+        def numbers(xs) -> list[float]:
+            return [float(v) for v in xs if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        self.period_values.setdefault(label, []).extend(numbers(values))
+        self.period_bases.setdefault(label, []).extend(numbers(measured_from))
 
     def put(self, value: float, kind: str, unit: str | None) -> None:
         """kind "any": a number of a code-written text, whose kind is not known either ("the 253.00 line", "all 12
@@ -589,7 +582,15 @@ def pool_of(answer: DeskAnswer) -> Pool:
             p.put(f.lookback_days, "count", None)
             p.metas[len(p.tagged) - 1] = "lookback_days"
         for d in (f.latest_period, f.base_period):
-            p.period(d, is_quarterly(f.series_id), is_annual(f.series_id), is_monthly(f.series_id))
+            p.period(d, is_quarterly(f.series_id))
+        # for a yearly or a monthly series, what each of its two periods holds: its level (and code's million-barrel
+        # figure of it), and the change between the two, which is said of either end ("rose 0.12 against 2025")
+        between = [f.change_abs, f.change_pct]
+        for d, level, later in ((f.latest_period, f.latest_value, True), (f.base_period, f.base_value, False)):
+            if level is not None:
+                p.figures_for(d, is_annual(f.series_id), is_monthly(f.series_id),
+                              [level, *also_in(f.units or "", level).values(), *(between if later else [])],
+                              measured_from=[] if later else between)
         p.fact_words |= set(re.findall(r"[a-z]+", f.name.lower()))
         for k, v in f.also.items():          # million_barrels, million_barrels_per_day
             p.put(v, "amount", k.replace("_", " "))
@@ -605,8 +606,9 @@ def pool_of(answer: DeskAnswer) -> Pool:
             p.put(x, "amount", s.units)
         for k, v in s.extras.items():
             p.add(k, v, s.units)
-        p.period(s.period, all_quarterly([s.series_a, s.series_b]), all_annual([s.series_a, s.series_b]),
-                 all_monthly([s.series_a, s.series_b]))
+        p.period(s.period, all_quarterly([s.series_a, s.series_b]))
+        p.figures_for(s.period, all_annual([s.series_a, s.series_b]), all_monthly([s.series_a, s.series_b]),
+                      [s.value_a, s.value_b, s.spread])
         p.text(s.name_a, s.name_b, s.note, s.units)
         p.ids(s.series_a, s.series_b)
         p.context(s.context)
@@ -630,9 +632,9 @@ def pool_of(answer: DeskAnswer) -> Pool:
             q = re.fullmatch(r"(?:.*\.)?p(\d{1,2})", k)
             if q:
                 p.pctl_names.add(q[1])
-        p.period(r.period, all_quarterly(r.series_ids), all_annual(r.series_ids), all_monthly(r.series_ids))
-        p.periods_in(r.context, all_annual(r.series_ids), all_monthly(r.series_ids))
-        p.times |= set(_CALENDAR_TIME.findall(r.context or ""))
+        p.period(r.period, all_quarterly(r.series_ids))
+        _reading_figures(p, r)
+        p.events += [(day, at, _event_words(label, category)) for day, at, label, category in _CALENDAR_EVENT.findall(r.context or "")]
         p.text(r.title, r.note, r.counter, r.units)
         p.ids(r.key, " ".join(r.series_ids), " ".join(r.values))
         # A record's and a balance's text is read as a server reading's is: no number in it may be quoted on the
@@ -835,21 +837,82 @@ def _contract_month(clean: str, start: int, end: int, unit: Written, pool: Pool)
 # in a form this module could not read: a time of day the calendar gave, the year of a yearly figure, a figure measured
 # in days, a weekday beside its own date. The answer that went out was the poorer one ("the annual figure dated
 # 2026-01-01"; days of cover with no figure at all; "positions as of 2026-12-30" for the positions of 2026-12-28, which
-# passed). Each form is now read, and each BY CODE against what a tool returned: none is a word that passes on sight.
-_CALENDAR_TIME = re.compile(r"\b(\d{4}-\d{2}-\d{2}) ((?:[01]\d|2[0-3]):[0-5]\d) UTC\b")   # as engine._events writes an event
+# passed). Each form is now read, and each is held BY CODE TO THE THING IT STANDS WITH: a year to the figure the data
+# gives for that year, a time to the release it is written after and to its day, a weekday to the date right beside
+# it. The first form of these rules held each to the answer as a whole (a year that was the period of SOME yearly
+# series, a time the calendar gave for SOME release that day, a weekday of SOME date in the sentence), and the tester
+# passed eleven false sentences through it that the released check refused ("105.52 mb/d for 2026 against 105.64 for
+# 2025", the two years' values changed over; "the CFTC report comes at 15:30 UTC", the EIA's hour).
+_CALENDAR_EVENT = re.compile(r"\bdate (\d{4}-\d{2}-\d{2}) ((?:[01]\d|2[0-3]):[0-5]\d) UTC, label (.*?), category ([A-Za-z_]+)")
 _CLOCK = re.compile(r"(?<![\w:.,-])((?:[01]\d|2[0-3]):[0-5]\d)(?![\w:]|[.,]\d)")
 _WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _DAYS_UNIT = re.compile(r"\s*(?:number\s+of\s+)?days?\s*", re.I)
 _DAYS_AFTER = re.compile(r"[\s-]*days?\b", re.I)
+# "N days" is a LENGTH OF TIME, never a figure measured in days, after one of these words or before one of those: "have
+# risen for 24.4 days in a row", "the last 61 days" (the tester's, 26 Dec 2026, each beside a cover of that size)
+_DURATION_BEFORE = re.compile(r"\b(?:for|last|past|next|over|within|after|in|every|each|another|further|first|previous|"
+                              r"prior|recent|consecutive|straight)\s+(?:(?:the|a|an|some|about|nearly|almost|just)\s+)*$", re.I)
+_DURATION_AFTER = re.compile(r"[\s-]*days?\s+(?:in\s+a\s+row|ago|earlier|later|running|straight|consecutive|before|after|since)\b", re.I)
 # after these too, the year of a yearly series' own period stands as a year: "105.64 mb/d for 2026 against 105.52 for
 # 2025", "the annual 2026 figure" (both from public drafts of 26 Dec 2026). Not for a key's year, and never "to".
 _PERIOD_YEAR_WORDS = {"against", "annual"}
+# where a clause ends, for `_tied`: a comma, a semicolon or a colon before a space (so not inside 414,417 or 15:30),
+# and these four words
+_TIE_CLAUSE_END = re.compile(r"[,:;](?=\s|$)|\b(?:and|but|while|whereas)\b", re.I)
+# The Librarian's own history reading says where its four named values stand (engine._history)
+_HISTORY_TEXT = re.compile(r"From (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2}): \d+ values\. "
+                           r"The low was on (\d{4}-\d{2}-\d{2}), the high on (\d{4}-\d{2}-\d{2})\.")
+# words of a release's label that name no release in particular
+_EVENT_PLAIN = {"weekly", "monthly", "report", "release", "oil", "market", "the", "and", "for"}
 
 
 def _in_days(unit: str | None) -> bool:
     """A value MEASURED in days: EIA's days of supply ("Number of Days") and OPEC's and the IEA's days of forward
     cover ("days"), 53 series of the lake on 26 Dec 2026. Not a rate per day and not degree days."""
     return bool(unit) and bool(_DAYS_UNIT.fullmatch(unit))
+
+
+def _event_words(label: str, category: str) -> frozenset[str]:
+    """The words a release is named by: those of its label that are not plain, and its category (EIA, API, CFTC,
+    OPEC, IEA; not MACRO, which no sentence says)."""
+    words = {w.lower() for w in re.findall(r"[A-Za-z][A-Za-z-]+", label)} - _EVENT_PLAIN
+    if category.upper() != "MACRO":
+        words.add(category.lower())
+    return frozenset(w for w in words if len(w) >= 3)
+
+
+def _reading_figures(pool: Pool, r) -> None:
+    """What a reading of a yearly or a monthly series holds for each of its periods, where code can say so: the
+    Librarian's history reading names the periods of its first, latest, lowest and highest value in its text; the
+    server's series card gives the latest value (its period is the reading's) and the one before it, which for a
+    series without gaps is the period before. No other reading's value is said to be FOR a year."""
+    yearly, monthly = all_annual(r.series_ids), all_monthly(r.series_ids)
+    if not (yearly or monthly) or r.period is None:
+        return
+    kind, v = r.key.split(":", 1)[0], r.values
+
+    def put(day: dt.date, keys: tuple[str, ...], base_of: tuple[str, ...] = ()) -> None:
+        pool.figures_for(day, yearly, monthly, [v[k] for k in keys if k in v], measured_from=[v[k] for k in base_of if k in v])
+
+    if kind == "history":
+        m = _HISTORY_TEXT.search(r.context or "")
+        if m:
+            try:
+                first, last, low, high = (dt.date.fromisoformat(x) for x in m.groups())
+            except ValueError:
+                return
+            put(first, ("first",), base_of=("change", "change_pct"))
+            put(last, ("latest", "change", "change_pct"))
+            put(low, ("low",))
+            put(high, ("high",))
+    elif kind == "describe":
+        put(r.period, ("latest.value", "latest.change", "latest.change_pct"))
+        step = v.get("coverage.typical_step_days")
+        if v.get("coverage.gaps") == 0 and isinstance(step, (int, float)):
+            before = (dt.date(r.period.year - 1, 1, 1) if yearly and 365 <= step <= 366 else
+                      (r.period.replace(day=1) - dt.timedelta(days=1)).replace(day=1) if monthly and 28 <= step <= 31 else None)
+            if before is not None:
+                put(before, ("latest.previous.value",), base_of=("latest.change", "latest.change_pct"))
 
 
 def _period_year_position(text: str, start: int, end: int) -> bool:
@@ -861,43 +924,93 @@ def _period_year_position(text: str, start: int, end: int) -> bool:
     return bool(before) and before[1].lower() in _PERIOD_YEAR_WORDS
 
 
-def _weekday_by_its_date(text: str, at: int, word: str, pool: Pool) -> bool:
-    """Is this weekday's name written in a sentence that also holds a date a tool returned which FALLS on it? "Listed
-    for 2026-12-30, the usual Wednesday slot" is then a thing code can hold to the data, and passes; "a Monday holiday"
-    with no Monday in the sentence does not, and neither does any month's name."""
-    if word.lower() not in _WEEKDAYS:
-        return False
-    a, b = _sentence_around(text, at)
-    for d in _ISO.findall(text[a:b]):
+_BASE_WORDS = {"against", "from", "since"}
+
+
+def _tied(clean: str, start: int, end: int, label: str, pool: Pool, clocks) -> bool:
+    """Is the period `label` written at clean[start:end] (a year, a month) written beside a figure the data gives FOR it?
+    The figure it is held to is the number nearest before it in its clause ("105.64 mb/d for 2026", "rose 0.12
+    against 2025"), or, with none before it there, the first after it ("in 2025 at 862", "the annual 2026 figure is
+    105.64"). Another period, a date and a time of day are not figures. With no figure in its clause the period is
+    tied to nothing and does not pass: "105.52 mb/d for 2026" is refused when 105.52 is the figure for 2025."""
+    a, b = _sentence_around(clean, start)
+    left = max([m.end() for m in _TIE_CLAUSE_END.finditer(clean, a, start)], default=a)
+    stop = _TIE_CLAUSE_END.search(clean, end, b)
+    right = stop.start() if stop else b
+    months = [m.span() for m in _DELIVERY_MONTH.finditer(clean) if m.group() in pool.period_values]
+    before, after = [], []
+    for tok, s, e, _, glued in _numbers(clean):
+        if glued or not (left <= s and e <= right) or (start <= s and e <= end):
+            continue
+        if (tok in pool.period_values and re.fullmatch(r"(?:19|20)\d\d", tok)) or any(x <= s and e <= y for x, y in months) \
+                or any(x <= s and e <= y for x, y in clocks):
+            continue
         try:
-            day = dt.date.fromisoformat(d)
+            (before if e <= start else after).append(_parse(tok))
         except ValueError:
             continue
-        if day in pool.dates and day.weekday() == _WEEKDAYS.index(word.lower()):
+    pick = before[-1] if before else after[0] if after else None
+    word = re.search(r"([A-Za-z]+)\W*$", clean[max(0, start - 20):start])
+    values = pool.period_values.get(label, []) + (pool.period_bases.get(label, []) if word and word[1].lower() in _BASE_WORDS else [])
+    return pick is not None and any(_rounds_to(v, pick[0], pick[1]) for v in values)
+
+
+def _weekday_by_its_date(text: str, start: int, end: int, word: str, pool: Pool) -> bool:
+    """Is this weekday's name written RIGHT BESIDE a date a tool returned which falls on it? "On Wednesday
+    2026-12-30", "delayed to Monday, 2027-01-04", "listed for 2026-12-30 at 15:30 UTC, the usual Wednesday slot"
+    (between the date and the weekday: its time, and at most four of a, an, the, its, usual, also, on).
+    A date elsewhere in the sentence does not free it: "the report with the positions of 2026-12-28 comes out on
+    Monday" is false, and passed while any date of the sentence would do (the tester, 26 Dec 2026)."""
+    if word.lower() not in _WEEKDAYS:
+        return False
+    after = re.match(r"[\s,(]*(\d{4}-\d{2}-\d{2})\b", text[end:])
+    before = re.search(r"\b(\d{4}-\d{2}-\d{2})(?:\s+at\s+\d\d:\d\d\s+UTC)?[\s,(]*(?:(?:a|an|the|its|usual|also|on)\s+){0,4}$", text[:start])
+    for hit in (after, before):
+        try:
+            day = dt.date.fromisoformat(hit[1]) if hit else None
+        except ValueError:
+            day = None
+        if day is not None and day in pool.dates and day.weekday() == _WEEKDAYS.index(word.lower()):
             return True
     return False
 
 
 def _clock_problems(text: str, clean: str, pool: Pool) -> dict[tuple[int, int], str | None]:
-    """Each time of day in the prose ("15:30"), by where it stands in `clean`: None when it is a time the cited
-    calendar gives for the day it is written beside, else what is wrong with it. The day is the one written straight
-    after it ("at 15:30 UTC on 2026-12-30"), else the last date before it in its sentence, else the first after it.
-    Empty when no cited reading gives a time at all: the digits are then read as any number is, as before."""
+    """Each time of day in the prose ("15:30"), by where it stands in `clean`: None when it is the time the cited
+    calendar gives for the release it is written with, on the day it is written beside; else what is wrong with it.
+    Its day is the one written straight after it ("at 15:30 UTC on 2026-12-30"), else the last date before it in its
+    sentence, else the first after it. Its release is the one named nearest before it in its sentence, by a word
+    of a listed release's label or by its category ("the EIA report ... at 15:30 UTC"); with none before it, the
+    first named after it. Empty when no cited reading lists a release with a time: the digits are then read as any
+    number is, as before."""
     out: dict[tuple[int, int], str | None] = {}
-    if not pool.times:
+    if not pool.events:
         return out
+    known = set().union(*(words for _, _, words in pool.events))
     for m in _CLOCK.finditer(clean):
         t = m.group(1)
         a, b = _sentence_around(text, m.start())
         on = re.match(r"\s*UTC\s+on\s+(\d{4}-\d{2}-\d{2})\b", text[m.end():b])
         before, after = _ISO.findall(text[a:m.start()]), _ISO.findall(text[m.end():b])
         day = on[1] if on else before[-1] if before else after[0] if after else None
+        # The nearest word of ANY listed release decides, not the nearest word of a release of that day: with only that
+        # day's words read, "the EIA Weekly Natural Gas Storage report comes on 2026-12-30 at 15:30 UTC" passed on its
+        # "EIA" (the petroleum report's hour; the storage report is the day after), tried and taken back the same day.
+        # The price is a true sentence refused when a word of another release stands between a release and its time
+        # ("the CFTC report, which covers positions in crude stocks, comes ... at 20:30 UTC": stocks is the API's).
+        said_before = [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z-]+", text[a:m.start()]) if w.lower() in known]
+        said_after = [w.lower() for w in re.findall(r"[A-Za-z][A-Za-z-]+", text[m.end():b]) if w.lower() in known]
+        name = said_before[-1] if said_before else said_after[0] if said_after else None
         if not re.match(r"\s*UTC\b", text[m.end():b]):
-            out[m.span(1)] = f"{t} (write a time as the calendar gives it: beside its date, with UTC after it)"
+            out[m.span(1)] = f"{t} (write a time as the calendar gives it: after its release and its date, with UTC after it)"
         elif day is None:
             out[m.span(1)] = f"{t} UTC (write a time beside its date, as the calendar gives it)"
-        elif (day, t) not in pool.times:
+        elif not any(d == day and at == t for d, at, _ in pool.events):
             out[m.span(1)] = f"{t} UTC (the calendar gives nothing at that time on {day})"
+        elif name is None:
+            out[m.span(1)] = f"{t} UTC (name the release whose time it is, before the time)"
+        elif not any(d == day and at == t and name in words for d, at, words in pool.events):
+            out[m.span(1)] = f"{t} UTC (on {day} that is not the time of the release named with it)"
         else:
             out[m.span(1)] = None
     return out
@@ -924,8 +1037,8 @@ def text_problems(text: str, pool: Pool) -> list[str]:
             bad.append(f"{d} (a quarterly series: write the quarter, {quarter})" if quarter else d)
     for m in _LOOSE_DATE.finditer(text):
         word = m.group().strip()
-        if _weekday_by_its_date(text, m.start(), word, pool):
-            continue  # "the usual Wednesday slot" beside 2026-12-30, which is one
+        if _weekday_by_its_date(text, m.start(), m.end(), word, pool):
+            continue  # "on Wednesday 2026-12-30": right beside a returned date that falls on it
         # A quarter in words is refused even when a returned NAME holds it (the Dallas Fed's forecast series is named
         # "... in Q1-Q3 surveys, next year's in Q4 surveys"). Letting a name's quarter word pass was tried and taken
         # back on 21 Dec 2026 (the tester): with that name in the answer, "the forecast was 78.83 in Q1" passed for a
@@ -970,11 +1083,13 @@ def text_problems(text: str, pool: Pool) -> list[str]:
             continue  # "the 2027-12 contract": a delivery month a tool returned, and the word names the contract
         if not glued and not unit.any() and pool.named(clean, start, end, tok):
             continue  # a number of a name, written beside its name's own words and without a unit of its own
-        if not glued and not unit.any() and tok in pool.years and _period_year_position(clean, start, end):
-            continue  # "105.64 mb/d for 2026": the year of a yearly series' own period, where a year goes
-        if not glued and not unit.any() and any(m.start() <= start and end <= m.end() and m.group() in pool.months
-                                                 for m in _DELIVERY_MONTH.finditer(clean)):
-            continue  # "41.45 mb/d in 2026-11": the month of a monthly series' own period, as the data counts it
+        if not glued and not unit.any() and tok in pool.period_values and _period_year_position(clean, start, end) \
+                and _tied(clean, start, end, tok, pool, clocks):
+            continue  # "105.64 mb/d for 2026": a yearly series' own year, where a year goes, beside ITS figure
+        month = next((m for m in _DELIVERY_MONTH.finditer(clean)
+                      if m.start() <= start and end <= m.end() and m.group() in pool.period_values), None)
+        if not glued and not unit.any() and month and _tied(clean, month.start(), month.end(), month.group(), pool, clocks):
+            continue  # "41,450 kb/d in 2026-11": a monthly series' own month, as the data counts it, beside ITS figure
         if not glued and not unit.any() and any(n == tok and _in_phrase(clean, start, end, word) for word, n in pool.phrases):
             continue  # week 46, week=46, the 46th week: a server text's parameter, as its phrase
         if not glued and tok in pool.hyphens and re.match(r"-[A-Za-z0-9]", clean[end:end + 2]):
@@ -988,9 +1103,11 @@ def text_problems(text: str, pool: Pool) -> list[str]:
         # A value MEASURED in days is an amount written with the noun of a count: "24.4 days of supply". Until 26 Dec
         # 2026 a number before "days" was held against counts alone, so with the fact 24.4 (Number of Days) in the
         # answer "were 24.4" passed and "were 24.4 days" was refused, and two public answers on days of cover went out
-        # with no figure at all. Only a value whose own unit IS days, and a whole number only when the value is whole
-        # (`_quotes`): "the last 25 days" is not a cover of 25.3.
-        in_days = count and bool(_DAYS_AFTER.match(after))
+        # with no figure at all. Only a value whose own unit IS days, a whole number only when the value is whole
+        # (`_quotes`: "25 days" is not a cover of 25.3), and never where the words make it a length of time ("for 24.4
+        # days in a row", "the last 61 days").
+        in_days = (count and bool(_DAYS_AFTER.match(after)) and not _DURATION_AFTER.match(after)
+                   and not _DURATION_BEFORE.search(clean[max(0, start - 48):start]))
         hits = [(i, u) for i, (v, kind, u) in enumerate(pool.tagged)
                 if ((kind in kinds or kind == "any") and _rounds_to(v, n, dp))
                 or (in_days and kind == "amount" and _in_days(u) and _quotes(v, n, dp))]

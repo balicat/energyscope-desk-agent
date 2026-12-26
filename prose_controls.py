@@ -1042,17 +1042,23 @@ cdd = SeriesFact(series_id="WEATHER.CDD.POP.US.SEASON.W", name="US cooling degre
 demand = SeriesFact(series_id="OPEC.MOMR4_1.TOTAL_WORLD.A", name="World oil demand: Total world", units="mb/d",
                     latest_period=dt.date(2026, 1, 1), latest_value=105.64, lookback_days=365, base_period=dt.date(2025, 1, 1),
                     base_value=105.52, change_abs=0.12, change_pct=0.113722)
+# a history reading of a yearly series, as engine._history writes it: its text says where its four named values stand
 demand_rows = Reading(key="history:OPEC.MOMR4_1.TOTAL_WORLD.A:3", title="World oil demand: Total world, last 3 years", period=dt.date(2026, 1, 1),
-                      units="mb/d", series_ids=["OPEC.MOMR4_1.TOTAL_WORLD.A"], values={"latest": 105.64, "first": 103.84},
-                      value_units={"latest": "mb/d", "first": "mb/d"},
-                      context="Rows: 2024-01-01 103.84; 2025-01-01 105.52; 2026-01-01 105.64. The table was first published on 2022-07-12.")
+                      units="mb/d", series_ids=["OPEC.MOMR4_1.TOTAL_WORLD.A"],
+                      values={"first": 103.84, "latest": 105.64, "low": 103.84, "high": 105.64, "average": 105.0, "observations": 3.0,
+                              "change": 1.8, "change_pct": 1.733436},
+                      value_units={k: "mb/d" for k in ("first", "latest", "low", "high", "average", "change")},
+                      context="From 2024-01-01 to 2026-01-01: 3 values. The low was on 2024-01-01, the high on 2026-01-01. Every value is in "
+                              "the chart on the page and in the Excel workbook's table.",
+                      note="first value 2024-01-01; the table was first published on 2022-07-12")
 demand_now = SeriesFact(series_id="OPEC.MOMR4_1.TOTAL_WORLD.A", name="World oil demand: Total world", units="mb/d",
                         latest_period=dt.date(2026, 1, 1), latest_value=105.64)
 # the series card of a yearly series, as a public answer of 26 Dec 2026 cited it: its coverage is written in years
 demand_card = Reading(key="describe:OPEC.MOMR4_1.TOTAL_WORLD.A", title="World oil demand: Total World: the series card", period=dt.date(2026, 1, 1),
                       units="mb/d", series_ids=["OPEC.MOMR4_1.TOTAL_WORLD.A"],
                       values={"latest.value": 105.64, "latest.previous.value": 105.52, "latest.change": 0.12, "latest.change_pct": 0.113723,
-                              "coverage.observations": 2.0},
+                              "coverage.observations": 2.0, "coverage.typical_step_days": 365.0, "coverage.gaps": 0.0,
+                              "stats.min.value": 105.52, "stats.max.value": 105.64},
                       value_units={"latest.value": "mb/d", "latest.previous.value": "mb/d", "latest.change": "mb/d"},
                       context="OPEC Monthly Oil Market Report Table 4-1 \u2014 World oil demand: Total World Source: OPEC; publisher OPEC Monthly "
                               "Oil Market Report. Coverage 2025 to 2026. Health: ok. Used by: no standing report; contradictions none.",
@@ -1069,6 +1075,9 @@ exports = SeriesFact(series_id="PET.MCREX_NUS-NNL_2.A", name="U.S. Exports to Ne
                      latest_period=dt.date(2025, 1, 1), latest_value=862.0)
 doc_month = SeriesFact(series_id="OPEC.MOMR5_7.TOTAL_DOC.M", name="Crude oil production, secondary sources: Total DoC", units="kb/d",
                        latest_period=dt.date(2026, 11, 1), latest_value=41450.0)
+doc_change = SeriesFact(series_id="OPEC.MOMR5_7.TOTAL_DOC.M", name="Crude oil production, secondary sources: Total DoC", units="kb/d",
+                        latest_period=dt.date(2026, 11, 1), latest_value=41450.0, lookback_days=30, base_period=dt.date(2026, 10, 1),
+                        base_value=41200.0, change_abs=250.0, change_pct=0.606796)
 wti_first = SeriesFact(series_id="PET.RWTC.D", name="WTI spot", units="USD/bbl", latest_period=dt.date(2026, 11, 1), latest_value=88.10)
 stocks_first = SeriesFact(series_id="PET.WCESTUS1.W", name="US ending stocks excluding SPR of crude oil", units="Thousand Barrels",
                           latest_period=dt.date(2026, 1, 1), latest_value=414417.0)
@@ -1103,9 +1112,16 @@ FORMS_RIGHT = [
     dict(facts=[demand], summary="World oil demand is 105.64 mb/d at 2026-01-01."),   # the date stays good
     dict(facts=[demand_now], readings=[demand_card],   # the public draft of 26 Dec 2026, on the card's own two years
          summary="World oil demand is 105.64 mb/d for 2026 against 105.52 mb/d for 2025, a rise of 0.12 mb/d."),
+    dict(facts=[demand], summary="In 2025 the figure was 105.52 mb/d and in 2026 it was 105.64 mb/d."),   # the year first
+    dict(facts=[], readings=[demand_rows], summary="World oil demand rose 1.8 mb/d from 2024."),          # the change, of either end
+    dict(facts=[demand], summary="World oil demand rose 0.12 mb/d in 2026."),                              # the change, in the later year
+    dict(facts=[demand], summary="World oil demand is up 0.12 mb/d from 2025."),                           # ... and from the earlier one
+    dict(facts=[cover], summary="Days of supply stood at 24.4 days on 2026-12-11."),                       # the tester's
+    dict(facts=[], readings=[calendar], summary="The EIA Weekly Petroleum Status Report comes on 2026-12-30 at 15:30 UTC."),   # the tester's
     # the month of a monthly figure, as the data counts it
     dict(facts=[doc_month], summary="OPEC+ crude production was 41,450 kb/d in 2026-11 (the latest month)."),
     dict(facts=[doc_month], summary="OPEC+ crude production was 41,450 kb/d at 2026-11-01."),
+    dict(facts=[doc_change], summary="OPEC+ crude production was 41,450 kb/d in 2026-11 against 41,200 kb/d in 2026-10."),
     # a time of day the calendar gives, beside its day (the public drafts of 24 and 26 Dec 2026)
     dict(facts=[], readings=[calendar],
          summary="The next scheduled release is the API Weekly Oil Stocks report on 2026-12-29 at 21:30 UTC, followed by the EIA Weekly "
@@ -1122,6 +1138,7 @@ FORMS_RIGHT = [
     # a weekday beside a date that falls on it
     dict(facts=[], readings=[calendar], summary="The EIA report is listed for 2026-12-30 at 15:30 UTC, the usual Wednesday slot."),
     dict(facts=[], readings=[calendar], summary="The CFTC report is delayed to Monday, 2027-01-04."),
+    dict(facts=[], readings=[calendar], summary="The EIA Weekly Natural Gas Storage report is listed for 2026-12-31 at 15:30 UTC, also on the usual Thursday."),
 ]
 _NO_TIME = "the calendar gives nothing at that time"
 FORMS_WRONG = [  # (what is wrong, the answer, the reason it must be refused for)
@@ -1138,13 +1155,65 @@ FORMS_WRONG = [  # (what is wrong, the answer, the reason it must be refused for
     ("year: the year where a year goes, with a unit after it",
      dict(facts=[demand], summary="World oil demand stood at 105.64 mb/d in 2026 dollars."), "2026"),
     ("year: the year of a WEEKLY series' date", dict(facts=[stocks_first], summary="US crude stocks were 414,417 thousand barrels for 2026."), "2026"),
-    ("year: a date in a yearly reading's text that is no first of January",
+    ("year: a year in a yearly reading's note that no figure is given for",
      dict(facts=[], readings=[demand_rows], summary="World oil demand was 105.64 mb/d against 2022."), "2022"),
     ("year: a year the yearly card does not name", dict(facts=[demand_now], readings=[demand_card],
                                                          summary="World oil demand was 105.52 mb/d for 2024."), "2024"),
     ("year: the first year of a DAILY series' card", dict(facts=[], readings=[wti_card], summary="WTI spot is 86.64 dollars per barrel, up since 1986."), "1986"),
     ("year: years in the text of a card that is not a yearly series'", dict(facts=[], readings=[stocks_card],
                                                                             summary="US crude stocks were 414,417 thousand barrels in 2025."), "2025"),
+    # the tester's false neighbours of the first form of these rules (26 Dec 2026), which held a form to the answer as a
+    # whole; each passed there and is refused by the released check
+    ("year: the two years' values changed over", dict(facts=[demand],
+                                                     summary="World oil demand is 105.52 mb/d for 2026 against 105.64 mb/d for 2025."), "2026"),
+    ("year: a history's rows changed over", dict(facts=[], readings=[demand_rows],
+                                                summary="World oil demand was 105.64 mb/d in 2024 and 103.84 mb/d in 2026."), "2024"),
+    ("year: the card's latest value given to the year before", dict(facts=[demand_now], readings=[demand_card],
+                                                                   summary="World oil demand was 105.64 mb/d for 2025."), "2025"),
+    ("year: the card's latest value as an earlier year's", dict(facts=[demand_now], readings=[demand_card],
+                                                               summary="OPEC sees demand at 105.64 mb/d in 2025."), "2025"),
+    ("year: the change said to have happened in the earlier year", dict(facts=[demand], summary="World oil demand grew 0.12 mb/d in 2025."), "2025"),
+    ("year: a history's change said of its first year", dict(facts=[], readings=[demand_rows], summary="World oil demand rose 1.8 mb/d in 2024."), "2024"),
+    ("year: with no figure beside it", dict(facts=[demand], summary="The table for 2026 shows higher demand than before."), "2026"),
+    ("year: the card's lowest value is not said to be of a year", dict(facts=[demand_now], readings=[demand_card],
+                                                                      summary="The lowest figure, 105.52 mb/d, was for 2026."), "2026"),
+    ("month: tied to its value, the month before is no period", dict(facts=[doc_month],
+                                                                    summary="OPEC+ crude production will be 41,450 kb/d in 2026-11, up from 2026-10."), "2026"),
+    ("days: a cover written as a count of days", dict(facts=[cover], summary="US crude stocks have risen for 24.4 days in a row."), "24.4"),
+    ("days: a cover as a length of time", dict(facts=[cover_opec], summary="Stocks have been building for 61 days."), "61"),
+    ("days: a cover as 'the last 61 days'", dict(facts=[cover_opec], summary="Commercial onland stocks covered the last 61 days of demand."), "61"),
+    ("days: a cover as 'days ago'", dict(facts=[cover_opec], summary="The low was 61 days ago."), "61"),
+    ("time: the right time of another release, the same day", dict(facts=[], readings=[calendar],
+                                                                  summary="The CFTC report comes at 15:30 UTC on 2026-12-30."), "not the time of the release named"),
+    ("time: a time the calendar gives on another day", dict(facts=[], readings=[calendar],
+                                                            summary="The EIA report comes at 21:30 UTC on 2026-12-30."), _NO_TIME),
+    ("time: the date before the time is another release's day", dict(facts=[], readings=[calendar],
+                                                                     summary="The EIA report for the week to 2026-12-29 is at 21:30 UTC."), "not the time of the release named"),
+    ("time: two releases' times changed over in one sentence", dict(facts=[], readings=[calendar],
+                                                                    summary="The EIA report on 2026-12-30 comes at 20:30 UTC and the CFTC report at 15:30 UTC."),
+     "not the time of the release named"),
+    ("time: another release of the same publisher, named in full, at this day's hour",
+     dict(facts=[], readings=[calendar], summary="The EIA Weekly Natural Gas Storage report comes on 2026-12-30 at 15:30 UTC."), "not the time of the release named"),
+    ("time: no release is named", dict(facts=[], readings=[calendar], summary="On 2026-12-30 something is due at 15:30 UTC."), "name the release"),
+    ("weekday: the day of the release, from the date of the positions", dict(facts=[], readings=[calendar],
+                                                                             summary="The CFTC report with the positions of 2026-12-28 comes out on Monday."), "Monday"),
+    ("weekday: of another date in the sentence", dict(facts=[], readings=[calendar],
+                                                      summary="The API report of 2026-12-29 and the EIA report come on Tuesday."), "Tuesday"),
+    ("weekday: a holiday's weekday, with the report's date in the sentence", dict(facts=[], readings=[calendar],
+                                                                                  summary="Monday's holiday moves the CFTC report to 2027-01-04."), "Monday"),
+    # found by the planted mistakes on the second form (8 of 39 were not seen by the cases above): the measure form of
+    # days for a value that is not in days or not that number; a year where no year goes, beside its own change; a
+    # weekly card's year; the card's lowest value; a month beside the other month's figure
+    ("days: a rate per day, written as a measure in days", dict(facts=[runs], summary="Refinery runs stood at 24.4 days."), "24.4"),
+    ("days: degree days, written as a measure in days", dict(facts=[cdd], summary="The cooling season total stood at 1,539 days."), "1,539"),
+    ("days: a cover of 24.4 written as 24 days", dict(facts=[cover], summary="Days of supply stood at 24 days on 2026-12-11."), "24"),
+    ("year: after 'to', beside its own change", dict(facts=[demand], summary="World oil demand rose 0.12 mb/d to 2026."), "2026"),
+    ("year: the year of a weekly series' card, beside its value", dict(facts=[], readings=[stocks_card],
+                                                                     summary="US crude stocks were 414,417 thousand barrels in 2026."), "2026"),
+    ("year: the card's lowest value given to its latest year", dict(facts=[demand_now], readings=[demand_card],
+                                                                  summary="The lowest figure of 105.52 mb/d was for 2026."), "2026"),
+    ("month: the two months' values changed over", dict(facts=[doc_change],
+                                                      summary="OPEC+ crude production was 41,200 kb/d in 2026-11 against 41,450 kb/d in 2026-10."), "2026"),
     ("month: another month than the monthly series' own", dict(facts=[doc_month], summary="OPEC+ crude production was 41,450 kb/d in 2026-10."), "2026"),
     ("month: the month of a DAILY series' date", dict(facts=[wti_first], summary="WTI spot was 88.10 USD/bbl in 2026-11."), "2026"),
     ("month: a contract no tool returned, by a monthly series' month",
@@ -1161,6 +1230,10 @@ FORMS_WRONG = [  # (what is wrong, the answer, the reason it must be refused for
     ("time: no calendar is cited", dict(facts=[cover], summary="Days of supply were 24.4 days on 2026-12-11 at 15:30 UTC."), "15"),
     ("weekday: not the weekday of the date beside it", dict(facts=[], readings=[calendar],
                                                             summary="The EIA report is listed for 2026-12-30, the usual Thursday slot."), "Thursday"),
+    ("weekday: a date before it, with other words between", dict(facts=[], readings=[calendar],
+                                                                 summary="The EIA report of 2026-12-30 was first expected on Wednesday."), "Wednesday"),
+    ("time: 'the report after that' names no release", dict(facts=[], readings=[calendar],
+                                                            summary="The report after that is listed for 2026-12-31 at 15:30 UTC."), "name the release"),
     ("weekday: no date in its sentence", dict(facts=[], readings=[calendar], summary="The shift would come from a Monday holiday."), "Monday"),
     ("weekday: beside a date no tool returned", dict(facts=[], readings=[calendar], summary="The report came on Wednesday 2026-12-16."), "Wednesday"),
     ("weekday: a month's name is still refused beside a date", dict(facts=[], readings=[calendar],

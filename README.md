@@ -1614,41 +1614,54 @@ went out was the poorer one: a release without its hour, "the annual figure date
 figure at all, and twice "positions as of 2026-12-30" for a report that holds the positions of 2026-12-28, which
 passed.
 
-Four forms are read since then. Each is held to the data by code; none is a word that passes on sight.
+Four forms are read since then, and each is held by code **to the thing it stands with**. The first form of these
+rules held each to the answer as a whole: a year that was the period of some yearly series in it, a time the
+calendar gave for some release that day, a weekday of some date in the sentence. An independent tester wrote
+fourteen false sentences against it, all refused by the released check, and eleven passed: "105.52 mb/d for 2026
+against 105.64 mb/d for 2025" with the two years' values changed over, "the CFTC report comes at 15:30 UTC" with
+the EIA's hour, "the report with the positions of 2026-12-28 comes out on Monday". It was not released.
 
-- **A figure measured in days.** A number before "days" was held against counts alone (a window, a lookback), so
-  with days of supply of 24.4 in the answer, "were 24.4" passed and "were 24.4 days" was refused. Now it may also
-  be a value whose own unit IS days ("Number of Days", "days": 53 series of the lake). Not a rate per day, not
-  degree days; and a whole number only for a whole value ("the last 25 days" is not a cover of 25.3).
 - **The year of a yearly figure, the month of a monthly one.** A value for 2026 of a yearly series (its id ends in
-  .A) is dated 2026-01-01 and may be written "for 2026", where a year goes, and after "against" or "annual"; a
-  monthly series' (.M) 2026-11-01 as "2026-11". The date itself stays good. The years come from the periods of the
-  answer's own yearly facts, from the first days of January in a yearly reading's text, and from the two years of
-  a yearly series' card ("Coverage 2025 to 2026."). Never the year of a weekly or a daily series' date, never with
-  a unit after it, never after "to".
-- **A time of day the calendar gives.** "On 2026-12-30 at 15:30 UTC" is read as that time on that day and looked
-  up in the cited calendar: the day written straight after the time ("at 15:30 UTC on 2026-12-30"), else the last
-  date before it in its sentence, else the first after it. Refused: a time on another event's day, a time without
-  UTC, a time with no date in its sentence. With no calendar cited, a time is two numbers, as before.
-- **A weekday beside its own date.** A weekday's name passes when its sentence holds a date a tool returned that
-  falls on it ("listed for 2026-12-30, the usual Wednesday slot"). A month's name is refused as before.
+  .A) is dated 2026-01-01 and may be written "105.64 mb/d for 2026"; a monthly series' (.M) 2026-11-01 as
+  "2026-11". The period passes only beside a figure the data gives FOR it: the number nearest before it in its
+  clause, or with none before it the first after it ("in 2025 at 862"). The figures of a period are a fact's level
+  at its latest or its base period; the change between the two, which is said of the later period, and of the
+  earlier one only after "against", "from" or "since"; the first, latest, lowest and highest value of the
+  Librarian's history reading, each at the period its text names; and the series card's latest value and, for a
+  series without gaps, the one before it. A year with no figure beside it, with a unit after it, after "to", or of
+  a weekly or daily series' date is refused as before.
+- **A time of day the calendar gives.** "The EIA report on 2026-12-30 at 15:30 UTC" is read as that release at that
+  time on that day, and all three are looked up in the cited calendar. The day is the one written straight after
+  the time, else the last date before it in its sentence, else the first after it. The release is the one named
+  nearest before the time, by a word of a listed release's label or by its category. Refused: another release's
+  time, a time on another day, a time without UTC, without a date, or with no release named.
+- **A weekday right beside its own date.** "On Wednesday 2026-12-30", "delayed to Monday, 2027-01-04", "2026-12-30
+  at 15:30 UTC, the usual Wednesday slot". A date elsewhere in the sentence does not free it, and a month's name
+  is refused as before.
+- **A figure measured in days.** A number before "days" was held against counts alone, so with days of supply of
+  24.4 in the answer "were 24.4" passed and "were 24.4 days" was refused. Now it may also be a value whose own
+  unit IS days ("Number of Days", "days": 53 series of the lake), a whole number only for a whole value. Not a
+  rate per day, not degree days, and not where the words make it a length of time: after for, last, past, next,
+  over, within, after, in, every, each and their like, or before "in a row", "ago", "earlier", "later".
 
 And the calendar reading writes the server's label "CFTC Commitments of Traders (Monday positions)" with the day
 it names, "(positions of 2026-12-28)": the last such weekday before the day of the release (`engine._positions_dated`).
 
 Run on the 35 kept drafts with the facts and readings of the answers that were sent: 15 now pass whole, in 12 of
-the 29 questions; 5 more, in 4 more questions, are refused only for the weekday in the old label; and no draft is
-refused for anything the released check did not refuse. Thirteen questions stay as they were: five wrote a number
-that is part of a name ("S&P 500", "10-year yield", "CO2", "per 1000 litres", "a 95% critical value", "the 12th
-month"), which is not built; in the others the rule did what it is for (a value quoted without its fact, a year
-from the question, a month in words, a quarterly series' date) or the draft named a weekday with no date beside it.
+the 29 questions; 5 more, in 4 more questions, are refused only for the weekday in the old label; and in no draft is
+a thing refused that the released check let pass. Thirteen questions stay as they were: five wrote a number that is
+part of a name ("S&P 500", "10-year yield", "CO2", "per 1000 litres", "a 95% critical value", "the 12th month"),
+which is not built; in the others the rule did what it is for (a value quoted without its fact, a year from the
+question, a month in words, a quarterly series' date) or the draft named a weekday with no date beside it.
 
-Known limits. A figure in days may be said of the wrong thing ("stocks fell for 24.4 days" passes beside a cover of
-24.4), as any true number may: the check does not tie a number to its subject. A weekday is held to a date in its
-sentence, not to what is said of it. A time is held to the calendar's day, not to the event named with it: "the
-CFTC report at 15:30 UTC on 2026-12-30" passes when another report has that hour that day. `prose_controls.py`
-holds 22 true forms and 28 false neighbours, each refused for its own reason, and the label for every release day
-of two years.
+Known limits. The check does not tie a number to its subject, here as elsewhere: "India's demand was 105.64 mb/d
+in 2026" passes when 105.64 is the world's figure for 2026, and "cover rose by 24.4 days" beside a cover of 24.4.
+A sentence that denies ("the EIA report is not at 15:30 UTC") is read as one that states. A true time is refused
+when a word of another release stands between a release's name and its time ("the CFTC report, which covers
+positions in crude stocks, comes at 20:30 UTC": stocks names the API's report). The words that make "N
+days" a length of time are a list, and a length of time said with other words ("took 24.4 days") passes.
+`prose_controls.py` holds 30 true forms and 60 false neighbours, each refused for its own reason, the tester's
+fourteen among them, and the label for every release day of two years.
 
 ## Files
 
