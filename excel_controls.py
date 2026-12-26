@@ -612,8 +612,17 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
             layout.append(f"{where}: C1 does not look like an input cell (filled FFCC99, text 3F3F76, a thin border)")
     # the dropdown of C1: on a tab that fetches, exactly as stated, after the grey rule and before the charts
     if (_xml.count("<dataValidation") != (2 if days else 0) or (bool(days) and _DROPDOWN not in _xml) or "showErrorMessage" in _xml
-            or (bool(days) and not _xml.index("</conditionalFormatting>") < _xml.index(_DROPDOWN) < _xml.index("<drawing"))):
+            or (bool(days) and not _xml.rindex("</conditionalFormatting>") < _xml.index(_DROPDOWN) < _xml.index("<drawing"))):
         layout.append(f"{where}: {'C1 should have the one dropdown, the list that AZ4 fills, with no error for a typed date' if days else 'a tab that fetches nothing has a dropdown'}")
+    # Whole numbers are shown without decimals ("if they are all without decimal places, we can format as thousands
+    # comma, zero dp"): a RULE over the Value and Reported cells of the rows, on every tab, that shows a row as
+    # #,##0 when its Value and its Reported are both whole numbers. A rule and not a fixed format: the cells keep
+    # #,##0.00 (checked row by row above), so a value with decimals is never shown without them after an edit.
+    _rows_rule = (f'<conditionalFormatting sqref="D{_FIRST}:E{_FIRST + len(_sheet.rows) - 1}"><cfRule type="expression" dxfId="1" priority="2">'
+                  f'<formula>AND(ISNUMBER($D{_FIRST}),ISNUMBER($E{_FIRST}),$D{_FIRST}=INT($D{_FIRST}),$E{_FIRST}=INT($E{_FIRST}))</formula>'
+                  '</cfRule></conditionalFormatting>')
+    if _rows_rule not in _xml or _xml.count("<conditionalFormatting ") != (2 if days else 1) or _xml.count("<cfRule ") != (3 if days else 1):
+        layout.append(f"{where}: the rule that shows whole numbers without decimals is not over the rows' Value and Reported cells, or the tab has other rules")
     inputs = sorted(k for k, v in c.items() if _input(v[0]))
     if inputs != ([("C", 1)] + ([("C", 2)] if _sheet.window is not None else []) if days else []):
         layout.append(f"{where}: the cells that look like input cells are {inputs[:4]}")
@@ -813,8 +822,9 @@ if "XLDAPR" not in _meta or 'fDynamic="1"' not in _meta or '<rc t="1" v="0"/>' n
     layout.append("no part declaring dynamic arrays (xl/metadata.xml): the history formula would show one cell")
 if 'Target="metadata.xml"' not in _rels_xml or '"/xl/metadata.xml"' not in _types:
     layout.append("the dynamic-array part is not related to the workbook or has no content type")
-if not _re.search(r'<dxfs count="1"><dxf><font><color rgb="FF(?!000000)[0-9A-F]{6}"/></font></dxf></dxfs>', _styles):
-    layout.append("no format to show the history's days without a value in grey")
+if not _re.search(r'<dxfs count="2"><dxf><font><color rgb="FF(?!000000)[0-9A-F]{6}"/></font></dxf>'
+                  r'<dxf><numFmt numFmtId="3" formatCode="#,##0"/></dxf></dxfs>', _styles):
+    layout.append("no format to show the history's days without a value in grey, or none for whole numbers (#,##0, the second)")
 _used = set()
 for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
     c = _cells(_xml)
@@ -872,9 +882,14 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
     if any(cols.get(19 + k, (0, None))[0] < max(14, len(sid) + 4) or _shown(cols.get(19 + k, (0, None))[1]) != "#,##0.00"
            for k, sid in enumerate(ids)):
         layout.append(f"{where}: a series column of the history is too narrow for its ID or not shown as #,##0.00")
+    # two rules over the history's series columns: a day without a value in grey, and a column in which every
+    # number is whole shown without decimals (the column is judged as a whole: one price with cents and it keeps
+    # two decimals in every row; an error or an empty cell does not count)
+    _whole = (f"SUMPRODUCT(--ISNUMBER(S${_FIRST}:S${_end}),--(IFERROR(S${_FIRST}:S${_end}-INT(S${_FIRST}:S${_end}),0)&lt;&gt;0))=0")
     if (f'<conditionalFormatting sqref="S{_FIRST}:{last}{_end}"><cfRule type="containsErrors" dxfId="0" priority="1">'
-            f'<formula>ISERROR(S{_FIRST})</formula></cfRule></conditionalFormatting>') not in _xml:
-        layout.append(f"{where}: the history's days without a value are not shown in grey over S{_FIRST}:{last}{_end}")
+            f'<formula>ISERROR(S{_FIRST})</formula></cfRule><cfRule type="expression" dxfId="1" priority="3"><formula>{_whole}</formula>'
+            '</cfRule></conditionalFormatting>') not in _xml:
+        layout.append(f"{where}: over S{_FIRST}:{last}{_end} the history should show a day without a value in grey and a column of whole numbers without decimals")
     # the note on the history stands on the Read me tab, for the tabs of its kind: see _read_me below
     # the charts
     name = _unx(_named[_t - 1][0]) if _t <= len(_named) else ""
@@ -910,6 +925,9 @@ for _t, (_xml, _sheet) in enumerate(zip(_tabs, good.values()), 1):
         should = [f"{q}!${col}${_HEAD}", f"{q}!$R${_FIRST}:$R${_end}", f"{q}!${col}${_FIRST}:${col}${_end}"]
         if reads != should:
             layout.append(f"{at}: reads {reads}, should read {should}")
+        # the value axis cannot follow a rule: whole above a thousand, as they are below ("0", "20", "0.5")
+        if '<c:numFmt formatCode="[&gt;=1000]#,##0;[&lt;=-1000]#,##0;General" sourceLinked="0"/>' not in chart:
+            layout.append(f"{at}: the value axis does not show its labels whole above a thousand and as they are below")
         if chart.count("<c:ser>") != 1 or chart.count("<c:valAx>") != 1 or chart.count("<c:dateAx>") != 1 or "<c:lineChart>" not in chart:
             layout.append(f"{at}: not one line on one date axis and one value axis")
         if '<c:dispBlanksAs val="span"/>' not in chart:
@@ -1035,7 +1053,9 @@ def _read_me(data, sheets, names, asked, when, called="Read me"):
     for needed, why in (("Protected View", "what to do when nothing calculates"), (when, "when the answer was given"),
                         (excel.addin_version(list(sheets)), "which add-in the formulas need"),
                         ("Refresh All", "how to make the values appear"), ("Reported stays what the answer said", "what Check shows after an edit"),
-                        ("Write dates as 2026-11-17", "how to write a date")):
+                        ("Write dates as 2026-11-17", "how to write a date"),
+                        ("without decimals where they are whole numbers (a row whose Value and Reported are both whole; "
+                         "a column of the history in which every number is whole)", "when a value is shown without decimals")):
         if sum(needed in n for n in use) != 1:
             out.append(f"the Read me tab: not exactly one note says {why} ({needed!r})")
     if _C1_NOTE not in use:

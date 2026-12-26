@@ -531,6 +531,10 @@ The date at the top of a tab, C1, is the cell a reader changes, and it now looks
 a year before the date in C1 to a year after it, so a reader who has gone back can come forward again. The list is
 one formula far to the right (column AZ), written as Excel itself stored it when it was made by hand in the
 owner's Excel; a date that is not on the list can still be typed.
+Whole numbers are shown without decimals (227,221, not 227,221.00), by a rule of the tab and not by a fixed
+format, so that a value with decimals is never shown without them after a reader's edit: a row whose Value and
+Reported are both whole, and a column of the history in which every number is whole. A chart's axis cannot
+follow a rule; its labels are whole above a thousand and as they are below.
 The control checks the workbook two ways: it reads it back into the plain form, and it states cell by cell what
 the layout must hold, from the sheets alone and without the writer's helpers. The second was added because the
 reviewer broke the writer fourteen ways and the first let six through: arithmetic left in the pasted form's

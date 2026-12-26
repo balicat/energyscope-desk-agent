@@ -1338,6 +1338,17 @@ ES_BLUE = "FF0070C0"
 # _xlfn._xlws.FILTER and SORT, and the list as _xlfn.ANCHORARRAY of the formula's cell). A date outside the list can
 # still be typed: the list offers, it does not refuse. It needs Excel 365 or 2021, as the history does.
 INPUT_FILL, INPUT_TEXT, INPUT_BORDER = "FFFFCC99", "FF3F3F76", "FF7F7F7F"
+# Whole numbers are shown without decimals (the owner, 26 Dec 2026: "for the values, if they are all without
+# decimal places, we can format as thousands comma, zero dp"): 227,221 and not 227,221.00. It is a RULE of the tab
+# and not a fixed format, so it stays true when a reader changes a date or a series: a row whose Value and
+# Reported are both whole shows both as #,##0, any other row keeps two decimals; a column of the history in which
+# every number is whole shows as #,##0, and one price with cents puts the whole column back to two decimals. The
+# cells keep every digit either way. Written as Excel stored the rules when they were made by hand in the owner's
+# Excel. A chart's axis cannot follow a rule: its labels are whole above a thousand and as they are below.
+WHOLE_FORMAT = "#,##0"
+WHOLE_ROW = "AND(ISNUMBER($D{r}),ISNUMBER($E{r}),$D{r}=INT($D{r}),$E{r}=INT($E{r}))"
+WHOLE_COLUMN = "SUMPRODUCT(--ISNUMBER({c}${r}:{c}${last}),--(IFERROR({c}${r}:{c}${last}-INT({c}${r}:{c}${last}),0)<>0))=0"
+AXIS_FORMAT = "[>=1000]#,##0;[<=-1000]#,##0;General"
 DATES_COLUMN = 52                                    # AZ; the history ends at most at AY (33 series)
 DATES_LABEL = "Dates to choose from"
 DATES_TITLE = "The tab's date"
@@ -1565,12 +1576,19 @@ def _worksheet(sheet: Sheet, notes: list[str]) -> str:
             xml.append(f'<row r="{j}">{_text(f"A{j}", line)}</row>')
             j += 1
         j += 1          # an empty row between notes
-    history = ""
+    # whole numbers without decimals: a rule over the Value and Reported cells of the rows, on every tab
+    history = (f'<conditionalFormatting sqref="D{FIRST_ROW}:E{FIRST_ROW + len(sheet.rows) - 1}">'
+               f'<cfRule type="expression" dxfId="1" priority="2"><formula>{escape(WHOLE_ROW.format(r=FIRST_ROW))}</formula>'
+               '</cfRule></conditionalFormatting>') if sheet.rows else ""
     if series:
         first, last = _column(HISTORY_COLUMN + 1), _column(HISTORY_COLUMN + len(series))
         history = (f'<conditionalFormatting sqref="{first}{FIRST_ROW}:{last}{history_last_row(sheet)}">'
                    f'<cfRule type="containsErrors" dxfId="0" priority="1"><formula>ISERROR({first}{FIRST_ROW})</formula>'
-                   '</cfRule></conditionalFormatting>'
+                   '</cfRule>'
+                   # and the same for each column of the history, the column judged as a whole
+                   f'<cfRule type="expression" dxfId="1" priority="3"><formula>'
+                   f'{escape(WHOLE_COLUMN.format(c=first, r=FIRST_ROW, last=history_last_row(sheet)))}</formula></cfRule>'
+                   '</conditionalFormatting>' + history
                    # the dropdown of C1, where Excel's schema wants it: after the conditional format, before the drawing.
                    # No showErrorMessage: a date that is not on the list can be typed.
                    + (f'<dataValidations count="1"><dataValidation type="list" errorStyle="information" allowBlank="1" '
@@ -1617,7 +1635,8 @@ _STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
            '<xf numFmtId="164" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>'
            '<xf numFmtId="165" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>'
            '<xf numFmtId="165" fontId="3" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>'
-           '<dxfs count="1"><dxf><font><color rgb="FFB0B0B0"/></font></dxf></dxfs>'       # #N/A in the history, grey
+           '<dxfs count="2"><dxf><font><color rgb="FFB0B0B0"/></font></dxf>'              # #N/A in the history, grey
+           f'<dxf><numFmt numFmtId="3" formatCode="{WHOLE_FORMAT}"/></dxf></dxfs>'          # whole numbers, no decimals
            '</styleSheet>')
 
 _MAIN = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -1665,7 +1684,7 @@ def _chart(tab: str, k: int, last_row: int = HISTORY_LAST_ROW) -> str:
             '<c:majorTimeUnit val="months"/></c:dateAx>'
             '<c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/>'
             '<c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E3E3E3"/></a:solidFill>'
-            '</a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="#,##0.00" sourceLinked="0"/>'
+            f'</a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="{escape(AXIS_FORMAT)}" sourceLinked="0"/>'
             '<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>'
             f'<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>{_SMALL}<c:crossAx val="1"/><c:crosses val="autoZero"/>'
             '<c:crossBetween val="between"/></c:valAx></c:plotArea><c:plotVisOnly val="1"/><c:dispBlanksAs val="span"/>'
@@ -1789,7 +1808,9 @@ def notes(given_at: str, version: str = ADDIN_VERSION) -> list[str]:
         C1_NOTE,
         HISTORY_NOTE,
         "Change a Date or a Series ID and Value follows; Reported stays what the answer said, so Check will then "
-        "show the difference. Values are shown to two decimals; the cells hold every digit.",
+        "show the difference. Values are shown to two decimals, and without decimals where they are whole numbers "
+        "(a row whose Value and Reported are both whole; a column of the history in which every number is whole); "
+        "the cells hold every digit.",
         # The reviewer, editing as a reader would: "WTI ..., 2026-11-11" stayed beside a Date of 2026-10-12, and an
         # emptied Date gave the latest value with nothing to say which day (on a forecast series, the furthest one).
         "The text in What was written for the original series and date and does not change when you edit them. "
