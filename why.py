@@ -6,6 +6,8 @@
     python why.py --grep "saudi" --since 2026-12-01
     python why.py --since 2026-12-19 --summary      # the summary alone
     python why.py --since 2026-12-20 --until 2026-12-21     # one day: --until names the first day that is NOT read
+    python why.py --since 2026-12-27 --visitors     # without the questions one of us marked as our own check
+    python why.py --since 2026-12-27 --summary --page https://thelibrarian.energy/    # the most wanted, by name
 
 The service keeps two records, on the machine it runs on and nowhere else:
 
@@ -27,6 +29,14 @@ and says, in fixed words, what happened to each question and at each step:
 
 and for a step: "7 series", "nothing found", "NOT RUN: ..." or "SAID: ..." with the tool's own words, "a reading".
 
+Since 26 Dec 2026 a line of the log may also say HOW the question came (typed, a button of the page and of which
+kind of group, a follow-up) and BY whom of us it was asked, when the caller said so; a question that says neither
+is from before that day, or from a program that says nothing. And a third record is read when it is there:
+
+  the votes          one line a click on "I want this" beside a question the page lists as not answerable yet: the
+                     time and the row's code (wants.jsonl; serve.py `_want`). The code is the first twelve characters
+                     of the SHA-256 of the row's question; --page (the page's file, or its address) names the rows.
+
 What the records do not hold, and this reader therefore cannot say: why a reading has no Excel sheet (the service
 writes that to its error output only), and anything about a release gate's live run (it keeps counts).
 
@@ -39,6 +49,8 @@ import argparse
 import collections
 import datetime as dt
 import glob
+import hashlib
+import html
 import json
 import os
 import re
@@ -68,6 +80,34 @@ def read_log(path: str) -> list[dict]:
             if isinstance(line, dict) and "at" in line:
                 lines.append(line)
     return lines
+
+
+def read_wants(path: str) -> list[dict]:
+    """The votes, oldest first: {at, row} and `by` when one of us gave it. No file: no votes."""
+    try:
+        return [w for w in read_log(path) if isinstance(w.get("row"), str)]
+    except OSError:
+        return []
+
+
+def row_code(question: str) -> str:
+    """The code a row of the page is voted for by: as the page's own check computes it (check.sh)."""
+    return hashlib.sha256(question.strip().encode("utf-8")).hexdigest()[:12]
+
+
+def rows_of(page: str) -> dict[str, str]:
+    """{code: question} for every row of the page that cannot be asked yet. `page` is the page's text."""
+    return {row_code(q): q for q in (html.unescape(x) for x in re.findall(r'<span class="lq">([^<]+)</span>', page))}
+
+
+def read_page(where: str) -> str:
+    """The page's text, from a file or from an address (a plain GET, which changes nothing there)."""
+    if re.match(r"https?://", where):
+        import urllib.request
+        with urllib.request.urlopen(urllib.request.Request(where, headers={"User-Agent": "librarian-why/1.0"}), timeout=20) as r:
+            return r.read().decode("utf-8", "replace")
+    with open(where, encoding="utf-8") as f:
+        return f.read()
 
 
 def _value(v: dict):
@@ -259,6 +299,8 @@ def one(line: dict, by_id: dict) -> tuple[list[str], dict]:
     made = steps(spans)
     label = outcome(line)
     head = f"{line['at'][:19].replace('T', ' ')}  {ident or '-':<12}  {label}"
+    if line.get("how") or line.get("by"):
+        head += "  [" + ", ".join(x for x in (line.get("how"), f"ours: {line['by']}" if line.get("by") else None) if x) + "]"
     if answer:
         head += (f"  ({len(answer.get('trail') or [])} tool calls, {answer.get('seconds', '?')} s"
                  + (f", ${answer['usd']:.4f}" if isinstance(answer.get("usd"), (int, float)) else "") + ")")
@@ -289,12 +331,22 @@ def one(line: dict, by_id: dict) -> tuple[list[str], dict]:
     return out, {"label": label, "steps": made, "traced": spans is not None, "line": line}
 
 
-def summary(seen: list[dict]) -> list[str]:
+HOW_WORDS = {"typed": "typed", "example": "a button of General", "group": "a button under a subject",
+             "topical": "a button of Topical", "follow-up": "a follow-up", None: "not said"}
+
+
+def summary(seen: list[dict], wants: list[dict] | None = None, rows: dict[str, str] | None = None) -> list[str]:
     out = ["", "=" * 100, f"SUMMARY of {len(seen)} questions"
            + (f", {seen[0]['line']['at'][:10]} to {seen[-1]['line']['at'][:10]}" if seen else "")]
     labels = collections.Counter(re.sub(r"AFTER \d+ SENT BACK", "AFTER SOME SENT BACK", x["label"]) for x in seen)
     for label, n in labels.most_common():
         out.append(f"  {n:>4}  {label}")
+    how = collections.Counter(x["line"].get("how") if x["line"].get("how") in HOW_WORDS else None for x in seen)
+    if seen and set(how) != {None}:
+        out.append("  how they came: " + ", ".join(f"{how[k]} {HOW_WORDS[k]}" for k in HOW_WORDS if how[k]))
+    ours = collections.Counter(str(x["line"]["by"]) for x in seen if x["line"].get("by"))
+    if ours:
+        out.append(f"  marked as our own checks: {sum(ours.values())} (" + ", ".join(f"{n} {k}" for k, n in ours.most_common()) + ")")
     # answered: status 200 AND an answer that is one (as `outcome` reads it; a 200 with anything else is an ERROR there)
     answered = [x for x in seen if x["line"].get("status") == 200 and isinstance(x["line"].get("answer"), dict)]
     out.append(f"  a trace is kept for {sum(x['traced'] for x in answered)} of the {len(answered)} that were answered")
@@ -341,6 +393,17 @@ def summary(seen: list[dict]) -> list[str]:
                     kinds[number_kind(written)] += 1
                     where[number_kind(written)].add(q)
     table("WHAT A DRAFT WROTE THAT NO TOOL HAD RETURNED, by its kind (the most common reason a draft is sent back)", kinds, where)
+    if wants:
+        theirs = [w for w in wants if not w.get("by")]
+        votes = collections.Counter(w["row"] for w in theirs)
+        out.extend(["", f"MOST WANTED: {len(theirs)} votes for {len(votes)} questions the page lists as not answerable yet"
+                    + (f" ({len(wants) - len(theirs)} more marked as our own)" if len(wants) != len(theirs) else "")])
+        for code, n in votes.most_common(25):
+            out.append(f"  {n:>4}  {(rows or {}).get(code) or f'(the row {code}: not on the page that was read)' if rows is not None else code}")
+        if len(votes) > 25:
+            out.append(f"        ... and {len(votes) - 25} more")
+        if rows is None:
+            out.append("        (the rows are shown by their codes: name the page with --page to read them as questions)")
     none = [x for x in seen if x["label"] == "NO FIGURES"]
     if none:
         out.extend(["", "QUESTIONS THAT GOT NO FIGURES"])
@@ -363,6 +426,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--grep", help="questions that hold this text")
     ap.add_argument("--all", action="store_true", help="every question, also those that were simply answered")
     ap.add_argument("--summary", action="store_true", help="the summary alone")
+    ap.add_argument("--visitors", action="store_true", help="leave out the questions and the votes one of us marked as our own check")
+    ap.add_argument("--wants", default=os.environ.get("LIBRARIAN_WANTS"),
+                    help="the votes for questions that cannot be asked yet (default: wants.jsonl beside the question log)")
+    ap.add_argument("--page", help="the page's file or its address: names the rows that were voted for")
     ap.add_argument("--out", help="write the report to this file and print only its last lines")
     args = ap.parse_args(argv)
     lines = read_log(args.log)
@@ -376,14 +443,20 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if args.grep and args.grep.lower() not in str(line.get("question", "")).lower():
             continue
+        if args.visitors and line.get("by"):
+            continue
         picked.append(line)
+    votes = args.wants or os.path.join(os.path.dirname(args.log) or ".", "wants.jsonl")
+    wants = [] if args.id or args.grep else [w for w in read_wants(votes) if args.since <= w["at"] < args.until
+                                             and not (args.visitors and w.get("by"))]
+    rows = rows_of(read_page(args.page)) if args.page else None
     report, seen = [], []
     for line in picked:
         text, counted = one(line, by_id)
         seen.append(counted)
         if not args.summary and (args.all or args.id or counted["label"] != "ANSWERED"):
             report.extend(text + [""])
-    report.extend(summary(seen))
+    report.extend(summary(seen, wants, rows))
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
             f.write("\n".join(report) + "\n")

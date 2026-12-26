@@ -40,6 +40,8 @@ jobs:
         run: LIBRARIAN_TODAY=$(python -c "import json;print(json.load(open('fixtures/series.json'))['as_of'])") python trail_controls.py
       - name: Queue control, several visitors at once are answered in turn, told their place, turned away when the line is full, and not answered when they have left
         run: LIBRARIAN_TODAY=$(python -c "import json;print(json.load(open('fixtures/series.json'))['as_of'])") python queue_controls.py
+      - name: Want control, a vote for a question that cannot be asked yet is the time and the row's code, limited and with no address, and the log keeps how a question came and whose it was
+        run: LIBRARIAN_TODAY=$(python -c "import json;print(json.load(open('fixtures/series.json'))['as_of'])") python want_controls.py
       - name: Trace control, the log keeps why a draft was sent back, the visitor is not sent it, and traces are off unless a collector is named
         run: LIBRARIAN_TODAY=$(python -c "import json;print(json.load(open('fixtures/series.json'))['as_of'])") python trace_controls.py
       - name: Estimate control, a period still running in a publisher's forecast table is called an estimate, on every day across the turn of the year

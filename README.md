@@ -1604,6 +1604,33 @@ reasons are in no record yet: why a reading has no Excel sheet, and the answers 
 is known by how the tool's own sentence begins, so the control reads that sentence out of `es_agent/agent.py` as
 it is written there: a change of its wording, or of the budget, turns the control red.
 
+## A vote for a question that cannot be asked yet, and whose question it was
+
+The page lists questions The Librarian cannot answer yet ("Working on", "Needs data"), and the log could say nothing
+about them: it sees only what somebody types. It could not tell a visitor's question from our own checks either. Of
+108 questions in three days, 85 had come straight at the address, as our checks do, and nothing said so.
+
+- **"I want this".** Beside each such question the page has a small button. A click sends `POST /api/want` with the
+  row's CODE: the first twelve characters of the SHA-256 of the row's question, written into the page when it is
+  built. Never a text: the service takes twelve characters of 0-9 and a-f and nothing else, so a vote can put no
+  word of a caller's into the record. Kept in `wants.jsonl`, beside the question log: the time and the code. Not
+  kept: the address, which is held in memory for two limits only (40 votes an hour from one address; one vote a
+  row a day from one address, a second one being answered "ok" and not written). 2,000 votes a day from everybody.
+- **How a question came, and by whom of us.** A caller may say `how` (typed, example, group, topical, follow-up:
+  the page says it for every question) and `by` (one of our own sessions' names: a check says it for itself). Each
+  is kept in the log line only when it is one of those words; anything else is dropped, and the visitor is sent
+  neither.
+- **The reader** (`why.py`) says how the questions came, counts the ones marked as ours and leaves them out with
+  `--visitors`, and lists the most wanted rows; `--page` (the page's file or address) names them.
+
+What this does not do. It does not tell an unmarked check of ours from a visitor: a check has to say `by`. A vote
+is one click from one browser on one day; the page remembers it in that browser, and the service counts one a day
+from an address, but a person on two networks is two. And the votes are not shown on the page.
+
+`want_controls.py` (in CI) asks the service's own handler over HTTP: the record holds the time and the code alone,
+sixteen bodies that are not a code are refused, the limits hold, a vote that could not be written does not count
+against the visitor, and no address is written anywhere.
+
 ## True forms the check could not read
 
 The reader above was first run on the public answers of 23 to 26 Dec 2026: 109 questions, 36 of them answered only
@@ -1671,6 +1698,7 @@ fourteen among them, and the label for every release day of two years.
 es_agent/agent.py     the agent: instructions, 43 tools, the output validator
 es_agent/tracing.py   optional OpenTelemetry traces of a question; off unless a collector is named
 why.py                the reader of the question log and the traces: what happened to a question and at each step, in fixed words
+want_controls.py      the control of the votes ("I want this") and of how a question came, over HTTP against the service's own handler
 es_agent/engine.py    readings the EnergyScope server computes: one request to one Flight action each, kept on the reading
 es_agent/models.py    typed shapes: tool returns and the answer
 es_agent/metrics.py   change and spread arithmetic, the number-tracing rule

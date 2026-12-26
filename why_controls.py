@@ -37,13 +37,14 @@ UNCITED = "Summary numbers ['86.64'] are in readings this run returned that the 
 LOG = [
     {"at": "2026-12-20T10:00:00+00:00", "status": 200, "question": "an old question, answered", "detail": None, "answer": answer("old1")},
     {"at": "2026-12-20T10:01:00+00:00", "status": 200, "question": "an old question, sent back twice", "detail": None, "answer": answer("old2", retries=2)},
-    {"at": "2026-12-26T09:00:00+00:00", "status": 200, "question": "What is the WTI price?", "detail": None, "answer": answer("a1")},
-    {"at": "2026-12-26T09:01:00+00:00", "status": 200, "question": "Did WTI rise?", "detail": None, "answer": answer("a2", retries=2),
+    {"at": "2026-12-26T09:00:00+00:00", "status": 200, "question": "What is the WTI price?", "detail": None, "answer": answer("a1"), "how": "example"},
+    {"at": "2026-12-26T09:01:00+00:00", "status": 200, "question": "Did WTI rise?", "detail": None, "answer": answer("a2", retries=2), "how": "typed",
      "sent_back": [{"problems": [NUMBERS, UNCITED], "summary": "draft one"}, {"problems": ["'14.24' is a change and the sentence does not say which way."], "summary": "draft two"}]},
-    {"at": "2026-12-26T09:02:00+00:00", "status": 200, "question": "Are Saudi Arabia's crude exports rising?", "detail": None, "answer": answer("n1", facts=0)},
-    {"at": "2026-12-26T09:03:00+00:00", "status": 200, "question": "numbers only", "detail": None,
+    {"at": "2026-12-26T09:02:00+00:00", "status": 200, "question": "Are Saudi Arabia's crude exports rising?", "detail": None, "answer": answer("n1", facts=0),
+     "how": "topical", "by": "tester"},
+    {"at": "2026-12-26T09:03:00+00:00", "status": 200, "question": "numbers only", "detail": None, "how": "group",
      "answer": answer("d1", degraded=True, degraded_reason="The model's summary did not pass the checks.")},
-    {"at": "2026-12-26T09:04:00+00:00", "status": 200, "question": "not checked", "detail": None,
+    {"at": "2026-12-26T09:04:00+00:00", "status": 200, "question": "not checked", "detail": None, "how": "by magic",   # no word the service writes
      "answer": answer("c1", checked=False, check_problems=["PET.RWTC.D: the answer says 89.53, the data 86.64"])},
     {"at": "2026-12-26T09:05:00+00:00", "status": 429, "question": "too many", "detail": "busy", "answer": "The Librarian is busy."},
     {"at": "2026-12-26T09:06:00+00:00", "status": 400, "question": "", "detail": "empty question", "answer": "Ask a question."},
@@ -115,8 +116,27 @@ SPANS = [
     span("t3", "librarian.question", 200, **{"librarian.id": "n3"}),
 ]
 
+# The votes ("I want this"): the row's code, the time, and `by` when one of us gave it. The page names the rows.
+SURPLUS = "Is the market forecast to be in surplus next year by OPEC's, the IEA's and the EIA's figures?"
+CHINA = "Are China's crude imports and stocks rising?"
+PAGE = ('<ul class="later"><li><span class="st towards">Working on</span><span class="lt"><span class="lq">Is the market forecast to be in '
+        'surplus next year by OPEC&#x27;s, the IEA&#x27;s and the EIA&#x27;s figures?</span></span></li>\n'
+        f'<li><span class="st towards">Working on</span><span class="lt"><span class="lq">{CHINA}</span><span class="ln">Not tried yet.</span></span></li></ul>')
+# The row with the most votes is the one whose code sorts LAST, and the code of no row ("000...") sorts first: a
+# list in the order of the codes is not the list in the order of the votes.
+MOST, LESS = sorted((SURPLUS, CHINA), key=why.row_code, reverse=True)
+NO_ROW = "000000000000"
+VOTES = ([{"at": "2026-12-26T09:19:00+00:00", "row": NO_ROW}, {"at": "2026-12-26T09:30:00+00:00", "row": why.row_code(LESS)}]
+         + [{"at": f"2026-12-26T09:4{i}:00+00:00", "row": why.row_code(MOST)} for i in range(3)]
+         + [{"at": "2026-12-26T09:51:00+00:00", "row": why.row_code(LESS), "by": "tester"}, {"at": "2026-12-20T10:00:00+00:00", "row": why.row_code(LESS)},
+            {"at": "2026-12-26T09:53:00+00:00", "note": "a line without a row"}])
+
 with tempfile.TemporaryDirectory() as folder:
     log = os.path.join(folder, "questions.jsonl")
+    with open(os.path.join(folder, "wants.jsonl"), "w", encoding="utf-8") as f:
+        f.write("\n".join(json.dumps(x) for x in VOTES[:4]) + "\n{broken\n" + "\n".join(json.dumps(x) for x in VOTES[4:]) + "\n")
+    with open(os.path.join(folder, "page.html"), "w", encoding="utf-8") as f:
+        f.write(PAGE)
     traces = os.path.join(folder, "out")
     os.mkdir(traces)
     with open(log, "w", encoding="utf-8") as f:
@@ -127,7 +147,8 @@ with tempfile.TemporaryDirectory() as folder:
             f.write(json.dumps({"resourceSpans": [{"scopeSpans": [{"spans": part}]}]}) + "\n{broken\n")
     with open(os.path.join(traces, "trial-1.jsonl"), "w", encoding="utf-8") as f:      # not a traces file: never read
         f.write(json.dumps({"resourceSpans": [{"scopeSpans": [{"spans": [span("tx", "librarian.question", 1, **{"librarian.id": "a2"})]}]}]}) + "\n")
-    before = {p: hashlib.sha256(open(p, "rb").read()).hexdigest() for p in [log] + [os.path.join(traces, n) for n in os.listdir(traces)]}
+    before = {p: hashlib.sha256(open(p, "rb").read()).hexdigest()
+              for p in [log, os.path.join(folder, "wants.jsonl"), os.path.join(folder, "page.html")] + [os.path.join(traces, n) for n in os.listdir(traces)]}
 
     lines = why.read_log(log)
     by_id = why.read_traces(traces)
@@ -248,6 +269,41 @@ with tempfile.TemporaryDirectory() as folder:
           "3 a status 200 whose answer is no answer is an ERROR, and the summary is still given", crashed or odd_said[-600:])
     os.remove(odd)
 
+    # 3c. how a question came, whose it was, and the votes (26 Dec 2026)
+    check("  how they came: 1 typed, 1 a button of General, 1 a button under a subject, 1 a button of Topical, 7 not said" in day
+          and "  marked as our own checks: 1 (1 tester)" in day,
+          "3 the summary says how the questions came (a word the service does not write counts as not said) and how many are ours",
+          [x for x in day.splitlines() if "how they came" in x or "our own" in x])
+    check("NO FIGURES  [topical, ours: tester]" in day and "SENT BACK  [typed]" in day, "3 a question's line says how it came and whose it was",
+          [x for x in day.splitlines() if "[" in x and "ours" in x][:2])
+    old_day = run("--since", "2026-12-20", "--until", "2026-12-21", "--all")
+    check("how they came" not in old_day and "our own" not in old_day, "3 lines from before these words say nothing of them")
+    mine = run("--since", "2026-12-26", "--visitors")
+    check("SUMMARY of 10 questions" in mine and "Are Saudi Arabia's crude exports rising?" not in mine and "our own" not in mine
+          and "MOST WANTED: 5 votes for 3 questions the page lists as not answerable yet" in mine and "more marked as our own" not in mine,
+          "3 --visitors leaves out the question and the vote one of us marked", [x for x in mine.splitlines() if "SUMMARY" in x or "WANTED" in x])
+    check("MOST WANTED: 5 votes for 3 questions the page lists as not answerable yet (1 more marked as our own)" in day
+          and f"     3  {why.row_code(MOST)}" in day and f"     1  {NO_ROW}" in day and "name the page with --page" in day
+          and day.index(f"     3  {why.row_code(MOST)}") < day.index(f"     1  {NO_ROW}"),
+          "3 the votes are counted by row, ours apart, and shown by their codes when no page is named",
+          [x for x in day.splitlines() if "WANTED" in x or why.row_code(MOST) in x or NO_ROW in x])
+    named = run("--since", "2026-12-26", "--page", os.path.join(folder, "page.html"))
+    check(f"     3  {MOST}" in named and f"     1  {LESS}" in named and f"     1  (the row {NO_ROW}: not on the page that was read)" in named
+          and "name the page with --page" not in named and named.index(f"     3  {MOST}") < named.index(f"     1  {LESS}")
+          and named.index(f"     3  {MOST}") < named.index(f"(the row {NO_ROW}"),
+          "3 with the page named, a vote is shown as its question (as a reader sees it), the most wanted first, and a code of no row says so",
+          [x for x in named.splitlines() if "     3  " in x or "     1  " in x][-4:])
+    check("MOST WANTED: 1 votes for 1 questions" in run("--since", "2026-12-20", "--until", "2026-12-21") and "MOST WANTED" not in run("--id", "n1")
+          and "MOST WANTED" not in run("--since", "2026-12-27"), "3 the votes are picked by time as the questions are, and left out for one answer")
+    check(len(why.row_code(SURPLUS)) == 12 and why.row_code("  " + SURPLUS + " ") == why.row_code(SURPLUS) and why.rows_of(PAGE) ==
+          {why.row_code(SURPLUS): SURPLUS, why.row_code(CHINA): CHINA}, "3 a row's code is twelve characters of the SHA-256 of its question as shown")
+    with open(os.path.join(folder, "wants.jsonl"), "rb") as f:
+        votes_bytes = f.read()
+    os.remove(os.path.join(folder, "wants.jsonl"))
+    check("MOST WANTED" not in run("--since", "2026-12-26") and "SUMMARY of 11 questions" in run("--since", "2026-12-26"), "3 without a file of votes the reader reads on")
+    with open(os.path.join(folder, "wants.jsonl"), "wb") as f:
+        f.write(votes_bytes)
+
     # 4. like reasons count together, particulars taken out
     check(why.mask("Not enough history in PET.RWTC.D for a 30-day change.") == why.mask("Not enough history in NG.RNGWHHD.D for a 7-day change.")
           and why.mask("Spread ICE.BRENT.2027-02.D minus NYMEX.WTI.2027-02.D was not returned") == "Spread SERIES minus SERIES was not returned"
@@ -263,7 +319,8 @@ with tempfile.TemporaryDirectory() as folder:
 
     # 5. the reader changes nothing
     after = {p: hashlib.sha256(open(p, "rb").read()).hexdigest() for p in before}
-    check(after == before and sorted(os.listdir(folder)) == ["out", "questions.jsonl"], "5 the two records are as they were, and nothing was written beside them")
+    check(after == before and sorted(os.listdir(folder)) == ["out", "page.html", "questions.jsonl", "wants.jsonl"],
+          "5 the three records and the page are as they were, and nothing was written beside them")
     check(run("--since", "2026-12-26", "--traces", os.path.join(folder, "none")).count("(no trace; the answer's own trail") >= 3,
           "5 without the traces' folder the reader still reads the log")
 

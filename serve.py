@@ -99,6 +99,32 @@ FEEDBACK_LOG = os.environ.get("LIBRARIAN_FEEDBACK_LOG", os.path.join(os.path.dir
 FEEDBACK_PER_HOUR = 20
 _issued: deque[str] = deque(maxlen=5000)  # ids of answers given; feedback is accepted only against one of these
 _feedback_by_address: dict[str, deque[float]] = defaultdict(deque)
+
+# How a question came, and who asked it when it was one of us (26 Dec 2026). The log could not tell a visitor's
+# question from our own checks: of 108 questions in three days, 85 came straight at the address, as our checks do,
+# and nothing said so. A caller may now say both, and each is kept only when it is one of these words: nothing a
+# caller writes freely reaches the log by this road.
+HOW = ("typed", "example", "group", "topical", "follow-up")     # as the page names a question's road (its `track`)
+OURS = ("owner", "builder", "tester", "adviser", "openbb", "jobs", "videomaker", "odbc")   # the sessions that check it
+
+# "I want this" (26 Dec 2026): a visitor's vote for a question the page lists and The Librarian cannot answer yet.
+# The page sends the row's CODE, twelve characters of 0-9 and a-f (the start of the SHA-256 of the row's question,
+# written into the page when it is built), never a text: a vote can put no word of a caller's into the record. Kept:
+# the time, the code, and `by` when one of us says so. Not kept: the address, which is held in memory only, for the
+# two limits (so many votes an hour from one address; one vote a row a day from one address, a second one being
+# answered "ok" and not written).
+WANTS_LOG = os.environ.get("LIBRARIAN_WANTS_LOG", os.path.join(os.path.dirname(LOG) or ".", "wants.jsonl"))
+WANTS_PER_HOUR = int(os.environ.get("LIBRARIAN_WANTS_PER_HOUR", "40"))
+WANTS_PER_DAY = int(os.environ.get("LIBRARIAN_WANTS_PER_DAY", "2000"))     # lines written in a day, from everybody
+_ROW = re.compile(r"[0-9a-f]{12}")
+_wants_by_address: dict[str, deque[float]] = defaultdict(deque)
+_wanted: dict[str, set[str]] = defaultdict(set)          # address -> the rows it voted for today
+_wants_day = {"date": dt.date.today(), "count": 0}
+
+
+def one_of(value, allowed: tuple[str, ...]) -> str | None:
+    """`value` when it is exactly one of the allowed words, else nothing."""
+    return value if isinstance(value, str) and value in allowed else None
 _day = {"date": dt.date.today(), "count": 0, "usd": 0.0}
 _by_address_day: dict[str, int] = defaultdict(int)
 _alerted: set[int] = set()
@@ -460,7 +486,9 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
-    def _read_question(self) -> tuple[str, str | None]:
+    def _read_question(self, said: dict) -> tuple[str, str | None]:
+        """The question and its session. `said` is given `how` the question came and `by` whom of us it was asked,
+        each only when the body says so in one of the known words (HOW, OURS); they are for the log alone."""
         length = int(self.headers.get("Content-Length", "0"))
         if not 0 < length <= 4096:
             raise Refused(400, "Send a JSON body with a question.")
@@ -468,6 +496,7 @@ class Handler(BaseHTTPRequestHandler):
             doc = json.loads(self.rfile.read(length))
             question = str(doc.get("question", "")).strip()
             session = doc.get("session")
+            said.update(how=one_of(doc.get("how"), HOW), by=one_of(doc.get("by"), OURS))
         except (ValueError, AttributeError):
             raise Refused(400, "Send a JSON body with a question.")
         if not question:
@@ -484,7 +513,9 @@ class Handler(BaseHTTPRequestHandler):
         problems and the summaries it refused. The log keeps them whatever the status; the visitor is never sent
         them (they are not in `body`). `more`: what else the log keeps beside the answer, each only when it has a
         value: `conversation` (the conversation's mark, never the session id), `turn` (the question's number in
-        it) and `waited` (how many questions were ahead when it came in, and the seconds it waited its turn)."""
+        it), `waited` (how many questions were ahead when it came in, and the seconds it waited its turn), `how`
+        the question came (typed, a button of the page and of which kind of group, a follow-up) and `by` whom of
+        us it was asked, when the caller said so (HOW, OURS)."""
         try:
             line = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                     "status": status, "question": question[:MAX_CHARS], "detail": detail,
@@ -529,9 +560,51 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, {"error": "Could not record that."})
         self._send(200, {"ok": True})
 
+    def _want(self) -> None:
+        """A vote for a question that cannot be asked yet: the row's code and nothing else (see WANTS_LOG above)."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 256:
+                raise ValueError
+            doc = json.loads(self.rfile.read(length))
+            row, by = doc.get("row"), one_of(doc.get("by"), OURS)
+        except (ValueError, AttributeError):
+            return self._send(400, {"error": "Send a JSON body with the row's code."})
+        if not (isinstance(row, str) and _ROW.fullmatch(row)):
+            return self._send(400, {"error": "row must be twelve characters of 0-9 and a-f."})
+        now, address = time.time(), self._address()
+        with _state_lock:
+            if _wants_day["date"] != dt.date.today():
+                _wants_day.update(date=dt.date.today(), count=0)
+                _wanted.clear()
+            if row in _wanted[address]:
+                return self._send(200, {"ok": True, "noted": "before"})   # one vote a row a day: said, not written twice
+            q = _wants_by_address[address]
+            while q and now - q[0] > 3600:
+                q.popleft()
+            if len(q) >= WANTS_PER_HOUR or _wants_day["count"] >= WANTS_PER_DAY:
+                return self._send(429, {"error": "That is many votes for now. Try again later."})
+            q.append(now)
+            _wanted[address].add(row)
+            _wants_day["count"] += 1
+        try:
+            line = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "row": row}
+            if by:
+                line["by"] = by
+            with open(WANTS_LOG, "a", encoding="utf-8") as f:
+                f.write(json.dumps(line) + "\n")
+        except OSError:
+            with _state_lock:     # not written: the vote does not count against the visitor, who may give it again
+                _wanted[address].discard(row)
+                _wants_day["count"] -= 1
+            return self._send(424, {"error": "Could not note that just now."})   # not a 5xx: the proxy replaces those
+        self._send(200, {"ok": True})
+
     def do_POST(self):
         if self.path == "/feedback":
             return self._feedback()
+        if self.path == "/want":
+            return self._want()
         if self.path not in ("/ask", "/ask/stream"):
             return self._send(404, {"error": "not found"})
         stream = self.path == "/ask/stream"
@@ -539,6 +612,7 @@ class Handler(BaseHTTPRequestHandler):
         private: dict = {}   # what the log keeps and the visitor is not sent (answer's `private`)
         started = False
         place, session, waited = None, None, None
+        said: dict = {}      # how the question came and by whom of us, when the caller says so
         write_lock = threading.Lock()
 
         def event(name: str, data: dict) -> bool:
@@ -551,7 +625,7 @@ class Handler(BaseHTTPRequestHandler):
                     return False  # the visitor left; a run that has begun finishes and is logged anyway
 
         try:
-            question, session = self._read_question()
+            question, session = self._read_question(said)
             place = _join_line()   # before the limits: a question turned away for a full line costs the visitor nothing
             _admit(self._address())
             if stream:
@@ -599,7 +673,7 @@ class Handler(BaseHTTPRequestHandler):
                 _leave_line(place)   # whatever became of the question, the next one's turn comes
         self._log(status, question, body, detail, private.get("sent_back"),
                   {"conversation": private.get("conversation") or conversation_mark(session), "turn": private.get("turn"),
-                   "waited": waited})
+                   "waited": waited, "how": said.get("how"), "by": said.get("by")})
         if status == 499:
             return   # nobody is there
         if status == 200:  # the log keeps the detail; the public gets a fixed phrase, never raw exception text
