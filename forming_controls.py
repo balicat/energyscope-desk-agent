@@ -476,6 +476,7 @@ for text in ("0 of the server's patterns are firing and 3 are forming.",
              "None of the patterns is off so the gasoline one is forming.",
              "With 0 of its conditions missing the gasoline pattern is forming.",      # a count of nought that is not the clause's head
              "No longer off the gasoline pattern is now forming.",
+             "3 of the server's 18 patterns are forming.",                             # a count that is not nought
              "The server's gasoline pattern is forming."):
     check(f"7 refused, a count of nought that does not reach the word: {text[:60]}", any("forming" in x for x in wrong(text, P)), wrong(text, P))
 for text in ("A gasoline squeeze is forming: stocks are 4,562 thousand barrels above the line.",
