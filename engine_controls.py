@@ -2890,8 +2890,8 @@ checks.append(("with five contradictions and 23 signals firing every contradicti
 # count cannot see; UKMTO is on the list; a reading of the Hormuz count alone owes the two counts side by side.
 _rdp = _rd.position_counts
 _hz, _bm = "PORTWATCH.HORMUZ.TANKERS.D", "PORTWATCH.BABELMANDEB.TANKERS.D"
-_hz_line = ("Counted from broadcast positions: PORTWATCH.HORMUZ.TANKERS.D counts ships by the positions they broadcast (IMF PortWatch). "
-            "A ship that sails with its transponder off, or with a falsified position, is not counted: the figure is a minimum, and a "
+_hz_line = ("Counted from broadcast positions: PORTWATCH.HORMUZ.TANKERS.D counts ships by the positions they broadcast over AIS (IMF PortWatch). "
+            "A ship that goes dark, sailing with its AIS transponder off or with a falsified position, is not counted: the figure is a minimum, and a "
             "low count is not by itself a low number of ships. For the Strait of Hormuz, UKMTO's corroborated transits "
             "(UKMTO.HORMUZ.TOTAL.D for all vessels by day, UKMTO.HORMUZ.TANKERS.W for tankers by week; themselves a minimum) hold "
             "transits this count cannot see.")
@@ -2937,7 +2937,8 @@ checks.append(("an answer that cites the Hormuz count without having looked stil
                and _sl.owed([_pc.model_copy(update={"look_further": _hl})], {_sl.HORMUZ_LOOK["key"]}, {_sl.HORMUZ_LOOK["key"]: _cmp}, [_pc.key, _cmp.key]) == ([], []),
                str(_ow)))
 checks.append(("UKMTO is on the list with what it counts, PortWatch's line says what it is counted from, and the model is told to read both for Hormuz and never to call the PortWatch count the number of ships",
-               "corroborated transits of the Strait of Hormuz" in _src.DATASETS.get("UKMTO", "") and "positions ships broadcast" in _src.DATASETS["PORTWATCH"]
+               "corroborated transits of the Strait of Hormuz" in _src.DATASETS.get("UKMTO", "") and "goes dark (AIS off)" in _src.DATASETS["PORTWATCH"]
+               and "goes dark" in _agent.INSTRUCTIONS.split("- Strait of Hormuz:")[1][:900] and "goes dark" in _sl.HORMUZ_LOOK["why"] and "goes dark" in _rdp([_bm])
                and "- UKMTO: " in _agent.INSTRUCTIONS and all(s in _agent.INSTRUCTIONS for s in ("PORTWATCH.HORMUZ.TANKERS.D", "PORTWATCH.HORMUZ.TRANSITS.D",
                                                                                               "UKMTO.HORMUZ.TOTAL.D", "UKMTO.HORMUZ.TANKERS.W"))
                and "never call that count the number of ships that passed" in _agent.INSTRUCTIONS and "say both figures with their day" in _agent.INSTRUCTIONS,

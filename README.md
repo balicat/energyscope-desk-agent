@@ -1744,8 +1744,8 @@ that fired).
 On 27 Dec 2026 the owner asked the public page "Is tanker traffic through Hormuz normal?" and was answered at the
 first draft: "No, it is not normal: Hormuz tanker transits were 0.0 vessels/day on 2026-12-20, against a three-year
 median of 42.0". Every figure was the data's. The answer was still misleading. IMF PortWatch counts ships by the
-positions they broadcast, and a ship that sails with its transponder off, or with a falsified position, is not in
-the count. On that day UKMTO, which counts ship reports too, corroborated 33 transits where PortWatch saw 3 vessels
+positions they broadcast over AIS, and a ship that goes dark, sailing with its transponder off or with a falsified
+position, is not in the count (the owner: "the fact that portwatch misses where tankers stop using AIS to go dark"). On that day UKMTO, which counts ship reports too, corroborated 33 transits where PortWatch saw 3 vessels
 and no tanker. The answer said nothing of what its count cannot see, and the Librarian did not read UKMTO at all.
 
 - **Code says it.** Under any answer that shows a PortWatch figure (a fact, a spread, or a reading that is about

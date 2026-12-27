@@ -235,7 +235,7 @@ DATASETS = {
     "AGSI": "European gas storage by country and EU total: fullness %, TWh, injection, withdrawal, daily",
     "BAKER_HUGHES": "Baker Hughes rig counts: US, basins, Canada, weekly and monthly",
     "SHIP": "Shipping proxies: Breakwave tanker (BWET) and dry bulk (BDRY) freight ETFs, tanker equities",
-    "PORTWATCH": "IMF PortWatch: daily tanker and vessel transits at chokepoints (Hormuz, Suez, Bab el-Mandeb), port calls; counted from the positions ships broadcast, so a ship with its transponder off is not in it",
+    "PORTWATCH": "IMF PortWatch: daily tanker and vessel transits at chokepoints (Hormuz, Suez, Bab el-Mandeb), port calls; counted from the positions ships broadcast over AIS, so a ship that goes dark (AIS off) is not in it",
     "WEATHER": "NOAA US heating and cooling degree days, weekly, by state, region and fuel",
     "EU_OIL_BULLETIN": "EU weekly consumer fuel prices by country, with and without tax",
     "GAS": "European gas and gas companies, daily: the TTF front-month future (EUR/MWh; the only future in this set), and share prices of US gas producers (EQT, Range Resources, Antero), LNG exporters (Cheniere, Cheniere Energy Partners) and LNG shipping companies (Flex LNG, Golar LNG, Capital Clean Energy Carriers)",

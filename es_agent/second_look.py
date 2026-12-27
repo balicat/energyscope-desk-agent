@@ -235,8 +235,8 @@ def key_of(tool: str, args: dict) -> str | None:
 HORMUZ_LOOK = {
     "tool": "get_changes", "args": {"series_ids": ["PORTWATCH.HORMUZ.TRANSITS.D", "UKMTO.HORMUZ.TOTAL.D"], "lookback_days": 7},
     "key": "changes:PORTWATCH.HORMUZ.TRANSITS.D,UKMTO.HORMUZ.TOTAL.D:7",
-    "why": ("this reading is PortWatch's count at the Strait of Hormuz, taken from the positions ships broadcast: a ship "
-            "with its transponder off is not in it. UKMTO's corroborated count of all vessels beside PortWatch's count of "
+    "why": ("this reading is PortWatch's count at the Strait of Hormuz, taken from the positions ships broadcast over AIS: a "
+            "ship that goes dark, its AIS off, is not in it. UKMTO's corroborated count of all vessels beside PortWatch's count of "
             "all vessels, on their last common day, shows how much of the traffic the broadcast count holds. Say both "
             "figures with that day and which count each is, and do not call the PortWatch figure the number of ships "
             "that passed"),

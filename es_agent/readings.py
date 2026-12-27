@@ -1195,8 +1195,9 @@ ESTIMATE = "Estimate, not a measurement: "
 
 # ---- a count from broadcast positions ------------------------------------------------------------------------
 #
-# IMF PortWatch counts ships by the positions they broadcast (AIS). A ship that sails with its transponder off, or
-# with a falsified position, is not in the count. On 27 Dec 2026 the owner asked the public page "Is tanker traffic
+# IMF PortWatch counts ships by the positions they broadcast (AIS). A ship that goes dark, sailing with its
+# transponder off or with a falsified position, is not in the count (the owner, 27 Dec 2026: "the fact that
+# portwatch misses where tankers stop using AIS to go dark"). On 27 Dec 2026 the owner asked the public page "Is tanker traffic
 # through Hormuz normal?" and was told "No, it is not normal: Hormuz tanker transits were 0.0 vessels/day on
 # 2026-12-20", from that count alone: on that day UKMTO, which counts from ship reports too, corroborated 33
 # transits where PortWatch saw 3 vessels and no tanker. The answer said nothing of what the count cannot see.
@@ -1217,8 +1218,8 @@ def position_counts(series_ids) -> str:
         return ""
     names = ", ".join(ids[:4]) + (f" and {len(ids) - 4} more" if len(ids) > 4 else "")
     verb = "counts" if len(ids) == 1 else "count"
-    text = (f"{POSITION_COUNT}{names} {verb} ships by the positions they broadcast (IMF PortWatch). A ship that sails with "
-            "its transponder off, or with a falsified position, is not counted: the figure is a minimum, and a low count "
+    text = (f"{POSITION_COUNT}{names} {verb} ships by the positions they broadcast over AIS (IMF PortWatch). A ship that "
+            "goes dark, sailing with its AIS transponder off or with a falsified position, is not counted: the figure is a minimum, and a low count "
             "is not by itself a low number of ships.")
     if any(s.startswith(HORMUZ) for s in ids):
         text += (f" For the Strait of Hormuz, UKMTO's corroborated transits ({UKMTO_ALL} for all vessels by day, "
