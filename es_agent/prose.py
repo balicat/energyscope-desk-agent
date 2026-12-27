@@ -1397,17 +1397,25 @@ _WINDOW = re.compile(r"\b(\d{1,2}|" + "|".join(_YEARWORD) + r")(?:-|\s+)(?:(?:ea
 
 # "The two years" a comparison stands on are not a window. A reading that sets a figure against the year before
 # compares two years, and a true caveat may say so: "the holiday sits on different days in the two years compared"
-# (the paid check of 27 Dec 2026: sent back four times, and the question ran out). Read only in this form: "the two
-# years" after in / between / of / for, in a sentence with a word of comparing, and not where the words go on to make
-# it a span ("in the two years to 2026-12-25", "of the two years of data"). "The last two years", "a two-year
-# average", "two years of data" stay windows.
-_TWO_COMPARED = re.compile(r"\b(?:in|between|of|for)\s+(?:each\s+of\s+)?the\s+two\s+years\b"
-                           r"(?!\s+(?:to|since|through|until|ending|ended|of|before|after|up|from)\b)", re.I)
-_COMPARING = re.compile(r"\b(?:different|differently|differs?|differed|compared|comparison|between|both|same)\b", re.I)
+# (the paid check of 27 Dec 2026: sent back four times, and the question ran out). Read only in three forms, each
+# with the comparing in the words themselves: "in the two years compared", "between the two years", and "in [each
+# of | both of] the two years" after a word of differing in the same clause ("fell on a different weekday in each of
+# the two years"). Not where the words go on to make it a span ("in the two years to 2026-12-25", "the two years
+# earlier"). "The last two years", "a two-year average", "for the two years", "two years of data" stay windows.
+# The first form asked only for a word of comparing somewhere in the sentence, and "same" is in nearly every air
+# travel sentence ("on the same dates"): "the highest for the two years" passed beside it (the tester, 27 Dec 2026).
+_TWO_COMPARED = re.compile(r"\b(?:(?P<between>between)|in(?:\s+(?:each|both)\s+of)?)\s+the\s+two\s+years\b"
+                           r"(?!\s+(?:to|since|through|until|ending|ended|of|before|after|up|from|earlier|prior|previous|past|ago|back)\b)"
+                           r"(?P<compared>\s+compared\b)?", re.I)
+_DIFFERING = re.compile(r"\b(?:different|differently|differs?|differed)\b", re.I)
 
 
 def _two_years_compared(text: str, m: re.Match) -> bool:
-    return bool(_COMPARING.search(text)) and any(t.start() <= m.start() and m.end() <= t.end() for t in _TWO_COMPARED.finditer(text))
+    for t in _TWO_COMPARED.finditer(text):
+        if t.start() <= m.start() and m.end() <= t.end():
+            clause = re.split(r"[,;:]", text[:t.start()])[-1]
+            return bool(t["between"] or t["compared"] or _DIFFERING.search(clause))
+    return False
 
 
 def _years_in(text: str) -> set[int]:

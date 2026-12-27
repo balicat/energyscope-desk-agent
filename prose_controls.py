@@ -1443,7 +1443,6 @@ OUTLOOK_RIGHT += [
          caveats=["The week includes Christmas Day, and the holiday sits on different days in the two years compared."]),
     dict(readings=[air], summary="Air travel is down 3.45% on the same dates a year earlier. Christmas fell on a different weekday in each of the two years."),
     dict(readings=[air], summary="The holiday falls on different weekdays in the two years."),
-    dict(readings=[air], summary="The seven days hold the same holiday in both of the two years."),
     dict(readings=[ol_brent], summary="EIA's forecast for Brent differs between the two years."),
     # a number that is also another reading's value is not held to these rules: it may be that one
     dict(readings=[air, freight.model_copy(update={"values": {"latest": 2519099.0, "percentile": 96.0, "years": 3, "spell_days": 110}})],
@@ -1505,6 +1504,26 @@ OUTLOOK_WRONG += [
     ("window: 'of the two years of data'", dict(readings=[air], summary="Both are averages of the two years of data."), "window of 2 years"),
     ("window: 'in the two years' with no word of comparing", dict(readings=[air], summary="Air travel grew in the two years."), "window of 2 years"),
     ("window: 'the past two years compared'", dict(readings=[air], summary="Air travel is different in the past two years compared."), "window of 2 years"),
+    # the tester's four (27 Dec 2026, on the first form): the words go on to a span, or the comparing stands elsewhere
+    # in the sentence ("same" is in nearly every air travel sentence)
+    ("window: 'the two years earlier'", dict(readings=[air], summary="Air travel is down 3.45% on the same dates a year earlier.",
+                                             caveats=["Travel was the same in each of the two years earlier."]), "window of 2 years"),
+    ("window: 'the two years prior'", dict(readings=[air], summary="Air travel is down 3.45% on the same dates a year earlier.",
+                                           caveats=["The average for the two years prior is higher, compared with now."]), "window of 2 years"),
+    ("window: 'in the two years,' and the comparing after a comma", dict(readings=[air], summary="Air travel is down 3.45% on the same dates a year earlier.",
+                                                                         caveats=["In the two years, compared with now, travel grew."]), "window of 2 years"),
+    ("window: 'for the two years', with 'compared' and 'same' elsewhere", dict(readings=[air],
+        summary="Air travel compared with the same dates is lower, the lowest for the two years."), "window of 2 years"),
+    ("window: 'in both of the two years' with no word of differing", dict(readings=[air], summary="Air travel fell in both of the two years."), "window of 2 years"),
+    ("window: a word of differing in an earlier clause only", dict(readings=[air], summary="The weeks are different, and air travel grew in the two years."), "window of 2 years"),
+    # with a word of differing or "between" before them, only the words after decide ('earlier', 'prior': a planted
+    # mistake that took them out of the list was named by no sentence)
+    ("window: 'different in the two years earlier'", dict(readings=[air], summary="Air travel was different in the two years earlier."), "window of 2 years"),
+    ("window: 'between the two years prior'", dict(readings=[air], summary="The gap between the two years prior was larger."), "window of 2 years"),
+    ("window: 'same' is no word of differing", dict(readings=[air], summary="Air travel on the same dates grew in the two years."), "window of 2 years"),
+    ("window: 'the average of the two years compared'", dict(readings=[air], summary="The average of the two years compared is higher."), "window of 2 years"),
+    # the form holds the word "two": three years compared are no comparison this reading makes
+    ("window: 'the three years compared'", dict(readings=[air], summary="The holiday sits on different days in the three years compared."), "window of 3 years"),
     # the form frees its own words only: another window in the same sentence is still held
     ("window: the form, and 'the last two years' in the same sentence", dict(readings=[air],
         summary="The holiday sits on different days in the two years compared, and over the last two years air travel has grown."), "window of 2 years"),
@@ -1514,8 +1533,8 @@ OUTLOOK_WRONG += [
     ("window: 'the two years compared' beside a plain fact", dict(facts=[wti_up], summary="WTI was different in the two years compared."), "window of 2 years"),
 ]
 OUTLOOK_LIMIT = [
-    # "the two years compared" is read as a comparison, so a claim about each of them with no figure passes
-    ("window: a fall said of both of two years, no figure", dict(readings=[air], summary="Air travel fell in both of the two years.")),
+    # "the two years compared" is read as a comparison, so a claim about them with no figure passes
+    ("window: growth said to differ in the two years, no figure", dict(readings=[air], summary="Air travel grew at different rates in the two years compared.")),
     # the reviewer's LOW 4: the two comparisons named in one clause, their figures exchanged
     ("air travel: two comparisons in one clause, the figures exchanged", dict(readings=[air],
                                                                               summary="Against the same dates and weekdays a year earlier the average fell 2.87% and 3.45%.")),

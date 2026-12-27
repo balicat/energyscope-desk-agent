@@ -1180,8 +1180,9 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
             # Where it stands, when that is a caveat. The line above says "Summary" for a caveat's words too: on
             # 27 Dec 2026 a draft's caveat said "the two years compared", the model rewrote its SUMMARY four times,
             # never the caveat, and the question ran out.
-            in_summary = set(metrics.untraceable_numbers(answer.model_copy(update={"caveats": []})))
-            in_caveat = [b for b in left if b not in in_summary]
+            # by the thing named, not the whole line: a problem's reason may change as readings are added (as `still`)
+            in_summary = {b.split(" (")[0] for b in metrics.untraceable_numbers(answer.model_copy(update={"caveats": []}))}
+            in_caveat = [b for b in left if b.split(" (")[0] not in in_summary]
             if in_caveat:
                 problems.append(f"Of these, {in_caveat} are in your caveats, not in the summary: change or drop that caveat.")
     # With the named readings cited, their direction and shape rules apply too: say it in this send-back, not the next
