@@ -2145,12 +2145,25 @@ def _eia_outlook_problems(answer: DeskAnswer, text: str) -> list[str]:
     for a, b in zip(cuts, cuts[1:]):
         sentence = clean[a:b]
         words = {w.lower() for w in re.findall(r"[A-Za-z]+", sentence)}
-        years = {int(y) for y in _YEAR_ALONE.findall(sentence)}
-        said_months = set(_DELIVERY_MONTH.findall(text[a:b]))    # the months stand in the text as written
         blanked = _YEAR_ALONE.sub(lambda y: " " * len(y.group()), sentence)
+        # A year or an edition's month belongs to the figures of its own clause, and a clause that holds no figure
+        # lends what it names to the next one ("For 2027, EIA forecasts ...", "that of 2026-01, had 54.00"). Read
+        # over the whole sentence, "85.17 in 2026, down from 96.17 in 2027" passed with the two years exchanged,
+        # and "the edition of 2026-11 had 86.00, and over three editions it was revised up by 11.17" was refused.
+        stops = [0] + [c.end() for c in _TIE_CLAUSE_END.finditer(sentence)] + [len(sentence)]
+        scopes, lent_years, lent_months = [], set(), set()
+        for s, e in zip(stops, stops[1:]):
+            c_years = lent_years | {int(y) for y in _YEAR_ALONE.findall(sentence[s:e])}
+            c_months = lent_months | set(_DELIVERY_MONTH.findall(text[a + s:a + e]))    # the months stand in the text as written
+            if any(t.lastgroup == "num" for t in _TOKEN.finditer(blanked[s:e])):
+                scopes.append((s, e, c_years, c_months))
+                lent_years, lent_months = set(), set()
+            else:
+                lent_years, lent_months = c_years, c_months
         for m in _TOKEN.finditer(blanked):
             if m.lastgroup != "num":
                 continue
+            years, said_months = next(((y, mo) for s, e, y, mo in scopes if s <= m.start() < e), (set(), set()))
             tok = m.group().rstrip(",")
             n, dp = _parse(tok)
             if any(_quotes(x, n, dp) for x in elsewhere):
