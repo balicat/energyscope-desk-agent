@@ -908,6 +908,20 @@ def _reading_figures(pool: Pool, r) -> None:
             put(last, ("latest", "change", "change_pct"))
             put(low, ("low",))
             put(high, ("high",))
+    elif kind == "eia_outlook":
+        # an edition's month and the figures that edition gave (readings.eia_outlook writes the months into its text)
+        months = [dt.date.fromisoformat(x + "-01") for x in _EIA_OUTLOOK_EDITION.findall(r.context or "")]
+        put(r.period, ("latest_edition", "year_before", "change_on_year_before"))
+        for day in months:
+            if day == r.period:
+                continue
+            first = "first edition to cover" in (r.context or "") and day == min(months)
+            keys = (("first_edition",) if first else ()) + tuple(
+                k for k, back in (("edition_before", 1), ("three_editions_before", 3))
+                if (r.period.year - day.year) * 12 + r.period.month - day.month == back)
+            put(day, keys + (("change_on_year_before_in_edition_before",) if "edition_before" in keys else ()),
+                base_of=tuple(c for k, c in (("edition_before", "change_from_edition_before"), ("three_editions_before", "change_over_three_editions"),
+                                             ("first_edition", "change_since_first_edition")) if k in keys))
     elif kind == "describe":
         put(r.period, ("latest.value", "latest.change", "latest.change_pct"))
         step = v.get("coverage.typical_step_days")
@@ -2090,6 +2104,105 @@ def _forming_problems(answer: DeskAnswer, text: str) -> list[str]:
     return []
 
 
+# ---- EIA's outlook by edition (readings.eia_outlook) ------------------------------------------------------------------
+# A figure of that reading is one agency's forecast for a year, as one monthly edition gave it. The number check alone
+# passed "Brent was 85.17 dollars per barrel in 2026-12" (the edition's month read as the month of a price) and "Brent
+# is at 85.17", and "EIA's outlook puts Brent for 2027 at 96.17" with the figure the edition has for 2026 (the builder's
+# probe on the lake of 27 Dec 2026, before the reading was given to a model). Two rules, each on the sentence that
+# carries the figure: it says that the figure is a forecast, an outlook or an edition's; and when it names one of the
+# reading's two years, it names the year the figure is for. Three more, from the same probe: when it names an edition
+# by its month, the figure is that edition's ("the edition of 2026-11 had 85.17" passed with the newest edition's
+# figure); a balance above zero is not called a deficit or a draw, nor one below zero a surplus; and it is not said
+# to be the IEA's or OPEC's.
+_EIA_OUTLOOK_WORDS = {"outlook", "outlooks", "forecast", "forecasts", "forecasted", "forecasting", "edition", "editions",
+                      "expects", "expected", "expect", "projects", "projected", "projection", "projections", "sees",
+                      "estimate", "estimates", "estimated", "revised", "revision", "revisions", "steo"}
+_EIA_OUTLOOK_LEVELS = {"latest_edition": 0, "edition_before": 0, "three_editions_before": 0, "first_edition": 0, "year_before": -1}
+_YEAR_ALONE = re.compile(r"(?<![\w.-])((?:19|20)\d\d)(?![\w-]|\.\d)")
+_EIA_OUTLOOK_EDITION = re.compile(r"edition(?: to cover \d{4}, that)? of (\d{4}-\d{2})")
+_SURPLUS_WORDS = {"surplus", "surpluses", "oversupply", "oversupplied", "build", "builds", "building", "glut"}
+_DEFICIT_WORDS = {"deficit", "deficits", "shortfall", "undersupply", "undersupplied", "draw", "draws", "drawing", "drew"}
+
+
+def _eia_outlook_editions(r) -> dict[str, str]:
+    """The month of the edition that gave each level of an outlook reading, as its own text writes the months:
+    {"latest_edition": "2026-12", "edition_before": "2026-11", ...}."""
+    newest = f"{r.period:%Y-%m}"
+    out = {"latest_edition": newest, "year_before": newest}
+    months = sorted(set(_EIA_OUTLOOK_EDITION.findall(r.context or "")) - {newest})
+    for m in months:
+        back = (r.period.year - int(m[:4])) * 12 + r.period.month - int(m[5:7])
+        if back == 1:
+            out["edition_before"] = m
+        elif back == 3:
+            out["three_editions_before"] = m
+    if "first edition to cover" in (r.context or "") and months:
+        out["first_edition"] = months[0]
+    return out
+
+
+def _eia_outlook_problems(answer: DeskAnswer, text: str) -> list[str]:
+    cited = [r for r in answer.readings if r.key.startswith("eia_outlook:")]
+    if not cited:
+        return []
+    # a number that is also a value of something else in the answer is not held to these rules: it may be that one
+    elsewhere = [x for f in answer.facts for x in (f.latest_value, f.base_value, f.change_abs, f.change_pct) if x is not None]
+    elsewhere += [s.spread for s in answer.spreads] + [v for r in answer.readings if r not in cited for v in r.values.values()]
+    problems: list[str] = []
+    clean = _DELIVERY_MONTH.sub(lambda m: " " * len(m.group()), _blank_dates(text))
+    cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?;])\s+", clean)] + [len(clean)]
+    for a, b in zip(cuts, cuts[1:]):
+        sentence = clean[a:b]
+        words = {w.lower() for w in re.findall(r"[A-Za-z]+", sentence)}
+        years = {int(y) for y in _YEAR_ALONE.findall(sentence)}
+        said_months = set(_DELIVERY_MONTH.findall(text[a:b]))    # the months stand in the text as written
+        blanked = _YEAR_ALONE.sub(lambda y: " " * len(y.group()), sentence)
+        for m in _TOKEN.finditer(blanked):
+            if m.lastgroup != "num":
+                continue
+            tok = m.group().rstrip(",")
+            n, dp = _parse(tok)
+            if any(_quotes(x, n, dp) for x in elsewhere):
+                continue
+            for r in cited:
+                hit = [k for k, v in r.values.items() if _quotes(v, n, dp)]
+                if not hit:
+                    continue
+                target = int(r.key.rsplit(":", 1)[1])
+                if not words & _EIA_OUTLOOK_WORDS:
+                    problems.append(f"'{tok}' is a figure of EIA's outlook for {target}: the sentence has to say so. Write "
+                                    f"\"EIA's outlook puts ... for {target} at {tok}\" or \"EIA forecasts ...\"; an edition's month "
+                                    "is when EIA published it, never when a price was paid")
+                    break
+                if words & {"iea", "opec"} and "eia" not in words:
+                    problems.append(f"'{tok}' is EIA's forecast; the sentence gives it to another agency")
+                    break
+                own = {target + _EIA_OUTLOOK_LEVELS[k] for k in hit if k in _EIA_OUTLOOK_LEVELS}
+                named = years & {target, target - 1}
+                if own and named and not own & named:
+                    problems.append(f"'{tok}' is EIA's figure for {sorted(own)[0]}; the sentence names {sorted(named)[0]}")
+                    break
+                editions = _eia_outlook_editions(r)
+                gave = {editions[k] for k in hit if k in editions}
+                told = said_months & set(editions.values())
+                if gave and told and not gave & told:
+                    problems.append(f"'{tok}' is the figure of the edition of {sorted(gave)[0]}; the sentence names the edition of {sorted(told)[0]}")
+                    break
+                # A balance: the word nearest before the figure (six words back; else three after) says which side of
+                # zero it is on. A figure written with its sign says so itself, whatever the words around it.
+                if r.key.split(":")[1] == "world_balance" and any(k in _EIA_OUTLOOK_LEVELS for k in hit) and not _signed_at(blanked, m.start()):
+                    signs = {r.values[k] > 0 for k in hit if k in _EIA_OUTLOOK_LEVELS and r.values[k]}
+                    before = [w.lower() for w in re.findall(r"[A-Za-z]+", blanked[:m.start()])][-6:]
+                    after = [w.lower() for w in re.findall(r"[A-Za-z]+", blanked[m.end():])][:3]
+                    said = next((w for w in reversed(before) if w in _SURPLUS_WORDS | _DEFICIT_WORDS), None) or next(
+                        (w for w in after if w in _SURPLUS_WORDS | _DEFICIT_WORDS), None)
+                    if said and len(signs) == 1 and (said in _SURPLUS_WORDS) != (signs == {True}):
+                        problems.append(f"'{tok}' is production less consumption {'above' if signs == {True} else 'below'} zero, "
+                                        f"a {'surplus' if signs == {True} else 'deficit'}; the sentence says {said}")
+                        break
+    return list(dict.fromkeys(problems))
+
+
 def _gap_words(answer: DeskAnswer) -> tuple[set[str], set[str], float] | None:
     """(the words that say the gap's change is a rise, those that say it is a fall, the change) for the one
     curve_move reading of an answer. The gap is first minus twelfth: in backwardation a wider gap is a rise, in
@@ -2213,7 +2326,8 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     lowered = [w.lower() for w in re.findall(r"[A-Za-z]+", text)]
     all_words = set(lowered)
     problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
-                + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text))
+                + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text)
+                + _eia_outlook_problems(answer, text))
     changes = [c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     short_moves = _short_moves(answer)

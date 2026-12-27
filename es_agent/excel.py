@@ -65,7 +65,7 @@ from xml.sax.saxutils import escape
 
 from pydantic import BaseModel
 
-from es_agent import engine, readings
+from es_agent import engine, prose, readings
 from es_agent.models import DeskAnswer, Reading, SeriesFact, Spread
 from es_agent.sources import DataSource
 
@@ -217,6 +217,60 @@ def _survey(r: Reading) -> list[Sheet]:
             value=v["forecast_minus_spot_when_surveyed"]),
     ]
     return [Sheet(title=r.title, rows=rows), Sheet(title=f"The {label} survey's WTI forecasts", rows=asked)]
+
+
+def _eia_outlook(r: Reading) -> Sheet:
+    """A reading of EIA's outlook by edition (readings.eia_outlook): each edition's figure fetched with ES.Value on
+    the edition's month, and every revision as a plain difference.
+
+    The rows of the newest edition come first and no other date has as many, so the tab's date is the newest
+    edition's month: move it to another month's first day and the two figures are that edition's. A monthly value is
+    dated the first day of its month, as the lake stores it. The world balance is fetched as EIA prints it, net
+    inventory withdrawals, and turned in the sheet: production less consumption is the withdrawals with the other
+    sign."""
+    v, d = r.values, r.period
+    _, what, target = r.key.split(":")
+    year = int(target)
+    sid, before_id = readings.outlook_series(what, year), readings.outlook_series(what, year - 1)
+    turned = readings.OUTLOOK[what][2] < 0
+    months = prose._eia_outlook_editions(r)
+    day = lambda k: dt.date.fromisoformat(months[k] + "-01")   # noqa: E731
+    printed = "EIA's net inventory withdrawals" if turned else "EIA's figure"
+    fetched = [("latest_edition", sid, d, f"{printed} for {year}, the edition of {d:%Y-%m} ({r.units})")]
+    if "year_before" in v:
+        fetched.append(("year_before", before_id, d, f"{printed} for {year - 1}, the same edition"))
+    for key, words in (("edition_before", "the edition before it"), ("three_editions_before", "three editions before it"),
+                       ("first_edition", f"the first edition to cover {year}")):
+        if key in v and key in months:
+            fetched.append((key, sid, day(key), f"{printed} for {year}, {words}, {months[key]}"))
+    if "change_on_year_before_in_edition_before" in v and "edition_before" in months:
+        fetched.append(("year_before_in_edition_before", before_id, day("edition_before"), f"{printed} for {year - 1}, the edition of {months['edition_before']}"))
+    sign = -1.0 if turned else 1.0
+    known = dict(v)
+    if "change_on_year_before_in_edition_before" in v:   # what the edition before had for the year before: its figure less its growth
+        known["year_before_in_edition_before"] = v["edition_before"] - v["change_on_year_before_in_edition_before"]
+    rows = [Row(label=label, formula=_get(series, when), value=sign * known[key]) for key, series, when, label in fetched]
+    at = {key: i + 1 for i, (key, *_rest) in enumerate(fetched)}
+
+    def less(a: str, b: str) -> str:
+        """a less b, as the reading has it: for the balance the cells hold withdrawals, so the difference is turned."""
+        return f"=B{at[b]}-B{at[a]}" if turned else f"=B{at[a]}-B{at[b]}"
+
+    if turned:
+        rows.append(Row(label=f"Production less consumption for {year} (the withdrawals with the other sign)", formula=f"=-B{at['latest_edition']}",
+                        value=v["latest_edition"]))
+    for key, base, label in (("change_from_edition_before", "edition_before", "Revision in one edition"),
+                             ("change_over_three_editions", "three_editions_before", "Revision over three editions"),
+                             ("change_since_first_edition", "first_edition", "Revision since the first edition"),
+                             ("change_on_year_before", "year_before", f"Change from {year - 1} to {year}, the newest edition")):
+        if key in v and base in at:
+            rows.append(Row(label=label, formula=less("latest_edition", base), value=v[key]))
+    if "year_before_in_edition_before" in at:
+        rows.append(Row(label=f"Change from {year - 1} to {year}, the edition before", formula=less("edition_before", "year_before_in_edition_before"),
+                        value=v["change_on_year_before_in_edition_before"]))
+        n = len(rows)
+        rows.append(Row(label="Revision of that growth in one edition", formula=f"=B{n - 1}-B{n}", value=v["change_of_growth"]))
+    return Sheet(title=r.title, rows=rows)
 
 
 def survey_sheets_owed(r: Reading) -> int:
@@ -976,6 +1030,8 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
         return [_balance(r)]
     if kind == "survey":
         return _survey(r)
+    if kind == "eia_outlook":
+        return [_eia_outlook(r)]
     if kind == "forming":
         sheet = _forming(r)
         return [sheet] if sheet is not None else []

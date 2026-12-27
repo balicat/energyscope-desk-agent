@@ -222,6 +222,10 @@ class Server:
         return outlook_of(doc)
 
 
+# Datasets a source reads by series ID and no search finds: EIA's outlook by edition, whose values are read only
+# by readings.outlook (a value's period there is an edition's month, and the year it is for stands in the ID).
+READ_BY_ID_ONLY = ("STEO_EDITIONS",)
+
 # Among names of one length a search puts the series reported most often first (see ParquetLakeSource.search).
 FREQUENCY_ORDER = {"D": 0, "W": 1, "4": 2, "M": 3, "Q": 4, "S": 5, "A": 6}
 
@@ -277,7 +281,7 @@ DATASETS = {
 class ParquetLakeSource:
     """Reads <root>/<DATASET>/series_meta.parquet and year=*/data.parquet."""
 
-    def __init__(self, root: str = "/opt/energyscope/data", datasets: tuple[str, ...] = tuple(DATASETS),
+    def __init__(self, root: str = "/opt/energyscope/data", datasets: tuple[str, ...] = tuple(DATASETS) + READ_BY_ID_ONLY,
                  server: Server | None = None):
         self.root = root
         self.datasets = datasets
@@ -299,7 +303,8 @@ class ParquetLakeSource:
         tokens = list(dict.fromkeys(t for t in _norm(query).split() if t))
         if not tokens:
             return []
-        meta = self._meta if dataset is None else self._meta.filter(pl.col("dataset") == dataset.upper())
+        meta = self._meta.filter(~pl.col("dataset").is_in(READ_BY_ID_ONLY))
+        meta = meta if dataset is None else meta.filter(pl.col("dataset") == dataset.upper())
         expr = pl.lit(True)
         for t in tokens:
             expr = expr & pl.col("_norm").str.contains(t, literal=True)
@@ -455,7 +460,8 @@ class FixtureSource:
 
     def search(self, query: str, limit: int = 10, dataset: str | None = None) -> list[SeriesHit]:
         tokens = [t for t in _norm(query).split() if t]
-        hits = [m for m in self._meta.values() if tokens and all(t in _norm(m.name) for t in tokens)]
+        hits = [m for m in self._meta.values() if tokens and all(t in _norm(m.name) for t in tokens)
+                and m.series_id.split(".", 1)[0] not in READ_BY_ID_ONLY]
         return sorted(hits, key=lambda m: (len(m.name), FREQUENCY_ORDER.get(m.frequency, len(FREQUENCY_ORDER)), m.series_id))[:limit]
 
     def meta(self, series_id: str) -> SeriesHit | None:

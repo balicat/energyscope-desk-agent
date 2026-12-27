@@ -1579,6 +1579,150 @@
   "spreads": [],
   "summary": "Dubai crude oil (Platts) financial futures, front month (Yahoo DCB=F) was 91.47 USD/bbl on 2026-11-19. Brent futures M1 (constant maturity, 1st nearby; NYMEX BZ, settles on ICE Brent) was 92.56 USD/bbl on 2026-11-20."
  },
+ "eia_brent_outlook": {
+  "caveats": [],
+  "cites": [
+   "eia_outlook:brent:2027"
+  ],
+  "facts": [],
+  "readings": [
+   {
+    "context": "EIA's Short-Term Energy Outlook of 2026-11 gives the Brent crude oil spot price for 2027 as 86.00 dollars per barrel. 2027 has not ended: the figure is EIA's forecast, not a measurement. The edition of 2026-10 had 84.00: revised up by 2.00 in one edition. The edition of 2026-08 had 69.50: revised up by 16.50 over three editions. The first edition to cover 2027, that of 2026-01, had 54.00: revised up by 32.00 since. For 2026 the same edition has 97.20: a fall of 11.20 from 2026 to 2027.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "eia_outlook:brent:2027",
+    "look_further": [],
+    "note": "EIA publishes its Short-Term Energy Outlook once a month. Each figure here is what one edition gave for the whole of 2027: a date beside a figure is the month of an edition, never a month of data. A revision is the difference between two editions' figures for the same year. It is EIA's outlook, one agency's: it is not the IEA's or OPEC's, and it is not a price in a market. The yearly price is the mean of the edition's twelve monthly prices, which can differ from EIA's own yearly figure by a few tenths of a percent.",
+    "period": "2026-11-01",
+    "request": null,
+    "series_ids": [
+     "STEO_EDITIONS.BREPUUS.2027.M",
+     "STEO_EDITIONS.BREPUUS.2026.M"
+    ],
+    "table": [],
+    "title": "EIA's outlook for 2027, with 2026 beside it: the Brent crude oil spot price, by its newest edition and the editions before it",
+    "units": "dollars per barrel",
+    "value_units": {
+     "change_from_edition_before": "dollars per barrel",
+     "change_on_year_before": "dollars per barrel",
+     "change_over_three_editions": "dollars per barrel",
+     "change_since_first_edition": "dollars per barrel",
+     "edition_before": "dollars per barrel",
+     "first_edition": "dollars per barrel",
+     "latest_edition": "dollars per barrel",
+     "three_editions_before": "dollars per barrel",
+     "year_before": "dollars per barrel"
+    },
+    "values": {
+     "change_from_edition_before": 2.0,
+     "change_on_year_before": -11.198333,
+     "change_over_three_editions": 16.5,
+     "change_since_first_edition": 32.0,
+     "edition_before": 84.0,
+     "first_edition": 54.0,
+     "latest_edition": 86.0,
+     "three_editions_before": 69.5,
+     "year_before": 97.198333
+    }
+   }
+  ],
+  "spreads": [],
+  "summary": "EIA's outlook for 2027, with 2026 beside it: the Brent crude oil spot price, by its newest edition and the editions before it on 2026-11-01: latest_edition 86.00, edition_before 84.00, change_from_edition_before up 2.00, three_editions_before 69.50, change_over_three_editions up 16.50, first_edition 54.00, change_since_first_edition up 32.00, year_before 97.20, change_on_year_before down 11.20."
+ },
+ "eia_surplus": {
+  "caveats": [],
+  "cites": [
+   "eia_outlook:world_balance:2027",
+   "eia_outlook:world_consumption:2027"
+  ],
+  "facts": [],
+  "readings": [
+   {
+    "context": "EIA's Short-Term Energy Outlook of 2026-11 gives the world balance of liquid fuels (production less consumption) for 2027 as 4.05 million barrels per day. 2027 has not ended: the figure is EIA's forecast, not a measurement. The edition of 2026-10 had 4.91: revised down by 0.86 in one edition. The edition of 2026-08 had 4.78: revised down by 0.73 over three editions. The first edition to cover 2027, that of 2026-01, had 2.09: revised up by 1.96 since. For 2026 the same edition has -0.69: a rise of 4.74 from 2026 to 2027.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "eia_outlook:world_balance:2027",
+    "look_further": [],
+    "note": "EIA publishes its Short-Term Energy Outlook once a month. Each figure here is what one edition gave for the whole of 2027: a date beside a figure is the month of an edition, never a month of data. A revision is the difference between two editions' figures for the same year. It is EIA's outlook, one agency's: it is not the IEA's or OPEC's, and it is not a price in a market. The balance is shown as production less consumption: above zero is a surplus, with stocks building; EIA prints the same line as net inventory withdrawals, with the opposite sign.",
+    "period": "2026-11-01",
+    "request": null,
+    "series_ids": [
+     "STEO_EDITIONS.T3_STCHANGE_WORLD.2027.M",
+     "STEO_EDITIONS.T3_STCHANGE_WORLD.2026.M"
+    ],
+    "table": [],
+    "title": "EIA's outlook for 2027, with 2026 beside it: the world balance of liquid fuels (production less consumption), by its newest edition and the editions before it",
+    "units": "million barrels per day",
+    "value_units": {
+     "change_from_edition_before": "million barrels per day",
+     "change_on_year_before": "million barrels per day",
+     "change_over_three_editions": "million barrels per day",
+     "change_since_first_edition": "million barrels per day",
+     "edition_before": "million barrels per day",
+     "first_edition": "million barrels per day",
+     "latest_edition": "million barrels per day",
+     "three_editions_before": "million barrels per day",
+     "year_before": "million barrels per day"
+    },
+    "values": {
+     "change_from_edition_before": -0.856515,
+     "change_on_year_before": 4.740541,
+     "change_over_three_editions": -0.728135,
+     "change_since_first_edition": 1.959976,
+     "edition_before": 4.906501,
+     "first_edition": 2.09001,
+     "latest_edition": 4.049986,
+     "three_editions_before": 4.778121,
+     "year_before": -0.690555
+    }
+   },
+   {
+    "context": "EIA's Short-Term Energy Outlook of 2026-11 gives world consumption of liquid fuels for 2027 as 104.35 million barrels per day. 2027 has not ended: the figure is EIA's forecast, not a measurement. The edition of 2026-10 had 104.64: revised down by 0.29 in one edition. The edition of 2026-08 had 104.96: revised down by 0.61 over three editions. The first edition to cover 2027, that of 2026-01, had 106.09: revised down by 1.73 since. For 2026 the same edition has 102.38: a rise of 1.97 from 2026 to 2027. In the edition of 2026-10 that change from 2026 to 2027 was +2.22: growth revised down by 0.24.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "eia_outlook:world_consumption:2027",
+    "look_further": [],
+    "note": "EIA publishes its Short-Term Energy Outlook once a month. Each figure here is what one edition gave for the whole of 2027: a date beside a figure is the month of an edition, never a month of data. A revision is the difference between two editions' figures for the same year. It is EIA's outlook, one agency's: it is not the IEA's or OPEC's, and it is not a price in a market.",
+    "period": "2026-11-01",
+    "request": null,
+    "series_ids": [
+     "STEO_EDITIONS.PATC_WORLD.2027.M",
+     "STEO_EDITIONS.PATC_WORLD.2026.M"
+    ],
+    "table": [],
+    "title": "EIA's outlook for 2027, with 2026 beside it: world consumption of liquid fuels, by its newest edition and the editions before it",
+    "units": "million barrels per day",
+    "value_units": {
+     "change_from_edition_before": "million barrels per day",
+     "change_of_growth": "million barrels per day",
+     "change_on_year_before": "million barrels per day",
+     "change_on_year_before_in_edition_before": "million barrels per day",
+     "change_over_three_editions": "million barrels per day",
+     "change_since_first_edition": "million barrels per day",
+     "edition_before": "million barrels per day",
+     "first_edition": "million barrels per day",
+     "latest_edition": "million barrels per day",
+     "three_editions_before": "million barrels per day",
+     "year_before": "million barrels per day"
+    },
+    "values": {
+     "change_from_edition_before": -0.291414,
+     "change_of_growth": -0.243427,
+     "change_on_year_before": 1.973471,
+     "change_on_year_before_in_edition_before": 2.216898,
+     "change_over_three_editions": -0.607565,
+     "change_since_first_edition": -1.734697,
+     "edition_before": 104.643938,
+     "first_edition": 106.087221,
+     "latest_edition": 104.352524,
+     "three_editions_before": 104.960089,
+     "year_before": 102.379053
+    }
+   }
+  ],
+  "spreads": [],
+  "summary": "EIA's outlook for 2027, with 2026 beside it: the world balance of liquid fuels (production less consumption), by its newest edition and the editions before it on 2026-11-01: latest_edition 4.05, edition_before 4.91, change_from_edition_before down 0.86, three_editions_before 4.78, change_over_three_editions down 0.73, first_edition 2.09, change_since_first_edition up 1.96, year_before -0.69, change_on_year_before up 4.74. EIA's outlook for 2027, with 2026 beside it: world consumption of liquid fuels, by its newest edition and the editions before it on 2026-11-01: latest_edition 104.35, edition_before 104.64, change_from_edition_before down 0.29, three_editions_before 104.96, change_over_three_editions down 0.61, first_edition 106.09, change_since_first_edition down 1.73, year_before 102.38, change_on_year_before up 1.97, change_on_year_before_in_edition_before up 2.22, change_of_growth down 0.24."
+ },
  "eia_weekly_brief": {
   "caveats": [],
   "cites": [

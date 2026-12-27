@@ -1247,6 +1247,86 @@ FORMS_WRONG = [  # (what is wrong, the answer, the reason it must be refused for
 ]
 
 
+# ---- EIA's outlook by edition (readings.eia_outlook, 27 Dec 2026) -----------------------------------------------------
+# Three readings as the tool gives them, with the figures of the lake of 27 Dec 2026. A figure there is one agency's
+# forecast for a year, as one monthly edition gave it, and the edition's month is not a month of data.
+def _outlook(what, words, units, v, text):
+    return Reading(key=f"eia_outlook:{what}:2027", period=dt.date(2026, 12, 1), units=units,
+                   title=f"EIA's outlook for 2027, with 2026 beside it: {words}, by its newest edition and the editions before it",
+                   series_ids=["STEO_EDITIONS.X.2027.M", "STEO_EDITIONS.X.2026.M"], values=v, value_units={k: units for k in v},
+                   context=f"EIA's Short-Term Energy Outlook of 2026-12 gives {words} for 2027 as {v['latest_edition']:.2f} {units}. "
+                           "2027 has not ended: the figure is EIA's forecast, not a measurement. " + text)
+
+
+ol_brent = _outlook("brent", "the Brent crude oil spot price", "dollars per barrel",
+                    {"latest_edition": 85.166667, "edition_before": 86.0, "change_from_edition_before": -0.833333,
+                     "three_editions_before": 74.0, "change_over_three_editions": 11.166667, "first_edition": 54.0,
+                     "change_since_first_edition": 31.166667, "year_before": 96.17, "change_on_year_before": -11.003333},
+                    "The edition of 2026-11 had 86.00: revised down by 0.83 in one edition. The edition of 2026-09 had 74.00: revised up "
+                    "by 11.17 over three editions. The first edition to cover 2027, that of 2026-01, had 54.00: revised up by 31.17 "
+                    "since. For 2026 the same edition has 96.17: a fall of 11.00 from 2026 to 2027.")
+ol_cons = _outlook("world_consumption", "world consumption of liquid fuels", "million barrels per day",
+                   {"latest_edition": 104.363513, "edition_before": 104.352524, "change_from_edition_before": 0.010989,
+                    "three_editions_before": 104.981727, "change_over_three_editions": -0.618214, "first_edition": 106.087221,
+                    "change_since_first_edition": -1.723708, "year_before": 102.454344, "change_on_year_before": 1.909169,
+                    "change_on_year_before_in_edition_before": 1.973471, "change_of_growth": -0.064302},
+                   "The edition of 2026-11 had 104.35: revised up by 0.01 in one edition. The edition of 2026-09 had 104.98: revised "
+                   "down by 0.62 over three editions. The first edition to cover 2027, that of 2026-01, had 106.09: revised down by "
+                   "1.72 since. For 2026 the same edition has 102.45: a rise of 1.91 from 2026 to 2027. In the edition of 2026-11 that "
+                   "change from 2026 to 2027 was +1.97: growth revised down by 0.06.")
+ol_bal = _outlook("world_balance", "the world balance of liquid fuels (production less consumption)", "million barrels per day",
+                  {"latest_edition": 3.813713, "edition_before": 4.049986, "change_from_edition_before": -0.236273,
+                   "three_editions_before": 4.895723, "change_over_three_editions": -1.08201, "first_edition": 2.09001,
+                   "change_since_first_edition": 1.723703, "year_before": -0.576275, "change_on_year_before": 4.389988},
+                  "The edition of 2026-11 had 4.05: revised down by 0.24 in one edition. The edition of 2026-09 had 4.90: revised down "
+                  "by 1.08 over three editions. The first edition to cover 2027, that of 2026-01, had 2.09: revised up by 1.72 since. "
+                  "For 2026 the same edition has -0.58: a rise of 4.39 from 2026 to 2027.")
+OUTLOOK_RIGHT = [
+    dict(readings=[ol_brent], summary="EIA's latest outlook puts Brent for 2027 at 85.17 dollars per barrel."),
+    dict(readings=[ol_brent], summary="EIA's outlook of 2026-12 gives the Brent crude oil spot price for 2027 as 85.17 dollars per barrel, a forecast."),
+    dict(readings=[ol_brent], summary="The edition of 2026-11 had 86.00, so the forecast was revised down by 0.83."),
+    dict(readings=[ol_brent], summary="EIA cut its 2027 Brent forecast by 0.83 dollars per barrel in the latest edition."),
+    dict(readings=[ol_brent], summary="Over three editions the forecast was revised up by 11.17 dollars per barrel."),
+    dict(readings=[ol_brent], summary="EIA expects Brent to average 85.17 dollars per barrel in 2027, down from 96.17 in 2026."),
+    dict(readings=[ol_brent], summary="EIA forecasts a fall of 11.00 dollars per barrel from 2026 to 2027."),
+    dict(readings=[ol_brent], summary="The first edition to cover 2027, that of 2026-01, had 54.00."),
+    dict(readings=[ol_cons], summary="EIA forecasts world consumption of 104.36 million barrels per day in 2027, a rise of 1.91 on 2026."),
+    dict(readings=[ol_cons], summary="EIA revised that growth down by 0.06 million barrels per day in its latest edition."),
+    dict(readings=[ol_bal], summary="EIA's outlook has a surplus of 3.81 million barrels per day for 2027."),
+    dict(readings=[ol_bal], summary="EIA's forecast surplus for 2027 was revised down by 0.24 million barrels per day from the edition of 2026-11."),
+    dict(readings=[ol_bal], summary="EIA's outlook has a surplus of 3.81 million barrels per day for 2027, against -0.58 for 2026."),
+    dict(readings=[ol_bal], summary="EIA forecasts a surplus of 3.81 million barrels per day for 2027 after a deficit of 0.58 in 2026."),
+    # a number that is also another reading's value is not held to the outlook's rules: it may be that one
+    dict(readings=[ol_brent, freight.model_copy(update={"values": {"latest": 85.17, "percentile": 96.0, "years": 3, "spell_days": 110}})],
+         summary="The tanker freight proxy is at 85.17 USD."),
+]
+OUTLOOK_WRONG = [  # (what is wrong, the answer, the reason it must be refused for)
+    ("outlook: the edition's month read as the month of a price", dict(readings=[ol_brent], summary="Brent was 85.17 dollars per barrel in 2026-12."), "is a figure of EIA's outlook for 2027"),
+    ("outlook: a forecast said as today's price", dict(readings=[ol_brent], summary="Brent is at 85.17 dollars per barrel."), "is a figure of EIA's outlook for 2027"),
+    ("outlook: a forecast said as the Librarian's own", dict(readings=[ol_brent], summary="Brent will average 85.17 dollars per barrel in 2027."), "is a figure of EIA's outlook for 2027"),
+    ("outlook: a revision down called a rise", dict(readings=[ol_brent], summary="EIA raised its 2027 Brent forecast by 0.83 dollars per barrel in the latest edition."), "described as a rise"),
+    ("outlook: 'revised up' for a revision down", dict(readings=[ol_brent], summary="The forecast was revised up by 0.83 from the edition of 2026-11."), "described as a rise"),
+    ("outlook: a year the reading does not hold", dict(readings=[ol_brent], summary="EIA's latest outlook puts Brent for 2028 at 85.17 dollars per barrel."), "2028"),
+    ("outlook: the figure for the year before given to the year", dict(readings=[ol_brent], summary="EIA's latest outlook puts Brent for 2027 at 96.17 dollars per barrel."), "is EIA's figure for 2026"),
+    ("outlook: the year's figure given to the year before", dict(readings=[ol_brent], summary="EIA's outlook puts Brent for 2026 at 85.17 dollars per barrel."), "is EIA's figure for 2027"),
+    ("outlook: an edition the reading does not hold", dict(readings=[ol_brent], summary="The edition of 2026-10 had 86.00."), "10"),
+    ("outlook: one edition's figure given to another", dict(readings=[ol_brent], summary="The edition of 2026-09 had 86.00."), "is the figure of the edition of 2026-11"),
+    ("outlook: the newest figure given to the edition before", dict(readings=[ol_brent], summary="The edition of 2026-11 had 85.17."), "is the figure of the edition of 2026-12"),
+    ("outlook: a fall between the two years called a rise", dict(readings=[ol_brent], summary="EIA forecasts a rise of 11.00 dollars per barrel from 2026 to 2027."), "described as a rise"),
+    ("outlook: a revision said as a move of the price", dict(readings=[ol_brent], summary="Brent rose 11.17 dollars per barrel over three months."), "is a figure of EIA's outlook"),
+    ("outlook: forecast growth said as growth that happened", dict(readings=[ol_cons], summary="World consumption grew by 1.91 million barrels per day."), "is a figure of EIA's outlook"),
+    ("outlook: growth revised down called revised up", dict(readings=[ol_cons], summary="EIA revised that growth up by 0.06 million barrels per day in its latest edition."), "described as a rise"),
+    ("outlook: a surplus called a deficit", dict(readings=[ol_bal], summary="EIA's outlook has a deficit of 3.81 million barrels per day for 2027."), "a surplus; the sentence says deficit"),
+    ("outlook: a surplus said as stocks drawing", dict(readings=[ol_bal], summary="EIA forecasts stocks drawing by 3.81 million barrels per day in 2027."), "a surplus; the sentence says drawing"),
+    ("outlook: a deficit called a surplus", dict(readings=[ol_bal], summary="EIA forecasts a surplus of 0.58 million barrels per day for 2026."), "a deficit; the sentence says surplus"),
+    ("outlook: a balance said without whose it is", dict(readings=[ol_bal], summary="Stocks drew by 3.81 million barrels per day."), "is a figure of EIA's outlook"),
+    ("outlook: EIA's figure given to the IEA", dict(readings=[ol_brent], summary="The IEA's latest outlook puts Brent for 2027 at 85.17 dollars per barrel."), "another agency"),
+]
+OUTLOOK_LIMIT = [
+    ("outlook: Brent's forecast said of WTI", dict(readings=[ol_brent], summary="EIA's latest outlook puts WTI for 2027 at 85.17 dollars per barrel.")),
+]
+
+
 def problems(kw: dict) -> list[str]:
     a = DeskAnswer(**{"facts": [], **kw})
     a.summary = metrics.tidy(a.summary)
@@ -1380,7 +1460,17 @@ def main() -> int:
     ok = not keys and bool(left)
     print(f"{'none     ' if ok else 'WRONGLY NAMED'} for a whole number written with zeros: {keys}, left {left}")
     failed += not ok
-    for label, kw in LIMIT:
+    for kw in OUTLOOK_RIGHT:
+        found = problems(kw)
+        print(f"{'accepted ' if not found else 'REJECTED '} right (outlook): {kw['summary'][:90]}" + ("" if not found else f"\n          -> {found}"))
+        failed += bool(found)
+    for label, kw, why in OUTLOOK_WRONG:
+        found = problems(kw)
+        ok = any(why in p for p in found)
+        print(f"{'rejected ' if ok else 'ACCEPTED ' if not found else 'WRONG REASON'} {label}"
+              + ("" if ok or not found else f"\n          -> {found} (expected '{why}')"))
+        failed += not ok
+    for label, kw in LIMIT + OUTLOOK_LIMIT:
         found = problems(kw)
         print(f"{'now caught: move it to WRONG' if found else 'limit    '} {label}")
         failed += bool(found)
@@ -1392,9 +1482,10 @@ def main() -> int:
         if found:
             print(f"REJECTED the recorded answer {name}: {found}")
         failed += bool(found)
-    print(f"{len(WRONG) + len(FIXES_LF2B) + len(FORMS_WRONG)} wrong answers, {len(RIGHT) + len(FIXES_LF2B_RIGHT) + len(FORMS_RIGHT)} right answers "
+    print(f"{len(WRONG) + len(FIXES_LF2B) + len(FORMS_WRONG) + len(OUTLOOK_WRONG)} wrong answers, "
+          f"{len(RIGHT) + len(FIXES_LF2B_RIGHT) + len(FORMS_RIGHT) + len(OUTLOOK_RIGHT)} right answers "
           f"({len(RIGHT_BB2C261) + len(RIGHT_89AB3AD) + len(RIGHT_7510ED6)} of them also as caveats), {len(golden)} recorded answers, "
-          f"{len(LIMIT)} known limits; "
+          f"{len(LIMIT) + len(OUTLOOK_LIMIT)} known limits; "
           f"{failed} expectation(s) not met")
     return 1 if failed else 0
 

@@ -1711,13 +1711,133 @@ def survey(source: DataSource, view: str) -> Reading | None:
     return survey_breakeven(source) if view == "breakeven" else survey_forecast(source) if view == "forecast" else None
 
 
+# ---- EIA's outlook, edition by edition -----------------------------------------------------------------------------
+#
+# STEO_EDITIONS.{CODE}.{YEAR}.M holds what each monthly edition of EIA's Short-Term Energy Outlook gave for a year.
+# A value's PERIOD is the month of the EDITION, and the year the figure is for stands only in the series' ID: read as
+# any other monthly series it would say "Brent was 85.17 in 2026-12" of EIA's forecast for 2027. So it is read here
+# and nowhere else (sources.READ_BY_ID_ONLY keeps it out of the search; the tools that take a series ID refuse one
+# of its IDs and point here), and every difference between editions is worked out in code.
+OUTLOOK_DATASET = "STEO_EDITIONS"
+OUTLOOK_MAX_AGE_DAYS = 92      # no reading from an edition more than about two months old (the server's own rule)
+OUTLOOK = {   # what: (EIA's code, the words, the sign it is shown with, the kind)
+    "brent": ("BREPUUS", "the Brent crude oil spot price", 1, "price"),
+    "wti": ("WTIPUUS", "the West Texas Intermediate crude oil price", 1, "price"),
+    "henry_hub": ("NGHHUUS", "the Henry Hub natural gas spot price", 1, "price"),
+    "world_production": ("PAPR_WORLD", "world production of petroleum and other liquids", 1, "flow"),
+    "world_consumption": ("PATC_WORLD", "world consumption of liquid fuels", 1, "flow"),
+    # EIA's line is net inventory WITHDRAWALS: positive is a draw. It is turned, so that a surplus (production above
+    # consumption, stocks building) is positive, as the server's own measure of it is.
+    "world_balance": ("T3_STCHANGE_WORLD", "the world balance of liquid fuels (production less consumption)", -1, "balance"),
+    "non_opec_supply": ("PAPR_NONOPEC", "production of petroleum and other liquids outside OPEC", 1, "flow"),
+    "us_crude_production": ("COPRPUS", "U.S. crude oil production", 1, "flow"),
+    "opec_crude": ("COPR_OPEC", "OPEC crude oil production", 1, "flow"),
+    "opec_plus_crude": ("COPR_OPECPLUS", "OPEC+ crude oil production", 1, "flow"),
+    "china_consumption": ("PATC_CH", "China's consumption of liquid fuels", 1, "flow"),
+    "oecd_stocks": ("PASC_OECD_T3", "OECD commercial inventories of crude oil and other liquids at the end of the year", 1, "stock"),
+    # Not here: the two retail prices (MGRARUS, DSRTUUS). The dataset's series for them end with the edition of 2024-07.
+}
+
+
+def outlook_year(edition: dt.date) -> int:
+    """The year an edition is read for when none is asked: its own year in its first six months, the next year
+    after (the rule of the server's measure of EIA's world balance)."""
+    return edition.year if edition.month <= 6 else edition.year + 1
+
+
+def outlook_series(what: str, year: int) -> str:
+    return f"{OUTLOOK_DATASET}.{OUTLOOK[what][0]}.{year}.M"
+
+
+def _revised(x: float, decimals: int = 2) -> str:
+    """A revision as words: "revised up by 0.83", "revised down by 1.20", "unchanged"."""
+    return "unchanged" if round(x, decimals) == 0 else f"revised {'up' if x > 0 else 'down'} by {abs(x):.{decimals}f}"
+
+
+def eia_outlook(source: DataSource, what: str, year: int | None = None) -> Reading | None:
+    """What the newest edition of EIA's Short-Term Energy Outlook gives for a year, and how the editions before it
+    saw the same year. None when the newest edition is old, or has no figure for the year asked."""
+    if what not in OUTLOOK:
+        return None
+    code, words, sign, kind = OUTLOOK[what]
+    today = clock.today()
+
+    def editions(y: int) -> list[tuple[dt.date, float]]:
+        return [(d, sign * v) for d, v in source.history(outlook_series(what, y)) if d <= today]
+
+    newest = max((h[-1][0] for h in (editions(today.year + 1), editions(today.year)) if h), default=None)
+    if newest is None or (today - newest).days > OUTLOOK_MAX_AGE_DAYS:
+        return None
+    target = year if year is not None else outlook_year(newest)
+    hist = editions(target)
+    if not hist or hist[-1][0] != newest:
+        return None   # the newest edition gives no figure for that year
+    sid, by = outlook_series(what, target), dict(hist)
+    hit = source.meta(sid)
+    units = (hit.units if hit else "") or ""
+    label = lambda d: f"{d:%Y-%m}"   # noqa: E731 - an edition is named by its month
+
+    def back(k: int) -> dt.date:
+        return dt.date.fromisoformat(_add_months(label(newest), -k) + "-01")
+
+    v = hist[-1][1]
+    # Every difference is named a change, so the answer check holds its direction (prose._signed).
+    values: dict[str, float] = {"latest_edition": round(v, 6)}
+    ended = dt.date(target, 12, 31) < today
+    text = (f"EIA's Short-Term Energy Outlook of {label(newest)} gives {words} for {target} as {v:.2f} {units}. "
+            + (f"{target} has ended, so most of that figure is measured." if ended else
+               f"{target} has not ended: the figure is EIA's forecast, not a measurement."))
+    one, three = by.get(back(1)), by.get(back(3))
+    if one is not None:
+        values.update({"edition_before": round(one, 6), "change_from_edition_before": round(v - one, 6)})
+        text += f" The edition of {label(back(1))} had {one:.2f}: {_revised(v - one)} in one edition."
+    if three is not None:
+        values.update({"three_editions_before": round(three, 6), "change_over_three_editions": round(v - three, 6)})
+        text += f" The edition of {label(back(3))} had {three:.2f}: {_revised(v - three)} over three editions."
+    first_day, first = hist[0]
+    if first_day < back(3):
+        values.update({"first_edition": round(first, 6), "change_since_first_edition": round(v - first, 6)})
+        text += (f" The first edition to cover {target}, that of {label(first_day)}, had {first:.2f}: "
+                 f"{_revised(v - first)} since.")
+    ids = [sid]
+    before = dict(editions(target - 1))
+    prev = before.get(newest)
+    if prev is not None:
+        ids.append(outlook_series(what, target - 1))
+        values.update({"year_before": round(prev, 6), "change_on_year_before": round(v - prev, 6)})
+        text += (f" For {target - 1} the same edition has {prev:.2f}: "
+                 + ("no change" if round(v - prev, 2) == 0 else f"a {'rise' if v > prev else 'fall'} of {abs(v - prev):.2f}")
+                 + f" from {target - 1} to {target}.")
+        prev_one = before.get(back(1))
+        if kind == "flow" and one is not None and prev_one is not None:
+            growth, growth_before = v - prev, one - prev_one
+            values.update({"change_on_year_before_in_edition_before": round(growth_before, 6),
+                           "change_of_growth": round(growth - growth_before, 6)})
+            text += (f" In the edition of {label(back(1))} that change from {target - 1} to {target} was {growth_before:+.2f}: "
+                     f"growth {_revised(growth - growth_before)}.")
+    return Reading(
+        key=f"eia_outlook:{what}:{target}", period=newest, units=units,
+        # The title names both years and no edition's month: a sentence that carries the reading's values under it
+        # (the suite's stand-in writes one) names the year of each, and is held to no one edition (prose._eia_outlook_problems).
+        title=f"EIA's outlook for {target}, with {target - 1} beside it: {words}, by its newest edition and the editions before it",
+        series_ids=ids, values=values, context=text,
+        note=("EIA publishes its Short-Term Energy Outlook once a month. Each figure here is what one edition gave for the "
+              f"whole of {target}: a date beside a figure is the month of an edition, never a month of data. A revision is "
+              "the difference between two editions' figures for the same year. It is EIA's outlook, one agency's: it is "
+              "not the IEA's or OPEC's, and it is not a price in a market."
+              + (" The balance is shown as production less consumption: above zero is a surplus, with stocks building; "
+                 "EIA prints the same line as net inventory withdrawals, with the opposite sign." if kind == "balance" else "")
+              + (" The yearly price is the mean of the edition's twelve monthly prices, which can differ from EIA's own "
+                 "yearly figure by a few tenths of a percent." if kind == "price" else "")))
+
+
 def default_units(r: Reading) -> dict[str, str]:
     """The unit of each value of the readings whose values are of one unit (or of two, named): a curve, a crack, a
     futures spread or crack, a positioning. The rest (evidence, watch, surprises, arbitrage, scenarios) mix units
     without naming them, and their values stay of unknown unit: matched on the number alone."""
     from .engine import units_of
     kind = r.key.split(":", 1)[0]
-    if kind in ("curve", "curve_move", "fspread", "positioning", "survey"):
+    if kind in ("curve", "curve_move", "fspread", "positioning", "survey", "eia_outlook"):
         return units_of(r.values, r.units)   # a survey reading: prices and their differences; its counts need none
     if kind in ("crack", "fcrack"):
         out = units_of(r.values, "Dollars per Barrel")
@@ -1736,6 +1856,9 @@ def compute(source: DataSource, key: str) -> Reading | None:
     try:
         if kind == "curve":
             return curve(source, rest)
+        if kind == "eia_outlook":
+            what, _, year = rest.partition(":")
+            return eia_outlook(source, what, int(year))
         if kind == "curve_move":
             market, _, days = rest.partition(":")
             return curve_move(source, market, int(days))

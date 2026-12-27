@@ -21,7 +21,7 @@ from pydantic_ai import Agent, ModelRetry, RunContext
 from . import balance, contradictions, engine, memory, metrics, prose, readings, record, releases, second_look, tracing, trail
 from .models import Change, DeskAnswer, Observation, Reading, SeriesFact, SeriesHit, Spread
 from . import clock
-from .sources import DATASETS, DataSource, ServerError
+from .sources import DATASETS, READ_BY_ID_ONLY, DataSource, ServerError
 
 
 @dataclass
@@ -234,6 +234,14 @@ def _emit(ctx: RunContext[Deps], tool: str, args: dict, hits=None) -> None:
     """Record one call for the trail and send its progress event, with only the values the tool validated
     (es_agent/trail.py): never a sentence the model wrote into an argument."""
     fn = globals().get(tool)
+    # A series of EIA's outlook by edition is read by get_eia_outlook and by no other tool: its value's date is an
+    # edition's month, and any other tool would call that "the latest month" of a forecast for another year.
+    for value in args.values():
+        for sid in (value if isinstance(value, (list, tuple)) else [value]):
+            if isinstance(sid, str) and sid.upper().startswith(tuple(d + "." for d in READ_BY_ID_ONLY)):
+                raise ModelRetry(f"{sid} is a series of EIA's Short-Term Energy Outlook by edition: a date in it is the "
+                                 "month of an edition, not a month of data, so this tool would misread it. Call "
+                                 "get_eia_outlook for what the editions say.")
     # A call to a tool that a look can ask for is noted by the key of the reading it asks for, from the moment it
     # is asked for: if it was a look and the data then refuses it, the answer does not owe it again
     # (second_look.owed).
@@ -424,6 +432,31 @@ def get_shale_survey(ctx: RunContext[Deps], view: Literal["breakeven", "forecast
     _emit(ctx, "get_shale_survey", {"view": view})
     return _keep(ctx, readings.survey(ctx.deps.source, view),
                  f"The Dallas Fed survey's {view} figures or recent WTI futures are missing, so no comparison is given.")
+
+
+@agent.tool
+def get_eia_outlook(ctx: RunContext[Deps],
+                    what: Literal["brent", "wti", "henry_hub", "world_production", "world_consumption", "world_balance",
+                                  "non_opec_supply", "us_crude_production", "opec_crude", "opec_plus_crude",
+                                  "china_consumption", "oecd_stocks"],
+                    year: int | None = None) -> Reading:
+    """What EIA's Short-Term Energy Outlook forecasts for a year, and how its monthly editions have revised it.
+    Gives the newest edition's figure for the year, the edition one month and three months before it and the first
+    edition that covered the year, each with the revision worked out; the same edition's figure for the year before
+    and the change between the two years; and, for production and consumption, how that growth was revised in the
+    last edition. `year`: leave it out for the year EIA's newest edition looks to (its own year in the first half
+    of a year, the next year after), or give this year or the next. world_balance is production less consumption:
+    above zero is a surplus, with stocks building.
+    Use for 'what does EIA expect for Brent next year', 'has EIA raised or cut its forecast', 'is the market
+    forecast to be in surplus', 'did EIA revise demand growth'. It is EIA's forecast, never yours and never a price
+    that was paid: say "EIA's outlook" or "EIA forecasts" in every sentence that carries one of its figures, name
+    the year the figure is for, and call a difference between two editions a revision. An edition is named by its
+    month as the title writes it ("the edition of 2026-12"): that month is when EIA published, not when anything
+    happened in the market. Do not compare it with the IEA's or OPEC's figures unless you read those too."""
+    _emit(ctx, "get_eia_outlook", {"what": what, "year": year})
+    return _keep(ctx, readings.eia_outlook(ctx.deps.source, what, year),
+                 f"EIA's newest outlook has no figure for {what} in {year or 'the year it looks to'}, or its newest edition "
+                 "is more than two months old.")
 
 
 @agent.tool
