@@ -1429,7 +1429,7 @@ OUTLOOK_RIGHT += [
     dict(readings=[air], summary="The seven-day average of 2.52 million people a day is a fall of 89,891 on the same dates a year earlier, a fall of 3.45%."),
     # a number that is also another reading's value is not held to these rules: it may be that one
     dict(readings=[air, freight.model_copy(update={"values": {"latest": 2519099.0, "percentile": 96.0, "years": 3, "spell_days": 110}})],
-         summary="The tanker freight proxy is at 2,519,099 USD."),
+         summary="The tanker freight proxy is at 2,519,099."),
 ]
 OUTLOOK_WRONG += [
     ("air travel: the average said of one day", dict(readings=[air], summary="TSA screened 2,519,099 people on 2026-12-25."), "is the average of seven days"),
@@ -1450,6 +1450,7 @@ OUTLOOK_WRONG += [
      "the sentence says the same weekdays"),
     ("air travel: the comparison named in the clause before, the wrong one", dict(readings=[air], summary="On the same weekdays a year earlier, air travel was down 3.45%."),
      "the sentence says the same weekdays"),
+    ("air travel: 'on average' in a clause before one day's count", dict(readings=[air], summary="On average, TSA screened 1,978,631 people a day."), "is the count of one day"),
     ("air travel: a percent no reading holds", dict(readings=[air], summary="Air travel is down 6.45% on the same dates a year earlier."), "6.45"),
 ]
 OUTLOOK_LIMIT = [

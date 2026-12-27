@@ -3238,6 +3238,7 @@ _air_oct, _air_jul, _air_sep = (_air_at(_dt.date(2026, m, d)) for m, d in ((10, 
 _xmas = _made27(lambda: _rd.air_travel(_Changed(_tsa_days(first=_dt.date(2024, 10, 1), last=_dt.date(2025, 12, 31)), cut={_tsa: _dt.date(2025, 12, 25)})))
 checks.append(("no reading when the count is more than two weeks old, or a day of one of the three weeks is missing; a day after today is not read",
                _air_on(_dt.date(2026, 11, 6)) is None and _air_on(_dt.date(2026, 11, 7)) is not None and _rd.AIR_TRAVEL_MAX_AGE_DAYS == 14
+               and _air_on(_dt.date(2026, 11, 7)).period == _dt.date(2026, 11, 7) and "in the seven days to 2026-11-07" in _air_on(_dt.date(2026, 11, 7)).context
                and all(_made27(lambda d=d: _rd.air_travel(_tsa_days(without=(d,)))) is None
                        for d in (_dt.date(2026, 11, 17), _dt.date(2025, 11, 15), _dt.date(2025, 11, 22), _dt.date(2026, 11, 15)))
                and _made27(lambda: _rd.air_travel(_tsa_days(without=(_dt.date(2026, 11, 14), _dt.date(2025, 11, 14), _dt.date(2025, 11, 23))))) == _air
