@@ -1774,7 +1774,14 @@ read and how it framed it. Five of them are mended in code here.
   only where that reading leads the answer; beside another reading the caveat keeps the count and the warning
   (`agent.short_of_side_signals`).
 
-`engine_controls.py` has 22 checks for these and `prose_controls.py` 12 true sentences and 9 false ones; 38
+A sixth finding is in the model's instructions and not in code: in five of the fifty answers the server's own
+reading for the question went unused ("Has TTF followed storage down?" was answered "both fell", where the
+server has a pattern for a gas price falling while storage is low for the season). The instructions now send
+three kinds of question to the signals and the forming reading first: what kind of move this is, what to watch,
+and one thing set against another. They also say each of the five rules above in a line, so that a first draft
+meets them.
+
+`engine_controls.py` has 23 checks for these and `prose_controls.py` 12 true sentences and 9 false ones; 38
 planted mistakes are each named by one of the two. Two recorded answers changed, in their titles and caveats
 only.
 

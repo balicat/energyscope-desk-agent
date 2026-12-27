@@ -3526,6 +3526,16 @@ _cc_leads31 = _made27(lambda: _agent.code_caveats(source, DeskAnswer(facts=[], r
 checks.append(("the caveats code writes for an answer hold the signals' short form beside another reading and the whole list where it leads",
                _beside31 in _cc_beside31 and _sig31.counter not in _cc_beside31 and "A caveat of its own." in _cc_beside31
                and _sig31.counter in _cc_leads31 and _beside31 not in _cc_leads31, str(_cc_beside31)[:300]))
+# (h) what the model is told (the sixth finding: the server's own reading for the question went unused in five of the
+# fifty answers; and one line for each of the rules above, so that a first draft meets them)
+checks.append(("the instructions send three kinds of question to the signals and the forming reading first, name the continuous front month, "
+               "and say the span, the report's dates, the record's two counts and the caveats code writes",
+               all(x in _agent.INSTRUCTIONS for x in (
+                   "For them read get_signals (what\n  fires now) and get_forming (what is one condition short, and how far off) first",
+                   "what kind of move this is", "what to watch or what matters now", "one thing set against another",
+                   "use the continuous front month\n  NYMEX.WTI.FRONT.D", "never the years asked for",
+                   "carry the date of their own section", "give the number that do not overlap only beside it",
+                   "do not guess that a later report \"may have been published\"")), ""))
 checks.append(("nothing in the answer review's section raised an error where a reading was expected", _raised27 == [], str(_raised27)))
 
 wrong = 0
