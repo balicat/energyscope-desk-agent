@@ -1483,7 +1483,7 @@ _CHANGE_DOWN = {"down", "fell", "fallen", "fall", "falling", "decrease", "decrea
                 "falls", "cuts", "lowered", "lowers"}
 # Not "growth": in "EIA cut demand growth by 0.06" it stands nearer the figure than the verb and would say a rise.
 # Right after a change and its unit, these say which way: "11.00 dollars per barrel lower than", "11.00 below its ...".
-_AFTER_UP, _AFTER_DOWN = {"higher", "up", "above"}, {"lower", "down", "below"}
+_AFTER_UP, _AFTER_DOWN = {"higher", "up", "above", "more"}, {"lower", "down", "below", "fewer", "less"}
 # A clause that one of these words opens and a comma closes has a subject of its own, and its direction word is not
 # the figure's: "As demand rose, WTI is 1.20 USD/bbl lower on the week" passed for a rise of WTI, and "As refiners cut
 # runs, WTI is 1.20 USD/bbl higher" was refused (the reviewer, 27 Dec 2026). Not every comma: in "rose 1.20 dollars a
@@ -2244,10 +2244,21 @@ def _eia_outlook_problems(answer: DeskAnswer, text: str) -> list[str]:
 # So a sentence that carries one of the reading's figures, and not a figure of something else in the answer, says:
 # for an average, that it is one; for a figure of one comparison, which comparison, in the figure's own clause (a
 # clause without a figure lends its words to the next); and it does not give the count to fuel.
-_AIR_AVERAGE_WORDS = {"average", "averaged", "averaging", "averages", "mean", "seven", "week", "weekly"}
-_AIR_SAME = {"dates": {"date", "dates"}, "weekdays": {"weekday", "weekdays"}}
-_AIR_PEOPLE_WORDS = {"travel", "travellers", "travelers", "passengers", "passenger", "people", "persons", "screened", "tsa",
-                     "checkpoint", "checkpoints", "airport", "airports"}
+_AIR_MEAN_WORDS = {"average", "averaged", "averaging", "averages", "mean"}
+_AIR_SPAN_WORDS = {"seven", "week", "weekly"}
+_AIR_RATE = re.compile(r"\b(?:a|per|each)\s+day\b|\bdaily\b", re.I)
+_AIR_SAME = {"dates": {"date", "dates", "calendar"}, "weekdays": {"weekday", "weekdays"}}
+_AIR_SAME_WEEKDAYS = re.compile(r"\bsame\s+days?\s+of\s+the\s+week\b", re.I)
+_AIR_FUEL_WORDS = {"fuel", "fuels", "kerosene", "jet"}
+_AIR_LIKE = re.compile(r"\blike[\s-]+for[\s-]+like\b", re.I)
+
+
+def _air_like(r) -> str | None:
+    """Which comparison the reading's own text calls like for like: 'dates', 'weekdays', 'both', 'neither'; None
+    when no holiday is near and it says nothing (readings.air_travel writes the sentence)."""
+    text = r.context or ""
+    only = re.search(r"Only the same (dates|weekdays) a year earlier stand", text)
+    return only[1] if only else "both" if "Both weeks a year earlier stand" in text else "neither" if "Neither week a year earlier stands" in text else None
 
 
 def _air_travel_problems(answer: DeskAnswer, text: str) -> list[str]:
@@ -2259,25 +2270,41 @@ def _air_travel_problems(answer: DeskAnswer, text: str) -> list[str]:
     problems: list[str] = []
     clean = _blank_dates(text)
     cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?;])\s+", clean)] + [len(clean)]
+    both = _AIR_SAME["dates"] | _AIR_SAME["weekdays"]
+    named_before: set[str] = set()
     for a, b in zip(cuts, cuts[1:]):
-        sentence = clean[a:b]
+        # "the same days of the week" is the same weekdays (the phrase keeps its length, so places in the sentence hold)
+        sentence = _AIR_SAME_WEEKDAYS.sub(lambda m: "same weekdays".ljust(len(m.group())), clean[a:b])
         words = {w.lower() for w in re.findall(r"[A-Za-z]+", sentence)}
+        named = {w for w in _AIR_SAME if words & _AIR_SAME[w]}
+        if _AIR_LIKE.search(sentence):
+            # which comparison is like for like is the reading's to say; a sentence that names none speaks of the one before it
+            for r in cited:
+                like, said_of = _air_like(r), named or named_before
+                if like in _AIR_SAME and said_of and like not in said_of:
+                    problems.append(f"the reading's like-for-like comparison is the same {like} a year earlier; the sentence says it of the same {sorted(said_of)[0]}")
+                elif like == "neither" and not words & {"neither", "no", "not", "none"}:
+                    problems.append("the reading says neither comparison is like for like (a holiday sits differently in both weeks a year earlier); "
+                                    "the sentence calls one like for like")
+        named_before = named or named_before
         stops = [0] + [c.end() for c in _TIE_CLAUSE_END.finditer(sentence)] + [len(sentence)]
-        scopes, lent, comparison = [], set(), set()
-        both = _AIR_SAME["dates"] | _AIR_SAME["weekdays"]
+        scopes, lent, comparison, mean_said = [], "", set(), False
         for s, e in zip(stops, stops[1:]):
-            said = lent | {w.lower() for w in re.findall(r"[A-Za-z]+", sentence[s:e])}
+            held = lent + " " + sentence[s:e]      # a clause without a figure lends its words to the next
+            said = {w.lower() for w in re.findall(r"[A-Za-z]+", held)}
+            # an average: the word, or a rate a day over seven days or a week ("2,519,099 people a day over seven days")
+            mean_here = bool(said & _AIR_MEAN_WORDS) or bool(_AIR_RATE.search(held) and said & _AIR_SPAN_WORDS)
+            mean_said = mean_said or mean_here     # once said, it holds for the clauses after: "..., against 2,608,990 on the same dates"
             # a comparison once named holds for the clauses after it until another is named: "89,891 fewer than on
             # the same dates a year earlier, a fall of 3.45%"
             comparison = said & both or comparison
-            said |= comparison
             figures = [t for t in _TOKEN.finditer(sentence[s:e]) if t.lastgroup == "num"]
             if figures:
-                scopes.append((s, e, said, figures))
-                lent = set()
+                scopes.append((said | comparison, mean_here, mean_said, figures))
+                lent = ""
             else:
-                lent = said
-        for s, e, said, figures in scopes:
+                lent = held
+        for said, mean_here, mean_so_far, figures in scopes:
             for m in figures:
                 tok = m.group().rstrip(",")
                 n, dp = _parse(tok)
@@ -2291,16 +2318,17 @@ def _air_travel_problems(answer: DeskAnswer, text: str) -> list[str]:
                     hit = {k.split("#")[0] for k, v in pool.items() if _quotes(v, n, dp)}
                     if not hit:
                         continue
-                    if "fuel" in words and not words & _AIR_PEOPLE_WORDS:
-                        problems.append(f"'{tok}' is a count of people screened at airport checkpoints, or a change of it; the sentence "
-                                        "gives it to fuel. Say what was counted")
+                    if words & _AIR_FUEL_WORDS:
+                        problems.append(f"'{tok}' is a count of people screened at airport checkpoints, or a change of it; a sentence that "
+                                        "carries it does not speak of fuel. Say what was counted, and say what it may mean for fuel in a "
+                                        "sentence of its own, without the figure")
                         break
                     averages = {k for k in hit if k.startswith("week_average")}
-                    if averages and not hit - averages and not words & _AIR_AVERAGE_WORDS:
+                    if averages and not hit - averages and not mean_so_far:
                         problems.append(f"'{tok}' is the average of seven days; the sentence has to say so (\"an average of {tok} "
                                         "people a day in the seven days to ...\")")
                         break
-                    if hit == {"last_day"} and said & {"average", "averaged", "averaging", "mean"} and not any(
+                    if hit == {"last_day"} and mean_here and not any(
                             k.startswith("week_average") and _quotes(v, *_parse(f.group().rstrip(",")))
                             for f in figures for k, v in pool.items()):
                         problems.append(f"'{tok}' is the count of one day; the sentence says it as an average")

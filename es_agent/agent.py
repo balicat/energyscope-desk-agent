@@ -467,7 +467,9 @@ def get_air_travel(ctx: RunContext[Deps]) -> Reading:
     weekdays). Use for 'is air travel above last year', 'how busy are US airports', and as one sign of jet fuel
     demand. Say the figure as an average of seven days and say which comparison a percent is: "on the same dates
     a year earlier" or "on the same weekdays a year earlier". When the reading says which of the two is like for
-    like, lead with that one. It counts people, not flights and not fuel: never call it jet fuel demand."""
+    like, lead with that one, and call no other one like for like. It counts people, not flights and not fuel:
+    a sentence that carries one of its figures does not speak of fuel; say what it may mean for jet fuel in a
+    sentence of its own, without a figure."""
     _emit(ctx, "get_air_travel", {})
     return _keep(ctx, readings.air_travel(ctx.deps.source),
                  "TSA's checkpoint numbers are more than two weeks old, or a day of the three weeks compared is missing.")

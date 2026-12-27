@@ -29,7 +29,7 @@
      "TSA.PASSENGERS.D"
     ],
     "table": [],
-    "title": "US air travel: people screened a day at TSA checkpoints, seven days against a year earlier",
+    "title": "US air travel: people screened at TSA checkpoints, seven days against a year earlier",
     "units": "persons",
     "value_units": {
      "change_on_same_dates": "persons",
@@ -52,7 +52,7 @@
    }
   ],
   "spreads": [],
-  "summary": "US air travel: people screened a day at TSA checkpoints, seven days against a year earlier on 2026-11-21: last_day 2516596.00, week_average 2466286.00, week_average_year_before_same_dates 2290295.00, change_on_same_dates up 175991.00, change_pct_on_same_dates up 7.68, week_average_year_before_same_weekdays 2373214.43, change_on_same_weekdays up 93071.57, change_pct_on_same_weekdays up 3.92."
+  "summary": "US air travel: people screened at TSA checkpoints, seven days against a year earlier on 2026-11-21: last_day 2516596.00, week_average 2466286.00, week_average_year_before_same_dates 2290295.00, change_on_same_dates up 175991.00, change_pct_on_same_dates up 7.68, week_average_year_before_same_weekdays 2373214.43, change_on_same_weekdays up 93071.57, change_pct_on_same_weekdays up 3.92."
  },
  "arb_us_europe": {
   "caveats": [],

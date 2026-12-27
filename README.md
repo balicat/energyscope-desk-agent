@@ -1902,21 +1902,21 @@ percent under the same date, which was Christmas Day on another weekday.
   series refuses one and names the tool to call.
 - **What the answer check holds a sentence to** (`prose._air_travel_problems`): the average is said as an average
   and one day's count is not; a figure of one comparison names it ("on the same dates", "on the same weekdays")
-  in its own clause, where a comparison named once holds for the clauses after it; and the count is not given to
-  jet fuel. Each rule answers a false sentence that passed when the reading was first tried on the lake: the
+  in its own clause, where a comparison named once holds for the clauses after it; only the comparison the reading names may be called like for like; and a sentence that carries one of its figures does not speak of
+  fuel at all (the reviewer showed that any word for people lifted a narrower rule: "TSA numbers point to jet fuel demand up 7.68%"). Each rule answers a false sentence that passed when the reading was first tried on the lake or in review: the
   average said of one day, the two percents under each other's names, a percent with no word on what it is
   measured against, "jet fuel demand is down 3.45%". A count of people may be said in millions.
 - **The sheet** (`excel._air_travel`): the seven days by `ES.Value`, the newest first so that it is the tab's
   date; each day of the two weeks a year earlier once (the two share six days); the means with `AVERAGE`.
 
 One question joined the suite ("Is US air travel running above last year?"): 55 questions, 440 assertions.
-`engine_controls.py` has 9 checks from days written by a rule a hand can follow; `prose_controls.py` 12 true
-sentences and 13 false ones; 50 planted mistakes are each named by one of the two.
+`engine_controls.py` has 9 checks from days written by a rule a hand can follow; `prose_controls.py` 19 true
+sentences and 24 false ones; 65 planted mistakes are each named by one of the two.
 
 Not held, or known: it counts people screened, not flights and not fuel burned, and the reading's note says so;
 how far it tracks jet fuel demand is not measured here. The holidays are six, on fixed rules; a storm or a strike
-is not known to it. "89,891 fewer than on the same dates" is sent back for a change with no direction ("a fall of
-89,891" passes). No live model has met the tool.
+is not known to it. Two comparisons named in one clause with their figures exchanged pass ("against the same dates and weekdays ... fell 2.87% and 3.45%"). The true "rose 7.68% on the same dates a year earlier and 3.92% on the same weekdays" is sent back: the second figure stands too far from its verb.
+A question about one past day has no tool (every other tool refuses the series). No live model has met the tool.
 
 ## Files
 

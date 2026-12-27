@@ -1908,9 +1908,9 @@ def air_travel(source: DataSource) -> Reading | None:
                     "Neither week a year earlier stands as many days from each: both comparisons are distorted."))
     return Reading(
         key="air_travel:us", period=last, units=units,
-        # no "average" in the title: a sentence that carries the reading's values under it (the suite's stand-in writes
-        # one) would say the one day's count as an average (prose._air_travel_problems)
-        title="US air travel: people screened a day at TSA checkpoints, seven days against a year earlier",
+        # no "average" and no "a day" in the title: a sentence that carries the reading's values under it (the suite's
+        # stand-in writes one) would say the one day's count as an average (prose._air_travel_problems)
+        title="US air travel: people screened at TSA checkpoints, seven days against a year earlier",
         series_ids=[AIR_TRAVEL_SERIES], values=values, context=text,
         note=("TSA counts the people screened at airport checkpoints in the United States each day. The count moves with the "
               "day of the week and with holidays, so one day is never set against another here: the figure is the average of "

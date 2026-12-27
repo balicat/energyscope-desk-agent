@@ -3216,7 +3216,7 @@ checks.append(("its text is written by code: the average and the day, the two we
                "In the same seven dates a year earlier, 2025-11-15 to 2025-11-21, the average was 1,930,000: a rise of 5.18%. In the seven days on the same "
                "weekdays a year earlier, 2025-11-16 to 2025-11-22, it was 1,940,000: a rise of 4.64%. A holiday is near these weeks (Thanksgiving Day). "
                "Only the same weekdays a year earlier stand as many days from each: that is the like-for-like comparison."
-               and "average" not in _air.title and "one day is never set against another" in _air.note and "not flights and not jet fuel burned" in _air.note,
+               and "average" not in _air.title and "a day" not in _air.title and "one day is never set against another" in _air.note and "not flights and not jet fuel burned" in _air.note,
                str(_air and _air.context)))
 _air_on = lambda day, **k: _made27(lambda: _rd.air_travel(_tsa_days(last=day, **k)))  # noqa: E731
 
@@ -3235,6 +3235,11 @@ def _air_at(day):
 
 
 _air_oct, _air_jul, _air_sep = (_air_at(_dt.date(2026, m, d)) for m, d in ((10, 15), (7, 6), (9, 9)))
+# ten days before Thanksgiving a holiday is near and eleven days before it is not; a week late in a year looks into the
+# next year for New Year's Day, and one early in a year back to Christmas; a week that holds a 29 February
+_air_10, _air_11, _air_dec, _air_jan, _air_leap = (_air_at(d) for d in (_dt.date(2026, 11, 16), _dt.date(2026, 11, 15), _dt.date(2026, 12, 27),
+                                                                        _dt.date(2026, 1, 4), _dt.date(2028, 3, 2)))
+_sh_leap = _made27(lambda: _excel26.for_reading(_air_leap, _tsa_days(first=_dt.date(2027, 1, 1), last=_dt.date(2028, 3, 2)))) or []
 _xmas = _made27(lambda: _rd.air_travel(_Changed(_tsa_days(first=_dt.date(2024, 10, 1), last=_dt.date(2025, 12, 31)), cut={_tsa: _dt.date(2025, 12, 25)})))
 checks.append(("no reading when the count is more than two weeks old, or a day of one of the three weeks is missing; a day after today is not read",
                _air_on(_dt.date(2026, 11, 6)) is None and _air_on(_dt.date(2026, 11, 7)) is not None and _rd.AIR_TRAVEL_MAX_AGE_DAYS == 14
@@ -3251,7 +3256,13 @@ checks.append(("the holidays travel gathers around stand on their own days, the 
                and _air_jul.context.endswith("A holiday is near these weeks (Independence Day). Only the same dates a year earlier stand as many "
                                              "days from each: that is the like-for-like comparison.")
                and _air_sep.context.endswith("(Labor Day). Neither week a year earlier stands as many days from each: both comparisons are distorted.")
-               and _rd.AIR_TRAVEL_HOLIDAY_DAYS == 10 and clock.today() == _dt.date(2026, 11, 21), str(_air_sep and _air_sep.context[-160:])))
+               and _rd.AIR_TRAVEL_HOLIDAY_DAYS == 10 and clock.today() == _dt.date(2026, 11, 21)
+               and None not in (_air_10, _air_11, _air_dec, _air_jan, _air_leap) and "(Thanksgiving Day)" in _air_10.context and "holiday" not in _air_11.context
+               and "(Christmas Day, New Year's Day). Only the same dates" in _air_dec.context and "(Christmas Day, New Year's Day). Only the same dates" in _air_jan.context
+               and _air_leap.period == _dt.date(2028, 3, 2) and len(_sh_leap) == 1 and len(_sh_leap[0].rows) == 23
+               and [r.formula for r in _sh_leap[0].rows][8:17] == [f'=ES.Value("{_tsa}","{_dt.date(2027, 3, 4) - _dt.timedelta(days=k)}")' for k in range(9)]
+               and [r.formula for r in _sh_leap[0].rows][17:19] == ["=AVERAGE(B11:B17)", "=AVERAGE(B9:B15)"],
+               str((_air_sep and _air_sep.context[-160:], _air_dec and _air_dec.context[-150:], [r.formula for s in _sh_leap for r in s.rows][8:19]))))
 checks.append(("every change of the reading has 'change' in its name, its counts carry the reading's unit and its percents none, and it rebuilds from its key and from no other",
                _air is not None and all(("change" in k) == (k not in ("last_day", "week_average", "week_average_year_before_same_dates", "week_average_year_before_same_weekdays"))
                                         for k in _air.values)
