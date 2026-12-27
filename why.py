@@ -282,6 +282,28 @@ def unmatched(problem: str) -> list[str]:
     return re.findall(r"'([^']*)'", m[1]) if m and m[2] == "match no value" else []
 
 
+def named(problem: str) -> list[str]:
+    """The things such a problem names, each without the reason the check put after it in brackets."""
+    return [w.split(" (")[0] for w in unmatched(problem)]
+
+
+def draft_caveats(n: int, draft: dict) -> list[str]:
+    """What a refused draft's caveats add to its problems. A problem can stand in a caveat: on 27 Dec 2026 four drafts
+    of one question went back for "two years", words that were in none of the four summaries. Since that day a kept
+    draft holds its caveats and the send-back says "are in your caveats"; the caveats are shown when it says so, or
+    when a thing a problem names is not in the kept summary. An older draft kept its summary only: say that then."""
+    problems = [str(p) for p in draft.get("problems") or []]
+    text = str(draft.get("summary") or "").lower()
+    absent = [w for p in problems for w in named(p) if w.lower() not in text]
+    kept = [str(c) for c in draft.get("caveats") or []]
+    if kept and (absent or any("are in your caveats" in p for p in problems)):
+        return [f"  draft {n} caveat: {_short(c, 220)}" for c in kept[:6]]
+    if absent:
+        return [f"  draft {n}: {', '.join(absent[:6])} not in the kept summary, and no caveat of the draft is kept "
+                "(a draft's caveats are kept since 2026-12-27): the problem may have stood in one"]
+    return []
+
+
 def mask(text: str) -> str:
     """A sentence with its particulars taken out, so that like reasons count together."""
     text = re.sub(r"'[^']*'|\"[^\"]*\"|\[[^\]]*\]", "...", str(text))
@@ -323,6 +345,7 @@ def one(line: dict, by_id: dict) -> tuple[list[str], dict]:
     for n, draft in enumerate(line.get("sent_back") or [], 1):
         for problem in (draft.get("problems") or [])[:4]:
             out.append(f"  draft {n} sent back: {_short(problem, 220)}")
+        out += draft_caveats(n, draft)
     if answer.get("summary"):
         out.append(f"  answer: {_short(answer['summary'], 320)}")
     if answer:

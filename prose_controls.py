@@ -1520,6 +1520,10 @@ OUTLOOK_WRONG += [
     # mistake that took them out of the list was named by no sentence)
     ("window: 'different in the two years earlier'", dict(readings=[air], summary="Air travel was different in the two years earlier."), "window of 2 years"),
     ("window: 'between the two years prior'", dict(readings=[air], summary="The gap between the two years prior was larger."), "window of 2 years"),
+    # the tester's two nits on 62d310d (idea 446): "compared with" a year, and the two years named by their numbers
+    ("window: 'in the two years compared with' a year", dict(readings=[air], summary="Travel grew in the two years compared with 2024."), "window of 2 years"),
+    ("window: the same after a word of differing", dict(readings=[air], summary="Air travel was different in the two years compared with the years before."), "window of 2 years"),
+    ("window: 'between the two years' and their numbers", dict(readings=[air], summary="Travel rose between the two years 2025 and 2026."), "window of 2 years"),
     ("window: 'same' is no word of differing", dict(readings=[air], summary="Air travel on the same dates grew in the two years."), "window of 2 years"),
     ("window: 'the average of the two years compared'", dict(readings=[air], summary="The average of the two years compared is higher."), "window of 2 years"),
     # the form holds the word "two": three years compared are no comparison this reading makes

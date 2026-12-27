@@ -208,6 +208,23 @@ with tempfile.TemporaryDirectory() as folder:
     check("What is the WTI price?" in run("--since", "2026-12-26", "--all"), "3 --all shows every question")
     check("  draft 1 sent back: Summary numbers ['12', '1994'" in day and "  draft 2 sent back: '14.24' is a change" in day,
           "3 each draft that was sent back, with its problems")
+    check("  draft 1: 12, 1994, May 2, 2.49, 2026-11-11, 1,250 not in the kept summary, and no caveat of the draft is kept" in day
+          and "  draft 2:" not in day and "  draft 1 caveat" not in day,
+          "3 a draft whose problem names things that are not in its kept summary says that no caveat was kept; a draft whose problem names nothing says nothing")
+    two = "Summary numbers ['two years (no reading or fact uses a window of 2 years)'] match no value in facts, spreads or cited readings."
+    said = "Of these, ['two years (no reading or fact uses a window of 2 years)'] are in your caveats, not in the summary: change or drop that caveat."
+    cav = ["Over the last two years air travel has grown.", "TSA counts people screened."]
+    check(why.draft_caveats(3, {"problems": [two, said], "summary": "Air travel is down.", "caveats": cav})
+          == [f"  draft 3 caveat: {c}" for c in cav]
+          and why.draft_caveats(3, {"problems": [two], "summary": "Air travel is down.", "caveats": cav}) == [f"  draft 3 caveat: {c}" for c in cav]
+          and why.draft_caveats(3, {"problems": [two], "summary": "Over the last two years air travel has grown.", "caveats": cav}) == []
+          and "".join(why.draft_caveats(3, {"problems": [two], "summary": "Air travel is down."})).startswith("  draft 3: two years not in the kept summary")
+          # the words stand in the summary in a form the check takes and in a caveat in one it refuses: only the send-back says where
+          and why.draft_caveats(3, {"problems": [two, said], "summary": "The holiday sits on different days in the two years compared.", "caveats": cav})
+          == [f"  draft 3 caveat: {c}" for c in cav]
+          and why.draft_caveats(3, {"problems": ["'14.24' is a change and the sentence does not say which way."], "summary": "x", "caveats": cav}) == []
+          and why.named(two) == ["two years"],
+          "3 a kept draft's caveats are shown when the send-back says the problem is in one, or when what it names is not in the summary; not otherwise")
     check('   2. search_series          "Saudi crude oil exports" in JODI' in day and "-> nothing found" in day, "3 a step's line")
     check("(no trace; the answer's own trail" in day, "3 without a trace the answer's own trail is shown, and said to be that")
     check("  why: The model's summary did not pass the checks." in day and "  check: PET.RWTC.D: the answer says 89.53" in day

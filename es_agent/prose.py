@@ -1401,11 +1401,12 @@ _WINDOW = re.compile(r"\b(\d{1,2}|" + "|".join(_YEARWORD) + r")(?:-|\s+)(?:(?:ea
 # with the comparing in the words themselves: "in the two years compared", "between the two years", and "in [each
 # of | both of] the two years" after a word of differing in the same clause ("fell on a different weekday in each of
 # the two years"). Not where the words go on to make it a span ("in the two years to 2026-12-25", "the two years
-# earlier"). "The last two years", "a two-year average", "for the two years", "two years of data" stay windows.
+# earlier", "the two years compared with 2024", "between the two years 2024 and 2026": the tester's two, idea 446).
+# "The last two years", "a two-year average", "for the two years", "two years of data" stay windows.
 # The first form asked only for a word of comparing somewhere in the sentence, and "same" is in nearly every air
 # travel sentence ("on the same dates"): "the highest for the two years" passed beside it (the tester, 27 Dec 2026).
 _TWO_COMPARED = re.compile(r"\b(?:(?P<between>between)|in(?:\s+(?:each|both)\s+of)?)\s+the\s+two\s+years\b"
-                           r"(?!\s+(?:to|since|through|until|ending|ended|of|before|after|up|from|earlier|prior|previous|past|ago|back)\b)"
+                           r"(?!\s+(?:to|since|through|until|ending|ended|of|before|after|up|from|earlier|prior|previous|past|ago|back|compared\s+(?:with|to)|(?:19|20)\d\d)\b)"
                            r"(?P<compared>\s+compared\b)?", re.I)
 _DIFFERING = re.compile(r"\b(?:different|differently|differs?|differed)\b", re.I)
 
