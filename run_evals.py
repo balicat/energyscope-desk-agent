@@ -1,7 +1,7 @@
 """Eval suite: desk questions scored on grounding, series choice, abstention and tool budget.
 
     python run_evals.py                                  # offline: scripted model, Parquet lake
-    python run_evals.py --no-guard --expect-failures 3   # control: validator off, the evals must catch the planted errors
+    python run_evals.py --no-guard --expect-failures 4   # control: validator off, the evals must catch the planted errors
     python run_evals.py --model anthropic:claude-haiku-5-5 --gate      # live model; exit 1 on any failed assertion
     python run_evals.py --source fixture --gate --golden check         # CI: frozen data, no lake, no key
 
