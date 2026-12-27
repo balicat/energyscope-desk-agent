@@ -1384,11 +1384,21 @@ OUTLOOK_RIGHT += [
     dict(facts=[wti_up], summary="As refiners cut runs, WTI is 1.20 USD/bbl higher on the week."),
     dict(facts=[wti_up], summary="WTI rose 1.20 USD/bbl, below expectations."),
     dict(facts=[wti_up], summary="While output falls, WTI rises 1.20 USD/bbl on the week."),
+    dict(facts=[wti_up], summary="As expected, WTI rose 1.20 USD/bbl."),
+    dict(facts=[wti_up], summary="Since 2026-11-10, WTI is 1.20 USD/bbl higher."),
+    dict(facts=[wti_up], summary="Output fell, and WTI is 1.20 USD/bbl higher on the week."),
+    # Known, and it costs a retry and nothing worse: "WTI rose on the week, and by 1.20 USD/bbl." is sent back, because
+    # ", and" ends the clause the verb stands in though the subject is the same.
 ]
 OUTLOOK_WRONG += [
     ("direction: an earlier clause's verb said of the figure (grows)", dict(facts=[wti_up], summary="As demand grows, WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
     ("direction: an earlier clause's verb said of the figure (rises)", dict(facts=[wti_up], summary="While output rises, WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
     ("direction: an earlier clause's verb said of the figure (rose)", dict(facts=[wti_up], summary="As demand rose, WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
+    ("direction: the earlier clause opens with 'when'", dict(facts=[wti_up], summary="When demand grows, WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
+    ("direction: the earlier clause opens with 'since'", dict(facts=[wti_up], summary="Since output rises, WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
+    ("direction: the earlier clause opens with 'with'", dict(facts=[wti_up], summary="With demand rising, WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
+    ("direction: the earlier clause ends with ', and'", dict(facts=[wti_up], summary="Demand grows, and WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
+    ("direction: the earlier clause ends with ', but'", dict(facts=[wti_up], summary="Demand rose, but WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
 ]
 OUTLOOK_LIMIT = [
     # the tester's two false passes (27 Dec 2026): a level after "raised ... to" is held to no direction (it was cut in the

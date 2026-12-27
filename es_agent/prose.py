@@ -1486,7 +1486,10 @@ _AFTER_UP, _AFTER_DOWN = {"higher", "up", "above"}, {"lower", "down", "below"}
 # the figure's: "As demand rose, WTI is 1.20 USD/bbl lower on the week" passed for a rise of WTI, and "As refiners cut
 # runs, WTI is 1.20 USD/bbl higher" was refused (the reviewer, 27 Dec 2026). Not every comma: in "rose 1.20 dollars a
 # barrel, or 1.38%, to 88.10" the verb is the percent's too.
-_CLAUSE_OPENS = {"as", "while", "despite", "although", "whereas"}
+# The same for a clause that a comma closes and "and" or "but" follows: "Demand grows, and WTI is 1.20 lower".
+_CLAUSE_OPENS = {"as", "while", "despite", "although", "whereas", "when", "since", "after", "before", "once", "if", "though",
+                 "because", "with", "until"}
+_CLAUSE_JOINS = re.compile(r"\s*(?:and|but)\b", re.I)
 _LEVEL_UP, _LEVEL_DOWN = {"above", "over", "premium"}, {"below", "under", "beneath", "discount"}
 # For a balance's figures against usual only (keys ending _vs_usual), "higher/lower/more/less/fewer than usual" are
 # read too: "1,235 thousand barrels a day lower than usual" passed when the flow ran above (an independent review,
@@ -2402,10 +2405,12 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                          and _speaks_of_the_short(sentence, found[i].start()))
                 if short:
                     rose = not rose
-                # the last comma before the figure that closes a clause opened by "as", "while", ...: nothing before it is read
+                # the last comma before the figure that closes a clause opened by "as", "while", ..., or that "and" or
+                # "but" follows: nothing before it is read
                 earlier = [-1] + [c for c in commas if c < found[i].start()]
                 closed = max((c for p, c in zip(earlier, earlier[1:])
-                              if (re.match(r"\s*([A-Za-z]+)", sentence[p + 1:c]) or [""] * 2)[1].lower() in _CLAUSE_OPENS), default=-1)
+                              if (re.match(r"\s*([A-Za-z]+)", sentence[p + 1:c]) or [""] * 2)[1].lower() in _CLAUSE_OPENS
+                              or _CLAUSE_JOINS.match(sentence, c + 1)), default=-1)
                 before = [w for (k, w), at in zip(reversed(toks[max(0, i - 8):i]), reversed(found[max(0, i - 8):i])) if k == "word" and at.start() > closed]
                 # the change of a curve's gap may be said with widened / narrowed: "the gap widened by 1.46" is the
                 # sentence the live model writes first, and it was sent back in 4 of 6 answers (a paid check, 22 Dec 2026)
