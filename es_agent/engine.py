@@ -20,7 +20,7 @@ import datetime as dt
 import math
 import re
 
-from . import clock, contradictions, readings, releases, sources
+from . import clock, contradictions, prose, readings, releases, sources
 from .models import Reading
 from .periods import all_quarterly, as_quarters, period_label, quarter_label
 from .sources import DataSource, ServerError, parse_period
@@ -141,10 +141,49 @@ def _last_date(source: DataSource, ids: list[str]) -> dt.date:
     return min(last) if last and len(last) == len(ids) else today
 
 
-def _ended(source: DataSource, ids: list[str], years: int) -> tuple[str, str]:
+# A nearby-month series is as old as its archive: NYMEX.WTI.M1.D begins on 2026-10-21. The same market's continuous
+# front month holds the years. Asked for "the correlation of oil and equities" the live model took the benchmark
+# list's front month, and the answer was "the rolling correlation could not be computed" (the adviser's answer
+# review, question 050, 27 Dec 2026); a percentile "of three years" over nine weeks is the same fault, answered.
+# A window tool refuses such a series and names the one with the history, when the lake holds it. The two are not
+# the same price on every day (Yahoo's continuous contract rolls before expiry), so the reading that follows is of
+# the series it names and not of the nearby month.
+LONGER_HISTORY = {"NYMEX.WTI.M1.D": "NYMEX.WTI.FRONT.D"}
+SHORT_BY_DAYS = 45   # a series that begins this far inside the window asked for has a shorter history
+
+
+def _first_date(source: DataSource, series_id: str, start: dt.date) -> dt.date | None:
+    hist = source.history(series_id, start=start)
+    return hist[0][0] if hist else None
+
+
+def _has_the_history(source: DataSource, ids: list[str], start: dt.date, years: int) -> None:
+    """Refuse a window on a series whose history is shorter than the window when another series of the same
+    market has it (LONGER_HISTORY) and the source holds that one."""
+    for sid in ids:
+        other = LONGER_HISTORY.get(sid)
+        if not other or other in ids or source.meta(other) is None:
+            continue
+        first, theirs = _first_date(source, sid, start), _first_date(source, other, start)
+        if first is None or theirs is None or first <= start + dt.timedelta(days=SHORT_BY_DAYS):
+            continue
+        if theirs > first - dt.timedelta(days=SHORT_BY_DAYS):
+            continue    # the other series is no longer: nothing to send the model to
+        raise ServerError(f"{sid} begins on {first}: a window of {years} years would hold only the "
+                          f"{(clock.today() - first).days} days since then. {other} is the same market's continuous "
+                          f"front-month price and has the whole window: ask again with {other}.")
+
+
+def _ended(source: DataSource, ids: list[str], years: int, send_on: bool = True) -> tuple[str, str]:
     """A window of `years` ending on the series' last common date (see `_last_date`); the start counts back from
-    today, as it always has, so the window holds at least `years` years of the series."""
+    today, as it always has, so the window holds at least `years` years of the series. A series that has too
+    little history for the window, where another has it, is refused here (`_has_the_history`): every window tool
+    comes through this function, and a stored request that is built again does not. Not (`send_on` False) for a
+    spread of two series, which must be like for like: a continuous series is refused there beside a nearby month
+    (readings.pairing_note), so the model would be sent from one refusal to the other."""
     start, _ = _window(years)
+    if send_on:
+        _has_the_history(source, ids, dt.date.fromisoformat(start), years)
     return start, _last_date(source, ids).isoformat()
 
 
@@ -163,11 +202,10 @@ def _shorter(source: DataSource, ids: list[str], body: dict, years: int) -> str:
             return ""
         firsts.append(hist[0][0])
     first = max(firsts)
-    if first <= start + dt.timedelta(days=45):
+    if first <= start + dt.timedelta(days=SHORT_BY_DAYS):
         return ""
     which = ids[firsts.index(first)]
-    return (f"Shorter history: {which} begins on {first}, so these figures are taken over the "
-            f"{(dt.date.fromisoformat(body.get('end', str(clock.today()))) - first).days} days since then, not over {years} years.")
+    return readings.shorter_text(which, first, dt.date.fromisoformat(body.get("end", str(clock.today()))), years, "these figures")
 
 
 def _window(years: int) -> tuple[str, str]:
@@ -211,6 +249,14 @@ def _reading(tool: str, action: str, body: dict, key: str, title: str, period: d
              series_ids: list[str], values: dict[str, float], context: str = "", note: str = "",
              counter: str = "", hypothetical: bool = False, value_units: dict[str, str] | None = None,
              most: int = MAX_CONTEXT) -> Reading:
+    # A reading whose history is shorter than the window asked for says the span it has in its title too: "the
+    # spread against its own history, last 3 years" stood over a rank taken on 388 days, and the answer wrote
+    # "its three-year norm" (the adviser's question 043, 27 Dec 2026; readings.percentile's title said it already).
+    # With a comma and "not": a sentence that repeats the title is then one sentence, and one that denies the years.
+    short = prose.SHORTER.search(counter)
+    if short:
+        title = title.replace(f"last {short['years']} years",
+                              f"since {short['first']} ({short['days']} days, not the {short['years']} years asked for)")
     if all_quarterly(series_ids):
         # a-quarter-is-a-quarter-2026-12-21 (the tester's review of 75d0837): the period of a quarterly reading is
         # the quarter's first day, and written as a date it is a day on which nothing happened. Its text writes
@@ -263,9 +309,8 @@ def _percentile(source, body, years):
         ctx += " " + sentence
     short = ""
     try:
-        if parse_period(first) > dt.date.fromisoformat(body["start"]) + dt.timedelta(days=45):
-            short = (f"Shorter history: {body['series']} begins on {first}, so its percentile and statistics are taken "
-                     f"since then, not over {years} years.")
+        if parse_period(first) > dt.date.fromisoformat(body["start"]) + dt.timedelta(days=SHORT_BY_DAYS):
+            short = readings.shorter_text(body["series"], parse_period(first), end, years, "its percentile and statistics")
     except ValueError:
         pass
     return _reading("percentile", "percentile", body, f"percentile:{body['series']}:{years}",
@@ -501,7 +546,7 @@ def _pair(tool: str, action: str, title: str, units: str | None = None, context=
         if not 1 <= years <= 20:
             raise ServerError("years must be 1 to 20")
         _name(source, series_a), _name(source, series_b)
-        start, end = _ended(source, [series_a, series_b], years)
+        start, end = _ended(source, [series_a, series_b], years, send_on=not like_for_like)
         return rebuild_pair(source, {"series_a": series_a, "series_b": series_b, "start": start, "end": end, **params}, years)
 
     def rebuild_pair(source, body, years):
@@ -723,6 +768,30 @@ SIGNAL_COUNTS = ("signals_evaluated", "active_count", "contradiction_count", "co
                  "contradictions_not_evaluated", "signals_in_catalogue", "signals_not_evaluated")
 
 
+def _report_dates(rows: list[dict]) -> list[tuple[str, str]]:
+    """(the sections that share it, in the table's order; the date their rows carry), one pair per date. A standing
+    report is a table of rows with dates of their own: on 27 Dec 2026 the petroleum report held stocks and supply
+    for the week ending 2026-12-18, retail prices of 2026-12-21 and spot prices of 2026-12-22, its title said
+    "as of 2026-12-22", and two live answers dated the week's stocks "as of 2026-12-22" (the adviser's answer
+    review, questions 022 and 039). A section whose rows carry several dates gives its first and last."""
+    spans: dict[str, list[dt.date]] = {}
+    for r in rows:
+        try:
+            day = parse_period(str(r.get("period") or ""))
+        except ValueError:
+            continue
+        spans.setdefault(str(r.get("section") or "The rows"), []).append(day)
+    by_date: dict[str, list[str]] = {}
+    for section, days in spans.items():
+        when = str(min(days)) if min(days) == max(days) else f"{min(days)} to {max(days)}"
+        by_date.setdefault(when, []).append(section)
+    return [(_and(sections), when) for when, sections in by_date.items()]   # a section's name as the table writes it
+
+
+def _and(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
 def _report(source, body):
     doc = source.action("report", body)
     rows = doc.get("rows") or []
@@ -804,6 +873,11 @@ def _report(source, body):
     vu.update(_threshold_units(_catalogue, _firing))
     units = sorted({u for r in rows for u in (r.get("units"), r.get("display_units")) if u})
     parts = [f"Headline: {n.get('headline', '')}"]
+    # The rows' own dates, first after the headline: a figure is dated by its row, never by the table's last date.
+    dated = _report_dates(rows)
+    if len(dated) > 1:
+        parts.append("Dates: " + "; ".join(f"{sections} dated {when}" for sections, when in dated)
+                     + ". Give a figure the date of its own section.")
     # before the long lists, so that the cut at REPORT_MAX_CONTEXT cannot take it
     parts += [f"Change on the week measured against the report of {before}, {days} days before the row's latest "
               f"(more than one report a week), for: {', '.join(names)}."
@@ -827,8 +901,12 @@ def _report(source, body):
                  + (" rank_percentile is a position's rank among its own last window_weeks weekly reports, the percentile "
                     "its rule reads." if ranked else ""))
     period = _period(doc, "latest_period")
+    # the title dates the table by its rows when they do not share one date ("... standing report: Stocks and Supply
+    # dated 2026-12-18; Retail prices dated 2026-12-21; Spot prices dated 2026-12-22"), and as before when they do
+    when = ("standing report: " + "; ".join(f"{sections} dated {day}" for sections, day in dated)
+            if len(dated) > 1 else f"standing report as of {period}")
     return _reading("report", "report", body, f"report:{body['preset']}" + (f":{body['as_of']}" if body.get("as_of") else ""),
-                    f"{PRESETS[body['preset']].split(':')[0]}, standing report as of {period}", period,
+                    f"{PRESETS[body['preset']].split(':')[0]}, {when}", period,
                     "; ".join(units) or "as each row", sorted({r.get('series_id') for r in rows if r.get('series_id')}),
                     values, " ".join(parts), "written by the server's rules, the same text on every run", value_units=vu,
                     most=REPORT_MAX_CONTEXT)

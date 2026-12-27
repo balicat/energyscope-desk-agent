@@ -727,6 +727,21 @@ def _listed(days: list[dt.date]) -> str:
     return f"The reports of {', '.join(names[:-1])} and {names[-1]}"
 
 
+# The caveat on a shorter history, in one form: prose.window_problems reads the day it begins, the days it holds and
+# the years asked for out of it (prose.SHORTER), and engine._reading writes a title from it.
+def shorter_text(which: str, first: dt.date, end: dt.date, years: int, what: str) -> str:
+    """ "Shorter history: X begins on D, so <what> are taken over the N days since then, not over Y years." When the
+    days are under half the window asked for, one sentence more: where a figure sits in so short a stretch is not
+    what is usual. On 27 Dec 2026 a live answer called a Brent backwardation of 17 percent "near its three-year
+    norm, at the 57.43 percentile" of 388 days, all of them inside the disruption (the adviser's question 043)."""
+    days = (end - first).days
+    text = f"Shorter history: {which} begins on {first}, so {what} are taken over the {days} days since then, not over {years} years."
+    if days < 366 * years / 2:
+        text += (" That is under half the window asked for: where the latest figure sits in so short a stretch does "
+                 "not say what is usual over a longer one.")
+    return text
+
+
 def percentile(source: DataSource, series_id: str, years: int = 3) -> Reading | None:
     """Where the latest value sits in its own last `years` years, and when it was last this unusual."""
     hit = source.meta(series_id)
@@ -756,13 +771,12 @@ def percentile(source: DataSource, series_id: str, years: int = 3) -> Reading | 
     short = hist[0][0] > _since(366 * years) + dt.timedelta(days=45)
     # The title says the window the data has: "against its last 3 years" over 18 days of history contradicted the
     # reading's own counter line (found by the second reader, 23 Nov 2026).
-    title = (f"{hit.name}: latest against its history since {hist[0][0]} ({(d - hist[0][0]).days} days; {years} years asked for)"
+    title = (f"{hit.name}: latest against its history since {hist[0][0]} ({(d - hist[0][0]).days} days, not the {years} years asked for)"
              if short else f"{hit.name}: latest against its last {years} years")
     return Reading(key=f"percentile:{series_id}:{years}", title=title,
                    period=d, units=hit.units, series_ids=[series_id], values=values,
                    note="percentile 0 = lowest of the window, 100 = highest", context=context,
-                   counter=(f"Shorter history: {series_id} begins on {hist[0][0]}, so its percentile, low, high and average are "
-                            f"taken over the {(d - hist[0][0]).days} days since then, not over {years} years.") if short else "")
+                   counter=shorter_text(series_id, hist[0][0], d, years, "its percentile, low, high and average") if short else "")
 
 
 def _arb_score(brent: float, wti: float, freight: float, m1: float, m12: float,

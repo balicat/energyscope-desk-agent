@@ -2708,7 +2708,10 @@ checks.append(("a report of the server as it was has none of the new values and 
                str(sorted(k for k in cot.values if k.endswith("_count")))))
 checks.append(("both new readings keep their closing line on the rows inside the room a reading's text has",
                "Rows: value is the latest" in cot29.context and "Rows: value is the latest" in eia29.context
-               and engine.MAX_CONTEXT < len(cot29.context) <= engine.REPORT_MAX_CONTEXT - 200 and len(eia29.context) <= engine.MAX_CONTEXT,
+               # the petroleum report's text fitted a plain reading's room until its rows' dates were written after the
+               # headline (27 Dec 2026); it is held to a report's own room now, like the positioning report's
+               and engine.MAX_CONTEXT < len(cot29.context) <= engine.REPORT_MAX_CONTEXT - 200
+               and len(eia29.context) <= engine.REPORT_MAX_CONTEXT - 200,
                f"{len(cot29.context)} and {len(eia29.context)} characters"))
 _long29 = _NewReport("cot_weekly")
 _long29.doc = dict(_long29.doc, narrative=dict(_long29.doc["narrative"], supporting=["A sentence that runs on. " * 400]))
@@ -3361,6 +3364,169 @@ checks.append(("its sheet fetches the seven days to the reading's date, the newe
                and _close27(_sh_air[0], _tsa_days()) and not _close27(_sh_air[0], _moved_air)
                and _made27(lambda: _excel26.for_reading(_air, _tsa_days(without=(_dt.date(2025, 11, 18),)))) == [], str(_f_air[8:])))
 checks.append(("nothing in the air travel section raised an error where a reading, a tool's answer or a sheet was expected", _raised27 == [], str(_raised27)))
+
+# 31. the first batch from the adviser's answer review of the live site (27 Dec 2026; ideas 453, 454, 457, 459).
+# (a) A window on a nearby month that is weeks old is refused when the same market's continuous front month is in
+# the lake, and the refusal names it (question 050: "the rolling correlation could not be computed"). The frozen
+# data has no continuous WTI series, so here the frozen data is given one.
+from es_agent import prose as _prose31  # noqa: E402
+
+
+class _WithFront(_Changed):
+    def meta(self, sid):
+        return (_Hit(series_id=sid, name="WTI crude oil futures, continuous front", units="USD/bbl", frequency="D")
+                if sid in self.put else super().meta(sid))
+
+
+_m1, _front = "NYMEX.WTI.M1.D", "NYMEX.WTI.FRONT.D"
+_long = [(_dt.date(2019, 1, 1) + _dt.timedelta(days=k), 60.0 + k % 9) for k in range((clock.today() - _dt.date(2019, 1, 1)).days + 1)]
+_wf = _WithFront(source, put={_front: _long})
+_first_m1 = source.history(_m1)[0][0]
+
+
+def _why31(fn):
+    try:
+        fn()
+    except ServerError as e:
+        return str(e)
+    return ""
+
+
+_refusals31 = [_why31(lambda: engine.percentile(_wf, _m1, 3)), _why31(lambda: engine.history(_wf, _m1, 5)),
+               _why31(lambda: engine.stats(_wf, _m1, 1)), _why31(lambda: engine.rolling_correlation(_wf, _m1, "PET.RBRTE.D", 3)),
+               _why31(lambda: engine.correlation(_wf, [_m1, "PET.RBRTE.D"], 3))]
+checks.append(("a window on the first WTI month is refused where the lake has the continuous front month, and the refusal names it: 5 tools",
+               all(f"{_m1} begins on {_first_m1}" in w and f"ask again with {_front}" in w for w in _refusals31), str(_refusals31)[:400]))
+checks.append(("the continuous front month itself answers, with no caveat on a shorter history",
+               (_made27(lambda: engine.history(_wf, _front, 5)) or _NS(counter="x", title="")).counter == ""
+               and "last 5 years" in (_made27(lambda: engine.history(_wf, _front, 5)) or _NS(title="")).title, ""))
+_no_front = _made27(lambda: engine.history(source, _m1, 5))
+checks.append(("without that series in the lake the first month answers as before, with the caveat on its shorter history",
+               _no_front is not None and _no_front.counter.startswith(f"Shorter history: {_m1} begins on {_first_m1}"), str(_no_front)[:200]))
+_as_short = _WithFront(source, put={_front: [(d, v) for d, v in _long if d >= _first_m1 - _dt.timedelta(days=10)]})
+checks.append(("a continuous series that is no longer than the first month is not what the model is sent to",
+               _why31(lambda: engine.history(_as_short, _m1, 5)) == "", _why31(lambda: engine.history(_as_short, _m1, 5))))
+checks.append(("a spread of two months of one curve is not sent to the continuous series (a spread there is not like for like)",
+               _front not in _why31(lambda: engine.spread_stats(_wf, _m1, "NYMEX.WTI.M12.D", 3))
+               and _front not in _why31(lambda: engine.spread_stats(_wf, "NYMEX.HO.M1.D", "NYMEX.RBOB.M1.D", 3)), ""))
+checks.append(("a request that is built again is not refused: an answer given before the rule still checks",
+               _front not in _why31(lambda: engine.REBUILD["history"](_wf, {"series": _m1, "start": str(clock.today() - _dt.timedelta(days=5 * 366)), "end": str(clock.today())})), ""))
+# (b) a reading whose history is shorter than the window asked for says the span it has in its title, and its caveat
+# is in the form the answer check reads (question 043: "near its three-year norm" of 388 days)
+_ho = _made27(lambda: engine.spread_stats(source, "NYMEX.HO.M1.D", "NYMEX.RBOB.M1.D", 3))
+_cut31 = _prose31.SHORTER.search(_ho.counter) if _ho else None
+checks.append(("a spread over 18 days of history: the title says the days it has and the years asked for, the caveat is read by the check, and it says that so short a stretch is not what is usual",
+               _ho is not None and _cut31 is not None and (_cut31["first"], _cut31["days"], _cut31["years"]) == ("2026-11-02", "18", "3")
+               and _ho.title.endswith("since 2026-11-02 (18 days, not the 3 years asked for)") and "last 3 years" not in _ho.title
+               and "under half the window asked for" in _ho.counter, f"{_ho.title if _ho else None} | {_ho.counter if _ho else None}"))
+_full31 = _made27(lambda: engine.spread_stats(source, "PET.RBRTE.D", "PET.RWTC.D", 3))
+checks.append(("a reading that has its whole window keeps its title and has no such caveat",
+               _full31 is not None and _full31.title.endswith("against its own history, last 3 years") and "Shorter history" not in _full31.counter,
+               str(_full31)[:200]))
+checks.append(("a history a little shorter than asked gets the caveat without the sentence on what is usual, and one under half gets it",
+               "under half" not in _rd.shorter_text("X.D", _dt.date(2019, 1, 1), _dt.date(2026, 12, 20), 10, "these figures")
+               and "under half" in _rd.shorter_text("X.D", _dt.date(2025, 12, 1), _dt.date(2026, 12, 24), 3, "these figures")
+               and (_m31 := _prose31.SHORTER.search(_rd.shorter_text("X.D", _dt.date(2019, 1, 1), _dt.date(2026, 12, 20), 10, "its percentile, low, high and average"))) is not None
+               and (_m31["first"], _m31["days"], _m31["years"]) == ("2019-01-01", "2910", "10"),
+               _rd.shorter_text("X.D", _dt.date(2019, 1, 1), _dt.date(2026, 12, 20), 10, "its percentile, low, high and average")))
+_own31 = _made27(lambda: _rd.percentile(source, "ICE.BRENT.M12.D", 3))
+_own_cut31 = _prose31.SHORTER.search(_own31.counter) if _own31 else None
+checks.append(("the Librarian's own percentile writes the same caveat, read by the same pattern",
+               _own_cut31 is not None and (_own_cut31["first"], _own_cut31["years"]) == ("2025-12-01", "3")
+               and f"({_own_cut31['days']} days, not the 3 years asked for)" in _own31.title and "under half the window asked for" in _own31.counter,
+               str(_own31.counter if _own31 else None)))
+# (c) a standing report is dated by its rows (questions 022 and 039: the week's stocks "as of 2026-12-22")
+_wk31 = _made27(lambda: engine.report(source, "eia_weekly"))
+_dates31 = "Dates: Stocks and Supply dated 2026-11-13; Retail prices dated 2026-11-16; Spot prices dated 2026-11-17. Give a figure the date of its own section."
+checks.append(("the petroleum report's title gives each section's date, and its text says them before the lede",
+               _wk31 is not None and _wk31.title == ("US weekly petroleum, standing report: Stocks and Supply dated 2026-11-13; Retail prices "
+                                                     "dated 2026-11-16; Spot prices dated 2026-11-17")
+               and _dates31 in _wk31.context and _wk31.context.index(_dates31) < _wk31.context.index("Lede:")
+               and str(_wk31.period) == "2026-11-17", f"{_wk31.title if _wk31 else None} | {_wk31.context[:300] if _wk31 else None}"))
+checks.append(("a report whose sections share their dates keeps the one date in its title and has no such sentence",
+               cot.title == "Commitments of traders, standing report as of 2026-12-16" and "Dates:" not in cot.context, cot.title))
+checks.append(("the rows' dates by section: one pair a date, a section with several dates gives the first and last, a row without a date is passed over",
+               engine._report_dates([{"section": "A", "period": "2026-12-18"}, {"section": "B", "period": "2026-12-18"}, {"section": "C", "period": "20261222"},
+                                     {"section": "D", "period": "2026-12-18"}, {"section": "D", "period": "2026-12-23"}, {"section": "E", "period": ""}])
+               == [("A and B", "2026-12-18"), ("C", "2026-12-22"), ("D", "2026-12-18 to 2026-12-23")], ""))
+_crude31 = _wk31.values.get("Crude oil (excl. SPR).value") if _wk31 else None
+_a31 = DeskAnswer(facts=[], readings=[_wk31], cites=[_wk31.key], summary=f"US commercial crude stocks were {_crude31:,.0f} thousand barrels in the week ending 2026-11-13.")
+checks.append(("a sentence that dates the week's stocks by their own section passes the answer check",
+               not (metrics.untraceable_numbers(_a31) + metrics.direction_problems(_a31)), str(metrics.untraceable_numbers(_a31) + metrics.direction_problems(_a31))))
+# (d) a caveat of the model's that a caveat written by code already says is left out (questions 001, 002, 018, 043)
+_code31 = ["Counted from broadcast positions: PORTWATCH.HORMUZ.TANKERS.D counts ships by the positions they broadcast over AIS (IMF PortWatch).",
+           "Shorter history: ICE.BRENT.M12.D begins on 2025-12-01, so these figures are taken over the 388 days since then, not over 3 years.",
+           "Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-30 (updates PET.WGTSTUS1.W)."]
+_out31 = ["The PortWatch count comes from positions ships broadcast over AIS; tankers that switch AIS off are not in it.",
+          "Vessels that go dark are not counted.",
+          "The M12 contract begins on 2025-12-01, so the three-year statistics cover the 388 days since then rather than the full three years.",
+          "The stock figure is the latest weekly value, dated 2026-12-18; a later EIA report may have been published since.",
+          "Newer data may be available from the publisher."]
+_stay31 = ["The weekly UKMTO tanker figure covers a different period from the daily PortWatch figures.",
+           "The twelfth month's history starts on 2025-12-01.",
+           "The spread statistics describe the window's history, not a forecast of where the gap will go.",
+           "Refiners may have been running hard, which the data does not show.",
+           "The figures may be revised in later reports.",
+           "The weekly data may have been revised since it was first published.",
+           "The seasonal comparison uses only the five prior years for the same week, so it is a short baseline."]
+checks.append(("five caveats that code's own caveats already say are left out, each for its reason",
+               all(_prose31.said_by_code(c, _code31) for c in _out31), str([c for c in _out31 if not _prose31.said_by_code(c, _code31)])))
+checks.append(("seven caveats that add something stay", not any(_prose31.said_by_code(c, _code31) for c in _stay31),
+               str([(c, _prose31.said_by_code(c, _code31)) for c in _stay31 if _prose31.said_by_code(c, _code31)])))
+checks.append(("without code's caveat on the same point each of the five stays: nothing is dropped on its words alone",
+               not any(_prose31.said_by_code(c, ["Not like for like: one series is a future and the other a spot price."]) for c in _out31), ""))
+# (e) the signals reading's list of what was not evaluated, whole where the reading leads the answer and short beside
+# another (question 011: a diesel answer told that ten European signals were not computed)
+_sig31 = _Reading(key="signals:live", title="The server's signals and contradictions, live", period=clock.today(), units="as each metric", series_ids=[],
+                  values={}, counter=("Not evaluated: 12 of the server's 72 signals had no value for their metric in its snapshot. The snapshot did "
+                                      "not compute the metric of eu_oil_stocks_tight, nl_stocks_tight: for these, absence from what fires is not an "
+                                      "all-clear. 7 of its 23 contradictions need one of these signals and were not tested."))
+_other31 = _Reading(key="seasonal:PET.WDISTUS1.W:5", title="t", period=clock.today(), units="u", series_ids=[], values={}, counter="A caveat of its own.")
+_beside31 = _agent.short_of_side_signals(_sig31, [_other31, _sig31])
+checks.append(("beside another reading the signals' caveat keeps its count and its warning and names no signal; leading or alone it is whole; another reading's caveat is untouched",
+               _beside31.startswith("Not evaluated: 12 of the server's 72 signals had no value for their metric in its snapshot. ")
+               and "eu_oil_stocks_tight" not in _beside31 and "absence from what fires is not an all-clear" in _beside31
+               and _agent.short_of_side_signals(_sig31, [_sig31, _other31]) == _sig31.counter
+               and _agent.short_of_side_signals(_sig31, [_sig31]) == _sig31.counter
+               and _agent.short_of_side_signals(_other31, [_sig31, _other31]) == _other31.counter
+               # another reading's caveat that happens to open with the same two words is another reading's, and whole
+               and _agent.short_of_side_signals(_Reading(key="report:eia_weekly", title="t", period=clock.today(), units="u", series_ids=[], values={},
+                                                         counter="Not evaluated: two rows. They are named here."), [_other31]) == "Not evaluated: two rows. They are named here.",
+               _beside31))
+# (f) a record's count of the episodes that do not overlap, given as the sample in a caveat, is not kept (question 038:
+# "69% of 16 episodes" in the summary and "the three-month sample is 14 non-overlapping episodes" in a caveat)
+_rec31 = _Reading(key="record:crude_undersupplied", title="What followed the earlier times", period=clock.today(), units="percent", series_ids=[],
+                  values={"episode_count": 17.0, "after_3m.median_change_pct": 3.1, "after_3m.usual_median_change_pct": 2.02,
+                          "after_3m.higher_share_pct": 69.0, "after_3m.episode_count": 16.0, "after_3m.separate_count": 14.0})
+_ans31 = DeskAnswer(facts=[], readings=[_rec31], cites=[_rec31.key],
+                    summary="After three months the median change was +3.10% against a usual +2.02%, higher in 69% of 16 episodes.",
+                    caveats=["The three-month sample is 14 non-overlapping episodes, so the results rest on small numbers.",
+                             "Of the 16 episodes scored over three months, 14 episodes do not overlap.",
+                             "The record measures the WTI spot price, not Brent."])
+checks.append(("of three caveats on a record the one that gives the count apart as the sample is left out, and the one that gives both counts stays",
+               _prose31.clean_caveats(_ans31) == _ans31.caveats[1:], str(_prose31.clean_caveats(_ans31))))
+# (g) the same through the output check itself: the draft's caveat that repeats code's is not in the answer, the
+# other is, and code's own stands; and the answer's caveats carry the signals' short form beside another reading
+def _through31():
+    ctx = _ctx27(source)
+    r = _agent.get_spread_stats(ctx, "NYMEX.HO.M1.D", "NYMEX.RBOB.M1.D", 3)
+    out = _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary="The heating oil minus RBOB spread is at the 6.67 percentile of the 18 days since 2026-11-02.",
+                                          caveats=["The first heating oil month begins on 2026-11-02, so the statistics cover 18 days rather than three years.",
+                                                   "The statistics describe the window's history, not where the spread will go."]))
+    return out.caveats
+
+
+_caveats31 = _made27(_through31) or []
+checks.append(("through the output check: the caveat that repeats code's caveat on the shorter history is gone, the other stays, code's own stands once",
+               "The statistics describe the window's history, not where the spread will go." in _caveats31
+               and not [c for c in _caveats31 if c.startswith("The first heating oil month")]
+               and len([c for c in _caveats31 if c.startswith("Shorter history: NYMEX.HO.M1.D begins on 2026-11-02")]) == 1, str(_caveats31)[:500]))
+_cc_beside31 = _made27(lambda: _agent.code_caveats(source, DeskAnswer(facts=[], readings=[_other31, _sig31], cites=[], summary="x"))) or []
+_cc_leads31 = _made27(lambda: _agent.code_caveats(source, DeskAnswer(facts=[], readings=[_sig31, _other31], cites=[], summary="x"))) or []
+checks.append(("the caveats code writes for an answer hold the signals' short form beside another reading and the whole list where it leads",
+               _beside31 in _cc_beside31 and _sig31.counter not in _cc_beside31 and "A caveat of its own." in _cc_beside31
+               and _sig31.counter in _cc_leads31 and _beside31 not in _cc_leads31, str(_cc_beside31)[:300]))
+checks.append(("nothing in the answer review's section raised an error where a reading was expected", _raised27 == [], str(_raised27)))
 
 wrong = 0
 for what, ok, detail in checks:

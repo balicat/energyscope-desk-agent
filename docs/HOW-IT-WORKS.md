@@ -1743,6 +1743,41 @@ how far it tracks jet fuel demand is not measured here. The holidays are six, on
 is not known to it. Two comparisons named in one clause with their figures exchanged pass ("against the same dates and weekdays ... fell 2.87% and 3.45%"). The true "rose 7.68% on the same dates a year earlier and 3.92% on the same weekdays" is sent back: the second figure stands too far from its verb.
 A question about one past day has no tool (every other tool refuses the series). No live model has met the tool.
 
+## Five findings from fifty live answers read whole
+
+On 27 Dec 2026 a second session asked the public site fifty of the page's questions and graded every answer by
+reading the whole of it. No answer held a number the check would call wrong; the faults were in what an answer
+read and how it framed it. Five of them are mended in code here.
+
+- **A ranking says the span it has.** A window tool asked for three years of a series that is thirteen months
+  old ranks over thirteen months. The reading said so in a caveat and still called itself "last 3 years", and
+  the answer wrote "near its three-year norm". Now the title of such a reading gives the day the series begins
+  and the days it holds, its caveat adds, when the days are under half the window, that so short a stretch does
+  not say what is usual, and the answer check refuses the years asked for unless the sentence gives the real
+  span beside them or denies them (`readings.shorter_text`, `prose.SHORTER`, `prose.window_problems`).
+- **A window goes to the series that has the history.** The first nearby WTI month begins with its archive; the
+  continuous front month has the years. A window tool now refuses the first and names the second when the lake
+  holds it (`engine.LONGER_HISTORY`, `engine._has_the_history`). A spread of two months of one curve is left
+  alone, because a continuous series beside a nearby month is not like for like.
+- **A standing report is dated by its rows.** The petroleum report holds the week's stocks and supply, Monday's
+  retail prices and the last day's spot prices. Its title gave the last of those dates for the whole table, and
+  two answers dated the week's stocks by it. The title and the first lines of the text now give each section's
+  own date (`engine._report_dates`).
+- **A record's two counts are said together.** A stretch is scored on the episodes that have the whole stretch
+  after them, and the table says how many of those do not overlap. An answer gave one count in its summary and
+  the other, as "the sample", in a caveat. A sentence that gives the number that do not overlap must give the
+  number scored too (`prose._record_count_problems`).
+- **A caveat that code already writes is not written twice.** Code adds its own caveats under every answer: a
+  shorter history, a count from broadcast positions, what is not current, the next release. A caveat of the
+  model's that repeats one of these, or guesses that a later report "may have been published", is left out
+  (`prose.said_by_code`). And the signals reading's list of every signal the server did not evaluate stays whole
+  only where that reading leads the answer; beside another reading the caveat keeps the count and the warning
+  (`agent.short_of_side_signals`).
+
+`engine_controls.py` has 22 checks for these and `prose_controls.py` 12 true sentences and 9 false ones; 38
+planted mistakes are each named by one of the two. Two recorded answers changed, in their titles and caveats
+only.
+
 ## Files
 
 ```

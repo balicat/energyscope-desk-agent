@@ -1542,7 +1542,100 @@ OUTLOOK_WRONG += [
     # and the form is not read at all without a reading that sets its figure against the year before
     ("window: 'the two years compared' beside a plain fact", dict(facts=[wti_up], summary="WTI was different in the two years compared."), "window of 2 years"),
 ]
+# ---- the adviser's answer review, first batch (27 Dec 2026; ideas 453, 458, 459) -------------------------------
+# A reading whose history is shorter than the window asked for, as engine._reading and readings.shorter_text write
+# it: the live answer to "How steep is the Brent backwardation, and how unusual is that?" called a gap ranked over
+# 388 days "near its three-year norm".
+_SHORT_COUNTER = ("Shorter history: ICE.BRENT.M12.D begins on 2025-12-01, so these figures are taken over the 388 days since then, "
+                  "not over 3 years. That is under half the window asked for: where the latest figure sits in so short a stretch "
+                  "does not say what is usual over a longer one.")
+short_gap = Reading(key="spread_stats:ICE.BRENT.M1.D,ICE.BRENT.M12.D:3",
+                    title=("Brent futures M1 and Brent futures M12: the spread (first minus second) against its own history, "
+                           "since 2025-12-01 (388 days, not the 3 years asked for)"),
+                    period=dt.date(2026, 12, 24), units="USD/bbl", series_ids=["ICE.BRENT.M1.D", "ICE.BRENT.M12.D"],
+                    values={"observations": 269.0, "current_spread": 15.69, "mean": 14.093457, "zscore": 0.170158,
+                            "percentile": 57.434944, "years": 3.0},
+                    value_units={"current_spread": "USD/bbl", "mean": "USD/bbl", "zscore": "1"},
+                    context="Window 2023-12-27 to 2026-12-24. current_spread = first minus second on the latest common date.",
+                    counter=_SHORT_COUNTER,
+                    request={"tool": "spread_stats", "action": "spread",
+                             "body": {"series_a": "ICE.BRENT.M1.D", "series_b": "ICE.BRENT.M12.D", "start": "2023-12-27", "end": "2026-12-24"}})
+# A record whose three-month stretch is scored on 16 episodes, 14 of them apart (the live reading of 27 Dec 2026)
+rec_crude = Reading(key="record:crude_undersupplied", title="What followed the earlier times: US commercial crude stocks below every level "
+                    "of the same week in the previous five years", period=dt.date(2026, 12, 18), units="percent", series_ids=["PET.WCESTUS1.W", "PET.RWTC.D"],
+                    values={"episode_count": 17.0, "holds_now": 0.0, "episode_gap_days": 35.0,
+                            "after_1m.trading_days": 21.0, "after_1m.median_change_pct": 0.11, "after_1m.usual_median_change_pct": 0.84,
+                            "after_1m.higher_share_pct": 53.0, "after_1m.episode_count": 17.0, "after_1m.separate_count": 17.0,
+                            "after_3m.trading_days": 63.0, "after_3m.median_change_pct": 3.1, "after_3m.usual_median_change_pct": 2.02,
+                            "after_3m.higher_share_pct": 69.0, "after_3m.episode_count": 16.0, "after_3m.separate_count": 14.0},
+                    value_units={"holds_now": "1"},
+                    context=("To 2026-12-18 it held in 17 episodes. What the WTI spot price did afterwards, in percent: after one month a median "
+                             "change of +0.11% against a usual +0.84%, higher in 53% of 17 episodes; after three months a median change of "
+                             "+3.10% against a usual +2.02%, higher in 69% of 16 episodes. An episode is scored over a stretch only when the "
+                             "whole stretch after it exists, and episodes closer together than the stretch share days: the table gives "
+                             "how many do not overlap."))
+_REC = ("Across 17 earlier episodes, after three months the median change in WTI spot was +3.10% against a usual +2.02%, "
+        "higher in 69% of 16 episodes.")
+# a second record: the count apart of one stretch (14) is the count scored of another, and one stretch's share (12
+# percent) is the number of its episodes scored
+rec_two = Reading(key="record:crack_stretched", title="What followed the earlier times", period=dt.date(2026, 12, 18), units="percent", series_ids=["PET.RWTC.D"],
+                  values={"episode_count": 17.0, "after_3m.median_change_pct": 3.1, "after_3m.usual_median_change_pct": 2.02,
+                          "after_3m.higher_share_pct": 69.0, "after_3m.episode_count": 16.0, "after_3m.separate_count": 14.0,
+                          "after_6m.median_change_pct": 4.2, "after_6m.usual_median_change_pct": 3.5,
+                          "after_6m.higher_share_pct": 60.0, "after_6m.episode_count": 14.0, "after_6m.separate_count": 14.0,
+                          "after_1y.median_change_pct": -6.4, "after_1y.usual_median_change_pct": 5.5,
+                          "after_1y.higher_share_pct": 12.0, "after_1y.episode_count": 12.0, "after_1y.separate_count": 10.0})
+OUTLOOK_RIGHT += [
+    # the span the reading has, or no span at all
+    dict(readings=[short_gap], summary="The M1 to M12 gap of 15.69 USD/bbl is at the 57.43 percentile of the 388 days since 2025-12-01."),
+    dict(readings=[short_gap], summary="The M1 to M12 gap of 15.69 USD/bbl is at the 57.43 percentile of its own history, with a z-score of 0.17."),
+    # the years asked for, named beside the span it has (as the model's own caveat wrote it) or denied
+    dict(readings=[short_gap], summary="The M1 to M12 gap is 15.69 USD/bbl.",
+         caveats=["The twelfth month begins on 2025-12-01, so the statistics cover 388 days rather than three years."]),
+    dict(readings=[short_gap], summary="The M1 to M12 gap is 15.69 USD/bbl, ranked over a history that is not three years long."),
+    # a reading that has its three years is said so, as before
+    dict(readings=[freight], summary="The freight proxy is at the 96.0 percentile of its last three years."),
+    # a record: the count scored alone, and both counts in one sentence
+    dict(readings=[rec_crude], summary=_REC),
+    dict(readings=[rec_crude], summary=_REC[:-1] + ", and of those 16 episodes, 14 episodes do not overlap."),
+    dict(readings=[rec_crude], summary=_REC, caveats=["Of the 16 episodes scored over three months, 14 episodes do not overlap."]),
+    dict(readings=[rec_crude], summary="After one month the median change was +0.11% against a usual +0.84%, higher in 53% of 17 episodes."),
+    # the day it begins alone, and the count of its days alone, each beside the years asked for
+    dict(readings=[short_gap], summary="Since 2025-12-01, less than the three years asked for, the gap has averaged 14.09 USD/bbl."),
+    dict(readings=[short_gap], summary="Over its 388 days of history, short of three years, the gap has averaged 14.09 USD/bbl."),
+    # a count that is the number apart of one stretch and the number scored of another is a number scored
+    dict(readings=[rec_two], summary="The median change was +4.20% against a usual +3.50%, higher in 60% of 14 episodes."),
+]
+OUTLOOK_WRONG += [
+    ("span: 'its three-year norm' of a reading that has 388 days", dict(readings=[short_gap],
+        summary="The M1 to M12 gap of 15.69 USD/bbl is near its three-year norm, at the 57.43 percentile of its own history."), "the history is shorter"),
+    ("span: 'the last 3 years' of the same reading", dict(readings=[short_gap],
+        summary="The M1 to M12 gap of 15.69 USD/bbl is at the 57.43 percentile of the last 3 years."), "the history is shorter"),
+    ("span: 'over three years' of its mean", dict(readings=[short_gap],
+        summary="Over three years the gap has averaged 14.09 USD/bbl, and it is 15.69 USD/bbl now."), "the history is shorter"),
+    ("span: the years asked for, in a caveat", dict(readings=[short_gap], summary="The M1 to M12 gap is 15.69 USD/bbl.",
+        caveats=["The percentile is taken over three years of the spread."]), "the history is shorter"),
+    ("span: another reading's window does not carry over to a plain fact", dict(facts=[wti_up], readings=[short_gap],
+        summary="WTI rose 1.20 USD/bbl on the week, and the Brent gap is at the 57.43 percentile of three years."), "the history is shorter"),
+    ("span: a window no reading has, beside the short one", dict(readings=[short_gap],
+        summary="The M1 to M12 gap of 15.69 USD/bbl is at the 57.43 percentile of the last five years."), "window of 5 years"),
+    ("record: the count apart given as the sample", dict(readings=[rec_crude],
+        summary="After three months the median change was +3.10% against a usual +2.02%, on a sample of 14 non-overlapping episodes."), "do not overlap"),
+    ("record: the count apart in the place of the count scored", dict(readings=[rec_crude],
+        summary="After three months the median change was +3.10% against a usual +2.02%, higher in 69% of 14 episodes."), "do not overlap"),
+]
+OUTLOOK_WRONG += [
+    # the count scored stands in the sentence only as a percent: it is not given
+    ("record: the count apart, with the count scored only as a percent", dict(readings=[rec_two],
+        summary="The median change was -6.40% against a usual +5.50%, higher in 12% of 10 episodes."), "do not overlap"),
+]
 OUTLOOK_LIMIT = [
+    # a reading that has its three years makes "three-year" sayable in the answer, also of the reading that has not
+    ("span: 'three-year norm' of a short reading beside a reading that has three years", dict(readings=[short_gap, freight],
+        summary="The M1 to M12 gap of 15.69 USD/bbl is near its three-year norm, and the freight proxy is at the 96.0 percentile of its last three years.")),
+    # the span is named, and the short stretch is still called the norm: the check holds the window, not the word
+    ("span: 'the norm' of 388 days, with the days named", dict(readings=[short_gap],
+        summary="The M1 to M12 gap of 15.69 USD/bbl is near its norm, at the 57.43 percentile of the 388 days since 2025-12-01.")),
     # "the two years compared" is read as a comparison, so a claim about them with no figure passes
     ("window: growth said to differ in the two years, no figure", dict(readings=[air], summary="Air travel grew at different rates in the two years compared.")),
     # the reviewer's LOW 4: the two comparisons named in one clause, their figures exchanged

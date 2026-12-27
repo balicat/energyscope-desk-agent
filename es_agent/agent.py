@@ -872,7 +872,7 @@ def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
     of the reports that update the series used (releases.py)."""
     used = [f.series_id for f in answer.facts] + [x for s in answer.spreads for x in (s.series_a, s.series_b)]
     used += [x for r in answer.readings for x in r.series_ids]
-    out = [r.counter for r in answer.readings if r.counter]
+    out = [short_of_side_signals(r, answer.readings) for r in answer.readings if r.counter]
     out += list(dict.fromkeys(s.note for s in answer.spreads if s.note))
     out += [f"Average-price contract: {i} settles on the average price of its month. It is not a spot price or a "
             "single delivery month, so it is not subtracted from one." for i in dict.fromkeys(used) if i in readings.AVERAGE_PRICE]
@@ -889,6 +889,20 @@ def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
     positions = readings.position_counts(position_series(answer))
     return (out + ([positions] if positions else []) + ([estimate] if estimate else []) + ([stale] if stale else [])
             + ([coming] if coming else []))
+
+
+def short_of_side_signals(r: Reading, all_readings: list[Reading]) -> str:
+    """A reading's own caveat; for the signals reading where it is not the answer's first reading, the short of it.
+    The signals reading names every signal the server's snapshot had no value for, a list of ten or more names, and
+    an answer that reads the signals beside its own subject carried the whole list: "Is diesel tight in the US?" was
+    told that eu_electricity_price_extreme, nl_stocks_tight and eight more were not computed (the adviser's answer
+    review, question 011, 27 Dec 2026). Where the signals reading leads the answer (it is cited first, or alone)
+    the list stays whole: there the question is what fires, and what was not tested is part of the answer."""
+    if r.key.split(":", 1)[0] != "signals" or not r.counter.startswith("Not evaluated: ") or all_readings[0] is r:
+        return r.counter
+    first = r.counter.split(". ", 1)[0].rstrip(".")
+    return (f"{first}. They are not named under this answer, which reads the signals beside its own subject; an answer "
+            "on which signals fire names them. For those, absence from what fires is not an all-clear.")
 
 
 def position_series(answer: DeskAnswer) -> list[str]:
@@ -1116,7 +1130,8 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         # A refusal has nothing but its caveat. Keep the reason even if it is clumsily worded, as long
         # as it states no number or date of its own and is not the visitor's sentence handed back.
         kept = prose.clean_caveats(answer, plumbing=False, asked=asked)
-    answer.caveats = kept + code_caveats(ctx.deps.source, answer)
+    by_code = code_caveats(ctx.deps.source, answer)
+    answer.caveats = [c for c in kept if not prose.said_by_code(c, by_code)] + by_code
     if not ctx.deps.enforce:
         return answer
     # A series that is read by its own tool alone is never a fact. A reading carries its series, and a fact typed

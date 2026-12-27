@@ -1421,6 +1421,12 @@ def _two_years_compared(text: str, m: re.Match) -> bool:
     return False
 
 
+# The caveat code writes on a history shorter than the window asked for (readings.shorter_text): the day the series
+# begins, the days it holds, the years asked for.
+SHORTER = re.compile(r"Shorter history: \S+ begins on (?P<first>\d{4}-\d{2}-\d{2}), so [^.]*? are taken over the "
+                     r"(?P<days>\d+) days since then, not over (?P<years>\d+) years\.")
+
+
 def _years_in(text: str) -> set[int]:
     return {int(m[1]) if m[1].isdigit() else _YEARWORD[m[1].lower()] for m in _WINDOW.finditer(text)}
 
@@ -1432,14 +1438,25 @@ def window_problems(answer: DeskAnswer) -> list[str]:
     a fact's lookback in whole years, a spread's percentile_years. Read as shown (`normal`)."""
     answer = _normal_answer(answer)
     allowed: set[int] = set()
+    # A reading whose history is shorter than the window asked for does not make that window sayable: its figures
+    # are of the days it has (the adviser's question 043, 27 Dec 2026: "near its three-year norm" of 388 days). The
+    # years asked for stand in its `years` value, its title and its caveat; none of the three allows them. A
+    # sentence may still name them beside the span the reading has, as its caveat does ("... cover the 388 days
+    # since 2025-12-01 rather than three years"): the day it begins or the count of its days, in the same sentence.
+    short: dict[int, list[tuple[str, str]]] = {}
     for r in answer.readings:
-        allowed |= {int(v) for k, v in r.values.items() if "years" in k.lower().split(".")[-1] and float(v).is_integer()}
+        cut = SHORTER.search(r.counter)
+        asked = int(cut["years"]) if cut else None
+        if cut:
+            short.setdefault(asked, []).append((cut["first"], cut["days"]))
+        allowed |= {int(v) for k, v in r.values.items() if "years" in k.lower().split(".")[-1] and float(v).is_integer()
+                    and not (cut and k.lower() == "years" and int(v) == asked)}
         # a window named in a value's own name: us_stocks_vs_5y_pct
         allowed |= {int(t[:-1]) for k in r.values for t in re.split(r"[._]", k.lower()) if re.fullmatch(r"\d{1,2}y", t)}
         # a window counted in weekly reports: positioning's percentile_weeks of 156 is three years (the live gate
         # refused "the three-year range" on 21 Nov 2026)
         allowed |= {round(v / 52) for k, v in r.values.items() if k.lower().endswith("weeks") and v >= 50}
-        allowed |= _years_in(" ".join((r.title, r.note, r.context, r.counter)))
+        allowed |= _years_in(" ".join((r.title, r.note, r.context, r.counter))) - ({asked} if cut else set())
     for f in answer.facts:
         if f.lookback_days and f.lookback_days >= 300:
             allowed.add(round(f.lookback_days / 365.25))
@@ -1457,6 +1474,14 @@ def window_problems(answer: DeskAnswer) -> list[str]:
         for m in _WINDOW.finditer(text):
             n = int(m[1]) if m[1].isdigit() else _YEARWORD[m[1].lower()]
             if two_compared and _two_years_compared(text, m):   # the form holds the word "two" itself
+                continue
+            if n in short and n not in allowed:
+                plain = text.replace(",", "")
+                if any(first in text or re.search(rf"(?<![\d.]){days}(?![\d.])", plain) for first, days in short[n]):
+                    continue
+                first, days = short[n][0]
+                out.append(f"{m.group().strip()} (the history is shorter: it begins on {first}, {days} days; say that "
+                           f"span, not {n} years)")
                 continue
             if n not in allowed:
                 out.append(f"{m.group().strip()} (no reading or fact uses a window of {n} years"
@@ -1499,6 +1524,33 @@ def clean_caveats(answer: DeskAnswer, plumbing: bool = True, asked: str = "") ->
     return [c for c in model_caveats(answer)
             if not text_problems(c, pool) and not direction_problems(answer, c) and not normal(c).startswith(CODE_CAVEATS)
             and not (plumbing and _PLUMBING.search(normal(c))) and not (asked and echoes(c, asked, ECHO_CAVEAT))]
+
+
+# ---- a caveat of the model's that code's own caveat already says ------------------------------------------
+# Code writes some caveats itself, so the model cannot leave them out (CODE_CAVEATS). The model often writes the
+# same point too, and the reader has it twice; and one caveat it writes is a guess that code's lines answer. In the
+# adviser's answer review of 27 Dec 2026: the AIS point twice (questions 001 and 002), the shorter history twice
+# (043), and "a later EIA report may have been published since" above code's own line that the next one is due
+# on 2026-12-30 (018). Such a caveat of the model's is left out. Nothing here judges a summary: a caveat that is
+# dropped takes only its own words with it, and code's caveat on the same point stays.
+_AIS_POINT = re.compile(r"\bAIS\b|\btransponders?\b|\bgo(?:es|ing|ne)?\s+dark\b|\bbroadcast(?:s|ing)?\b", re.I)
+_MAY_BE_OUT = re.compile(r"\b(?:report|release|figures?|data|week|update)\b[^.;]*\bmay\s+(?:already\s+)?(?:have\s+been|be|now\s+be)\s+"
+                         r"(?:published|released|issued|out|available)\b", re.I)
+
+
+def said_by_code(caveat: str, code: list[str]) -> str:
+    """Why a caveat of the model's adds nothing to the caveats code writes ("" when it does add something)."""
+    text = normal(caveat)
+    if any(c.startswith("Counted from broadcast positions: ") for c in code) and _AIS_POINT.search(text):
+        return "code's caveat on counts from broadcast positions says it"
+    plain = text.replace(",", "")
+    for c in code:
+        cut = SHORTER.search(c)
+        if cut and cut["first"] in text and re.search(rf"(?<![\d.]){cut['days']}(?![\d.])", plain):
+            return "code's caveat on the shorter history says it"
+    if any(c.startswith(("Next scheduled release: ", "Not current as of ")) for c in code) and _MAY_BE_OUT.search(text):
+        return "code's own lines say what is current and when the next release is due"
+    return ""
 
 
 # ---- direction -------------------------------------------------------------------------------
@@ -2374,6 +2426,39 @@ def _air_travel_problems(answer: DeskAnswer, text: str) -> list[str]:
     return list(dict.fromkeys(problems))
 
 
+# ---- a record's two counts ---------------------------------------------------------------------------------------
+# A record scores a stretch on the episodes that have the whole stretch after them (episode_count) and says how many
+# of those do not overlap one another (separate_count). Both are counts of episodes, and where they differ a
+# sentence that gives the second alone reads as the first: "the three-month sample is 14 non-overlapping episodes"
+# beside a summary's "69% of 16 episodes" was read as a disagreement (the adviser's answer review, question 038,
+# 27 Dec 2026). The count of those apart is said with the count scored, in one sentence.
+_EPISODES = re.compile(r"(?<![\d.,])(\d+)(?:\s+[a-z-]+){0,3}?\s+episodes?\b", re.I)
+
+
+def _record_count_problems(answer: DeskAnswer, text: str) -> list[str]:
+    apart, scored_counts = set(), set()
+    for r in answer.readings:
+        if r.key.split(":", 1)[0] != "record":
+            continue
+        for k, v in r.values.items():
+            if k == "episode_count" or k.endswith(".episode_count"):
+                scored_counts.add(int(v))
+        for k, v in r.values.items():
+            scored = r.values.get(k[:-len("separate_count")] + "episode_count") if k.endswith(".separate_count") else None
+            if scored is not None and int(v) != int(scored):
+                apart.add((int(v), int(scored)))
+    out = []
+    for some, scored in sorted(apart):
+        if some in scored_counts:     # the same number is a count scored of another stretch: it cannot be told apart
+            continue
+        for sentence in re.split(r"(?<=[.;!?])\s+", text):
+            if any(int(m[1]) == some for m in _EPISODES.finditer(sentence)) \
+                    and not re.search(rf"(?<![\d.,]){scored}(?![\d]|[.,]\d|\s*(?:%|percent))", sentence):
+                out.append(f"{some} episodes ({some} is how many of the {scored} episodes scored over that stretch do not "
+                           f"overlap: give both counts in the one sentence, or the {scored} alone)")
+    return out
+
+
 def _gap_words(answer: DeskAnswer) -> tuple[set[str], set[str], float] | None:
     """(the words that say the gap's change is a rise, those that say it is a fall, the change) for the one
     curve_move reading of an answer. The gap is first minus twelfth: in backwardation a wider gap is a rise, in
@@ -2498,7 +2583,8 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     all_words = set(lowered)
     problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
                 + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text)
-                + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text))
+                + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text)
+                + _record_count_problems(answer, text))
     changes = [c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     short_moves = _short_moves(answer)
