@@ -123,15 +123,8 @@ Sections:
     "from the ... data", a bracket), the series' own name words, a level word ("was", "at", "traded at", "a price
     of", a colon) and the unit, with the base as its only number. Such a sentence is sent back when the date in it is
     a date of the data (another value's latest or base date, a spread's or a reading's period) that is not the
-    base's own. Read as before: a sentence with any other word, a second number or the base's own date, and a
-    sentence that is no plain statement of the data. A question mark or a quotation mark in it, a word that denies,
-    supposes, looks ahead or back, reports or judges a claim, or speaks to the visitor ("not", "n't", "if", "would",
-    "claim", "suggest", "says", "wrong", "false", "you", "ago", "peak" ...), or a next sentence that opens by taking
-    it back ("That is wrong.", "No, ...", "In fact ..."), leaves it unjudged. So "As of 2026-11-17, WTI's pre-crisis
-    price was 139.69", "WTI's spot price on 2008-06-27, as of 2026-11-17, was $139.69" and "The claim that WTI was
-    $139.69 on 2026-11-17 is wrong" pass. The sentence is read whole, to its end or a semicolon: the full stop of a
-    single-letter abbreviation ("U.S.") or of "vs.", "No." and "etc." does not end it; the stop of any other
-    abbreviation ("excl.", "Okla.", "Co.") does. The rule's earlier candidates (up to 7510ed6, never
+    base's own.
+    The rule's earlier candidates (up to 7510ed6, never
     released) read "On 2025-11-07, U.S. crude oil stocks were 427,581 thousand barrels (data as of 2026-11-13)" only
     from "U.S." on, so the base's own date and the words before it went unseen, and the true sentence was sent back.
   A caveat that fails is removed by code. `prose_controls.py` plants 141 such errors and must reject every one, and
