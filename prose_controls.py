@@ -1505,6 +1505,11 @@ OUTLOOK_WRONG += [
     ("window: 'of the two years of data'", dict(readings=[air], summary="Both are averages of the two years of data."), "window of 2 years"),
     ("window: 'in the two years' with no word of comparing", dict(readings=[air], summary="Air travel grew in the two years."), "window of 2 years"),
     ("window: 'the past two years compared'", dict(readings=[air], summary="Air travel is different in the past two years compared."), "window of 2 years"),
+    # the form frees its own words only: another window in the same sentence is still held
+    ("window: the form, and 'the last two years' in the same sentence", dict(readings=[air],
+        summary="The holiday sits on different days in the two years compared, and over the last two years air travel has grown."), "window of 2 years"),
+    ("window: the form, and a five-year average in the same sentence", dict(readings=[air],
+        summary="The holiday sits on different days in the two years compared, and the five-year average is higher."), "window of 5 years"),
     # and the form is not read at all without a reading that sets its figure against the year before
     ("window: 'the two years compared' beside a plain fact", dict(facts=[wti_up], summary="WTI was different in the two years compared."), "window of 2 years"),
 ]

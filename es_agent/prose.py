@@ -1445,7 +1445,7 @@ def window_problems(answer: DeskAnswer) -> list[str]:
             continue
         for m in _WINDOW.finditer(text):
             n = int(m[1]) if m[1].isdigit() else _YEARWORD[m[1].lower()]
-            if n == 2 and two_compared and _two_years_compared(text, m):
+            if two_compared and _two_years_compared(text, m):   # the form holds the word "two" itself
                 continue
             if n not in allowed:
                 out.append(f"{m.group().strip()} (no reading or fact uses a window of {n} years"
