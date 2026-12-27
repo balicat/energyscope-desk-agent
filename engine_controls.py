@@ -2741,12 +2741,13 @@ checks.append(("the record sentences of the five are written from the counted we
 # the counts are the adviser's, and the server's own sentence comes from the same count: the episodes are the same
 # number, and where it speaks of the same years the percent is the count's
 _said27 = {n: re.search(r"True in about (\d+)% of weeks since (\d{4})[^(]*\((\d+) episodes", _n27[n]) for n in _five}
+_r27 = {n: _con.RECORD.get(n) or {"episodes": None, "first": "", "true_weeks": 0, "weeks": 1} for n in _five}   # a name without a record: wrong, not a crash
 checks.append(("the record's episodes are the server's own, and its weeks give the server's percent where both count from the same year",
-               all(_said27[n] and int(_said27[n][3]) == _con.RECORD[n]["episodes"] for n in _five)
-               and [n for n in _five if _said27[n][2] == _con.RECORD[n]["first"][:4]] == [n for n in _five if n != "high_runs_weak_gasoline_supplied"]
-               and all(round(100.0 * _con.RECORD[n]["true_weeks"] / _con.RECORD[n]["weeks"]) == int(_said27[n][1])
-                       for n in _five if _said27[n][2] == _con.RECORD[n]["first"][:4]),
-               str({n: (_said27[n] and _said27[n].groups(), _con.RECORD[n]["true_weeks"], _con.RECORD[n]["weeks"]) for n in _five})))
+               all(_said27[n] and int(_said27[n][3]) == _r27[n]["episodes"] for n in _five)
+               and [n for n in _five if _said27[n][2] == _r27[n]["first"][:4]] == [n for n in _five if n != "high_runs_weak_gasoline_supplied"]
+               and all(round(100.0 * _r27[n]["true_weeks"] / _r27[n]["weeks"]) == int(_said27[n][1])
+                       for n in _five if _said27[n][2] == _r27[n]["first"][:4]),
+               str({n: (_said27[n] and _said27[n].groups(), _r27[n]["true_weeks"], _r27[n]["weeks"]) for n in _five})))
 # the count sentence leaves the reading's text, alone
 _wr = _con.without_record
 _cut27 = [("A story. True in about 3% of weeks since 1987 (21 episodes). In the record, nothing differed.", "A story. In the record, nothing differed."),
@@ -2812,14 +2813,14 @@ checks.append(("the reserve's look is owed for a question about the reserve or a
 # a label that says "a day"
 _lab27 = _c27["metric_labels"]
 _mbd27 = engine.metric_unit(_lab27["eia_world_balance_forecast_mbd"])
-_r27 = live.model_copy(update={"values": {**live.values, "metric.eia_world_balance_forecast_mbd": 3.813713},
+_u27 = live.model_copy(update={"values": {**live.values, "metric.eia_world_balance_forecast_mbd": 3.813713},
                                "value_units": {**live.value_units, "metric.eia_world_balance_forecast_mbd": _mbd27}})
 checks.append(("a metric labelled in million barrels a day is in million barrel per day, so the server's own figure can be said with its unit and not with another",
                _mbd27 == "million barrel per day" and not [k for k, v in _lab27.items() if " a " in f" {engine.metric_unit(v) or ''} "]
-               and not _wrong("EIA's latest outlook has a surplus of 3.81 million barrels a day.", _r27)
-               and bool(_wrong("EIA's latest outlook has a surplus of 3.81 dollars a barrel.", _r27))
+               and not _wrong("EIA's latest outlook has a surplus of 3.81 million barrels a day.", _u27)
+               and bool(_wrong("EIA's latest outlook has a surplus of 3.81 dollars a barrel.", _u27))
                and engine.metric_unit("12-month curve, M12-M1 ($/bbl; negative = backwardation)") == "dollars per barrel",
-               str((_mbd27, _wrong("EIA's latest outlook has a surplus of 3.81 million barrels a day.", _r27)))))
+               str((_mbd27, _wrong("EIA's latest outlook has a surplus of 3.81 million barrels a day.", _u27)))))
 # room on a day like 27 Dec 2026: five contradictions and 23 signals
 _day27 = engine.signals(_Busy(source, 23 - len(doc.get("active") or []), 4))
 checks.append(("with five contradictions and 23 signals firing every contradiction keeps its sentence, eight signals or more keep theirs, and the rest are named",
