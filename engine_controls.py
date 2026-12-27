@@ -2941,7 +2941,7 @@ checks.append(("UKMTO is on the list with what it counts, PortWatch's line says 
                and "goes dark" in _agent.INSTRUCTIONS.split("- Strait of Hormuz:")[1][:900] and "goes dark" in _sl.HORMUZ_LOOK["why"] and "goes dark" in _rdp([_bm])
                and "- UKMTO: " in _agent.INSTRUCTIONS and all(s in _agent.INSTRUCTIONS for s in ("PORTWATCH.HORMUZ.TANKERS.D", "PORTWATCH.HORMUZ.TRANSITS.D",
                                                                                               "UKMTO.HORMUZ.TOTAL.D", "UKMTO.HORMUZ.TANKERS.W"))
-               and "never call that count the number of ships that passed" in _agent.INSTRUCTIONS and "say both figures with their day" in _agent.INSTRUCTIONS
+               and "Never call that count the number of ships that passed" in _agent.INSTRUCTIONS and "say both figures with their day" in _agent.INSTRUCTIONS
                and "rank it over three years or more" in _agent.INSTRUCTIONS and "never over one year alone" in _agent.INSTRUCTIONS,
                _src.DATASETS.get("UKMTO")))
 

@@ -185,9 +185,9 @@ Benchmarks (use these IDs directly; no search is needed for them)
 - Strait of Hormuz: tanker transits counted from the positions ships broadcast PORTWATCH.HORMUZ.TANKERS.D, and all
   vessels PORTWATCH.HORMUZ.TRANSITS.D; UKMTO's corroborated transits, which count ship reports too, all vessels by
   day UKMTO.HORMUZ.TOTAL.D and tankers by week UKMTO.HORMUZ.TANKERS.W. A tanker that goes dark (its AIS switched
-  off, or a falsified position) is not in the PortWatch count, and in a conflict many do: say so when you quote it,
-  so never call that count the number of ships that passed, and never call traffic stopped on
-  it alone: for a question about traffic through Hormuz read UKMTO's count too (get_changes of
+  off, or a falsified position) is not in the PortWatch count, and in a conflict many do. Say so when you quote it.
+  Never call that count the number of ships that passed, and never call traffic stopped on
+  it alone. For a question about traffic through Hormuz read UKMTO's count too (get_changes of
   PORTWATCH.HORMUZ.TRANSITS.D and UKMTO.HORMUZ.TOTAL.D sets the two counts of all vessels side by side on their
   last common day), say both figures with their day, and say which count each is. To say whether a count is normal,
   rank it over three years or more (get_percentile with years 3 or more), never over one year alone: a year can be
