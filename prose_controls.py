@@ -1437,6 +1437,14 @@ OUTLOOK_RIGHT += [
     dict(readings=[air], summary="TSA screened 2,519,099 people a day on average in the seven days to 2026-12-25, and 1,978,631 on 2026-12-25 itself."),
     dict(readings=[air], summary="The average of seven days was 2,593,472 on the same weekdays a year earlier, so air travel is down 2.87% on the same weekdays."),
     dict(readings=[air], summary="The seven-day average of 2.52 million people a day is a fall of 89,891 on the same dates a year earlier, a fall of 3.45%."),
+    # "the two years" a comparison with the year before stands on are not a window (the paid check of 27 Dec 2026: a
+    # caveat in this form was sent back four times and the question ran out)
+    dict(readings=[air], summary="Air travel is down 3.45% on the same dates a year earlier.",
+         caveats=["The week includes Christmas Day, and the holiday sits on different days in the two years compared."]),
+    dict(readings=[air], summary="Air travel is down 3.45% on the same dates a year earlier. Christmas fell on a different weekday in each of the two years."),
+    dict(readings=[air], summary="The holiday falls on different weekdays in the two years."),
+    dict(readings=[air], summary="The seven days hold the same holiday in both of the two years."),
+    dict(readings=[ol_brent], summary="EIA's forecast for Brent differs between the two years."),
     # a number that is also another reading's value is not held to these rules: it may be that one
     dict(readings=[air, freight.model_copy(update={"values": {"latest": 2519099.0, "percentile": 96.0, "years": 3, "spell_days": 110}})],
          summary="The tanker freight proxy is at 2,519,099."),
@@ -1487,8 +1495,22 @@ OUTLOOK_WRONG += [
      "the sentence says the same weekdays"),
     ("air travel: 'on average' in a clause before one day's count", dict(readings=[air], summary="On average, TSA screened 1,978,631 people a day."), "is the count of one day"),
     ("air travel: a percent no reading holds", dict(readings=[air], summary="Air travel is down 6.45% on the same dates a year earlier."), "6.45"),
+    # two years as a WINDOW stay refused beside a reading that compares two years
+    ("window: 'the last two years' beside a year-on-year reading", dict(readings=[air], summary="Over the last two years air travel has grown."), "window of 2 years"),
+    ("window: the same in a caveat", dict(readings=[air], summary="Air travel is down 3.45% on the same dates a year earlier.",
+                                          caveats=["Over the last two years air travel has grown."]), "window of 2 years"),
+    ("window: 'the two-year average', a word of comparing in the sentence", dict(readings=[air], summary="The two-year average is different."), "window of 2 years"),
+    ("window: 'two years of data'", dict(readings=[air], summary="The comparison spans two years of checkpoint data."), "window of 2 years"),
+    ("window: 'in the two years to' a date", dict(readings=[air], summary="Air travel differed in the two years to 2026-12-25."), "window of 2 years"),
+    ("window: 'of the two years of data'", dict(readings=[air], summary="Both are averages of the two years of data."), "window of 2 years"),
+    ("window: 'in the two years' with no word of comparing", dict(readings=[air], summary="Air travel grew in the two years."), "window of 2 years"),
+    ("window: 'the past two years compared'", dict(readings=[air], summary="Air travel is different in the past two years compared."), "window of 2 years"),
+    # and the form is not read at all without a reading that sets its figure against the year before
+    ("window: 'the two years compared' beside a plain fact", dict(facts=[wti_up], summary="WTI was different in the two years compared."), "window of 2 years"),
 ]
 OUTLOOK_LIMIT = [
+    # "the two years compared" is read as a comparison, so a claim about each of them with no figure passes
+    ("window: a fall said of both of two years, no figure", dict(readings=[air], summary="Air travel fell in both of the two years.")),
     # the reviewer's LOW 4: the two comparisons named in one clause, their figures exchanged
     ("air travel: two comparisons in one clause, the figures exchanged", dict(readings=[air],
                                                                               summary="Against the same dates and weekdays a year earlier the average fell 2.87% and 3.45%.")),

@@ -3290,6 +3290,34 @@ checks.append(("the tool gives that reading and says in plain words when there i
                and list(_src.READ_BY_ID_ONLY) == ["STEO_EDITIONS", "TSA"] and [v[0] for v in _src.READ_BY_ID_ONLY.values()] == ["get_eia_outlook", "get_air_travel"]
                and all(v[0] in _tools27 for v in _src.READ_BY_ID_ONLY.values()) and "TSA" not in _src.DATASETS and len(_tools27) == 46,
                str((_none_air, len(_tools27), [n for n in _took27 if not _sent_to(n, "TSA.PASSENGERS.D", "get_air_travel")]))))
+# A problem that stands in a CAVEAT: the send-back says so, and the kept draft holds its caveats (the paid check of
+# 27 Dec 2026: "the two years compared" in a caveat, the model rewrote its summary four times, the question ran out,
+# and no kept text held the cause).
+def _draft28(summary, caveats=()):
+    """(what the output check answered, the last kept draft) for a draft on the air travel reading."""
+    ctx = _ctx27(_tsa_days())
+    _agent.get_air_travel(ctx)
+    try:
+        _agent.grounded(ctx, DeskAnswer(facts=[], cites=[_air.key], summary=summary, caveats=list(caveats)))
+        return "", (ctx.deps.sent_back or [None])[-1]
+    except _Retry as e:
+        return str(e), (ctx.deps.sent_back or [None])[-1]
+
+
+_true28 = (f"TSA screened an average of {_air.values['week_average']:,.0f} people a day in the seven days to {_air.period}, "
+           f"a rise of {_air.values['change_pct_on_same_weekdays']:.2f}% on the same weekdays a year earlier.") if _air else ""
+_two28 = "The holiday sits on different days in the two years compared."
+_win28 = "Over the last two years air travel has grown."
+_ok28, _cav28, _sum28 = (_made27(lambda s=s, c=c: _draft28(s, c)) or ("raised", None)
+                         for s, c in ((_true28, [_two28]), (_true28, [_two28, _win28]), (_true28 + " " + _win28, [_two28])))
+checks.append(("a caveat on the two years compared passes; a window in a caveat is sent back as standing in a caveat, and the kept draft holds its caveats; "
+               "one in the summary is not said of a caveat",
+               _ok28 == ("", None)
+               and "window of 2 years" in _cav28[0] and "are in your caveats, not in the summary" in _cav28[0]
+               and (_cav28[1] or {}).get("caveats") == [_two28, _win28] and (_cav28[1] or {}).get("summary") == _true28
+               and "window of 2 years" in _sum28[0] and "in your caveats" not in _sum28[0] and (_sum28[1] or {}).get("caveats") == [_two28]
+               and _agent.SENT_BACK_CAVEATS == 6 and _agent.SENT_BACK_CAVEAT == 400,
+               str((_ok28, _cav28, _sum28))[:900]))
 checks.append(("the frozen source holds TSA's series and reads it by its ID, and no search finds it",
                source.meta(_tsa) is not None and len(source.history(_tsa)) > 800
                and [h.series_id for q in ("TSA", "checkpoint travel numbers", source.meta(_tsa).name, "people screened") for h in source.search(q, limit=50)

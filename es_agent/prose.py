@@ -1395,6 +1395,21 @@ _YEARWORD = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "se
 _WINDOW = re.compile(r"\b(\d{1,2}|" + "|".join(_YEARWORD) + r")(?:-|\s+)(?:(?:earlier|prior|previous|past|last)\s+)?years?\b", re.I)
 
 
+# "The two years" a comparison stands on are not a window. A reading that sets a figure against the year before
+# compares two years, and a true caveat may say so: "the holiday sits on different days in the two years compared"
+# (the paid check of 27 Dec 2026: sent back four times, and the question ran out). Read only in this form: "the two
+# years" after in / between / of / for, in a sentence with a word of comparing, and not where the words go on to make
+# it a span ("in the two years to 2026-12-25", "of the two years of data"). "The last two years", "a two-year
+# average", "two years of data" stay windows.
+_TWO_COMPARED = re.compile(r"\b(?:in|between|of|for)\s+(?:each\s+of\s+)?the\s+two\s+years\b"
+                           r"(?!\s+(?:to|since|through|until|ending|ended|of|before|after|up|from)\b)", re.I)
+_COMPARING = re.compile(r"\b(?:different|differently|differs?|differed|compared|comparison|between|both|same)\b", re.I)
+
+
+def _two_years_compared(text: str, m: re.Match) -> bool:
+    return bool(_COMPARING.search(text)) and any(t.start() <= m.start() and m.end() <= t.end() for t in _TWO_COMPARED.finditer(text))
+
+
 def _years_in(text: str) -> set[int]:
     return {int(m[1]) if m[1].isdigit() else _YEARWORD[m[1].lower()] for m in _WINDOW.finditer(text)}
 
@@ -1420,6 +1435,8 @@ def window_problems(answer: DeskAnswer) -> list[str]:
     for s in answer.spreads:
         allowed |= {int(v) for k, v in s.extras.items() if k.endswith("years")}
         allowed |= _years_in(s.context + " " + s.note)
+    # a reading that sets its figure against the year before (air travel, EIA's outlook) compares two years
+    two_compared = any("year_before" in k for r in answer.readings for k in r.values)
     out = []
     sentences = [x for text in [answer.summary, *model_caveats(answer)] for x in re.split(r"(?<=[.;!?])\s+", text)]
     for text in sentences:
@@ -1428,6 +1445,8 @@ def window_problems(answer: DeskAnswer) -> list[str]:
             continue
         for m in _WINDOW.finditer(text):
             n = int(m[1]) if m[1].isdigit() else _YEARWORD[m[1].lower()]
+            if n == 2 and two_compared and _two_years_compared(text, m):
+                continue
             if n not in allowed:
                 out.append(f"{m.group().strip()} (no reading or fact uses a window of {n} years"
                            + (f"; they use {sorted(allowed)}" if allowed else "") + ")")

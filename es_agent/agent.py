@@ -1044,6 +1044,7 @@ def _precise(problems: list[str]) -> list[str]:
 
 
 SENT_BACK_PROBLEMS, SENT_BACK_TEXT, SENT_BACK_SUMMARY = 12, 600, 2000   # what one send-back keeps, at most
+SENT_BACK_CAVEATS, SENT_BACK_CAVEAT = 6, 400                             # and of the draft's own caveats
 
 
 @agent.output_validator
@@ -1176,6 +1177,13 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
                             f"add {named} to cites.")
         if left:
             problems.append(f"Summary numbers {left} match no value in facts, spreads or cited readings. Quote those values, no conversions, and cite every reading you quote.")
+            # Where it stands, when that is a caveat. The line above says "Summary" for a caveat's words too: on
+            # 27 Dec 2026 a draft's caveat said "the two years compared", the model rewrote its SUMMARY four times,
+            # never the caveat, and the question ran out.
+            in_summary = set(metrics.untraceable_numbers(answer.model_copy(update={"caveats": []})))
+            in_caveat = [b for b in left if b not in in_summary]
+            if in_caveat:
+                problems.append(f"Of these, {in_caveat} are in your caveats, not in the summary: change or drop that caveat.")
     # With the named readings cited, their direction and shape rules apply too: say it in this send-back, not the next
     # (the adversary, 24 Nov 2026: brent_curve's "contango" came one send-back after the cite)
     cited = answer.model_copy(update={"readings": [*answer.readings, *(ctx.deps.readings[k] for k in named)]}) if named else answer
@@ -1194,6 +1202,10 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         # why a draft went back, and which sentence, could be learnt only by asking the question again.
         ctx.deps.sent_back.append({"problems": [p[:SENT_BACK_TEXT] for p in problems[:SENT_BACK_PROBLEMS]],
                                    "summary": (answer.summary or "")[:SENT_BACK_SUMMARY]})
+        # The draft's own caveats too, when it wrote any: a problem can stand in one, and with the summary alone
+        # the record showed a refusal whose cause was in no kept text (the paid check of 27 Dec 2026).
+        if prose.model_caveats(answer):
+            ctx.deps.sent_back[-1]["caveats"] = [c[:SENT_BACK_CAVEAT] for c in prose.model_caveats(answer)[:SENT_BACK_CAVEATS]]
         tracing.event("librarian.sent_back", **{"librarian.problem_count": len(problems)},
                       **({"librarian.problems": problems, "librarian.refused_summary": answer.summary or ""}
                          if tracing.content() else {}))
