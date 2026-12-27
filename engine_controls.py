@@ -3001,6 +3001,193 @@ _fx27._meta = {i: _Hit(series_id=i, name=n, units="kb", frequency=f) for i, n, f
 checks.append(("the frozen source's search has the same order: the shortest name, then the series reported most often, then the ID",
                [h.series_id for h in _fx27.search("stocks crude oil")] == ["F.S", "F.B", "F.W", "F.A"], str([h.series_id for h in _fx27.search("stocks crude oil")])))
 
+# ---- EIA's outlook by edition (27 Dec 2026) -------------------------------------------------------------------------
+# STEO_EDITIONS.{CODE}.{YEAR}.M: a value's date is the month of an EDITION of EIA's outlook, and its figure is for a
+# year that only the ID names. One reading reads it (readings.eia_outlook), here from editions written by hand; no
+# other tool takes one of its IDs; no search finds one.
+class _Editions:
+    """Editions written by hand: {series: [(the first day of the edition's month, the figure as EIA prints it), ...]}."""
+
+    def __init__(self, rows, units="dollars per barrel"):
+        self.rows, self.units = rows, units
+
+    def history(self, sid, start=None):
+        return [(d, v) for d, v in self.rows.get(sid, []) if start is None or d >= start]
+
+    def meta(self, sid):
+        return _Hit(series_id=sid, name=sid, units=self.units, frequency="M") if sid in self.rows else None
+
+
+_raised27 = []
+
+
+def _made27(fn):
+    """What fn gives; None when it raises, with the error kept for the section's last check: an expectation on what
+    it gives then reads WRONG and the control goes on to the end."""
+    try:
+        return fn()
+    except Exception as e:  # noqa: BLE001
+        _raised27.append(f"{type(e).__name__}: {e}")
+        return None
+
+
+_ed = lambda month, year=2026: _dt.date(year, month, 1)  # noqa: E731
+_eo = lambda code, year: f"STEO_EDITIONS.{code}.{year}.M"  # noqa: E731
+_b27, _b26, _b25 = _eo("BREPUUS", 2027), _eo("BREPUUS", 2026), _eo("BREPUUS", 2025)
+_brent_rows = {_b27: [(_ed(1), 54.0), (_ed(8), 60.0), (_ed(10), 61.5), (_ed(11), 62.25), (_ed(12), 99.0)],   # the last is after the frozen day
+               _b26: [(_ed(1, 2025), 80.0), (_ed(10), 70.0), (_ed(11), 71.25)],
+               _b25: [(_ed(12, 2025), 68.0), (_ed(1), 68.4)],                                                # ends before the newest edition
+               _eo("WTIPUUS", 2026): [(_ed(11), 66.0)], _eo("WTIPUUS", 2025): [(_ed(10), 65.0), (_ed(11), 65.0)]}
+_eds = _Editions(_brent_rows)
+_ob = _rd.eia_outlook(_eds, "brent")
+checks.append(("EIA's outlook, from editions written by hand: the newest edition's figure for the year it looks to, the editions one and three months before, the first, and the year before, each difference worked out",
+               _ob is not None and _ob.key == "eia_outlook:brent:2027" and _ob.period == _ed(11) and _ob.units == "dollars per barrel" and _ob.series_ids == [_b27, _b26]
+               and _ob.values == {"latest_edition": 62.25, "edition_before": 61.5, "change_from_edition_before": 0.75, "three_editions_before": 60.0,
+                                  "change_over_three_editions": 2.25, "first_edition": 54.0, "change_since_first_edition": 8.25, "year_before": 71.25,
+                                  "change_on_year_before": -9.0},
+               str(_ob and (_ob.key, _ob.period, _ob.series_ids, _ob.values))))
+checks.append(("its text is written by code: the edition by its month, the year, that the figure is a forecast, each revision with its direction, and the fall from one year to the next",
+               _ob is not None and _ob.context ==
+               "EIA's Short-Term Energy Outlook of 2026-11 gives the Brent crude oil spot price for 2027 as 62.25 dollars per barrel. "
+               "2027 has not ended: the figure is EIA's forecast, not a measurement. The edition of 2026-10 had 61.50: revised up by 0.75 in one edition. "
+               "The edition of 2026-08 had 60.00: revised up by 2.25 over three editions. The first edition to cover 2027, that of 2026-01, had 54.00: "
+               "revised up by 8.25 since. For 2026 the same edition has 71.25: a fall of 9.00 from 2026 to 2027."
+               and _ob.title == "EIA's outlook for 2027, with 2026 beside it: the Brent crude oil spot price, by its newest edition and the editions before it"
+               and "the month of an edition, never a month of data" in _ob.note and "not the IEA's or OPEC's" in _ob.note and "mean of the edition's twelve monthly prices" in _ob.note,
+               str(_ob and _ob.context)))
+_ob26, _ow25 = _rd.eia_outlook(_eds, "brent", 2026), _rd.eia_outlook(_eds, "wti", 2025)
+# an edition is missing (2026-10), and the year before has a figure from another edition only: neither is filled in
+_ogap = _made27(lambda: _rd.eia_outlook(_Editions({_b27: [(_ed(8), 60.0), (_ed(11), 62.0)], _b26: [(_ed(10), 70.0)]}), "brent"))
+checks.append(("a year asked for is read as asked: what an edition is missing is left out and not filled from a neighbour, and a year that has ended says so",
+               _ob26 is not None and _ob26.key == "eia_outlook:brent:2026" and _ob26.series_ids == [_b26]
+               and _ob26.values == {"latest_edition": 71.25, "edition_before": 70.0, "change_from_edition_before": 1.25, "first_edition": 80.0, "change_since_first_edition": -8.75}
+               and "2026 has not ended" in _ob26.context and "revised down by 8.75 since" in _ob26.context and "three editions" not in _ob26.context
+               and _ow25 is not None and _ow25.values == {"latest_edition": 65.0, "edition_before": 65.0, "change_from_edition_before": 0.0}
+               and "2025 has ended, so most of that figure is measured." in _ow25.context and "had 65.00: unchanged in one edition." in _ow25.context
+               and "forecast, not a measurement" not in _ow25.context
+               and _ogap is not None and _ogap.values == {"latest_edition": 62.0, "three_editions_before": 60.0, "change_over_three_editions": 2.0}
+               and _ogap.series_ids == [_b27] and "in one edition" not in _ogap.context and "For 2026" not in _ogap.context,
+               str((_ob26 and _ob26.values, _ow25 and _ow25.context, _ogap and _ogap.values))))
+_old = lambda month: _rd.eia_outlook(_Editions({_b27: [(_ed(month), 60.0)]}), "brent")  # noqa: E731
+checks.append(("no reading from a subject it does not have, from a year the newest edition gives no figure for, or when the newest edition is more than about two months old",
+               _rd.eia_outlook(_eds, "retail_gasoline") is None and _rd.eia_outlook(_eds, "brent", 2025) is None and _rd.eia_outlook(_eds, "brent", 2031) is None
+               and _rd.eia_outlook(_eds, "henry_hub") is None and _old(8) is None and _old(9) is not None and _old(9).values == {"latest_edition": 60.0}
+               and _rd.OUTLOOK_MAX_AGE_DAYS == 92, str((_old(8), _old(9) and _old(9).values))))
+checks.append(("with no year asked, an edition is read for its own year in the first six months of a year and for the next year after",
+               [_rd.outlook_year(_ed(m, y)) for m, y in ((1, 2026), (6, 2026), (7, 2026), (12, 2026), (1, 2027))] == [2026, 2026, 2027, 2027, 2027], ""))
+_t27, _t26 = _eo("T3_STCHANGE_WORLD", 2027), _eo("T3_STCHANGE_WORLD", 2026)
+_edb = _Editions({_t27: [(_ed(10), -1.5), (_ed(11), -2.0)], _t26: [(_ed(11), 0.4)]}, units="million barrels per day")
+_obal = _rd.eia_outlook(_edb, "world_balance")
+checks.append(("the world balance is turned: EIA prints net inventory withdrawals, the reading shows production less consumption, so a build is above zero, and its note says so",
+               _obal is not None and _obal.values == {"latest_edition": 2.0, "edition_before": 1.5, "change_from_edition_before": 0.5, "year_before": -0.4, "change_on_year_before": 2.4}
+               and "for 2027 as 2.00 million barrels per day" in _obal.context and "had 1.50: revised up by 0.50 in one edition" in _obal.context
+               and "For 2026 the same edition has -0.40: a rise of 2.40 from 2026 to 2027." in _obal.context
+               and "above zero is a surplus, with stocks building" in _obal.note and "net inventory withdrawals, with the opposite sign" in _obal.note
+               and "withdrawals" not in _ob.note, str(_obal and (_obal.values, _obal.context))))
+_c27, _c26, _p27, _p26 = _eo("PATC_WORLD", 2027), _eo("PATC_WORLD", 2026), _eo("PASC_OECD_T3", 2027), _eo("PASC_OECD_T3", 2026)
+_edc = _Editions({_c27: [(_ed(10), 104.0), (_ed(11), 104.3)], _c26: [(_ed(10), 103.0), (_ed(11), 103.1)],
+                  _p27: [(_ed(10), 2800.0), (_ed(11), 2810.0)], _p26: [(_ed(10), 2790.0), (_ed(11), 2795.0)]}, units="million barrels per day")
+_ocon, _ostk = _rd.eia_outlook(_edc, "world_consumption"), _rd.eia_outlook(_edc, "oecd_stocks")
+checks.append(("for production and consumption the growth from one year to the next is compared between two editions; a price, a balance and a stock level have no such figure",
+               _ocon is not None and _ocon.values == {"latest_edition": 104.3, "edition_before": 104.0, "change_from_edition_before": 0.3, "year_before": 103.1,
+                                                      "change_on_year_before": 1.2, "change_on_year_before_in_edition_before": 1.0, "change_of_growth": 0.2}
+               and _ocon.context.endswith("In the edition of 2026-10 that change from 2026 to 2027 was +1.00: growth revised up by 0.20.")
+               and _ostk is not None and "change_of_growth" not in _ostk.values and _ostk.values["change_on_year_before"] == 15.0
+               and all("change_of_growth" not in r.values for r in (_ob, _obal)), str(_ocon and (_ocon.values, _ocon.context[-120:]))))
+checks.append(("every difference of the reading has 'change' in its name, so the answer check holds its direction, and every value has the reading's unit",
+               all(("change" in k) == (k not in ("latest_edition", "edition_before", "three_editions_before", "first_edition", "year_before"))
+                   for r in (_ob, _ocon, _obal) for k in r.values)
+               and all(_rd.default_units(r) == {k: r.units for k in r.values} for r in (_ob, _ocon, _obal)), str(_rd.default_units(_ocon))))
+checks.append(("the reading rebuilds from its key to the same reading, and from no other key",
+               _rd.compute(_eds, _ob.key) == _ob and _rd.compute(_edc, _ocon.key) == _ocon and _rd.compute(_eds, "eia_outlook:brent:2026") == _ob26
+               and _rd.compute(_eds, "eia_outlook:brent:next") is None and _rd.compute(_eds, "eia_outlook:retail_gasoline:2027") is None
+               and _rd.compute(_eds, "eia_outlook:brent") is None and _rd.compute(_eds, "eia_outlook:brent:2031") is None, ""))
+# the tool, and every other tool
+_tools27 = _agent.agent._function_toolset.tools
+_schema27 = lambda t: (t.function_schema.json_schema if getattr(t, "function_schema", None) is not None else t.tool_def.parameters_json_schema)["properties"]  # noqa: E731
+_ctx27 = lambda src: _NS24(deps=_agent.Deps(source=src), tool_call_id="t", prompt=None)  # noqa: E731
+_whats27 = next(a for a in _schema27(_tools27["get_eia_outlook"])["what"].get("anyOf", [_schema27(_tools27["get_eia_outlook"])["what"]]) if "enum" in a)["enum"]
+try:
+    _agent.get_eia_outlook(_ctx27(_eds), "brent", 2031)
+    _none27 = "answered"
+except _Retry as _e27:
+    _none27 = str(_e27)
+_tool27, _tool26 = (_made27(lambda y=y: _agent.get_eia_outlook(_ctx27(_eds), "brent", y)) for y in (None, 2026))
+checks.append(("the tool gives that reading, offers exactly the subjects the reading has, and says in plain words when there is no figure",
+               _tool27 == _ob.model_copy(update={"value_units": _rd.default_units(_ob)}) and _tool26 is not None and _tool26.values == _ob26.values
+               and sorted(_whats27) == sorted(_rd.OUTLOOK) and len(_rd.OUTLOOK) == 12
+               and all(_rd.outlook_series(w, 2027) == f"STEO_EDITIONS.{_rd.OUTLOOK[w][0]}.2027.M" for w in _rd.OUTLOOK)
+               and _none27 == "EIA's newest outlook has no figure for brent in 2031, or its newest edition is more than two months old.", _none27))
+
+
+def _taken27(name, sid):
+    """What a tool does with an ID of the outlook's editions in each argument that names a series: 'sent on' when the
+    call is refused with the way to the outlook's own tool, else what happened."""
+    kw, named = {}, []
+    for p, s in _schema27(_tools27[name]).items():
+        s0 = next((a for a in s.get("anyOf", [s]) if a.get("type") != "null"), s)
+        if p.startswith("series"):
+            kw[p] = ["PET.RWTC.D", sid] if s0.get("type") == "array" else sid
+            named.append(p)
+        elif "enum" in s0:
+            kw[p] = s0["enum"][0]
+        elif "default" not in s:
+            kw[p] = {"integer": 30, "number": 1.0, "boolean": False, "string": "x", "array": []}.get(s0.get("type"))
+    if not named:
+        return None
+    try:
+        _tools27[name].function(_ctx27(source), **kw)
+    except _Retry as e:
+        return "sent on" if "Call get_eia_outlook" in str(e) and sid in str(e) else f"another refusal: {e}"
+    return "ran"
+
+
+_took27 = {n: _taken27(n, "STEO_EDITIONS.BREPUUS.2027.M") for n in _tools27}
+_took27 = {n: v for n, v in _took27.items() if v is not None}
+checks.append(("every tool that takes a series refuses an ID of the outlook's editions and points to the outlook's own tool, in small letters too; a series of another dataset is read as before",
+               len(_took27) == 23 and set(_took27.values()) == {"sent on"} and {"get_latest", "get_change", "get_history", "get_changes", "describe_series"} <= set(_took27)
+               and _taken27("get_latest", "steo_editions.brepuus.2027.m") == "sent on" and _taken27("get_latest", "PET.RBRTE.D") == "ran"
+               and _taken27("get_latest", "STEO.BREPUUS.M") != "sent on" and len(_tools27) == 45,
+               str((len(_tools27), {n: v for n, v in _took27.items() if v != "sent on"}))))
+# no search finds one: the frozen source (which holds six of these series) and a small lake
+_fx_ids27 = [i for i in source._meta if i.startswith("STEO_EDITIONS.")]
+_fx_found27 = [h.series_id for i in _fx_ids27 for q in (source.meta(i).name, "Brent", "world", "STEO") for h in source.search(q, limit=200)
+               if h.series_id.startswith("STEO_EDITIONS.")]
+with _tmp.TemporaryDirectory() as _root28:
+    for _name, _rows in (("ONE", [("ONE.BRENT.M", "Brent crude oil spot price", "M")]),
+                         ("STEO_EDITIONS", [("STEO_EDITIONS.BREPUUS.2027.M", "Brent crude oil spot price", "M"), ("STEO_EDITIONS.BREPUUS.2026.M", "Brent crude oil spot price 2026", "M")])):
+        _os2.makedirs(_os2.path.join(_root28, _name))
+        _pl27.DataFrame({"series_id": [r[0] for r in _rows], "name": [r[1] for r in _rows], "units": ["usd"] * len(_rows),
+                         "f": [r[2] for r in _rows]}).write_parquet(_os2.path.join(_root28, _name, "series_meta.parquet"))
+    _lk28 = _src.ParquetLakeSource(root=_root28, datasets=("ONE", "STEO_EDITIONS"))
+    _lk_found28 = [[h.series_id for h in _lk28.search(q, limit=50, dataset=d)] for q, d in (("brent spot price", None), ("brent", "STEO_EDITIONS"), ("2026", None))]
+    _lk_meta28 = _lk28.meta("STEO_EDITIONS.BREPUUS.2027.M")
+checks.append(("the lake holds the editions and reads one by its ID, and no search finds one: not by its own name, not with its dataset named; the frozen source the same",
+               len(_fx_ids27) == 6 and _fx_found27 == [] and all(source.meta(i) is not None and source.history(i) for i in _fx_ids27)
+               and _lk_found28 == [["ONE.BRENT.M"], [], []] and _lk_meta28 is not None and _lk_meta28.name == "Brent crude oil spot price"
+               and _src.READ_BY_ID_ONLY == ("STEO_EDITIONS",) and not set(_src.READ_BY_ID_ONLY) & set(_src.DATASETS)
+               and _inspect27.signature(_src.ParquetLakeSource.__init__).parameters["datasets"].default == tuple(_src.DATASETS) + _src.READ_BY_ID_ONLY,
+               str((_fx_ids27, _fx_found27, _lk_found28))))
+# the sheet: each edition's figure fetched on the edition's month, every revision a difference of two cells
+_sh_b, _sh_bal, _sh_c = (_made27(lambda r=r, s=s: _excel26.for_reading(r, s)) or [] for r, s in ((_ob, _eds), (_obal, _edb), (_ocon, _edc)))
+_same27 = lambda sheet, src: bool(_made27(lambda: all(abs(a - b.value) < 1e-9 for a, b in zip(_excel26.evaluate(sheet, src), sheet.rows, strict=True))))  # noqa: E731
+_moved27 = _Editions(dict(_brent_rows, **{_b27: [(_ed(1), 54.0), (_ed(8), 60.0), (_ed(10), 61.0), (_ed(11), 62.25)]}))
+checks.append(("its sheet fetches each edition's figure with ES.Value on the first day of the edition's month and takes every revision as a difference of two cells; the cells give the reading's values from the data, and no longer when an edition's figure is changed",
+               len(_sh_b) == len(_sh_bal) == len(_sh_c) == 1
+               and [r.formula for r in _sh_b[0].rows] == [f'=ES.Value("{_b27}","2026-11-01")', f'=ES.Value("{_b26}","2026-11-01")', f'=ES.Value("{_b27}","2026-10-01")',
+                                                          f'=ES.Value("{_b27}","2026-08-01")', f'=ES.Value("{_b27}","2026-01-01")', "=B1-B3", "=B1-B4", "=B1-B5", "=B1-B2"]
+               and [r.value for r in _sh_b[0].rows] == [62.25, 71.25, 61.5, 60.0, 54.0, 0.75, 2.25, 8.25, -9.0]
+               and _same27(_sh_b[0], _eds) and _same27(_sh_c[0], _edc) and not _same27(_sh_b[0], _moved27)
+               and [r.formula for r in _sh_c[0].rows][-2:] == ["=B3-B4", "=B6-B7"] and _sh_c[0].rows[-1].value == 0.2, str([(r.formula, r.value) for s in _sh_b for r in s.rows])))
+checks.append(("the balance's sheet fetches EIA's own line, net inventory withdrawals, and turns it in the sheet: the figures of the reading come out with the reading's sign",
+               len(_sh_bal) == 1 and len(_sh_b) == 1
+               and [r.formula for r in _sh_bal[0].rows] == [f'=ES.Value("{_t27}","2026-11-01")', f'=ES.Value("{_t26}","2026-11-01")', f'=ES.Value("{_t27}","2026-10-01")',
+                                                        "=-B1", "=B3-B1", "=B2-B1"]
+               and [r.value for r in _sh_bal[0].rows] == [-2.0, 0.4, -1.5, 2.0, 0.5, 2.4] and _same27(_sh_bal[0], _edb)
+               and "withdrawals" in _sh_bal[0].rows[0].label and "withdrawals" not in _sh_b[0].rows[0].label,
+               str([(r.label, r.formula, r.value) for s in _sh_bal for r in s.rows])))
+checks.append(("nothing in this section raised an error where a reading, a tool's answer or a sheet was expected", _raised27 == [], str(_raised27)))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

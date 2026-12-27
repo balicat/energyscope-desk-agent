@@ -505,8 +505,8 @@ class FlightSource:
     def search(self, query, limit=10, dataset=None):
         hits = [
             SeriesHit(series_id=h["series_id"], name=h.get("name", ""), units=h.get("units", ""), frequency=h.get("f", ""))
-            for h in self._c.search(query)[:limit]
-        ]
+            for h in self._c.search(query) if h["series_id"].split(".", 1)[0] not in READ_BY_ID_ONLY
+        ][:limit]
         self._cache.update({h.series_id: h for h in hits})
         return hits
 

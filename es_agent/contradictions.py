@@ -516,8 +516,10 @@ LOOKS: dict[str, dict] = {
     # The reserve's own change over the four weeks the rule reads, beside commercial crude's: the first thing the
     # note names. Both series, because the changes tool takes two to twenty (the first form asked for the reserve
     # alone, a call the tool refuses: a look that is refused counts as made and shows nothing). The other four of
-    # the five read from commentary have no look yet: three need none a tool here fetches, and the editions of
-    # EIA's outlook (forecast_surplus_stocks_drawing) are not read by the Librarian yet.
+    # the five read from commentary have no look yet: three need none a tool here fetches. The editions of EIA's
+    # outlook (forecast_surplus_stocks_drawing) have a reading of their own since 27 Dec 2026 (get_eia_outlook) and
+    # no look: a look is owed under a key known from its arguments (second_look.key_of), and that reading's key
+    # names the year the newest edition looks to, which only the data gives.
     "reserve_masks_crude_draw": _look(
         "get_changes", {"series_ids": ["PET.WCESTUS1.W", "PET.WCSSTUS1.W"], "lookback_days": 28},
         "changes:PET.WCESTUS1.W,PET.WCSSTUS1.W:28",

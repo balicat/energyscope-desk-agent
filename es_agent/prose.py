@@ -908,20 +908,6 @@ def _reading_figures(pool: Pool, r) -> None:
             put(last, ("latest", "change", "change_pct"))
             put(low, ("low",))
             put(high, ("high",))
-    elif kind == "eia_outlook":
-        # an edition's month and the figures that edition gave (readings.eia_outlook writes the months into its text)
-        months = [dt.date.fromisoformat(x + "-01") for x in _EIA_OUTLOOK_EDITION.findall(r.context or "")]
-        put(r.period, ("latest_edition", "year_before", "change_on_year_before"))
-        for day in months:
-            if day == r.period:
-                continue
-            first = "first edition to cover" in (r.context or "") and day == min(months)
-            keys = (("first_edition",) if first else ()) + tuple(
-                k for k, back in (("edition_before", 1), ("three_editions_before", 3))
-                if (r.period.year - day.year) * 12 + r.period.month - day.month == back)
-            put(day, keys + (("change_on_year_before_in_edition_before",) if "edition_before" in keys else ()),
-                base_of=tuple(c for k, c in (("edition_before", "change_from_edition_before"), ("three_editions_before", "change_over_three_editions"),
-                                             ("first_edition", "change_since_first_edition")) if k in keys))
     elif kind == "describe":
         put(r.period, ("latest.value", "latest.change", "latest.change_pct"))
         step = v.get("coverage.typical_step_days")
@@ -2118,6 +2104,11 @@ _EIA_OUTLOOK_WORDS = {"outlook", "outlooks", "forecast", "forecasts", "forecaste
                       "expects", "expected", "expect", "projects", "projected", "projection", "projections", "sees",
                       "estimate", "estimates", "estimated", "revised", "revision", "revisions", "steo"}
 _EIA_OUTLOOK_LEVELS = {"latest_edition": 0, "edition_before": 0, "three_editions_before": 0, "first_edition": 0, "year_before": -1}
+# the editions each difference is worked out from: a sentence that names an edition's month beside one names one of these
+_EIA_OUTLOOK_BETWEEN = {"change_from_edition_before": ("latest_edition", "edition_before"),
+                        "change_over_three_editions": ("latest_edition", "three_editions_before"),
+                        "change_since_first_edition": ("latest_edition", "first_edition"), "change_on_year_before": ("latest_edition",),
+                        "change_on_year_before_in_edition_before": ("edition_before",), "change_of_growth": ("latest_edition", "edition_before")}
 _YEAR_ALONE = re.compile(r"(?<![\w.-])((?:19|20)\d\d)(?![\w-]|\.\d)")
 _EIA_OUTLOOK_EDITION = re.compile(r"edition(?: to cover \d{4}, that)? of (\d{4}-\d{2})")
 _SURPLUS_WORDS = {"surplus", "surpluses", "oversupply", "oversupplied", "build", "builds", "building", "glut"}
@@ -2184,14 +2175,25 @@ def _eia_outlook_problems(answer: DeskAnswer, text: str) -> list[str]:
                     break
                 editions = _eia_outlook_editions(r)
                 gave = {editions[k] for k in hit if k in editions}
+                between = {editions[e] for k in hit for e in _EIA_OUTLOOK_BETWEEN.get(k, ()) if e in editions}
                 told = said_months & set(editions.values())
-                if gave and told and not gave & told:
-                    problems.append(f"'{tok}' is the figure of the edition of {sorted(gave)[0]}; the sentence names the edition of {sorted(told)[0]}")
+                if (gave or between) and told and not (gave | between) & told:
+                    problems.append(f"'{tok}' is the figure of the edition of {sorted(gave)[0]}; the sentence names the edition of {sorted(told)[0]}" if gave else
+                                    f"'{tok}' is worked out from the edition{'s' if len(between) > 1 else ''} of {' and '.join(sorted(between))}; "
+                                    f"the sentence names the edition of {sorted(told)[0]}")
                     break
                 # A balance: the word nearest before the figure (six words back; else three after) says which side of
-                # zero it is on. A figure written with its sign says so itself, whatever the words around it.
-                if r.key.split(":")[1] == "world_balance" and any(k in _EIA_OUTLOOK_LEVELS for k in hit) and not _signed_at(blanked, m.start()):
+                # zero it is on. A figure written with its sign says so itself, whatever the words around it, and the
+                # sign has to be the figure's ("a deficit of -3.81" passed for a surplus of 3.81: the probe of 27 Dec 2026).
+                if r.key.split(":")[1] == "world_balance" and any(k in _EIA_OUTLOOK_LEVELS for k in hit):
                     signs = {r.values[k] > 0 for k in hit if k in _EIA_OUTLOOK_LEVELS and r.values[k]}
+                    if _signed_at(blanked, m.start()):
+                        minus = blanked[m.start() - 1] != "+"
+                        if len(signs) == 1 and minus == (signs == {True}):
+                            problems.append(f"'{tok}' is written with a {'minus' if minus else 'plus'} sign; production less consumption is "
+                                            f"{'above' if signs == {True} else 'below'} zero there, a {'surplus' if signs == {True} else 'deficit'}")
+                            break
+                        continue
                     before = [w.lower() for w in re.findall(r"[A-Za-z]+", blanked[:m.start()])][-6:]
                     after = [w.lower() for w in re.findall(r"[A-Za-z]+", blanked[m.end():])][:3]
                     said = next((w for w in reversed(before) if w in _SURPLUS_WORDS | _DEFICIT_WORDS), None) or next(

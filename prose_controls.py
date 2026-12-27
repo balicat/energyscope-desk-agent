@@ -1296,6 +1296,11 @@ OUTLOOK_RIGHT = [
     dict(readings=[ol_bal], summary="EIA's forecast surplus for 2027 was revised down by 0.24 million barrels per day from the edition of 2026-11."),
     dict(readings=[ol_bal], summary="EIA's outlook has a surplus of 3.81 million barrels per day for 2027, against -0.58 for 2026."),
     dict(readings=[ol_bal], summary="EIA forecasts a surplus of 3.81 million barrels per day for 2027 after a deficit of 0.58 in 2026."),
+    dict(readings=[ol_bal], summary="EIA forecasts a surplus for 2027, after -0.58 million barrels per day for 2026."),
+    dict(readings=[ol_bal], summary="EIA's outlook has the balance at +3.81 million barrels per day for 2027."),
+    dict(readings=[ol_brent], summary="The forecast was revised down by 0.83 from the edition of 2026-11 and up by 11.17 from that of 2026-09."),
+    dict(readings=[ol_brent], summary="Since the edition of 2026-01 EIA's forecast for 2027 has been revised up by 31.17 dollars per barrel."),
+    dict(readings=[ol_cons], summary="In the edition of 2026-11 EIA forecast a rise of 1.97 million barrels per day from 2026 to 2027."),
     # a number that is also another reading's value is not held to the outlook's rules: it may be that one
     dict(readings=[ol_brent, freight.model_copy(update={"values": {"latest": 85.17, "percentile": 96.0, "years": 3, "spell_days": 110}})],
          summary="The tanker freight proxy is at 85.17 USD."),
@@ -1321,6 +1326,24 @@ OUTLOOK_WRONG = [  # (what is wrong, the answer, the reason it must be refused f
     ("outlook: a deficit called a surplus", dict(readings=[ol_bal], summary="EIA forecasts a surplus of 0.58 million barrels per day for 2026."), "a deficit; the sentence says surplus"),
     ("outlook: a balance said without whose it is", dict(readings=[ol_bal], summary="Stocks drew by 3.81 million barrels per day."), "is a figure of EIA's outlook"),
     ("outlook: EIA's figure given to the IEA", dict(readings=[ol_brent], summary="The IEA's latest outlook puts Brent for 2027 at 85.17 dollars per barrel."), "another agency"),
+]
+OUTLOOK_WRONG += [  # from the probe that followed two planted mistakes no sentence had caught (27 Dec 2026)
+    ("outlook: a one-edition revision given to an older edition", dict(readings=[ol_brent], summary="The forecast was revised down by 0.83 in the edition of 2026-09."),
+     "is worked out from the editions of 2026-11 and 2026-12"),
+    ("outlook: a three-edition revision given to the edition before", dict(readings=[ol_brent], summary="The forecast was revised up by 11.17 from the edition of 2026-11."),
+     "is worked out from the editions of 2026-09 and 2026-12"),
+    ("outlook: the newest edition's change between the years given to the edition before", dict(readings=[ol_brent],
+                                                                                              summary="EIA's edition of 2026-11 has a fall of 11.00 from 2026 to 2027."),
+     "is worked out from the edition of 2026-12"),
+    ("outlook: the edition before's growth given to the newest edition", dict(readings=[ol_cons],
+                                                                            summary="In the edition of 2026-09 EIA forecast a rise of 1.97 million barrels per day from 2026 to 2027."),
+     "is worked out from the edition of 2026-11"),
+    ("outlook: a surplus written with a minus sign", dict(readings=[ol_bal], summary="EIA forecasts a deficit of -3.81 million barrels per day for 2027."),
+     "written with a minus sign"),
+    ("outlook: a surplus written with a minus sign, the word right", dict(readings=[ol_bal], summary="EIA's outlook has the balance at -3.81 million barrels per day for 2027."),
+     "written with a minus sign"),
+    ("outlook: a deficit written with a plus sign", dict(readings=[ol_bal], summary="EIA's outlook has the balance at +0.58 million barrels per day for 2026."),
+     "written with a plus sign"),
 ]
 OUTLOOK_LIMIT = [
     ("outlook: Brent's forecast said of WTI", dict(readings=[ol_brent], summary="EIA's latest outlook puts WTI for 2027 at 85.17 dollars per barrel.")),
