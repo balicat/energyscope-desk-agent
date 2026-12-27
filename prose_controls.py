@@ -1378,6 +1378,18 @@ OUTLOOK_WRONG += [  # from the probe that followed two planted mistakes no sente
     ("outlook: a deficit written with a plus sign", dict(readings=[ol_bal], summary="EIA's outlook has the balance at +0.58 million barrels per day for 2026."),
      "written with a plus sign"),
 ]
+# The direction of a change is said in the figure's own clause (the reviewer's sentences, 27 Dec 2026; WTI rose 1.20)
+OUTLOOK_RIGHT += [
+    dict(facts=[wti_up], summary="As Saudi Arabia cuts output, WTI is 1.20 USD/bbl higher on the week."),
+    dict(facts=[wti_up], summary="As refiners cut runs, WTI is 1.20 USD/bbl higher on the week."),
+    dict(facts=[wti_up], summary="WTI rose 1.20 USD/bbl, below expectations."),
+    dict(facts=[wti_up], summary="While output falls, WTI rises 1.20 USD/bbl on the week."),
+]
+OUTLOOK_WRONG += [
+    ("direction: an earlier clause's verb said of the figure (grows)", dict(facts=[wti_up], summary="As demand grows, WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
+    ("direction: an earlier clause's verb said of the figure (rises)", dict(facts=[wti_up], summary="While output rises, WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
+    ("direction: an earlier clause's verb said of the figure (rose)", dict(facts=[wti_up], summary="As demand rose, WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
+]
 OUTLOOK_LIMIT = [
     # the tester's two false passes (27 Dec 2026): a level after "raised ... to" is held to no direction (it was cut in the
     # last edition and raised over three), and a deficit said in words the balance rule does not read

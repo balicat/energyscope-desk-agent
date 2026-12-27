@@ -1848,14 +1848,19 @@ series' ID: read as any other monthly series it says "Brent was 85.17 in 2026-12
   forms of words it already had ("rises", "raises", "lifted", "lifts", "grow", "grows", "falls", "cuts",
   "lowered", "lowers"), steps over the unit after a figure before it looks for "higher" or "lower", and reads
   "above" and "below" there. Not "growth": in "EIA cut demand growth by 0.06" it stands nearer the figure than
-  the verb. None of the 572 sentences the control held before changed its verdict, nor one of the reviewer's five
-  sentence files.
+  the verb. The reviewer then showed that more verbs let an earlier clause decide: "As demand grows, WTI is 1.20
+  USD/bbl lower on the week" passed for a rise of WTI, and "As Saudi Arabia cuts output, WTI is 1.20 USD/bbl
+  higher" was refused. Now a clause that "as", "while", "despite", "although" or "whereas" opens and a comma
+  closes lends its direction word to no figure after it. Not every comma: in "rose 1.20 dollars a barrel, or
+  1.38%, to 88.10" the verb is the percent's too (four true sentences of the control were sent back when every
+  comma stopped the look back). None of the 572 sentences the control held before changed its verdict, nor one
+  of the reviewer's five sentence files.
 - **The sheet** (`excel._eia_outlook`): each edition's figure with `ES.Value` on the first day of the edition's
   month, every revision a difference of two cells.
 
 Two questions joined the suite ("What does EIA forecast for Brent next year, and has it revised that?", "Does EIA
 forecast a surplus next year?"): 54 questions, 432 assertions. `engine_controls.py` has 15 checks on the reading
-from editions written by hand. 79 mistakes planted in the reading, the two searches, the tools' refusal, the sheet
+from editions written by hand. 82 mistakes planted in the reading, the two searches, the tools' refusal, the sheet
 and the sentence rules, one at a time on a copy, are each named by one of the two controls.
 
 Not held, or known: the two retail prices (gasoline, diesel) have no subject, because the dataset's series for

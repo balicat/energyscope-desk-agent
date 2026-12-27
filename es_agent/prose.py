@@ -1482,6 +1482,11 @@ _CHANGE_DOWN = {"down", "fell", "fallen", "fall", "falling", "decrease", "decrea
 # Not "growth": in "EIA cut demand growth by 0.06" it stands nearer the figure than the verb and would say a rise.
 # Right after a change and its unit, these say which way: "11.00 dollars per barrel lower than", "11.00 below its ...".
 _AFTER_UP, _AFTER_DOWN = {"higher", "up", "above"}, {"lower", "down", "below"}
+# A clause that one of these words opens and a comma closes has a subject of its own, and its direction word is not
+# the figure's: "As demand rose, WTI is 1.20 USD/bbl lower on the week" passed for a rise of WTI, and "As refiners cut
+# runs, WTI is 1.20 USD/bbl higher" was refused (the reviewer, 27 Dec 2026). Not every comma: in "rose 1.20 dollars a
+# barrel, or 1.38%, to 88.10" the verb is the percent's too.
+_CLAUSE_OPENS = {"as", "while", "despite", "although", "whereas"}
 _LEVEL_UP, _LEVEL_DOWN = {"above", "over", "premium"}, {"below", "under", "beneath", "discount"}
 # For a balance's figures against usual only (keys ending _vs_usual), "higher/lower/more/less/fewer than usual" are
 # read too: "1,235 thousand barrels a day lower than usual" passed when the flow ran above (an independent review,
@@ -2397,7 +2402,11 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                          and _speaks_of_the_short(sentence, found[i].start()))
                 if short:
                     rose = not rose
-                before = [w for k, w in reversed(toks[max(0, i - 8):i]) if k == "word"]
+                # the last comma before the figure that closes a clause opened by "as", "while", ...: nothing before it is read
+                earlier = [-1] + [c for c in commas if c < found[i].start()]
+                closed = max((c for p, c in zip(earlier, earlier[1:])
+                              if (re.match(r"\s*([A-Za-z]+)", sentence[p + 1:c]) or [""] * 2)[1].lower() in _CLAUSE_OPENS), default=-1)
+                before = [w for (k, w), at in zip(reversed(toks[max(0, i - 8):i]), reversed(found[max(0, i - 8):i])) if k == "word" and at.start() > closed]
                 # the change of a curve's gap may be said with widened / narrowed: "the gap widened by 1.46" is the
                 # sentence the live model writes first, and it was sent back in 4 of 6 answers (a paid check, 22 Dec 2026)
                 wide = gap_words if gap_words and _quotes(gap_words[2], n, dp) else None
