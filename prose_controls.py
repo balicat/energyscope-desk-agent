@@ -1437,6 +1437,10 @@ OUTLOOK_RIGHT += [
     dict(readings=[air], summary="TSA screened 2,519,099 people a day on average in the seven days to 2026-12-25, and 1,978,631 on 2026-12-25 itself."),
     dict(readings=[air], summary="The average of seven days was 2,593,472 on the same weekdays a year earlier, so air travel is down 2.87% on the same weekdays."),
     dict(readings=[air], summary="The seven-day average of 2.52 million people a day is a fall of 89,891 on the same dates a year earlier, a fall of 3.45%."),
+    # a count of people a day written with "a day" alone (the live answer of 27 Dec 2026: sent back)
+    dict(readings=[air], summary="TSA screened an average of 2,519,099 people a day in the seven days to 2026-12-25, a fall of 3.45% on the same dates "
+                                 "a year earlier (2,608,990 a day, 2025-12-19 to 2025-12-25)."),
+    dict(readings=[air], summary="The seven-day average was 2,519,099 a day, against 2,608,990 a day on the same dates a year earlier."),
     # "the two years" a comparison with the year before stands on are not a window (the paid check of 27 Dec 2026: a
     # caveat in this form was sent back four times and the question ran out)
     dict(readings=[air], summary="Air travel is down 3.45% on the same dates a year earlier.",
@@ -1493,6 +1497,8 @@ OUTLOOK_WRONG += [
     ("air travel: the comparison named in the clause before, the wrong one", dict(readings=[air], summary="On the same weekdays a year earlier, air travel was down 3.45%."),
      "the sentence says the same weekdays"),
     ("air travel: 'on average' in a clause before one day's count", dict(readings=[air], summary="On average, TSA screened 1,978,631 people a day."), "is the count of one day"),
+    ("air travel: a count of people a barrel", dict(readings=[air], summary="The seven-day average was 2,519,099 a barrel."), "2,519,099"),
+    ("air travel: a rate a day said of a price", dict(facts=[wti_up], summary="WTI is at 88.10 a day."), "88.10"),
     ("air travel: a percent no reading holds", dict(readings=[air], summary="Air travel is down 6.45% on the same dates a year earlier."), "6.45"),
     # two years as a WINDOW stay refused beside a reading that compares two years
     ("window: 'the last two years' beside a year-on-year reading", dict(readings=[air], summary="Over the last two years air travel has grown."), "window of 2 years"),

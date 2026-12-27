@@ -806,7 +806,9 @@ def fits(w: Written, unit: str | None) -> bool:
         return False
     if w.noun and w.noun not in head.split():
         return False
-    if w.per and w.per not in per.split():
+    # A count of people is TSA's count of people screened a day: "2,608,990 a day" says the series' own rate (the
+    # live answer of 27 Dec 2026: that draft was sent back, and the next one wrote "2519098.57 persons a day").
+    if w.per and w.per not in per.split() and not (w.per == "day" and u in ("persons", "person", "people")):
         return False
     # Writing the measure ("barrels") commits to the whole unit: a value in Thousand Barrels written as "417,797
     # barrels" is a thousandfold error, and one in Thousand Barrels per Day written as "5,576 thousand barrels"

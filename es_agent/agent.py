@@ -1119,6 +1119,17 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
     answer.caveats = kept + code_caveats(ctx.deps.source, answer)
     if not ctx.deps.enforce:
         return answer
+    # A series that is read by its own tool alone is never a fact. A reading carries its series, and a fact typed
+    # for one of them is read from the data below: on 27 Dec 2026 the live answers showed TSA's one day against the
+    # same day a week before (Christmas Day, down 28.64%: the comparison the air travel reading exists to keep out)
+    # and, for the outlook's editions, a forecast for 2027 as a value dated 2026-12-01 with the balance's sign
+    # unturned. No tool can return such a fact (`_emit` refuses the ID), so it is left out, with a line in the record.
+    own_tool = [f for f in answer.facts if READ_BY_ID_ONLY.get(f.series_id.upper().split(".", 1)[0])]
+    if own_tool:
+        for f in own_tool:
+            ctx.deps.repeats.append(f"{f.series_id} (lookback {f.lookback_days}): dropped, the series is read by "
+                                    f"{READ_BY_ID_ONLY[f.series_id.upper().split('.', 1)[0]][0]} alone")
+        answer.facts = [f for f in answer.facts if not any(f is o for o in own_tool)]
     repeated = repeats_of_readings(answer.facts, answer.readings, ctx.deps.ledger, ctx.deps.filled)
     if repeated:
         kept = []

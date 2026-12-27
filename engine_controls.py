@@ -3318,6 +3318,30 @@ checks.append(("a caveat on the two years compared passes; a window in a caveat 
                and "window of 2 years" in _sum28[0] and "in your caveats" not in _sum28[0] and (_sum28[1] or {}).get("caveats") == [_two28]
                and _agent.SENT_BACK_CAVEATS == 6 and _agent.SENT_BACK_CAVEAT == 400,
                str((_ok28, _cav28, _sum28))[:900]))
+# A fact typed for a series that is read by its own tool alone is left out, not read from the data (the live answers
+# of 27 Dec 2026: TSA's one day against a week before, and a 2027 forecast as a fact dated 2026-12-01).
+def _typed29(src, call, sid, lookback, summary, cite):
+    """(the facts the output check keeps, its record of repeats, what it answered) for a draft with a typed fact."""
+    ctx = _ctx27(src)
+    call(ctx)
+    typed = _Fact(series_id=sid, name="typed", units="typed", latest_period=_dt.date(2026, 11, 21), latest_value=1.0, lookback_days=lookback)
+    try:
+        out = _agent.grounded(ctx, DeskAnswer(facts=[typed], cites=[cite], summary=summary))
+        return [f.series_id for f in out.facts], list(ctx.deps.repeats), ""
+    except _Retry as e:
+        return None, list(ctx.deps.repeats), str(e)
+
+
+_tf_air = _made27(lambda: _typed29(_tsa_days(), _agent.get_air_travel, "TSA.PASSENGERS.D", 7, _true28, _air.key)) or (None, [], "raised")
+_tf_low = _made27(lambda: _typed29(_tsa_days(), _agent.get_air_travel, "tsa.passengers.d", None, _true28, _air.key)) or (None, [], "raised")
+_tf_ed = _made27(lambda: _typed29(_eds, lambda c: _agent.get_eia_outlook(c, "brent", None), "STEO_EDITIONS.BREPUUS.2027.M", None,
+                                  "EIA's outlook has a forecast for Brent.", _tool27.key)) or (None, [], "raised")
+checks.append(("a fact typed for a series that is read by its own tool alone is left out with a line in the record, in any case of letters, "
+               "for TSA and for the outlook's editions; the answer passes without it",
+               _tf_air[0] == [] and _tf_air[2] == "" and _tf_air[1] == ["TSA.PASSENGERS.D (lookback 7): dropped, the series is read by get_air_travel alone"]
+               and _tf_low[0] == [] and _tf_low[2] == "" and "read by get_air_travel alone" in "".join(_tf_low[1])
+               and _tf_ed[0] == [] and _tf_ed[2] == "" and _tf_ed[1] == ["STEO_EDITIONS.BREPUUS.2027.M (lookback None): dropped, the series is read by get_eia_outlook alone"],
+               str((_tf_air, _tf_low, _tf_ed))[:700]))
 checks.append(("the frozen source holds TSA's series and reads it by its ID, and no search finds it",
                source.meta(_tsa) is not None and len(source.history(_tsa)) > 800
                and [h.series_id for q in ("TSA", "checkpoint travel numbers", source.meta(_tsa).name, "people screened") for h in source.search(q, limit=50)
