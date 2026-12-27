@@ -2986,6 +2986,14 @@ checks.append(("what is left equal keeps the catalogue's own order, and a datase
                _exp1 == [z.replace("Z", "Y")[:-1] + "W" for z in _z27] + _z27 + [z.replace("Z", "X") for z in _z27]
                and _z27 != sorted(_z27) and len(set(_z27)) == 60 and _exp2 == _exp1 and [i for i in _two if i.startswith("ONE.")] == _one
                and _two.index("TWO.LATE.W") == _two.index("ONE.WSTK.W") + 1, f"{_exp1[58:66]} {_exp2[58:66]} {_two}"))
+# Whether a sort that does not keep the order of equal rows moves the rows above depends on the polars version (it
+# does in 2.1.0, it does not in 2.2.0: the reviewer, 27 Dec 2026), so the check above cannot be the only guard.
+# The search's own sort is read: it must ask for that order by name.
+import inspect as _inspect27  # noqa: E402
+_sorts27 = _re.findall(r"\.sort\((.*?)\)\s*\n", _inspect27.getsource(_src.ParquetLakeSource.search), flags=_re.S)
+checks.append(("the search sorts once, by score, the shortest name and how often, and asks the sort to keep the order of equal rows",
+               len(_sorts27) == 1 and '["_score", "_len", "_often"]' in _sorts27[0] and "descending=[True, False, False]" in _sorts27[0]
+               and "maintain_order=True" in _sorts27[0], str(_sorts27)))
 _fx27 = FixtureSource.__new__(FixtureSource)
 _fx27._meta = {i: _Hit(series_id=i, name=n, units="kb", frequency=f) for i, n, f in
                [("F.A", "Stocks of Crude Oil, Annual", "A"), ("F.W", "Stocks of Crude Oil, Weekly", "W"), ("F.S", "Stocks of Crude Oil", "M"),
