@@ -11,7 +11,8 @@ server's catalogue this module holds, and code puts under the signals reading wh
     The second look (second_look.py) puts it before the looks of the single signals.
 
 The text of NOTES is the adviser's draft of 22 Dec 2026 for the build list's step 9 (the EnergyScope notes hold
-it as `competing-explanations-draft.md`), with five changes listed where it was taken in. It is A DRAFT, NOT
+it as `competing-explanations-draft.md`), with five changes listed where it was taken in, and for the five
+contradictions read from commentary its draft of 26 Dec 2026. It is A DRAFT, NOT
 REVIEWED BY AN ANALYST, and the table says so in its last row. It claims transparency only: in experiments,
 listing competing explanations did not make analysts more accurate (Mandel, Karvetski and Dhami 2018).
 
@@ -25,6 +26,8 @@ and nothing else changes: engine_controls.py checks that every contradiction of 
 """
 
 from __future__ import annotations
+
+import re
 
 from .models import Reading
 
@@ -278,6 +281,76 @@ NOTES: dict[str, dict] = {
         "ends_when": ("Imports stop falling by more than 10% over three months, or freight "
                       "collapses."),
     },
+    # ---- the five read from commentary (the data server's catalogue since 27 Dec 2026). The adviser's draft of
+    # 26 Dec 2026 (TheLibrarian/build-list-2026-12-26-commentary.md, part B), in its words but for two phrases: it
+    # wrote "once ALSI is read" (here "not read here yet") and "0.5 mb/d" (here written out).
+    "high_runs_weak_gasoline_supplied": {
+        "reads": ("Refinery utilisation is above 92% while gasoline product supplied (four-week "
+                  "average) is below all ten prior years for the same week."),
+        "explanations": [
+            "Exports are taking the gasoline.",
+            "Refineries are running for diesel and gasoline comes with it.",
+            "Product supplied is under-measured for the weeks.",
+        ],
+        "separates": ("Gasoline exports and stocks over the same weeks; the diesel crack against "
+                      "the gasoline crack."),
+        "ends_when": ("Utilisation at or below 92%, or product supplied back above one of the ten "
+                      "prior years."),
+    },
+    "crack_falling_distillate_low": {
+        "reads": ("The diesel crack fell by more than one typical 21-day move while distillate "
+                  "stocks are below their range for the season."),
+        "explanations": [
+            "Crude rose and diesel did not follow.",
+            "Diesel supply is expected to recover (imports, refineries returning).",
+            "Distillate product supplied is weak.",
+        ],
+        "separates": ("Which of diesel and crude moved over the 21 days; distillate product "
+                      "supplied against its season; distillate production."),
+        "ends_when": ("The crack's 21-day move back above -1, or distillate stocks back inside "
+                      "their range for the season."),
+    },
+    "reserve_masks_crude_draw": {
+        "reads": ("Commercial crude stocks are not lower than four weeks ago, while commercial "
+                  "stocks and the strategic reserve together are: the reserve fell by more than "
+                  "commercial stocks rose."),
+        "explanations": [
+            "A scheduled sale or exchange from the reserve.",
+            "Refinery runs or exports above what commercial stocks alone show.",
+        ],
+        "separates": ("The reserve's weekly change; refinery inputs and crude exports over the "
+                      "four weeks."),
+        "ends_when": ("Commercial crude lower than four weeks before, or commercial plus reserve "
+                      "no longer lower."),
+    },
+    "gas_price_falling_storage_tight": {
+        "reads": ("The TTF front-month price fell by more than one typical 21-day move while EU "
+                  "gas storage is below its range for the season."),
+        "explanations": [
+            "Mild weather ahead.",
+            "More LNG arriving.",
+            "Weak demand from industry and power.",
+        ],
+        "separates": ("Heating degree days; LNG send-out as a share of capacity (not read here "
+                      "yet); the daily withdrawal against its technical maximum."),
+        "ends_when": ("The price's 21-day move back above -1, or storage back inside its range "
+                      "for the season."),
+    },
+    "forecast_surplus_stocks_drawing": {
+        "reads": ("EIA's latest outlook has world production of liquid fuels above world "
+                  "consumption by 0.5 million barrels a day or more for the year its forecast is "
+                  "about, while US commercial stocks of crude and products are lower than 13 "
+                  "weeks ago and than a year ago."),
+        "explanations": [
+            "The surplus is forecast for later than now.",
+            "It is building outside the US or at sea.",
+            "The forecast is too high.",
+        ],
+        "separates": ("The forecast for the current quarter against the year's; stocks elsewhere "
+                      "(JODI, two months late); the next edition's revision."),
+        "ends_when": ("An edition with a balance under 0.5 million barrels a day, or US stocks "
+                      "above their level of 13 weeks or of a year before."),
+    },
 }
 
 
@@ -333,6 +406,26 @@ RECORD: dict[str, dict] = {
     "opec_revision_vs_price": {
         "kind": "short", "why": "its OPEC leg reads a series of five yearly values, the first for 2023"},
     "diesel_clean_long": {"kind": "text", "text": "Its firing history has not been counted."},
+    # The five read from commentary: the adviser's count of 26 Dec 2026 on its copies of the lake of that day
+    # (research/commentary-ideas/candidates_five.py), the weeks in which every leg held and the episodes by the
+    # four-week rule. Its file gives the weeks as a percent; the counts here were read off the same script's own
+    # series (builder/part-b-2026-12-27/exact_counts.py, on a copy) and give its percents back.
+    "high_runs_weak_gasoline_supplied": {
+        "kind": "weekly", "first": "2001-03-09", "last": "2026-12-18", "weeks": 1342, "true_weeks": 9,
+        "episodes": 4, "last_began": "in the week of 2022-09-16"},
+    "crack_falling_distillate_low": {
+        "kind": "weekly", "first": "1987-06-26", "last": "2026-12-18", "weeks": 2054, "true_weeks": 57,
+        "episodes": 21, "last_began": "in the week of 2026-11-06"},
+    "reserve_masks_crude_draw": {
+        "kind": "weekly", "first": "1982-10-08", "last": "2026-12-18", "weeks": 2304, "true_weeks": 75,
+        "episodes": 26, "last_began": "in the week of 2026-11-13",
+        "rule": "The catalogue adds that these were mostly the years of large reserve sales."},
+    "gas_price_falling_storage_tight": {
+        "kind": "weekly", "first": "2018-11-16", "last": "2026-12-18", "weeks": 423, "true_weeks": 4,
+        "episodes": 2, "last_began": "in the week of 2022-01-07"},
+    "forecast_surplus_stocks_drawing": {
+        "kind": "weekly", "first": "2013-07-12", "last": "2026-12-18", "weeks": 702, "true_weeks": 30,
+        "episodes": 5, "last_began": "in the week of 2026-10-16"},
 }
 _NO_EUROPE = ("It cannot fire today: one of its legs reads European data that the live snapshot does not "
               "evaluate. There is no firing history to count.")
@@ -420,7 +513,36 @@ LOOKS: dict[str, dict] = {
         "the contradiction high_runs_low_gasoline fires (refinery runs are high while gasoline stocks are low): "
         "whether runs were unusually low in recent weeks separates stocks still low after an outage from "
         "demand taking the gasoline as fast as it is made"),
+    # The reserve's own change over the four weeks the rule reads, beside commercial crude's: the first thing the
+    # note names. Both series, because the changes tool takes two to twenty (the first form asked for the reserve
+    # alone, a call the tool refuses: a look that is refused counts as made and shows nothing). The other four of
+    # the five read from commentary have no look yet: three need none a tool here fetches, and the editions of
+    # EIA's outlook (forecast_surplus_stocks_drawing) are not read by the Librarian yet.
+    "reserve_masks_crude_draw": _look(
+        "get_changes", {"series_ids": ["PET.WCESTUS1.W", "PET.WCSSTUS1.W"], "lookback_days": 28},
+        "changes:PET.WCESTUS1.W,PET.WCSSTUS1.W:28",
+        "the contradiction reserve_masks_crude_draw fires (commercial crude is not lower than four weeks ago while "
+        "commercial crude and the strategic reserve together are): the reserve's own change over the four weeks, "
+        "beside commercial crude's, says how much of that fall is the reserve's"),
 }
+
+
+# ---- the server's own sentence on how often ---------------------------------------------------------------
+#
+# Since 22 Dec 2026 the server's narrative of a contradiction may end with what its record holds: "True in about 3%
+# of weeks since 1987 (21 episodes). In the record, what followed such weeks did not differ from usual." The first
+# of those sentences is a count, and a figure in a reading's text is not a value: nothing would hold what the model
+# wrote of it to its number, so the answer check refuses it (27 Dec 2026, on the day three such narratives fired
+# together: "true in about 3% of weeks since 1987 (21 episodes)" was refused on 3, 1987 and 21). The table under
+# the reading says how often it has fired, by code, from RECORD. So the signals reading leaves that ONE sentence
+# out of the text; what the server says followed, which holds no figure, stays.
+_RECORD_SENTENCE = re.compile(r"\s*\bTrue in about\b.*?\.(?=\s+[A-Z]|\s*$)", re.S)
+
+
+def without_record(narrative: str) -> str:
+    """The server's narrative without its sentence that counts how often the contradiction was true ("True in about
+    ... ."): the table under the signals reading says it from RECORD. Everything else is kept as written."""
+    return _RECORD_SENTENCE.sub("", narrative or "").strip()
 
 def _get(reading, name, default=None):
     return reading.get(name, default) if isinstance(reading, dict) else getattr(reading, name, default)

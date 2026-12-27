@@ -32,7 +32,13 @@ MAX_CONTEXT = 2400       # characters of code-written text per reading
 # 2026, what was not evaluated by name. On the frozen day (14 signals firing) the first two alone were 2,400.
 # 3,200 until 22 Dec 2026; 250 more since the text points to the table under a firing contradiction, so that the
 # line takes no signal's sentence (on the frozen day the text is 3,188 characters with it).
-SIGNALS_MAX_CONTEXT = 3450
+# 5,400 since 27 Dec 2026. On that day five contradictions fired, three of them with the long sentences of the
+# server's newer rules, and 23 signals: at 3,450 the contradictions took all of it, two of them kept only their
+# name, EVERY single signal was a name only and nine were not even named ("and 9 more"). The contradictions come
+# first by design, so room for them is room taken from the signals. With 5,400, and the server's count sentence
+# left out of each narrative (contradictions.without_record), that day has all five whole, eight signals whole and
+# the other fifteen by name (5,207 characters).
+SIGNALS_MAX_CONTEXT = 5400
 # A standing report's text: the positioning report names the eight rows whose change is measured against an earlier
 # report, and since 25 Dec 2026 says what its table could test and how a ranked position is ranked. On that day it
 # was 2,561 characters, and the cut at 2,400 took the closing line that says what the row values are.
@@ -854,7 +860,9 @@ def metric_unit(label: str) -> str | None:
     inside = re.search(r"\(([^;)]*)", label)
     if inside:
         from .prose import _unit_words
-        words = _unit_words(inside[1].replace("$", " usd "))
+        # "(million barrels a day)" is per day: read as written it was the unit "million barrel a day", which no
+        # sentence can say, so "3.81 million barrels a day" was refused on the server's own figure (27 Dec 2026)
+        words = _unit_words(re.sub(r"\b(?:a|each)\s+(?=day\b|barrel\b|gallon\b|tonne\b)", "per ", inside[1].lower()).replace("$", " usd "))
         if "%" in words or "percent" in words:
             return "percent"
         if set(words) & {"dollars", "barrel", "gallon", "tonne", "btu", "day", "million", "thousand"}:
@@ -986,8 +994,11 @@ def _signals(source, body, fetched_at="", reasons=None):
                             f"{(s.get('explanation') or {}).get('trigger', '')}."))
     for c in doc.get("contradictions") or []:
         if c.get("active"):
+            # without the server's sentence that counts how often it was true: the table under this reading says
+            # that from the Librarian's own record, and a count in a text is not a value the model may quote
             said = (f"Contradiction firing: {c.get('id')} ({c.get('severity')}): "
-                    f"{(c.get('explanation') or {}).get('narrative', '')} {(c.get('explanation') or {}).get('trigger', '')}").rstrip()
+                    f"{contradictions.without_record((c.get('explanation') or {}).get('narrative', ''))} "
+                    f"{(c.get('explanation') or {}).get('trigger', '')}").rstrip()
             combos.append((str(c.get("id")), said if said.endswith(".") else said + "."))
     dom = (doc.get("meta_signals") or {}).get("dominant_lens") or {}
     dominant = f"Dominant contradiction: {dom.get('value')}." if dom.get("value") else ""

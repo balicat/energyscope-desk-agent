@@ -1,0 +1,273 @@
+{
+ "contradictions": [
+  {
+   "name": "refiner_margin_trap",
+   "narrative": "Cracks at an extreme while gasoline stocks are above their seasonal range: a high margin beside a product overhang.",
+   "requires": [
+    "crack_extreme",
+    "gasoline_oversupplied"
+   ]
+  },
+  {
+   "name": "diesel_clean_long",
+   "narrative": "Diesel crack extreme while distillate stocks are not above their seasonal range: no stock overhang beside the margin.",
+   "requires": [
+    "diesel_crack_extreme"
+   ]
+  },
+  {
+   "name": "gasoline_overhang",
+   "narrative": "Gasoline crack at an extreme and gasoline stocks above their seasonal range at the same time: a strong margin beside high stocks.",
+   "requires": [
+    "gasoline_oversupplied",
+    "gasoline_crack_extreme"
+   ]
+  },
+  {
+   "name": "forced_storage_build",
+   "narrative": "Cushing stocks building fast while the curve pays not to store: barrels going into storage against the curve.",
+   "requires": [
+    "punishing_carry",
+    "cushing_building_fast"
+   ]
+  },
+  {
+   "name": "freight_locked_arb",
+   "narrative": "Brent-WTI spread wide while tanker freight sits at an extreme — watch freight alongside the spread, because a wide spread with expensive shipping may not be an executable arb. Whether it is actually shut depends on the spread in $/bbl against the freight rate; this conjunction compares z-scores, not economics.",
+   "requires": [
+    "spread_wide",
+    "freight_extreme"
+   ]
+  },
+  {
+   "name": "crude_build_products_at_lows",
+   "narrative": "Crude stocks built by more than is usual for the week (more than 1.5 standard deviations of a weekly change above the usual change) while gasoline AND distillate stock LEVELS both sit in the bottom fifth of their same-week range. The crude headline reads comfortable; the product cover behind it does not. Note this is a statement about LEVELS: it says nothing about which way product stocks moved this week.",
+   "requires": [
+    "crude_build_above_usual",
+    "gasoline_undersupplied",
+    "distillate_undersupplied"
+   ]
+  },
+  {
+   "name": "fundamental_rally",
+   "narrative": "Brent-WTI spread wide while WTI managed-money positioning is in the middle of its range: a wide spread without crowded positioning. It observes a spread and positioning, not a rally or its cause.",
+   "requires": [
+    "spread_wide",
+    "wti_positioning_median"
+   ]
+  },
+  {
+   "name": "supply_shock_signature",
+   "narrative": "Oil and equity volatility have been rising together while tanker freight sits at an extreme. This is a PATTERN MATCH, not an identification: neither leg observes a supply disruption, and the freight leg is an ETF measuring cost, not availability.",
+   "requires": [
+    "oil_and_volatility_up",
+    "freight_extreme"
+   ]
+  },
+  {
+   "name": "regime_curve_destruction",
+   "narrative": "The 12-month curve is in steep backwardation by both measures, more than $10 a barrel and more than 15% of the front price. It is one spread measured two ways, so the stricter of the two thresholds decides: a single condition, not two independent signals. The curve pays not to store.",
+   "requires": [
+    "steep_backwardation",
+    "punishing_carry"
+   ]
+  },
+  {
+   "name": "arb_shut_but_eu_drawing",
+   "narrative": "Brent-WTI dislocated, tanker freight at an extreme, and EU oil stocks in the bottom fifth of their seasonal range — a wide spread that freight costs may be preventing anyone from arbitraging, at a moment when European cover is thin. NOT TESTED HERE: whether the arb is actually shut (that needs the spread in $/bbl against the prevailing freight rate, which this conjunction does not compare), why EU stocks are low, or what prompt differentials will do.",
+   "requires": [
+    "spread_wide",
+    "freight_extreme",
+    "eu_oil_stocks_tight"
+   ]
+  },
+  {
+   "name": "us_comfortable_eu_tight",
+   "narrative": "EU oil stocks in the bottom fifth of their seasonal range while US crude stocks are in the top fifth of theirs — an Atlantic basin divergence. Both legs are seasonal percentile LEVELS; neither observes a flow, and this says nothing about why the two sides differ.",
+   "requires": [
+    "eu_oil_stocks_tight",
+    "crude_oversupplied"
+   ]
+  },
+  {
+   "name": "eu_comfortable_us_tight",
+   "narrative": "US crude stocks tight while EU oil stocks are comfortable: the tightness is on the WTI side of the Brent-WTI spread.",
+   "requires": [
+    "crude_undersupplied",
+    "eu_oil_stocks_comfortable"
+   ]
+  },
+  {
+   "name": "global_stocks_tight",
+   "narrative": "US crude AND EU oil stocks are both in the bottom fifth of their seasonal ranges — tightness on both sides of the Atlantic at once, so a wider arb cannot relieve one from the other. NOT TESTED HERE: freight, whether cargoes are actually moving, or flat price itself.",
+   "requires": [
+    "crude_undersupplied",
+    "eu_oil_stocks_tight"
+   ]
+  },
+  {
+   "name": "flow_freight_divergence",
+   "narrative": "EU oil imports are down more than 10% on the year before (yearly data, crude and products together) while tanker freight has not collapsed — the decline is not accompanied by the cheap shipping a demand-driven slowdown usually brings. CAUTION: the freight leg is an EXCLUSION that has never fired on the live convention, so it currently adds no information, and nothing here establishes WHY imports are falling.",
+   "requires": [
+    "eu_oil_imports_declining"
+   ]
+  },
+  {
+   "name": "rotterdam_squeeze",
+   "narrative": "Dutch oil stocks (the Rotterdam hub) in the bottom fifth of their seasonal range while the Brent-WTI spread is wide and tanker freight is at an extreme. Not tested here: whether the arbitrage is shut, or any premium for delivery in the region.",
+   "requires": [
+    "nl_stocks_tight",
+    "spread_wide",
+    "freight_extreme"
+   ]
+  },
+  {
+   "name": "high_runs_low_gasoline",
+   "narrative": "Refinery utilisation above 92% while gasoline stocks are below their range for the season: little spare refining capacity beside low gasoline stocks. Not tested here: whether any refinery is out. True in about 10% of weeks since 1992 (6% since 2010), in 23 episodes.",
+   "requires": [
+    "refinery_strong",
+    "gasoline_undersupplied"
+   ]
+  },
+  {
+   "name": "cold_snap_low_distillate",
+   "narrative": "Colder than normal where homes heat with oil while distillate stocks are below their range for the season. Not tested here: any effect on prices. True in about 1% of weeks since 1999, in 7 episodes.",
+   "requires": [
+    "heating_oil_cold_snap",
+    "distillate_undersupplied"
+   ]
+  },
+  {
+   "name": "high_runs_weak_gasoline_supplied",
+   "narrative": "Refinery utilisation above 92% while gasoline product supplied (four-week average) is below all ten prior years for the same week: refineries are making gasoline at a high rate while less of it is being supplied. Product supplied is not consumption and is net of exports. Not tested here: gasoline stocks, exports. True in about 1% of weeks since 2010 (4 episodes, the last began in the week of 2022-09-16). Too few episodes to say what followed.",
+   "requires": [
+    "refinery_strong",
+    "gasoline_supplied_weak"
+   ]
+  },
+  {
+   "name": "crack_falling_distillate_low",
+   "narrative": "The diesel crack fell by more than one typical 21-day move while distillate stocks are below their range for the season: the margin is falling as if supply were easing, and the stocks do not show it. Not tested here: which of diesel and crude moved, and product imports. True in about 3% of weeks since 1987 (21 episodes). In the record, what followed such weeks did not differ from usual; set against a crack fall without low stocks, the crack was lower afterwards.",
+   "requires": [
+    "diesel_crack_falling_fast",
+    "distillate_undersupplied"
+   ]
+  },
+  {
+   "name": "reserve_masks_crude_draw",
+   "narrative": "Commercial crude stocks are not lower than four weeks ago, while commercial stocks and the strategic reserve together are: the reserve fell by more than commercial stocks rose. Not tested here: where the reserve's barrels went (sales, exchanges, exports). True in about 3% of weeks since 1982 and 6% since 2010 (26 episodes, 17 since 2010), mostly in the years of large reserve sales. In the record, what followed such weeks did not differ from usual.",
+   "requires": [
+    "reserve_fell_more_than_crude_rose"
+   ]
+  },
+  {
+   "name": "gas_price_falling_storage_tight",
+   "narrative": "The TTF front-month price fell by more than one typical 21-day move while EU gas storage is below its range for the season. Not tested here: the weather, LNG arrivals, or how fast storage is being drawn. True in about 1% of weeks since 2018 (2 episodes, the last began in the week of 2022-01-07). Too few episodes to say what followed.",
+   "requires": [
+    "ttf_falling_fast",
+    "eu_gas_stocks_tight"
+   ]
+  },
+  {
+   "name": "forecast_surplus_stocks_drawing",
+   "narrative": "EIA's latest outlook has world production of liquid fuels above world consumption by 0.5 million barrels a day or more for the year its forecast is about, while US commercial stocks of crude and products are lower than 13 weeks ago and than a year ago. One agency's forecast for the world beside one country's stocks: it does not test the IEA's or OPEC's forecast, or stocks elsewhere. True in about 4% of weeks since 2013-07 (5 episodes). Too few episodes to say what followed.",
+   "requires": [
+    "eia_forecasts_surplus",
+    "us_stocks_below_quarter_and_year"
+   ]
+  },
+  {
+   "name": "opec_revision_vs_price",
+   "narrative": "OPEC cut its demand forecast while crude is at a flat-price extreme: a high price beside a lower demand figure from OPEC.",
+   "requires": [
+    "opec_demand_downgraded",
+    "crude_price_extreme"
+   ]
+  }
+ ],
+ "metric_labels": {
+  "babelmandeb_transits_last_day": "last day counted for Bab el-Mandeb tanker transits (YYYYMMDD)",
+  "babelmandeb_transits_ratio": "Bab el-Mandeb tanker transits, 7-day mean over the mean of 2022",
+  "brent_mm_pctl": "Brent managed money net positioning percentile",
+  "brent_wti_spread": "Brent-WTI spread ($/bbl)",
+  "brent_wti_zscore": "Brent-WTI spread z-score",
+  "bubble_gsadf_excess": "GSADF bubble-test excess above critical value",
+  "bwet_z": "BWET tanker freight fund, z-score of the log price",
+  "cape_share_last_day": "last day counted for the Cape share (YYYYMMDD)",
+  "cape_share_vs_2022": "Cape share of Cape plus Suez tanker capacity over 28 days, points above its mean of 2022",
+  "cdd_anomaly_z": "US cooling degree days anomaly z-score (vs 10-yr avg)",
+  "crack_321_z": "3-2-1 crack z-score",
+  "crack_diesel_21d_last_day": "last day counted for the diesel crack's 21-day move (YYYYMMDD)",
+  "crack_diesel_21d_move": "diesel crack, change over 21 trading days in typical 21-day moves",
+  "crack_diesel_z": "diesel crack z-score",
+  "crack_gasoline_z": "gasoline crack z-score",
+  "crude_change_vs_usual": "US crude stocks, change on the week against the usual change for that week (in standard deviations of a weekly change)",
+  "crude_commercial_4w_change_mb": "US commercial crude stocks, change over four weeks in million barrels",
+  "crude_cover_days": "crude oil days of supply",
+  "crude_cover_pctl": "crude oil days of supply, percentile against the same week of the ten prior years",
+  "crude_seasonal_pctl": "crude stocks seasonal percentile",
+  "crude_stock_wow": "US crude stocks excl. SPR, change on the week (million barrels)",
+  "crude_with_reserve_4w_change_mb": "US commercial crude stocks and the strategic reserve together, change over four weeks in million barrels",
+  "crude_with_reserve_4w_fall_mb": "fall of US commercial crude stocks and the strategic reserve together over four weeks in million barrels (0 when commercial crude alone fell)",
+  "cushing_4w_change_mb": "Cushing crude stocks, change over four weeks in million barrels",
+  "cushing_7d_pct": "Cushing 7-day percent change",
+  "cushing_level_mb": "Cushing crude stocks in million barrels",
+  "cushing_z": "Cushing inventory z-score",
+  "de_electricity_price_z": "German electricity price z-score",
+  "distillate_cover_days": "distillate days of supply",
+  "distillate_cover_pctl": "distillate days of supply, percentile against the same week of the ten prior years",
+  "distillate_seasonal_pctl": "distillate stocks seasonal percentile",
+  "distillate_supplied_pctl": "distillate product supplied, percentile against the same week of the ten prior years",
+  "eia_world_balance_forecast_edition": "the edition of EIA's outlook the forecast balance is read from (YYYYMM)",
+  "eia_world_balance_forecast_mbd": "EIA's forecast of world production of liquid fuels less consumption, newest outlook (million barrels a day)",
+  "eia_world_balance_forecast_year": "the year EIA's forecast balance is about",
+  "eu_gas_seasonal_pctl": "EU gas storage fullness seasonal percentile (AGSI+)",
+  "eu_oil_exports_3m_pct": "EU27 oil exports, the newest year against the year before (percent; yearly data)",
+  "eu_oil_imports_3m_pct": "EU27 oil imports, the newest year against the year before (percent; yearly data)",
+  "eu_oil_seasonal_pctl": "EU27 oil stocks seasonal percentile",
+  "eu_renewables_yoy_change": "EU27 renewable share, the newest year less the year before (percentage points; yearly data)",
+  "gasoline_cover_days": "gasoline days of supply",
+  "gasoline_cover_pctl": "gasoline days of supply, percentile against the same week of the ten prior years",
+  "gasoline_seasonal_pctl": "gasoline stocks seasonal percentile",
+  "gasoline_supplied_pctl": "gasoline product supplied, percentile against the same week of the ten prior years",
+  "hdd_anomaly_z": "US heating degree days anomaly z-score (vs 10-yr avg)",
+  "hdd_oil_anomaly_z": "US oil-heating-weighted heating degree days anomaly z-score (vs same week, prior years)",
+  "hormuz_transits_last_day": "last day counted for Hormuz tanker transits (YYYYMMDD)",
+  "hormuz_transits_ratio": "Hormuz tanker transits, 7-day mean over the mean of 2022",
+  "jet_cover_days": "jet fuel days of supply",
+  "jet_cover_pctl": "jet fuel days of supply, percentile against the same week of the ten prior years",
+  "jet_supplied_pctl": "jet fuel product supplied, percentile against the same week of the ten prior years",
+  "m1_m12": "12-month curve, M12−M1 ($/bbl; negative = backwardation — key name is legacy)",
+  "maintenance_trough_z": "refinery runs z-score (maintenance trough indicator)",
+  "nl_oil_seasonal_pctl": "Netherlands oil stocks seasonal percentile",
+  "opec_call_production_gap": "OPEC call-vs-production gap (mb/d)",
+  "opec_call_qoq_change": "OPEC call on DoC crude QoQ change (mb/d)",
+  "opec_compliance_gap_max_kbd": "max OPEC direct-vs-secondary production gap (tb/d)",
+  "opec_iea_demand_spread_2025": "OPEC-IEA 2025 world demand spread (mb/d)",
+  "opec_iea_demand_spread_2026": "OPEC-IEA 2026 world demand spread (mb/d)",
+  "opec_world_demand_revision": "OPEC world demand MoM revision, as supplied (mb/d)",
+  "opec_world_demand_revision_current_year": "OPEC world demand MoM revision for the current year (mb/d)",
+  "opec_world_demand_revision_highest": "OPEC world demand MoM revision, the higher of this year's and next year's (mb/d)",
+  "opec_world_demand_revision_lowest": "OPEC world demand MoM revision, the lower of this year's and next year's (mb/d)",
+  "opec_world_demand_revision_next_year": "OPEC world demand MoM revision for next year (mb/d)",
+  "production_seasonal_pctl": "US crude production seasonal percentile",
+  "refinery_util": "US refinery utilization (%)",
+  "roll_yield_pct": "12-month roll yield (%, M12 vs M1)",
+  "total_supplied_pctl": "total products supplied, percentile against the same week of the ten prior years",
+  "ttf_21d_last_day": "last day counted for the TTF price's 21-day move (YYYYMMDD)",
+  "ttf_21d_move": "TTF front-month gas price, change over 21 trading days in typical 21-day moves",
+  "us_total_stocks_change_larger_mb": "US commercial stocks of crude and products, the larger of the changes on 13 weeks and on 52 weeks in million barrels",
+  "vix_corr": "VIX-WTI correlation",
+  "vix_wti_change_corr": "60-day correlation of the daily changes of the VIX and WTI",
+  "vix_wti_change_corr_up": "60-day correlation of the daily changes of the VIX and WTI (0 when WTI is not above its level of 20 trading days before)",
+  "wti_commercial_net_short_pct_oi": "WTI producers' and swap dealers' net short position, percent of open interest",
+  "wti_commercial_net_short_pct_oi_52w_mean": "WTI producers' and swap dealers' net short position, 52-week mean, percent of open interest",
+  "wti_mm_long_pct_oi": "WTI managed money longs, percent of open interest",
+  "wti_mm_net_pct_oi": "WTI managed money net position, percent of open interest",
+  "wti_mm_net_pct_oi_4w_change": "WTI managed money net position, change over four weeks in points of open interest",
+  "wti_mm_pctl": "WTI managed money net positioning percentile",
+  "wti_mm_short_pct_oi": "WTI managed money shorts, percent of open interest",
+  "wti_price_pctl": "WTI price historical percentile"
+ },
+ "recorded": "the live data server's catalogue (derived_signals, schema), 2026-12-27"
+}

@@ -158,6 +158,7 @@ CONTRADICTION_SUBJECT: dict[str, set[str]] = {
     "refiner_margin_trap": _MARGIN,
     "fundamental_rally": {"spread", "positioning", "positioned"},
     "high_runs_low_gasoline": {"runs", "utilisation", "utilization", "refinery", "refineries", "refiners"},
+    "reserve_masks_crude_draw": {"reserve", "reserves", "spr", "strategic"},
 }
 # These words are shared with markets that are not oil: a yield curve, the gas forward curve, EU gas storage, an
 # LNG build-out, the spread between two gas hubs. A question that names such a market owes no look for an oil

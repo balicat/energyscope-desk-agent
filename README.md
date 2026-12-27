@@ -1696,6 +1696,42 @@ days" a length of time are a list, and a length of time said with other words ("
 `prose_controls.py` holds 30 true forms and 65 false neighbours, each refused for its own reason, the tester's
 fourteen among them, and the label for every release day of two years.
 
+## Five contradictions read from commentary, and a day when five fire at once
+
+The data server's catalogue grew on 27 Dec 2026 to 72 signals and 23 contradictions: five contradictions read from
+public oil commentary (a diesel crack falling while distillate stocks are low; the strategic reserve falling by more
+than commercial crude rose; EIA's outlook forecasting a surplus while US stocks draw; a gas price falling while
+storage is tight; high refinery runs beside weak gasoline product supplied). Three of them fired on that day, with
+two older ones. The Librarian had nothing for them, and its reading of the day showed three more things.
+
+- **Notes and records for the five.** Under each, the table now has what could explain it, what would separate the
+  explanations and what would end it (the adviser's draft of 26 Dec 2026, marked as the others are: not reviewed by
+  an analyst), and how often it has been true, written by code from counted weeks (`contradictions.RECORD`: the
+  adviser's count, read off its own script as weeks, which give its percents back). Until this, the table said for
+  each of them "No explanations have been written for this contradiction yet."
+- **One look.** When the reserve contradiction fires, the further look is the four-week change of commercial crude
+  and of the reserve side by side (`get_changes`). The first form asked for the reserve alone, which the tool
+  refuses (it takes two to twenty series), and a refused look counts as made: a control now holds every such look
+  to the tool's own rule. The other four have no look yet; the editions of EIA's outlook are not read here.
+- **The server's count sentence is left out of the reading's text.** A narrative may end "True in about 3% of weeks
+  since 1987 (21 episodes). In the record, what followed such weeks did not differ from usual." A figure in a
+  reading's text is not a value, so a draft that repeated the first sentence was refused on 3, 1987 and 21, and
+  three such narratives fired together. The table says how often by code; the text keeps what followed, which
+  holds no figure (`contradictions.without_record`; held to the 23 live narratives in
+  `fixtures/catalogue_2026-12-27.json`, seven of which have such a sentence).
+- **Room.** With five contradictions firing, their sentences took the whole text of the signals reading (3,450
+  characters): two contradictions kept only their name, every single signal was a name only and nine of the 23
+  were not even named. The text has 5,400 characters now; on that day all five contradictions are whole, eight
+  signals are whole and the other fifteen are named.
+- **"A day".** The server labels its new forecast measure "(million barrels a day)". Read as written that was the
+  unit "million barrel a day", which no sentence can say: "a surplus of 3.81 million barrels a day", the server's
+  own sentence, was refused. `engine.metric_unit` reads "a day" as "per day".
+
+Found by building the signals reading against the live server with no model in the path and passing true sentences
+through the answer check. Not mended: a signal whose sentence does not fit is a name only, so the day its data
+ended ("data to 2026-12-22") cannot be said for it; the order of the sentences is the server's, by score, and not
+"the legs of what fires first".
+
 ## Files
 
 ```

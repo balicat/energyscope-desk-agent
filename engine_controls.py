@@ -1560,8 +1560,8 @@ checks.append(("every contradiction of the recorded catalogue has its explanatio
                len(_cat) == 16 and all(n in _con.NOTES and len(_con.NOTES[n]["explanations"]) >= 2 and _con.NOTES[n]["separates"]
                                        and _con.NOTES[n]["ends_when"] and _con.NOTES[n]["reads"] and _con.record(n) for n in _cat),
                str([n for n in _cat if n not in _con.NOTES])))
-checks.append(("the notes are for the 18 contradictions of the live catalogue of 22 Dec 2026; the record names the same 18, and every look has its question words",
-               len(_con.NOTES) == 18 and set(_con.RECORD) == set(_con.NOTES) and set(_con.LOOKS) <= set(_con.NOTES)
+checks.append(("the notes are for the 23 contradictions of the live catalogue of 27 Dec 2026; the record names the same 23, and every look has its question words",
+               len(_con.NOTES) == 23 and set(_con.RECORD) == set(_con.NOTES) and set(_con.LOOKS) <= set(_con.NOTES)
                and set(_sl.CONTRADICTION_SUBJECT) == set(_con.LOOKS), str(sorted(set(_con.RECORD) ^ set(_con.NOTES)))))
 _rec = {"gasoline_overhang": "It has not fired once in 1,793 weeks of data from 1992-01-24 to 2026-12-11.",
         "fundamental_rally": "In 966 weeks of data from 2008-06-06 to 2026-12-11 it was true in 15 of them, in 7 separate episodes (an episode is a "
@@ -2001,7 +2001,7 @@ checks.append(("a word shared with another market owes no look for an oil contra
                and _looks_for("Which signals fire for gas?")[:1] == [_ck],
                str([(q, _looks_for(q)) for q in ("Is the yield curve inverted?", "Is the gas forward curve in contango?", "Which signals fire for gas?")])))
 _prefix = {"get_curve_move": "curve_move:", "get_balance": "balance:", "get_crack_spread": "crack:", "get_curve": "curve:",
-           "get_positioning": "positioning:", "get_maintenance": "maintenance:"}
+           "get_positioning": "positioning:", "get_maintenance": "maintenance:", "get_changes": "changes:"}
 checks.append(("each look's call is a tool of the agent with those arguments, and its key is the key that tool's reading has, as key_of computes it from the call",
                all(callable(getattr(_agent, lk["tool"], None)) and set(lk["args"]) <= set(_inspect.signature(getattr(_agent, lk["tool"])).parameters)
                    and lk["key"].startswith(_prefix[lk["tool"]]) and len(lk["why"]) > 80 and _sl.key_of(lk["tool"], lk["args"]) == lk["key"]
@@ -2716,6 +2716,118 @@ checks.append(("a report's text is cut at its own bound, which lies between a re
                engine.MAX_CONTEXT < engine.REPORT_MAX_CONTEXT <= 3000 < engine.SIGNALS_MAX_CONTEXT
                and engine.MAX_CONTEXT < len(_cut29.context) <= engine.REPORT_MAX_CONTEXT + 4 and _note29 in _cut29.context and _rules29 in _cut29.context,
                f"{len(_cut29.context)} characters, bound {engine.REPORT_MAX_CONTEXT}"))
+# ---- part B of the build list of 26 Dec 2026: the five contradictions read from commentary -------------------
+# Their notes, records and one look; the server's count sentence left out of the signals reading's text; a metric
+# whose label says "a day"; and room for a day on which five contradictions fire.
+_c27 = _json.load(open("fixtures/catalogue_2026-12-27.json", encoding="utf-8"))
+_n27 = {c["name"]: c["narrative"] for c in _c27["contradictions"]}
+_five = ["high_runs_weak_gasoline_supplied", "crack_falling_distillate_low", "reserve_masks_crude_draw",
+         "gas_price_falling_storage_tight", "forecast_surplus_stocks_drawing"]
+checks.append(("every contradiction of the live catalogue of 27 Dec 2026 has its notes and a record sentence, and the notes are for no other name",
+               len(_n27) == 23 and set(_n27) == set(_con.NOTES) == set(_con.RECORD) and all(_con.record(n) for n in _n27)
+               and all(len(_con.NOTES[n]["explanations"]) >= 2 and _con.NOTES[n]["reads"] and _con.NOTES[n]["separates"]
+                       and _con.NOTES[n]["ends_when"] for n in _five), str(sorted(set(_n27) ^ set(_con.NOTES)))))
+_ep = "(an episode is a firing after four weeks without one)"
+_rec27 = {
+    "forecast_surplus_stocks_drawing": f"In 702 weeks of data from 2013-07-12 to 2026-12-18 it was true in 30 of them, in 5 separate episodes {_ep}; the last began in the week of 2026-10-16.",
+    "crack_falling_distillate_low": f"In 2,054 weeks of data from 1987-06-26 to 2026-12-18 it was true in 57 of them, in 21 separate episodes {_ep}; the last began in the week of 2026-11-06.",
+    "gas_price_falling_storage_tight": f"In 423 weeks of data from 2018-11-16 to 2026-12-18 it was true in 4 of them, in 2 separate episodes {_ep}; the last began in the week of 2022-01-07.",
+    "high_runs_weak_gasoline_supplied": f"In 1,342 weeks of data from 2001-03-09 to 2026-12-18 it was true in 9 of them, in 4 separate episodes {_ep}; the last began in the week of 2022-09-16.",
+    "reserve_masks_crude_draw": f"In 2,304 weeks of data from 1982-10-08 to 2026-12-18 it was true in 75 of them, in 26 separate episodes {_ep}; the last began in the week of 2026-11-13. "
+                                "The catalogue adds that these were mostly the years of large reserve sales.",
+}
+checks.append(("the record sentences of the five are written from the counted weeks", all(_con.record(n) == s for n, s in _rec27.items()),
+               str({n: _con.record(n) for n in _rec27 if _con.record(n) != _rec27[n]})))
+# the counts are the adviser's, and the server's own sentence comes from the same count: the episodes are the same
+# number, and where it speaks of the same years the percent is the count's
+_said27 = {n: re.search(r"True in about (\d+)% of weeks since (\d{4})[^(]*\((\d+) episodes", _n27[n]) for n in _five}
+checks.append(("the record's episodes are the server's own, and its weeks give the server's percent where both count from the same year",
+               all(_said27[n] and int(_said27[n][3]) == _con.RECORD[n]["episodes"] for n in _five)
+               and [n for n in _five if _said27[n][2] == _con.RECORD[n]["first"][:4]] == [n for n in _five if n != "high_runs_weak_gasoline_supplied"]
+               and all(round(100.0 * _con.RECORD[n]["true_weeks"] / _con.RECORD[n]["weeks"]) == int(_said27[n][1])
+                       for n in _five if _said27[n][2] == _con.RECORD[n]["first"][:4]),
+               str({n: (_said27[n] and _said27[n].groups(), _con.RECORD[n]["true_weeks"], _con.RECORD[n]["weeks"]) for n in _five})))
+# the count sentence leaves the reading's text, alone
+_wr = _con.without_record
+_cut27 = [("A story. True in about 3% of weeks since 1987 (21 episodes). In the record, nothing differed.", "A story. In the record, nothing differed."),
+          ("A story. True in about 0.7% of weeks since 2001 (1.0% since 2010), in 4 episodes.", "A story."),
+          ("A story. Not tested here: prices.", "A story. Not tested here: prices."),
+          ("It is true in about half of all weeks. Nothing else.", "It is true in about half of all weeks. Nothing else."),
+          ("True in about 1% of weeks since 2018 (2 episodes, the last began in the week of 2022-01-07). Too few episodes to say what followed.",
+           "Too few episodes to say what followed."),
+          ("", "")]
+checks.append(("the server's count sentence is taken out whole and nothing else: with a decimal, at the end, at the start; a sentence that only holds the words is kept",
+               all(_wr(a) == b for a, b in _cut27), str([(a, _wr(a)) for a, b in _cut27 if _wr(a) != b])))
+
+
+def _by_hand27(n):   # the same cut said another way: the narrative's sentences without the one that starts with the count
+    return " ".join(s for s in re.split(r"(?<=\.)\s+(?=[A-Z])", n.strip()) if not s.startswith("True in about"))
+
+
+checks.append(("over the 23 live narratives the cut takes exactly the count sentence: seven have one, none keeps a percent of weeks, the other sixteen are untouched",
+               all(_wr(n) == _by_hand27(n) for n in _n27.values()) and sum(_wr(n) != n.strip() for n in _n27.values()) == 7
+               and not [k for k, n in _n27.items() if "% of weeks" in _wr(n) or "True in about" in _wr(n)]
+               and all("what followed" in _wr(_n27[k]) for k in _five),
+               str([k for k, n in _n27.items() if _wr(n) != _by_hand27(n)])))
+_counted27 = engine.signals(_with_contradictions(lambda c: {**c, "explanation": {**(c.get("explanation") or {}), "narrative":
+    (c.get("explanation") or {}).get("narrative", "") + " True in about 3% of weeks since 1987 (21 episodes). In the record, what followed did not differ."}}))
+checks.append(("the signals reading leaves the server's count sentence out of its text and keeps what the server says followed; the table under it has the record",
+               "True in about" not in _counted27.context and "21 episodes" not in _counted27.context
+               and "In the record, what followed did not differ." in _counted27.context
+               and [r[0] for r in _counted27.table][-2] == "How often it has fired", _counted27.context[:300]))
+# the reserve: its table, its look, and the question words that owe it
+_res27 = engine.signals(_with_contradictions(lambda c: {**c, "id": "reserve_masks_crude_draw", "basis": {"requires": [
+    {"id": "reserve_fell_more_than_crude_rose", "score": 0.481}]}} if c.get("active") else c))
+_look27 = _sl.looks(_res27)
+checks.append(("a contradiction of ONE signal fires in the reading, and its table has two explanations, what separates them, what would end it and the record",
+               _con.firing(_res27) == ["reserve_masks_crude_draw"]
+               and [r[0] for r in _res27.table[1:]] == ["reserve_masks_crude_draw", "Explanation (a)", "Explanation (b)", "What separates them", "It would end when",
+                                                        "How often it has fired", "Status of this table"]
+               and _res27.table[-2][1] == _rec27["reserve_masks_crude_draw"], str([r[0] for r in _res27.table])))
+_rk27 = "changes:PET.WCESTUS1.W,PET.WCSSTUS1.W:28"
+
+
+def _refused27(ids):
+    try:
+        engine.changes(source, ids, 28)
+    except Exception as e:      # the frozen data cannot answer a call it did not record: only the tool's own refusal is read
+        return "give 2 to 20 series" in str(e)
+    return False
+
+
+checks.append(("its look is the four-week change of commercial crude and of the reserve, a call the changes tool takes (two series or more, of one frequency), under the key that call gives",
+               _look27[0]["tool"] == "get_changes" and _look27[0]["args"] == {"series_ids": ["PET.WCESTUS1.W", "PET.WCSSTUS1.W"], "lookback_days": 28}
+               and _look27[0]["key"] == _rk27 == _sl.key_of("get_changes", _look27[0]["args"])
+               and {"series_ids", "lookback_days"} <= set(_inspect.signature(_agent.get_changes).parameters)
+               and _refused27(["PET.WCSSTUS1.W"]) and not _refused27(_look27[0]["args"]["series_ids"])
+               and all(2 <= len(lk["args"]["series_ids"]) <= 20 and len({s.rsplit(".", 1)[-1] for s in lk["args"]["series_ids"]}) == 1
+                       for lk in _con.LOOKS.values() if lk["tool"] == "get_changes")
+               and _look27[0]["args"] is not _con.LOOKS["reserve_masks_crude_draw"]["args"], str(_look27[:1])))
+checks.append(("the reserve's look is owed for a question about the reserve or about the signals, not for one about crude or about another market's reserves",
+               [x["key"] for x in _sl.looks(_res27, "Is the strategic reserve hiding a crude draw?")][:1] == [_rk27]
+               and [x["key"] for x in _sl.looks(_res27, "Which contradictions are firing?")][:1] == [_rk27]
+               and _rk27 not in [x["key"] for x in _sl.looks(_res27, "Is crude short?")]
+               and _rk27 not in [x["key"] for x in _sl.looks(_res27, "How large are EU gas reserves?")],
+               str([x["key"] for x in _sl.looks(_res27, "Is crude short?")])))
+# a label that says "a day"
+_lab27 = _c27["metric_labels"]
+_mbd27 = engine.metric_unit(_lab27["eia_world_balance_forecast_mbd"])
+_r27 = live.model_copy(update={"values": {**live.values, "metric.eia_world_balance_forecast_mbd": 3.813713},
+                               "value_units": {**live.value_units, "metric.eia_world_balance_forecast_mbd": _mbd27}})
+checks.append(("a metric labelled in million barrels a day is in million barrel per day, so the server's own figure can be said with its unit and not with another",
+               _mbd27 == "million barrel per day" and not [k for k, v in _lab27.items() if " a " in f" {engine.metric_unit(v) or ''} "]
+               and not _wrong("EIA's latest outlook has a surplus of 3.81 million barrels a day.", _r27)
+               and bool(_wrong("EIA's latest outlook has a surplus of 3.81 dollars a barrel.", _r27))
+               and engine.metric_unit("12-month curve, M12-M1 ($/bbl; negative = backwardation)") == "dollars per barrel",
+               str((_mbd27, _wrong("EIA's latest outlook has a surplus of 3.81 million barrels a day.", _r27)))))
+# room on a day like 27 Dec 2026: five contradictions and 23 signals
+_day27 = engine.signals(_Busy(source, 23 - len(doc.get("active") or []), 4))
+checks.append(("with five contradictions and 23 signals firing every contradiction keeps its sentence, eight signals or more keep theirs, and the rest are named",
+               _day27.context.count("Contradiction firing: ") == 5 and "Contradictions also firing" not in _day27.context
+               and _day27.context.count("Signal firing: ") >= 8 and " more." not in _day27.context.split(" Not evaluated: ")[0]
+               and len(_day27.context) <= engine.SIGNALS_MAX_CONTEXT,
+               (_day27.context.count("Contradiction firing: "), _day27.context.count("Signal firing: "), len(_day27.context))))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
