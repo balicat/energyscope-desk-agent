@@ -3120,7 +3120,7 @@ checks.append(("the tool gives that reading, offers exactly the subjects the rea
                and _none27 == "EIA's newest outlook has no figure for brent in 2031, or its newest edition is more than two months old.", _none27))
 
 
-def _taken27(name, sid):
+def _taken27(name, sid, tool="get_eia_outlook"):
     """What a tool does with an ID of the outlook's editions in each argument that names a series: 'sent on' when the
     call is refused with the way to the outlook's own tool, else what happened."""
     kw, named = {}, []
@@ -3138,7 +3138,7 @@ def _taken27(name, sid):
     try:
         _tools27[name].function(_ctx27(source), **kw)
     except _Retry as e:
-        return "sent on" if "Call get_eia_outlook" in str(e) and sid in str(e) else f"another refusal: {e}"
+        return "sent on" if f"Call {tool} for it." in str(e) and sid in str(e) else f"another refusal: {e}"
     return "ran"
 
 
@@ -3147,7 +3147,7 @@ _took27 = {n: v for n, v in _took27.items() if v is not None}
 checks.append(("every tool that takes a series refuses an ID of the outlook's editions and points to the outlook's own tool, in small letters too; a series of another dataset is read as before",
                len(_took27) == 23 and set(_took27.values()) == {"sent on"} and {"get_latest", "get_change", "get_history", "get_changes", "describe_series"} <= set(_took27)
                and _taken27("get_latest", "steo_editions.brepuus.2027.m") == "sent on" and _taken27("get_latest", "PET.RBRTE.D") == "ran"
-               and _taken27("get_latest", "STEO.BREPUUS.M") != "sent on" and len(_tools27) == 45,
+               and _taken27("get_latest", "STEO.BREPUUS.M") != "sent on" and len(_tools27) == 46,
                str((len(_tools27), {n: v for n, v in _took27.items() if v != "sent on"}))))
 # no search finds one: the frozen source (which holds six of these series) and a small lake
 _fx_ids27 = [i for i in source._meta if i.startswith("STEO_EDITIONS.")]
@@ -3165,8 +3165,8 @@ with _tmp.TemporaryDirectory() as _root28:
 checks.append(("the lake holds the editions and reads one by its ID, and no search finds one: not by its own name, not with its dataset named; the frozen source the same",
                len(_fx_ids27) == 6 and _fx_found27 == [] and all(source.meta(i) is not None and source.history(i) for i in _fx_ids27)
                and _lk_found28 == [["ONE.BRENT.M"], [], []] and _lk_meta28 is not None and _lk_meta28.name == "Brent crude oil spot price"
-               and _src.READ_BY_ID_ONLY == ("STEO_EDITIONS",) and not set(_src.READ_BY_ID_ONLY) & set(_src.DATASETS)
-               and _inspect27.signature(_src.ParquetLakeSource.__init__).parameters["datasets"].default == tuple(_src.DATASETS) + _src.READ_BY_ID_ONLY,
+               and "STEO_EDITIONS" in _src.READ_BY_ID_ONLY and not set(_src.READ_BY_ID_ONLY) & set(_src.DATASETS)
+               and _inspect27.signature(_src.ParquetLakeSource.__init__).parameters["datasets"].default == tuple(_src.DATASETS) + tuple(_src.READ_BY_ID_ONLY),
                str((_fx_ids27, _fx_found27, _lk_found28))))
 # the sheet: each edition's figure fetched on the edition's month, every revision a difference of two cells
 _sh_b, _sh_bal, _sh_c = (_made27(lambda r=r, s=s: _excel26.for_reading(r, s)) or [] for r, s in ((_ob, _eds), (_obal, _edb), (_ocon, _edc)))
@@ -3187,6 +3187,116 @@ checks.append(("the balance's sheet fetches EIA's own line, net inventory withdr
                and "withdrawals" in _sh_bal[0].rows[0].label and "withdrawals" not in _sh_b[0].rows[0].label,
                str([(r.label, r.formula, r.value) for s in _sh_bal for r in s.rows])))
 checks.append(("nothing in this section raised an error where a reading, a tool's answer or a sheet was expected", _raised27 == [], str(_raised27)))
+
+# ---- air travel: TSA's checkpoint numbers (27 Dec 2026) --------------------------------------------------------------
+# One day against another misleads (the weekday, a holiday), so the series is read by one reading, as the mean of
+# seven days against the seven days a year earlier taken two ways. Here from days written by a rule a hand can follow:
+# 2,000,000 in 2026 and 1,900,000 in 2025, plus 10,000 for each day of the week after Monday, and 70,000 more on
+# 2025-11-22. So any seven days in a row average their year's figure plus 30,000.
+_tsa = _rd.AIR_TRAVEL_SERIES
+
+
+def _tsa_days(first=_dt.date(2025, 10, 1), last=_dt.date(2026, 11, 21), without=(), more=None):
+    rows = [(first + _dt.timedelta(days=k)) for k in range((last - first).days + 1)]
+    put = {_dt.date(2025, 11, 22): 70_000.0, **(more or {})}
+    return _Editions({_tsa: [(d, (2_000_000.0 if d.year == 2026 else 1_900_000.0) + 10_000.0 * d.weekday() + put.get(d, 0.0))
+                             for d in rows if d not in without]}, units="persons")
+
+
+_air = _made27(lambda: _rd.air_travel(_tsa_days()))
+checks.append(("air travel, from days written by rule: the last day's count, the mean of the seven days to it, the mean of the same seven dates and of the seven days on the same weekdays a year earlier, and each change",
+               _air is not None and _air.key == "air_travel:us" and _air.period == _dt.date(2026, 11, 21) and _air.units == "persons" and _air.series_ids == [_tsa]
+               and _air.values == {"last_day": 2_050_000.0, "week_average": 2_030_000.0, "week_average_year_before_same_dates": 1_930_000.0,
+                                   "change_on_same_dates": 100_000.0, "change_pct_on_same_dates": 5.181347,
+                                   "week_average_year_before_same_weekdays": 1_940_000.0, "change_on_same_weekdays": 90_000.0,
+                                   "change_pct_on_same_weekdays": 4.639175}, str(_air and (_air.key, _air.period, _air.values))))
+checks.append(("its text is written by code: the average and the day, the two weeks a year earlier with their days, each change, and which of the two stands as far from the holiday that is near",
+               _air is not None and _air.context ==
+               "TSA screened 2,030,000 people a day at US airport checkpoints on average in the seven days to 2026-11-21 (2,050,000 on 2026-11-21 itself). "
+               "In the same seven dates a year earlier, 2025-11-15 to 2025-11-21, the average was 1,930,000: a rise of 5.18%. In the seven days on the same "
+               "weekdays a year earlier, 2025-11-16 to 2025-11-22, it was 1,940,000: a rise of 4.64%. A holiday is near these weeks (Thanksgiving Day). "
+               "Only the same weekdays a year earlier stand as many days from each: that is the like-for-like comparison."
+               and "average" not in _air.title and "one day is never set against another" in _air.note and "not flights and not jet fuel burned" in _air.note,
+               str(_air and _air.context)))
+_air_on = lambda day, **k: _made27(lambda: _rd.air_travel(_tsa_days(last=day, **k)))  # noqa: E731
+
+
+def _air_at(day):
+    """The reading as it would be made on `day`, from days written to that day: the clock is set there and put back."""
+    was = _os2.environ.get("LIBRARIAN_TODAY")
+    _os2.environ["LIBRARIAN_TODAY"] = str(day)
+    try:
+        return _made27(lambda: _rd.air_travel(_tsa_days(first=day - _dt.timedelta(days=420), last=day)))
+    finally:
+        if was is None:
+            del _os2.environ["LIBRARIAN_TODAY"]
+        else:
+            _os2.environ["LIBRARIAN_TODAY"] = was
+
+
+_air_oct, _air_jul, _air_sep = (_air_at(_dt.date(2026, m, d)) for m, d in ((10, 15), (7, 6), (9, 9)))
+_xmas = _made27(lambda: _rd.air_travel(_Changed(_tsa_days(first=_dt.date(2024, 10, 1), last=_dt.date(2025, 12, 31)), cut={_tsa: _dt.date(2025, 12, 25)})))
+checks.append(("no reading when the count is more than two weeks old, or a day of one of the three weeks is missing; a day after today is not read",
+               _air_on(_dt.date(2026, 11, 6)) is None and _air_on(_dt.date(2026, 11, 7)) is not None and _rd.AIR_TRAVEL_MAX_AGE_DAYS == 14
+               and all(_made27(lambda d=d: _rd.air_travel(_tsa_days(without=(d,)))) is None
+                       for d in (_dt.date(2026, 11, 17), _dt.date(2025, 11, 15), _dt.date(2025, 11, 22), _dt.date(2026, 11, 15)))
+               and _made27(lambda: _rd.air_travel(_tsa_days(without=(_dt.date(2026, 11, 14), _dt.date(2025, 11, 14), _dt.date(2025, 11, 23))))) == _air
+               and _made27(lambda: _rd.air_travel(_tsa_days(last=_dt.date(2026, 11, 30)))) == _air and _rd.air_travel(_Editions({})) is None, ""))
+checks.append(("the holidays travel gathers around stand on their own days, the same date a year before a 29 February is the 28th, and the sentence on the holiday follows how far each week ends from it",
+               _rd.travel_holidays(2026) == {_dt.date(2026, 1, 1): "New Year's Day", _dt.date(2026, 5, 25): "Memorial Day", _dt.date(2026, 7, 4): "Independence Day",
+                                             _dt.date(2026, 9, 7): "Labor Day", _dt.date(2026, 11, 26): "Thanksgiving Day", _dt.date(2026, 12, 25): "Christmas Day"}
+               and _rd._year_before(_dt.date(2028, 2, 29)) == _dt.date(2027, 2, 28) and _rd._year_before(_dt.date(2026, 11, 21)) == _dt.date(2025, 11, 21)
+               and None not in (_air_oct, _air_jul, _air_sep) and "holiday" not in _air_oct.context and _air_oct.period == _dt.date(2026, 10, 15)
+               and _air_jul.context.endswith("A holiday is near these weeks (Independence Day). Only the same dates a year earlier stand as many "
+                                             "days from each: that is the like-for-like comparison.")
+               and _air_sep.context.endswith("(Labor Day). Neither week a year earlier stands as many days from each: both comparisons are distorted.")
+               and _rd.AIR_TRAVEL_HOLIDAY_DAYS == 10 and clock.today() == _dt.date(2026, 11, 21), str(_air_sep and _air_sep.context[-160:])))
+checks.append(("every change of the reading has 'change' in its name, its counts carry the reading's unit and its percents none, and it rebuilds from its key and from no other",
+               _air is not None and all(("change" in k) == (k not in ("last_day", "week_average", "week_average_year_before_same_dates", "week_average_year_before_same_weekdays"))
+                                        for k in _air.values)
+               and _rd.default_units(_air) == {k: "persons" for k in _air.values if "pct" not in k}
+               and _rd.compute(_tsa_days(), "air_travel:us") == _air and _rd.compute(_tsa_days(), "air_travel:eu") is None and _rd.compute(_tsa_days(), "air_travel") is None,
+               str(_air and _rd.default_units(_air))))
+_tool_air = _made27(lambda: _agent.get_air_travel(_ctx27(_tsa_days())))
+try:
+    _agent.get_air_travel(_ctx27(_Editions({})))
+    _none_air = "answered"
+except _Retry as _e28:
+    _none_air = str(_e28)
+
+
+def _sent_to(name, sid, tool):
+    """Whether a tool refuses `sid` in each argument that names a series and points to `tool`."""
+    return _made27(lambda: _taken27(name, sid, tool)) == "sent on"
+
+
+checks.append(("the tool gives that reading and says in plain words when there is none; every other tool that takes a series refuses TSA's and points to it, as it does for the outlook's editions",
+               _tool_air is not None and _air is not None and _tool_air == _air.model_copy(update={"value_units": _rd.default_units(_air)})
+               and _none_air == "TSA's checkpoint numbers are more than two weeks old, or a day of the three weeks compared is missing."
+               and all(_sent_to(n, "TSA.PASSENGERS.D", "get_air_travel") and _sent_to(n, "tsa.passengers.d", "get_air_travel")
+                       and _sent_to(n, "STEO_EDITIONS.BREPUUS.2027.M", "get_eia_outlook") and not _sent_to(n, "PET.RWTC.D", "get_air_travel") for n in _took27)
+               and list(_src.READ_BY_ID_ONLY) == ["STEO_EDITIONS", "TSA"] and [v[0] for v in _src.READ_BY_ID_ONLY.values()] == ["get_eia_outlook", "get_air_travel"]
+               and all(v[0] in _tools27 for v in _src.READ_BY_ID_ONLY.values()) and "TSA" not in _src.DATASETS and len(_tools27) == 46,
+               str((_none_air, len(_tools27), [n for n in _took27 if not _sent_to(n, "TSA.PASSENGERS.D", "get_air_travel")]))))
+checks.append(("the frozen source holds TSA's series and reads it by its ID, and no search finds it",
+               source.meta(_tsa) is not None and len(source.history(_tsa)) > 800
+               and [h.series_id for q in ("TSA", "checkpoint travel numbers", source.meta(_tsa).name, "people screened") for h in source.search(q, limit=50)
+                    if h.series_id.startswith("TSA.")] == [] and _made27(lambda: _rd.air_travel(source)) is not None, str(source.meta(_tsa))))
+_sh_air = _made27(lambda: _excel26.for_reading(_air, _tsa_days())) or []
+_f_air = [r.formula for s in _sh_air for r in s.rows]
+_moved_air = _tsa_days(more={_dt.date(2026, 11, 18): 7_000.0})
+_close27 = lambda sheet, src: bool(_made27(lambda: all(abs(a - b.value) < 1e-5 for a, b in zip(_excel26.evaluate(sheet, src), sheet.rows, strict=True))))  # noqa: E731
+_get_air = lambda day: f'=ES.Value("{_tsa}","{day}")'  # noqa: E731
+checks.append(("its sheet fetches the seven days to the reading's date, the newest first so that it is the tab's date, and each day of the two weeks a year earlier once; each mean is an AVERAGE and each change comes from two cells; the cells give the reading's values from the data, and no longer when a day's count is changed",
+               len(_sh_air) == 1 and len(_f_air) == 22
+               and _f_air[:8] == [_get_air(_dt.date(2026, 11, 21) - _dt.timedelta(days=k)) for k in range(7)] + ["=AVERAGE(B1:B7)"]
+               and _f_air[8:16] == [_get_air(_dt.date(2025, 11, 22) - _dt.timedelta(days=k)) for k in range(8)]
+               and _f_air[16:] == ["=AVERAGE(B10:B16)", "=AVERAGE(B9:B15)", "=B8-B17", "=(B8-B17)/ABS(B17)*100", "=B8-B18", "=(B8-B18)/ABS(B18)*100"]
+               and [round(r.value, 6) for r in _sh_air[0].rows[16:]] == [1_930_000.0, 1_940_000.0, 100_000.0, 5.181347, 90_000.0, 4.639175]
+               and len(set(_f_air)) == 22 and _excel26.tab_date(_sh_air[0]) == "2026-11-21"
+               and _close27(_sh_air[0], _tsa_days()) and not _close27(_sh_air[0], _moved_air)
+               and _made27(lambda: _excel26.for_reading(_air, _tsa_days(without=(_dt.date(2025, 11, 18),)))) == [], str(_f_air[8:])))
+checks.append(("nothing in the air travel section raised an error where a reading, a tool's answer or a sheet was expected", _raised27 == [], str(_raised27)))
 
 wrong = 0
 for what, ok, detail in checks:

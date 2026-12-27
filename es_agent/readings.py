@@ -1831,13 +1831,101 @@ def eia_outlook(source: DataSource, what: str, year: int | None = None) -> Readi
                  "yearly figure by a few tenths of a percent." if kind == "price" else "")))
 
 
+# ---- air travel: TSA's checkpoint numbers ---------------------------------------------------------------------------
+#
+# TSA.PASSENGERS.D is the number of people screened at US airport checkpoints each day. One day against another
+# misleads twice: the count moves with the day of the week, and a holiday moves it by a quarter. On 2026-12-25 it
+# stood 27.16% under the same weekday a year earlier (the day after Christmas 2025) and 4.23% under the same date
+# (Christmas Day 2025, another weekday). So the series is read here and by no other tool (sources.READ_BY_ID_ONLY),
+# as the mean of seven days, which holds every weekday once, against the seven days a year earlier taken two ways:
+# the same dates, which line up a holiday on a fixed date, and the same weekdays (364 days back), which line up a
+# holiday on a fixed weekday.
+AIR_TRAVEL_SERIES = "TSA.PASSENGERS.D"
+AIR_TRAVEL_MAX_AGE_DAYS = 14
+AIR_TRAVEL_HOLIDAY_DAYS = 10   # how near a holiday counts as near
+
+
+def travel_holidays(year: int) -> dict[dt.date, str]:
+    """The US holidays air travel gathers around, each on its own day (not the day it is observed)."""
+    from .releases import _nth
+    return {dt.date(year, 1, 1): "New Year's Day", _nth(year, 5, 0, -1): "Memorial Day", dt.date(year, 7, 4): "Independence Day",
+            _nth(year, 9, 0, 1): "Labor Day", _nth(year, 11, 3, 4): "Thanksgiving Day", dt.date(year, 12, 25): "Christmas Day"}
+
+
+def _year_before(day: dt.date) -> dt.date:
+    """The same date a year earlier; 28 February for 29 February."""
+    try:
+        return day.replace(year=day.year - 1)
+    except ValueError:
+        return day.replace(year=day.year - 1, day=28)
+
+
+def air_travel(source: DataSource) -> Reading | None:
+    """People screened a day at US airport checkpoints, the mean of the last seven days, against the seven days a
+    year earlier by date and by weekday. None when the count is old, or a day of any of the three weeks is missing."""
+    today = clock.today()
+    hist = [(d, v) for d, v in source.history(AIR_TRAVEL_SERIES, start=today - dt.timedelta(days=400)) if d <= today]
+    if not hist or (today - hist[-1][0]).days > AIR_TRAVEL_MAX_AGE_DAYS:
+        return None
+    by, last = dict(hist), hist[-1][0]
+    week = [last - dt.timedelta(days=k) for k in range(7)]          # the newest day first
+    # seven days in a row, ending on the same date a year earlier (date by date, a 29 February would fold two days into one)
+    by_date = [_year_before(last) - dt.timedelta(days=k) for k in range(7)]
+    by_weekday = [d - dt.timedelta(days=364) for d in week]
+    if any(d not in by for d in week + by_date + by_weekday):
+        return None
+    mean = lambda days: sum(by[d] for d in days) / 7   # noqa: E731
+    now, dates, weekdays = mean(week), mean(by_date), mean(by_weekday)
+    hit = source.meta(AIR_TRAVEL_SERIES)
+    units = (hit.units if hit else "") or "persons"
+    values = {"last_day": by[last], "week_average": round(now, 6),
+              "week_average_year_before_same_dates": round(dates, 6), "change_on_same_dates": round(now - dates, 6),
+              "change_pct_on_same_dates": round((now - dates) / abs(dates) * 100, 6),
+              "week_average_year_before_same_weekdays": round(weekdays, 6), "change_on_same_weekdays": round(now - weekdays, 6),
+              "change_pct_on_same_weekdays": round((now - weekdays) / abs(weekdays) * 100, 6)}
+
+    def moved(base: float) -> str:
+        return "no change" if round(now - base) == 0 else f"a {'rise' if now > base else 'fall'} of {abs(now - base) / abs(base) * 100:.2f}%"
+
+    def near(day: dt.date) -> dict[str, int]:
+        """The holidays within ten days of a week's last day, each with the days from that day to it: a holiday pulls
+        on travel for a week either side, so a week is like another when it stands as far from the same holiday."""
+        days = {h: name for y in (day.year - 1, day.year, day.year + 1) for h, name in travel_holidays(y).items()}
+        return {name: (h - day).days for h, name in days.items() if abs((h - day).days) <= AIR_TRAVEL_HOLIDAY_DAYS}
+
+    text = (f"TSA screened {now:,.0f} people a day at US airport checkpoints on average in the seven days to {last} "
+            f"({by[last]:,.0f} on {last} itself). In the same seven dates a year earlier, {by_date[-1]} to {by_date[0]}, the average "
+            f"was {dates:,.0f}: {moved(dates)}. In the seven days on the same weekdays a year earlier, {by_weekday[-1]} to "
+            f"{by_weekday[0]}, it was {weekdays:,.0f}: {moved(weekdays)}.")
+    here, there_dates, there_weekdays = near(last), near(by_date[0]), near(by_weekday[0])
+    if here or there_dates or there_weekdays:
+        named = ", ".join(dict.fromkeys(list(here) + list(there_dates) + list(there_weekdays)))
+        fits = [w for w, there in (("the same dates", there_dates), ("the same weekdays", there_weekdays)) if there == here]
+        text += (f" A holiday is near these weeks ({named}). "
+                 + (f"Only {fits[0]} a year earlier stand as many days from each: that is the like-for-like comparison."
+                    if len(fits) == 1 else
+                    "Both weeks a year earlier stand as many days from each." if fits else
+                    "Neither week a year earlier stands as many days from each: both comparisons are distorted."))
+    return Reading(
+        key="air_travel:us", period=last, units=units,
+        # no "average" in the title: a sentence that carries the reading's values under it (the suite's stand-in writes
+        # one) would say the one day's count as an average (prose._air_travel_problems)
+        title="US air travel: people screened a day at TSA checkpoints, seven days against a year earlier",
+        series_ids=[AIR_TRAVEL_SERIES], values=values, context=text,
+        note=("TSA counts the people screened at airport checkpoints in the United States each day. The count moves with the "
+              "day of the week and with holidays, so one day is never set against another here: the figure is the average of "
+              "seven days, which holds every weekday once. A year earlier is taken two ways, the same seven dates and the seven "
+              "days on the same weekdays, 364 days back; they differ when a holiday sits on other days of the two weeks. It "
+              "counts people screened, not flights and not jet fuel burned."))
+
+
 def default_units(r: Reading) -> dict[str, str]:
     """The unit of each value of the readings whose values are of one unit (or of two, named): a curve, a crack, a
     futures spread or crack, a positioning. The rest (evidence, watch, surprises, arbitrage, scenarios) mix units
     without naming them, and their values stay of unknown unit: matched on the number alone."""
     from .engine import units_of
     kind = r.key.split(":", 1)[0]
-    if kind in ("curve", "curve_move", "fspread", "positioning", "survey", "eia_outlook"):
+    if kind in ("curve", "curve_move", "fspread", "positioning", "survey", "eia_outlook", "air_travel"):
         return units_of(r.values, r.units)   # a survey reading: prices and their differences; its counts need none
     if kind in ("crack", "fcrack"):
         out = units_of(r.values, "Dollars per Barrel")
@@ -1856,6 +1944,8 @@ def compute(source: DataSource, key: str) -> Reading | None:
     try:
         if kind == "curve":
             return curve(source, rest)
+        if kind == "air_travel":
+            return air_travel(source) if rest == "us" else None
         if kind == "eia_outlook":
             what, _, year = rest.partition(":")
             return eia_outlook(source, what, int(year))

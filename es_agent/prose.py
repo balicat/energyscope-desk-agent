@@ -255,6 +255,8 @@ def also_in(units: str, value: float) -> dict[str, float]:
         return {"million_barrels": round(value / 1000, 3)}
     if key == "thousand barrel per day":
         return {"million_barrels_per_day": round(value / 1000, 3)}
+    if key in ("persons", "person", "people"):   # TSA's count of people screened: "2.52 million people a day"
+        return {"million_persons": round(value / 1e6, 3)}
     return {}
 
 
@@ -2233,6 +2235,87 @@ def _eia_outlook_problems(answer: DeskAnswer, text: str) -> list[str]:
     return list(dict.fromkeys(problems))
 
 
+# ---- air travel (readings.air_travel, 27 Dec 2026) -------------------------------------------------------------------
+#
+# The reading holds one day's count and the average of seven days, and two changes on a year earlier: on the same
+# dates and on the same weekdays. Tried on the lake before any model saw it, each of these passed: the average said
+# of one day ("TSA screened 2,519,099 people on 2026-12-25"), the day's count said as the average, either percent
+# under the other's name, a percent with no word on what it is measured against, and "jet fuel demand is down 3.45%".
+# So a sentence that carries one of the reading's figures, and not a figure of something else in the answer, says:
+# for an average, that it is one; for a figure of one comparison, which comparison, in the figure's own clause (a
+# clause without a figure lends its words to the next); and it does not give the count to fuel.
+_AIR_AVERAGE_WORDS = {"average", "averaged", "averaging", "averages", "mean", "seven", "week", "weekly"}
+_AIR_SAME = {"dates": {"date", "dates"}, "weekdays": {"weekday", "weekdays"}}
+_AIR_PEOPLE_WORDS = {"travel", "travellers", "travelers", "passengers", "passenger", "people", "persons", "screened", "tsa",
+                     "checkpoint", "checkpoints", "airport", "airports"}
+
+
+def _air_travel_problems(answer: DeskAnswer, text: str) -> list[str]:
+    cited = [r for r in answer.readings if r.key.startswith("air_travel:")]
+    if not cited:
+        return []
+    elsewhere = [x for f in answer.facts for x in (f.latest_value, f.base_value, f.change_abs, f.change_pct) if x is not None]
+    elsewhere += [s.spread for s in answer.spreads] + [v for r in answer.readings if r not in cited for v in r.values.values()]
+    problems: list[str] = []
+    clean = _blank_dates(text)
+    cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?;])\s+", clean)] + [len(clean)]
+    for a, b in zip(cuts, cuts[1:]):
+        sentence = clean[a:b]
+        words = {w.lower() for w in re.findall(r"[A-Za-z]+", sentence)}
+        stops = [0] + [c.end() for c in _TIE_CLAUSE_END.finditer(sentence)] + [len(sentence)]
+        scopes, lent, comparison = [], set(), set()
+        both = _AIR_SAME["dates"] | _AIR_SAME["weekdays"]
+        for s, e in zip(stops, stops[1:]):
+            said = lent | {w.lower() for w in re.findall(r"[A-Za-z]+", sentence[s:e])}
+            # a comparison once named holds for the clauses after it until another is named: "89,891 fewer than on
+            # the same dates a year earlier, a fall of 3.45%"
+            comparison = said & both or comparison
+            said |= comparison
+            figures = [t for t in _TOKEN.finditer(sentence[s:e]) if t.lastgroup == "num"]
+            if figures:
+                scopes.append((s, e, said, figures))
+                lent = set()
+            else:
+                lent = said
+        for s, e, said, figures in scopes:
+            for m in figures:
+                tok = m.group().rstrip(",")
+                n, dp = _parse(tok)
+                if any(_quotes(x, n, dp) for x in elsewhere):
+                    continue
+                for r in cited:
+                    pool = dict(r.values)
+                    for k in ("last_day", "week_average", "week_average_year_before_same_dates", "week_average_year_before_same_weekdays"):
+                        if k in r.values:   # the same counts in millions (also_in)
+                            pool[k + "#millions"] = round(r.values[k] / 1e6, 3)
+                    hit = {k.split("#")[0] for k, v in pool.items() if _quotes(v, n, dp)}
+                    if not hit:
+                        continue
+                    if "fuel" in words and not words & _AIR_PEOPLE_WORDS:
+                        problems.append(f"'{tok}' is a count of people screened at airport checkpoints, or a change of it; the sentence "
+                                        "gives it to fuel. Say what was counted")
+                        break
+                    averages = {k for k in hit if k.startswith("week_average")}
+                    if averages and not hit - averages and not words & _AIR_AVERAGE_WORDS:
+                        problems.append(f"'{tok}' is the average of seven days; the sentence has to say so (\"an average of {tok} "
+                                        "people a day in the seven days to ...\")")
+                        break
+                    if hit == {"last_day"} and said & {"average", "averaged", "averaging", "mean"} and not any(
+                            k.startswith("week_average") and _quotes(v, *_parse(f.group().rstrip(",")))
+                            for f in figures for k, v in pool.items()):
+                        problems.append(f"'{tok}' is the count of one day; the sentence says it as an average")
+                        break
+                    own = {w for w in _AIR_SAME if any(k.endswith("_same_" + w) for k in hit)}
+                    if own and len(own) == 1:
+                        mine, other = next(iter(own)), next(w for w in _AIR_SAME if w not in own)
+                        if not said & _AIR_SAME[mine]:
+                            problems.append(f"'{tok}' is measured against the same {mine} a year earlier; the sentence "
+                                            + (f"says the same {other}" if said & _AIR_SAME[other] else
+                                               f"has to say so (\"on the same {mine} a year earlier\")"))
+                            break
+    return list(dict.fromkeys(problems))
+
+
 def _gap_words(answer: DeskAnswer) -> tuple[set[str], set[str], float] | None:
     """(the words that say the gap's change is a rise, those that say it is a fall, the change) for the one
     curve_move reading of an answer. The gap is first minus twelfth: in backwardation a wider gap is a rise, in
@@ -2357,7 +2440,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     all_words = set(lowered)
     problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
                 + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text)
-                + _eia_outlook_problems(answer, text))
+                + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text))
     changes = [c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     short_moves = _short_moves(answer)

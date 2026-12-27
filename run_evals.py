@@ -176,6 +176,9 @@ SUITE = [
     ("eia_surplus", "Does EIA forecast an oil surplus next year, and is demand growth being revised?",
      [["STEO_EDITIONS.T3_STCHANGE_WORLD.*"], ["STEO_EDITIONS.PATC_WORLD.*"]],
      [("get_eia_outlook", {"what": "world_balance"}), ("get_eia_outlook", {"what": "world_consumption"})], False),
+    # TSA's checkpoint numbers (get_air_travel, 27 Dec 2026): seven days against a year earlier, by date and by weekday.
+    # The series is read by this tool alone: one day against another misleads.
+    ("air_travel", "Is US air travel running above last year?", [["TSA.PASSENGERS.D"]], [("get_air_travel", {})], False),
     ("nuclear_offline", "How much US nuclear capacity is offline, and is that normal for the time of year?", [["NUC_STATUS.*"]],
      [("search_series", {"query": "nuclear capacity outage", "dataset": "NUC_STATUS"}),
       ("get_latest", {"series_ids": ["NUC_STATUS.OUT.US.D", "NUC_STATUS.OUT_PCT.US.D"]}),
@@ -242,7 +245,8 @@ class ExcelReproduces(Evaluator[str, DeskAnswer]):
         # (and a survey reading: the prices and the survey's figures by ES.Value, the gaps worked out in the sheet;
         # a forecast has a second sheet of the survey's own figures)
         # (and a reading of EIA's outlook: each edition's figure by ES.Value on its month, the revisions worked out)
-        covered = sum(k in ("curve", "crack", "positioning", "evidence", "balance", "record", "eia_outlook") for k in kinds)
+        # (and a reading of air travel: the days of its three weeks by ES.Value, the averages and changes worked out)
+        covered = sum(k in ("curve", "crack", "positioning", "evidence", "balance", "record", "eia_outlook", "air_travel") for k in kinds)
         covered += sum(excel.survey_sheets_owed(r) for r in ctx.output.readings if r.key.startswith("survey:"))
         covered += sum((r.request or {}).get("tool") in excel.FUNCTIONS for r in ctx.output.readings if not r.hypothetical)
         covered += sum(r.key.startswith(("percentile:", "history:")) and not r.series_ids[0].endswith(".Q")

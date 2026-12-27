@@ -238,10 +238,9 @@ def _emit(ctx: RunContext[Deps], tool: str, args: dict, hits=None) -> None:
     # edition's month, and any other tool would call that "the latest month" of a forecast for another year.
     for value in args.values():
         for sid in (value if isinstance(value, (list, tuple)) else [value]):
-            if isinstance(sid, str) and sid.upper().startswith(tuple(d + "." for d in READ_BY_ID_ONLY)):
-                raise ModelRetry(f"{sid} is a series of EIA's Short-Term Energy Outlook by edition: a date in it is the "
-                                 "month of an edition, not a month of data, so this tool would misread it. Call "
-                                 "get_eia_outlook for what the editions say.")
+            own = READ_BY_ID_ONLY.get(sid.upper().split(".", 1)[0]) if isinstance(sid, str) and "." in sid else None
+            if own and tool != own[0]:
+                raise ModelRetry(f"{sid} is {own[1]}. Call {own[0]} for it.")
     # A call to a tool that a look can ask for is noted by the key of the reading it asks for, from the moment it
     # is asked for: if it was a look and the data then refuses it, the answer does not owe it again
     # (second_look.owed).
@@ -459,6 +458,19 @@ def get_eia_outlook(ctx: RunContext[Deps],
     return _keep(ctx, readings.eia_outlook(ctx.deps.source, what, year),
                  f"EIA's newest outlook has no figure for {what} in {year or 'the year it looks to'}, or its newest edition "
                  "is more than two months old.")
+
+
+@agent.tool
+def get_air_travel(ctx: RunContext[Deps]) -> Reading:
+    """US air travel from TSA's checkpoint numbers: the people screened a day at airport checkpoints, as the average
+    of the last seven days, against the seven days a year earlier taken two ways (the same dates, and the same
+    weekdays). Use for 'is air travel above last year', 'how busy are US airports', and as one sign of jet fuel
+    demand. Say the figure as an average of seven days and say which comparison a percent is: "on the same dates
+    a year earlier" or "on the same weekdays a year earlier". When the reading says which of the two is like for
+    like, lead with that one. It counts people, not flights and not fuel: never call it jet fuel demand."""
+    _emit(ctx, "get_air_travel", {})
+    return _keep(ctx, readings.air_travel(ctx.deps.source),
+                 "TSA's checkpoint numbers are more than two weeks old, or a day of the three weeks compared is missing.")
 
 
 @agent.tool

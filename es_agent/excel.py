@@ -273,6 +273,42 @@ def _eia_outlook(r: Reading) -> Sheet:
     return Sheet(title=r.title, rows=rows)
 
 
+def _air_travel(r: Reading, source: DataSource) -> Sheet | None:
+    """A reading of TSA's checkpoint numbers (readings.air_travel): the seven days to its date and the days of the two
+    weeks a year earlier fetched with ES.Value, each week's mean with AVERAGE, the two changes as plain arithmetic.
+
+    The newest day is the first row, so it is the tab's date and every other day is a number of days before it: move
+    the date and the sheet compares the seven days to that day. The two weeks a year earlier share most of their
+    days, so each day is fetched once and the two means are taken over ranges that overlap. The same dates a year
+    earlier are written as the days they were for this reading's date; after a move across a leap day they are a day
+    off the calendar."""
+    last = r.period
+    by = dict(source.history(readings.AIR_TRAVEL_SERIES, start=last - dt.timedelta(days=400)))
+    week = [last - dt.timedelta(days=k) for k in range(7)]
+    by_date = [readings._year_before(last) - dt.timedelta(days=k) for k in range(7)]
+    by_weekday = [last - dt.timedelta(days=364 + k) for k in range(7)]
+    before = sorted(set(by_date) | set(by_weekday), reverse=True)
+    if any(d not in by for d in week + before):
+        return None
+    name = readings.AIR_TRAVEL_SERIES
+    rows = [Row(label=f"People screened on {d}", formula=_get(name, d), value=by[d]) for d in week]
+    rows.append(Row(label="Average of the seven days to the tab's date", formula="=AVERAGE(B1:B7)", value=sum(by[d] for d in week) / 7))
+    rows += [Row(label=f"People screened on {d}, a year earlier", formula=_get(name, d), value=by[d]) for d in before]
+    at = {d: 9 + k for k, d in enumerate(before)}
+    now, means = 8, []
+    for words, days in (("the same seven dates a year earlier", by_date), ("the seven days on the same weekdays a year earlier", by_weekday)):
+        rows.append(Row(label=f"Average of {words}, {days[-1]} to {days[0]}", formula=f"=AVERAGE(B{at[days[0]]}:B{at[days[-1]]})",
+                        value=sum(by[d] for d in days) / 7))
+        means.append(len(rows))
+    dates, weekdays = means
+    v = r.values
+    rows += [Row(label="Change on the same dates a year earlier", formula=f"=B{now}-B{dates}", value=v["change_on_same_dates"]),
+             Row(label="Change on the same dates, percent", formula=f"=(B{now}-B{dates})/ABS(B{dates})*100", value=v["change_pct_on_same_dates"]),
+             Row(label="Change on the same weekdays a year earlier", formula=f"=B{now}-B{weekdays}", value=v["change_on_same_weekdays"]),
+             Row(label="Change on the same weekdays, percent", formula=f"=(B{now}-B{weekdays})/ABS(B{weekdays})*100", value=v["change_pct_on_same_weekdays"])]
+    return Sheet(title=r.title, rows=rows)
+
+
 def survey_sheets_owed(r: Reading) -> int:
     """How many sheets a survey reading owes (the eval counts them): one for a breakeven, two for a forecast."""
     return 2 if r.key.startswith("survey:forecast:") else 1
@@ -1032,6 +1068,9 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
         return _survey(r)
     if kind == "eia_outlook":
         return [_eia_outlook(r)]
+    if kind == "air_travel":
+        sheet = _air_travel(r, source)
+        return [sheet] if sheet is not None else []
     if kind == "forming":
         sheet = _forming(r)
         return [sheet] if sheet is not None else []

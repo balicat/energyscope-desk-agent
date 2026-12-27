@@ -9,6 +9,51 @@
   "spreads": [],
   "summary": "No EnergyScope series matched the question."
  },
+ "air_travel": {
+  "caveats": [],
+  "cites": [
+   "air_travel:us"
+  ],
+  "facts": [],
+  "readings": [
+   {
+    "context": "TSA screened 2,466,286 people a day at US airport checkpoints on average in the seven days to 2026-11-21 (2,516,596 on 2026-11-21 itself). In the same seven dates a year earlier, 2025-11-15 to 2025-11-21, the average was 2,290,295: a rise of 7.68%. In the seven days on the same weekdays a year earlier, 2025-11-16 to 2025-11-22, it was 2,373,214: a rise of 3.92%. A holiday is near these weeks (Thanksgiving Day). Only the same weekdays a year earlier stand as many days from each: that is the like-for-like comparison.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "air_travel:us",
+    "look_further": [],
+    "note": "TSA counts the people screened at airport checkpoints in the United States each day. The count moves with the day of the week and with holidays, so one day is never set against another here: the figure is the average of seven days, which holds every weekday once. A year earlier is taken two ways, the same seven dates and the seven days on the same weekdays, 364 days back; they differ when a holiday sits on other days of the two weeks. It counts people screened, not flights and not jet fuel burned.",
+    "period": "2026-11-21",
+    "request": null,
+    "series_ids": [
+     "TSA.PASSENGERS.D"
+    ],
+    "table": [],
+    "title": "US air travel: people screened a day at TSA checkpoints, seven days against a year earlier",
+    "units": "persons",
+    "value_units": {
+     "change_on_same_dates": "persons",
+     "change_on_same_weekdays": "persons",
+     "last_day": "persons",
+     "week_average": "persons",
+     "week_average_year_before_same_dates": "persons",
+     "week_average_year_before_same_weekdays": "persons"
+    },
+    "values": {
+     "change_on_same_dates": 175991.0,
+     "change_on_same_weekdays": 93071.571429,
+     "change_pct_on_same_dates": 7.684207,
+     "change_pct_on_same_weekdays": 3.921751,
+     "last_day": 2516596.0,
+     "week_average": 2466286.0,
+     "week_average_year_before_same_dates": 2290295.0,
+     "week_average_year_before_same_weekdays": 2373214.428571
+    }
+   }
+  ],
+  "spreads": [],
+  "summary": "US air travel: people screened a day at TSA checkpoints, seven days against a year earlier on 2026-11-21: last_day 2516596.00, week_average 2466286.00, week_average_year_before_same_dates 2290295.00, change_on_same_dates up 175991.00, change_pct_on_same_dates up 7.68, week_average_year_before_same_weekdays 2373214.43, change_on_same_weekdays up 93071.57, change_pct_on_same_weekdays up 3.92."
+ },
  "arb_us_europe": {
   "caveats": [],
   "cites": [

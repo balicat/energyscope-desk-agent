@@ -224,7 +224,12 @@ class Server:
 
 # Datasets a source reads by series ID and no search finds: EIA's outlook by edition, whose values are read only
 # by readings.outlook (a value's period there is an edition's month, and the year it is for stands in the ID).
-READ_BY_ID_ONLY = ("STEO_EDITIONS",)
+READ_BY_ID_ONLY = {   # dataset: (the one tool that reads it, what its series are and why no other tool may read one)
+    "STEO_EDITIONS": ("get_eia_outlook", "a series of EIA's Short-Term Energy Outlook by edition: a date in it is the month of an "
+                                         "edition, not a month of data, so this tool would misread it"),
+    "TSA": ("get_air_travel", "TSA's count of people screened a day: it moves with the day of the week and with holidays, so one "
+                              "day against another, or against an average, misleads"),
+}
 
 # Among names of one length a search puts the series reported most often first (see ParquetLakeSource.search).
 FREQUENCY_ORDER = {"D": 0, "W": 1, "4": 2, "M": 3, "Q": 4, "S": 5, "A": 6}
@@ -281,7 +286,7 @@ DATASETS = {
 class ParquetLakeSource:
     """Reads <root>/<DATASET>/series_meta.parquet and year=*/data.parquet."""
 
-    def __init__(self, root: str = "/opt/energyscope/data", datasets: tuple[str, ...] = tuple(DATASETS) + READ_BY_ID_ONLY,
+    def __init__(self, root: str = "/opt/energyscope/data", datasets: tuple[str, ...] = tuple(DATASETS) + tuple(READ_BY_ID_ONLY),
                  server: Server | None = None):
         self.root = root
         self.datasets = datasets
@@ -303,7 +308,7 @@ class ParquetLakeSource:
         tokens = list(dict.fromkeys(t for t in _norm(query).split() if t))
         if not tokens:
             return []
-        meta = self._meta.filter(~pl.col("dataset").is_in(READ_BY_ID_ONLY))
+        meta = self._meta.filter(~pl.col("dataset").is_in(list(READ_BY_ID_ONLY)))
         meta = meta if dataset is None else meta.filter(pl.col("dataset") == dataset.upper())
         expr = pl.lit(True)
         for t in tokens:

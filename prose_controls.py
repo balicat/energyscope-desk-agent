@@ -1400,6 +1400,58 @@ OUTLOOK_WRONG += [
     ("direction: the earlier clause ends with ', and'", dict(facts=[wti_up], summary="Demand grows, and WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
     ("direction: the earlier clause ends with ', but'", dict(facts=[wti_up], summary="Demand rose, but WTI is 1.20 USD/bbl lower on the week."), "described as a fall"),
 ]
+# ---- air travel (readings.air_travel, 27 Dec 2026) -------------------------------------------------------------------
+# The reading as the tool gives it, with the figures of the lake of 27 Dec 2026: one day's count, the average of seven
+# days, and that average a year earlier on the same dates and on the same weekdays.
+air = Reading(key="air_travel:us", period=dt.date(2026, 12, 25), units="persons",
+              title="US air travel: people screened a day at TSA checkpoints, seven days against a year earlier",
+              series_ids=["TSA.PASSENGERS.D"],
+              values={"last_day": 1978631.0, "week_average": 2519098.571429, "week_average_year_before_same_dates": 2608990.0,
+                      "change_on_same_dates": -89891.428571, "change_pct_on_same_dates": -3.445449,
+                      "week_average_year_before_same_weekdays": 2593471.857143, "change_on_same_weekdays": -74373.285714,
+                      "change_pct_on_same_weekdays": -2.867711},
+              value_units={k: "persons" for k in ("last_day", "week_average", "week_average_year_before_same_dates", "change_on_same_dates",
+                                                  "week_average_year_before_same_weekdays", "change_on_same_weekdays")},
+              context="TSA screened 2,519,099 people a day at US airport checkpoints on average in the seven days to 2026-12-25 (1,978,631 on "
+                      "2026-12-25 itself). In the same seven dates a year earlier, 2025-12-19 to 2025-12-25, the average was 2,608,990: a fall of "
+                      "3.45%. In the seven days on the same weekdays a year earlier, 2025-12-20 to 2025-12-26, it was 2,593,472: a fall of 2.87%.")
+OUTLOOK_RIGHT += [
+    dict(readings=[air], summary="TSA screened an average of 2,519,099 people a day in the seven days to 2026-12-25, down 3.45% on the same dates a year earlier."),
+    dict(readings=[air], summary="Air travel is down 2.87% on the same weekdays a year earlier, at 2,519,099 people a day over seven days."),
+    dict(readings=[air], summary="TSA screened 1,978,631 people on 2026-12-25."),
+    dict(readings=[air], summary="The seven-day average is 2,519,099, against 2,608,990 on the same dates a year earlier."),
+    dict(readings=[air], summary="US air travel is below last year: the seven-day average is down 3.45% on the same dates and down 2.87% on the same weekdays."),
+    dict(readings=[air], summary="About 2.52 million people a day passed TSA checkpoints over the last seven days."),
+    dict(readings=[air], summary="On the same dates a year earlier, the average was 2,608,990 people a day."),
+    dict(readings=[air], summary="Air travel, one sign of jet fuel demand, is down 3.45% on the same dates a year earlier."),
+    dict(readings=[air], summary="TSA screened 2,519,099 people a day on average in the seven days to 2026-12-25, and 1,978,631 on 2026-12-25 itself."),
+    dict(readings=[air], summary="The average of seven days was 2,593,472 on the same weekdays a year earlier, so air travel is down 2.87% on the same weekdays."),
+    dict(readings=[air], summary="The seven-day average of 2.52 million people a day is a fall of 89,891 on the same dates a year earlier, a fall of 3.45%."),
+    # a number that is also another reading's value is not held to these rules: it may be that one
+    dict(readings=[air, freight.model_copy(update={"values": {"latest": 2519099.0, "percentile": 96.0, "years": 3, "spell_days": 110}})],
+         summary="The tanker freight proxy is at 2,519,099 USD."),
+]
+OUTLOOK_WRONG += [
+    ("air travel: the average said of one day", dict(readings=[air], summary="TSA screened 2,519,099 people on 2026-12-25."), "is the average of seven days"),
+    ("air travel: the average in millions said of one day", dict(readings=[air], summary="TSA screened 2.52 million people on 2026-12-25."), "is the average of seven days"),
+    ("air travel: one day's count said as the average", dict(readings=[air], summary="TSA screened 1,978,631 people a day on average in the seven days to 2026-12-25."),
+     "is the count of one day"),
+    ("air travel: the dates' percent under the weekdays' name", dict(readings=[air], summary="Air travel is down 3.45% on the same weekdays a year earlier."),
+     "the sentence says the same weekdays"),
+    ("air travel: the weekdays' percent under the dates' name", dict(readings=[air], summary="Air travel is down 2.87% on the same dates a year earlier."),
+     "the sentence says the same dates"),
+    ("air travel: a percent with no word on what it is measured against", dict(readings=[air], summary="TSA screened 1,978,631 people on 2026-12-25, down 3.45% on a year earlier."),
+     "has to say so"),
+    ("air travel: the percent given to jet fuel", dict(readings=[air], summary="Jet fuel demand is down 3.45% on the year."), "gives it to fuel"),
+    ("air travel: the percent given to jet fuel, the comparison named", dict(readings=[air], summary="Jet fuel demand is down 3.45% on the same dates a year earlier."),
+     "gives it to fuel"),
+    ("air travel: a fall called a rise", dict(readings=[air], summary="Air travel is up 3.45% on the same dates a year earlier."), "described as a rise"),
+    ("air travel: the dates' average under the weekdays' name", dict(readings=[air], summary="The average of seven days was 2,608,990 on the same weekdays a year earlier."),
+     "the sentence says the same weekdays"),
+    ("air travel: the comparison named in the clause before, the wrong one", dict(readings=[air], summary="On the same weekdays a year earlier, air travel was down 3.45%."),
+     "the sentence says the same weekdays"),
+    ("air travel: a percent no reading holds", dict(readings=[air], summary="Air travel is down 6.45% on the same dates a year earlier."), "6.45"),
+]
 OUTLOOK_LIMIT = [
     # the tester's two false passes (27 Dec 2026): a level after "raised ... to" is held to no direction (it was cut in the
     # last edition and raised over three), and a deficit said in words the balance rule does not read
