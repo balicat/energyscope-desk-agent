@@ -2814,7 +2814,9 @@ checks.append(("the reserve's look is owed for a question about the reserve or a
 # the tester's LOW 1 (27 Dec 2026): "reserves" and "strategic" alone are other subjects too
 _about27 = lambda q: _sl.asked_about_contradiction("reserve_masks_crude_draw", q)   # noqa: E731
 _yes27 = ["Is the strategic reserve hiding a crude draw?", "How large is the Strategic Petroleum Reserve?", "Did the SPR fall this month?",
-          "Are the strategic reserves being sold?", "Which signals are firing?"]
+          "Are the strategic reserves being sold?", "Which signals are firing?",
+          # the tester's nit: the three-word phrase in the plural was held by no question
+          "How full are the U.S. Strategic Petroleum Reserves?"]
 _no27 = ["What are Saudi Arabia's proved oil reserves?", "How big are OPEC's spare capacity and reserves?", "What is the strategic outlook for oil?",
          "How much gas is in Europe's reserves?", "Are crude stocks low?", "Is the reserve currency weaker?"]
 checks.append(("the reserve's question words are the reserve named as such (SPR, strategic reserve, strategic petroleum reserve), not 'reserves' or 'strategic' alone",
