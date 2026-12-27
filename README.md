@@ -56,7 +56,7 @@ in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#evaluation).
 |---|---|---|
 | scripted model, frozen data (`--source fixture`) | **440/440** (55 questions), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
 | scripted model, validator off (`--no-guard`) | **436/440** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
-| `anthropic:claude-haiku-5-5`, live lake | **440/440, 9 retries in 9 of 55 questions** | the last release run with a live step (27 Dec 2026, 19:04 UTC, `40b008a`, a series that is read by its own tool alone is never shown as a fact; its one live run: 440/440, 9 retries in 9 of 55 questions, $0.065, budget 9). |
+| `anthropic:claude-haiku-5-5`, live lake | **440/440, 4 retries in 4 of 55 questions** | the last release run with a live step (27 Dec 2026, 23:30 UTC, `ed97e75`, six findings from fifty live answers read whole: a ranking says the span it has, a window goes to the series with the history, a report is dated by its rows, and three kinds of question read the server's own patterns first; its one live run: 440/440, 4 retries in 4 of 55 questions, $0.066, budget 9). |
 
 Every earlier run, release, correction and failure is in [docs/HISTORY.md](docs/HISTORY.md).
 
