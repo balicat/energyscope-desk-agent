@@ -2447,8 +2447,8 @@ checks.append(("the two datasets of 24 Dec are on the list, each with a line for
                str({k: _src.DATASETS.get(k) for k in _new24})))
 checks.append(("JODI's oil products are not on the list, and the model is not told of them, until the search is mended",
                "JODI_PRODUCTS" not in _src.DATASETS and "JODI_PRODUCTS" not in _agent.INSTRUCTIONS, str(_src.DATASETS.get("JODI_PRODUCTS"))))
-checks.append(("the list lost nothing and gained only these and, on 27 Dec, UKMTO at its end: 30 datasets, the 27 of before in their order",
-               len(_src.DATASETS) == 30 and list(_src.DATASETS)[27:] == list(_new24) + ["UKMTO"] and list(_src.DATASETS)[24:27] == ["NUC_STATUS", "TOTAL", "DALLASFED"]
+checks.append(("the list lost nothing and gained only these and, on 27 Dec, UKMTO, WPSR and ALSI at its end: 32 datasets, the 27 of before in their order",
+               len(_src.DATASETS) == 32 and list(_src.DATASETS)[27:] == list(_new24) + ["UKMTO", "WPSR", "ALSI"] and list(_src.DATASETS)[24:27] == ["NUC_STATUS", "TOTAL", "DALLASFED"]
                and list(_src.DATASETS)[:3] == ["PET", "NG", "ICE"],
                str(list(_src.DATASETS))))
 _gas, _mac = _src.DATASETS["GAS"], _src.DATASETS["MACRO"]
@@ -2944,6 +2944,48 @@ checks.append(("UKMTO is on the list with what it counts, PortWatch's line says 
                and "Never call that count the number of ships that passed" in _agent.INSTRUCTIONS and "say both figures with their day" in _agent.INSTRUCTIONS
                and "rank it over three years or more" in _agent.INSTRUCTIONS and "never over one year alone" in _agent.INSTRUCTIONS,
                _src.DATASETS.get("UKMTO")))
+
+# ---- two more datasets, and the order of a search among names of one length (27 Dec 2026) ---------------------------
+# The weekly balance sheet (WPSR) and the LNG terminals (ALSI) are on the list. The editions of EIA's outlook are not:
+# a value's date there is the edition's month and its figure is for a year only the ID names. Trying the three on
+# today's lake showed that the search's order among names of ONE length ("..., Weekly" and "..., Annual") was
+# whatever the sort left: it changed for searches that had nothing to do with a new dataset. Now the series reported
+# most often comes first among them, and the catalogue's own order decides what is left.
+checks.append(("WPSR and ALSI are on the list with what they hold and GIE named; the outlook's editions are not, and the model is not told of them",
+               "unaccounted-for crude oil" in _src.DATASETS.get("WPSR", "") and "four-week averages" in _src.DATASETS.get("WPSR", "")
+               and "source: GIE ALSI" in _src.DATASETS.get("ALSI", "") and "send-out" in _src.DATASETS.get("ALSI", "")
+               and "- WPSR: " in _agent.INSTRUCTIONS and "- ALSI: " in _agent.INSTRUCTIONS
+               and "STEO_EDITIONS" not in _src.DATASETS and "STEO_EDITIONS" not in _agent.INSTRUCTIONS,
+               str({k: _src.DATASETS.get(k) for k in ("WPSR", "ALSI", "STEO_EDITIONS")})))
+import polars as _pl27  # noqa: E402
+with _tmp.TemporaryDirectory() as _root27:
+    def _lake27(name, rows):
+        _os2.makedirs(_os2.path.join(_root27, name))
+        _pl27.DataFrame({"series_id": [r[0] for r in rows], "name": [r[1] for r in rows], "units": ["kb"] * len(rows),
+                         "f": [r[2] for r in rows]}).write_parquet(_os2.path.join(_root27, name, "series_meta.parquet"))
+    # names of one length in each group; the catalogue's order puts the yearly one first, as EIA's files do
+    _lake27("ONE", [("ONE.MSTK.A", "Stocks of Crude Oil, Annual", "A"), ("ONE.WSTK.W", "Stocks of Crude Oil, Weekly", "W"),
+                    ("ONE.QSTK.Q", "Stocks of Crude Oil, Quartr", "Q"), ("ONE.DSTK.D", "Stocks of Crude Oil, Daily.", "D"),
+                    ("ONE.4STK.4", "Stocks of Crude Oil, 4 week", "4"), ("ONE.XSTK.X", "Stocks of Crude Oil, Other.", "X"),
+                    ("ONE.ZB.A", "Exports of Crude, Annual", "A"), ("ONE.ZA.A", "Exports of Crude, Annual", "A"),
+                    ("ONE.SHORT.A", "Stocks of Crude Oil", "A")])
+    _lake27("TWO", [("TWO.LATE.W", "Stocks of Crude Oil, Weekly", "W"), ("TWO.OTHER.M", "Something else entirely here", "M")])
+    _s1 = _src.ParquetLakeSource(root=_root27, datasets=("ONE",))
+    _s2 = _src.ParquetLakeSource(root=_root27, datasets=("ONE", "TWO"))
+    _ids = lambda s, q: [h.series_id for h in s.search(q, limit=20)]  # noqa: E731
+    _one, _two = _ids(_s1, "stocks crude oil"), _ids(_s2, "stocks crude oil")
+    _exp1, _exp2 = _ids(_s1, "exports crude"), _ids(_s2, "exports crude")
+checks.append(("a search puts the shortest name first, and among names of one length the series reported most often: daily, weekly, four-week, monthly, quarterly, yearly, then any other",
+               _one == ["ONE.SHORT.A", "ONE.DSTK.D", "ONE.WSTK.W", "ONE.4STK.4", "ONE.QSTK.Q", "ONE.MSTK.A", "ONE.XSTK.X"], str(_one)))
+checks.append(("what is left equal keeps the catalogue's own order, and a dataset added to the list changes nothing among the hits that were there",
+               _exp1 == ["ONE.ZB.A", "ONE.ZA.A"] and _exp2 == _exp1 and [i for i in _two if i.startswith("ONE.")] == _one
+               and _two.index("TWO.LATE.W") == _two.index("ONE.WSTK.W") + 1, f"{_exp1} {_exp2} {_two}"))
+_fx27 = FixtureSource.__new__(FixtureSource)
+_fx27._meta = {i: _Hit(series_id=i, name=n, units="kb", frequency=f) for i, n, f in
+               [("F.A", "Stocks of Crude Oil, Annual", "A"), ("F.W", "Stocks of Crude Oil, Weekly", "W"), ("F.S", "Stocks of Crude Oil", "M"),
+                ("F.B", "Stocks of Crude Oil, Weekly", "W")]}
+checks.append(("the frozen source's search has the same order: the shortest name, then the series reported most often, then the ID",
+               [h.series_id for h in _fx27.search("stocks crude oil")] == ["F.S", "F.B", "F.W", "F.A"], str([h.series_id for h in _fx27.search("stocks crude oil")])))
 
 wrong = 0
 for what, ok, detail in checks:

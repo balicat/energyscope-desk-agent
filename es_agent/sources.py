@@ -222,6 +222,9 @@ class Server:
         return outlook_of(doc)
 
 
+# Among names of one length a search puts the series reported most often first (see ParquetLakeSource.search).
+FREQUENCY_ORDER = {"D": 0, "W": 1, "4": 2, "M": 3, "Q": 4, "S": 5, "A": 6}
+
 # Datasets the agent may search, with the one line the model is given about each.
 DATASETS = {
     "PET": "EIA petroleum: US and world spot prices, stocks, production, refinery runs, imports, product supplied",
@@ -261,6 +264,13 @@ DATASETS = {
     # UKMTO's count at Hormuz (the pipeline's dataset of 27 Dec 2026): what IMF PortWatch's count from broadcast
     # positions cannot see. Last on the list, so the order of the others is as it was.
     "UKMTO": "UKMTO (UK Maritime Trade Operations): corroborated transits of the Strait of Hormuz, counted from ship reports as well as broadcast positions: all vessels daily, and weekly totals, tankers, crude tankers and direction; from 2026-11-26",
+    # Two of the pipeline's datasets of 26 Dec 2026 (the owner to the adviser, 27 Dec: "yes"). Last on the list.
+    # NOT YET: "STEO_EDITIONS" (EIA's outlook by edition, 593 series). A value's date there is the edition's month
+    # and its figure is for a year named only in the series' ID, which no sentence may quote yet; and with it on the
+    # list "Brent spot price" returned six editions among its ten hits (search_effect.py, 27 Dec 2026). It comes on
+    # with a reading of its own.
+    "WPSR": "EIA Weekly Petroleum Status Report, the lines of the US petroleum balance sheet that PET does not hold: unaccounted-for crude oil (the adjustment), transfers to crude oil supply, stock changes, refinery processing gain, natural gas liquids, oxygenates; weekly from 2001, and as four-week averages",
+    "ALSI": "GIE ALSI: LNG at Europe's import terminals, daily from 2012, the EU and 11 countries: LNG in the tanks, send-out, the declared maximum inventory and reference send-out, and send-out as a share of the declared rate (source: GIE ALSI)",
 }
 
 
@@ -303,9 +313,14 @@ class ParquetLakeSource:
             rows = meta.with_columns(score.alias("_score")).filter(pl.col("_score") >= need)
         else:
             rows = rows.with_columns(pl.lit(len(tokens)).alias("_score"))
+        # Names of one length ("..., Weekly" and "..., Annual") are ordered by how often the series is reported,
+        # the most often first; what is still equal keeps the catalogue's order. Without it their order was whatever the sort left, and it
+        # changed for searches that had nothing to do with a dataset when that dataset was added to the list
+        # ("US crude production forecast" got another first hit when the weekly balance sheet was tried, 27 Dec 2026).
         rows = (
-            rows.with_columns(pl.col("name").str.len_chars().alias("_len"))
-            .sort(["_score", "_len"], descending=[True, False])
+            rows.with_columns(pl.col("name").str.len_chars().alias("_len"),
+                              pl.col("f").replace_strict(FREQUENCY_ORDER, default=len(FREQUENCY_ORDER), return_dtype=pl.Int32).alias("_often"))
+            .sort(["_score", "_len", "_often"], descending=[True, False, False], maintain_order=True)
             .head(limit)
         )
         return [self._hit(r) for r in rows.iter_rows(named=True)]
@@ -441,7 +456,7 @@ class FixtureSource:
     def search(self, query: str, limit: int = 10, dataset: str | None = None) -> list[SeriesHit]:
         tokens = [t for t in _norm(query).split() if t]
         hits = [m for m in self._meta.values() if tokens and all(t in _norm(m.name) for t in tokens)]
-        return sorted(hits, key=lambda m: len(m.name))[:limit]
+        return sorted(hits, key=lambda m: (len(m.name), FREQUENCY_ORDER.get(m.frequency, len(FREQUENCY_ORDER)), m.series_id))[:limit]
 
     def meta(self, series_id: str) -> SeriesHit | None:
         return self._meta.get(series_id)

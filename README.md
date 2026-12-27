@@ -1768,6 +1768,38 @@ check: the judgement itself. "Tanker traffic has stopped" beside the PortWatch f
 check; the line under the answer, the look and the instruction are what stand against it. And UKMTO's count is
 itself a minimum, of 28 days so far: it cannot say what is normal.
 
+## Two more datasets, and a search that keeps its order
+
+On 27 Dec 2026 three of the pipeline's new datasets were tried on the list the agent may search: EIA's weekly
+balance sheet (WPSR), the LNG terminals of GIE (ALSI) and every edition of EIA's outlook (STEO_EDITIONS). Each was
+added alone to a copy and 69 searches were run on the day's lake with and without it (the 21 the suite scripts and
+48 plain ones a desk would type).
+
+- **WPSR and ALSI are on the list** (`sources.DATASETS`, 32 datasets). WPSR holds the lines of the US petroleum
+  balance sheet that EIA's own petroleum set lacks, the unaccounted-for crude oil among them. ALSI holds LNG in the
+  terminals' tanks and send-out, daily, for the EU and 11 countries; its line names GIE as the source. They change
+  the first hit of five of the 69 searches, each one wanted: "unaccounted for crude oil" finds the series by that
+  name, and four searches on LNG terminals that found nothing find ALSI.
+- **The outlook's editions are not on the list.** A value's date there is the month of an edition, and its figure
+  is for a year that only the series' ID names: "the edition of 2026-12 put Brent for 2027 at ..." is a sentence
+  the number check would send back for its year. And 593 names that begin like the series they forecast crowd a
+  search: "Brent spot price" had six editions among its ten hits. They come on with a reading of their own.
+- **The search keeps its order.** Hits were ordered by the shortest name, and names of ONE length, "..., Weekly"
+  and "..., Annual", by nothing: whatever the sort left. Adding a dataset changed the first hit of searches that
+  had nothing to do with it. Now, among names of one length, the series reported most often comes first (daily,
+  weekly, four-week, monthly, quarterly, yearly), and what is still equal keeps the catalogue's own order
+  (`ParquetLakeSource.search`, `sources.FREQUENCY_ORDER`). Against the released search that changes the first hit
+  of 12 of the 69: "crude oil stocks", "crude stocks", "gasoline stocks", "distillate stocks" and US crude
+  production give the weekly series first where they gave the yearly one, two tables give the monthly or the
+  quarterly series before the yearly one, and five are a choice between series of one length and one frequency,
+  now in the catalogue's order.
+
+Not held by any check: that the weekly series is the one a question wants. A question about a year's average is
+better served by the yearly series, and the model reads the first eight hits with their units, not one. No golden answer
+changed. Known and not mended: three of those five are the Monthly Energy Review's same line twice, in barrels a
+day and in heat units ("Crude Oil Exports, Annual"). The released order happened to give barrels first; the
+catalogue's order gives heat units first.
+
 ## Files
 
 ```
