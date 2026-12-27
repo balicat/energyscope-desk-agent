@@ -1848,7 +1848,7 @@ series' ID: read as any other monthly series it says "Brent was 85.17 in 2026-12
   forms of words it already had ("rises", "raises", "lifted", "lifts", "grow", "grows", "falls", "cuts",
   "lowered", "lowers"), steps over the unit after a figure before it looks for "higher" or "lower", and reads
   "above" and "below" there. Not "growth": in "EIA cut demand growth by 0.06" it stands nearer the figure than
-  the verb. None of the 587 other sentences of the control changed its verdict, nor one of the reviewer's five
+  the verb. None of the 572 sentences the control held before changed its verdict, nor one of the reviewer's five
   sentence files.
 - **The sheet** (`excel._eia_outlook`): each edition's figure with `ES.Value` on the first day of the edition's
   month, every revision a difference of two cells.
