@@ -3418,6 +3418,8 @@ _cut31 = _prose31.SHORTER.search(_ho.counter) if _ho else None
 checks.append(("a spread over 18 days of history: the title says the days it has and the years asked for, the caveat is read by the check, and it says that so short a stretch is not what is usual",
                _ho is not None and _cut31 is not None and (_cut31["first"], _cut31["days"], _cut31["years"]) == ("2026-11-02", "18", "3")
                and _ho.title.endswith("since 2026-11-02 (18 days, not the 3 years asked for)") and "last 3 years" not in _ho.title
+               # its text gives the window the figures are over, and the day the window asked for began is not in it
+               and _ho.context.startswith("Window 2026-11-02 to 2026-11-20. ") and _ho.request["body"]["start"] not in _ho.context
                and "under half the window asked for" in _ho.counter, f"{_ho.title if _ho else None} | {_ho.counter if _ho else None}"))
 _full31 = _made27(lambda: engine.spread_stats(source, "PET.RBRTE.D", "PET.RWTC.D", 3))
 checks.append(("a reading that has its whole window keeps its title and has no such caveat",
@@ -3468,10 +3470,24 @@ _stay31 = ["The weekly UKMTO tanker figure covers a different period from the da
            "Refiners may have been running hard, which the data does not show.",
            "The figures may be revised in later reports.",
            "The weekly data may have been revised since it was first published.",
+           # the reviewer's six, each dropped by the first form of the rule (27 Dec 2026): each adds something
+           "All 388 days since 2025-12-01 fall inside the disruption, so even that span is not a normal market.",
+           "The spread over the 388 days since 2025-12-01 ranged from -0.37 to 42.29.",
+           "A report on Chinese crude stocks may be available elsewhere, but the lake does not hold one.",
+           "Weekly figures are revised later, and revised data may be released in EIA's monthly supply report.",
+           "These figures may be out of date for the holiday week, when refiners run differently.",
+           "Ships that broadcast a false position near Iran are counted where they say they are, so the Hormuz count may be high.",
+           # and near misses of each shape: a number of its own, a second date, no word that the ship is not counted
+           "UKMTO corroborated 33 vessels where the AIS count was 3, so ships with AIS off are not counted.",
+           "The M12 contract begins on 2025-12-01, 388 days before 2026-12-24, so the rank is not over three years.",
+           "Ships with AIS switched off are a known feature of this strait.",
+           "The M12 contract begins on 2025-12-01, so the 3-year rank covers 388 days and the gap of 15.69 is ranked over those.",
+           "The newer figures may be out of line with the weekly ones.",
+           "The rank covers 388 days to 2026-12-24, not three years.",
            "The seasonal comparison uses only the five prior years for the same week, so it is a short baseline."]
 checks.append(("five caveats that code's own caveats already say are left out, each for its reason",
                all(_prose31.said_by_code(c, _code31) for c in _out31), str([c for c in _out31 if not _prose31.said_by_code(c, _code31)])))
-checks.append(("seven caveats that add something stay", not any(_prose31.said_by_code(c, _code31) for c in _stay31),
+checks.append(("nineteen caveats that add something stay, the reviewer's six among them", not any(_prose31.said_by_code(c, _code31) for c in _stay31),
                str([(c, _prose31.said_by_code(c, _code31)) for c in _stay31 if _prose31.said_by_code(c, _code31)])))
 checks.append(("without code's caveat on the same point each of the five stays: nothing is dropped on its words alone",
                not any(_prose31.said_by_code(c, ["Not like for like: one series is a future and the other a spot price."]) for c in _out31), ""))
@@ -3482,16 +3498,19 @@ _sig31 = _Reading(key="signals:live", title="The server's signals and contradict
                                       "not compute the metric of eu_oil_stocks_tight, nl_stocks_tight: for these, absence from what fires is not an "
                                       "all-clear. 7 of its 23 contradictions need one of these signals and were not tested."))
 _other31 = _Reading(key="seasonal:PET.WDISTUS1.W:5", title="t", period=clock.today(), units="u", series_ids=[], values={}, counter="A caveat of its own.")
-_beside31 = _agent.short_of_side_signals(_sig31, [_other31, _sig31])
-checks.append(("beside another reading the signals' caveat keeps its count and its warning and names no signal; leading or alone it is whole; another reading's caveat is untouched",
+_beside31 = _agent.short_of_side_signals(_sig31, "Is diesel tight in the US right now?")
+checks.append(("under a question that is not about the signals their caveat keeps its count and its warning and names no signal; under one about "
+               "what fires, the regime or the patterns, or with no question given, it is whole; another reading's caveat is untouched",
                _beside31.startswith("Not evaluated: 12 of the server's 72 signals had no value for their metric in its snapshot. ")
                and "eu_oil_stocks_tight" not in _beside31 and "absence from what fires is not an all-clear" in _beside31
-               and _agent.short_of_side_signals(_sig31, [_sig31, _other31]) == _sig31.counter
-               and _agent.short_of_side_signals(_sig31, [_sig31]) == _sig31.counter
-               and _agent.short_of_side_signals(_other31, [_sig31, _other31]) == _other31.counter
+               and _agent.short_of_side_signals(_sig31, "Has TTF followed storage down?") == _beside31
+               and all(_agent.short_of_side_signals(_sig31, q) == _sig31.counter for q in (
+                   "Which signals and contradictions are firing?", "What regime is the oil market in?", "Is any pattern close to firing?",
+                   "What was not evaluated?", None))
+               and _agent.short_of_side_signals(_other31, "Is diesel tight?") == _other31.counter
                # another reading's caveat that happens to open with the same two words is another reading's, and whole
                and _agent.short_of_side_signals(_Reading(key="report:eia_weekly", title="t", period=clock.today(), units="u", series_ids=[], values={},
-                                                         counter="Not evaluated: two rows. They are named here."), [_other31]) == "Not evaluated: two rows. They are named here.",
+                                                         counter="Not evaluated: two rows. They are named here."), "Is diesel tight?") == "Not evaluated: two rows. They are named here.",
                _beside31))
 # (f) a record's count of the episodes that do not overlap, given as the sample in a caveat, is not kept (question 038:
 # "69% of 16 episodes" in the summary and "the three-month sample is 14 non-overlapping episodes" in a caveat)
@@ -3521,18 +3540,59 @@ checks.append(("through the output check: the caveat that repeats code's caveat 
                "The statistics describe the window's history, not where the spread will go." in _caveats31
                and not [c for c in _caveats31 if c.startswith("The first heating oil month")]
                and len([c for c in _caveats31 if c.startswith("Shorter history: NYMEX.HO.M1.D begins on 2026-11-02")]) == 1, str(_caveats31)[:500]))
-_cc_beside31 = _made27(lambda: _agent.code_caveats(source, DeskAnswer(facts=[], readings=[_other31, _sig31], cites=[], summary="x"))) or []
-_cc_leads31 = _made27(lambda: _agent.code_caveats(source, DeskAnswer(facts=[], readings=[_sig31, _other31], cites=[], summary="x"))) or []
-checks.append(("the caveats code writes for an answer hold the signals' short form beside another reading and the whole list where it leads",
+_cc_beside31 = _made27(lambda: _agent.code_caveats(source, DeskAnswer(facts=[], readings=[_sig31, _other31], cites=[], summary="x"), "Is diesel tight?")) or []
+_cc_leads31 = _made27(lambda: _agent.code_caveats(source, DeskAnswer(facts=[], readings=[_other31, _sig31], cites=[], summary="x"), "Which signals fire?")) or []
+checks.append(("the caveats code writes for an answer hold the signals' short form under a question on another subject, wherever the reading stands, "
+               "and the whole list under a question on the signals",
                _beside31 in _cc_beside31 and _sig31.counter not in _cc_beside31 and "A caveat of its own." in _cc_beside31
                and _sig31.counter in _cc_leads31 and _beside31 not in _cc_leads31, str(_cc_beside31)[:300]))
+def _signals_under31(question):
+    ctx = _NS24(deps=_agent.Deps(source=source), tool_call_id="t", prompt=question)
+    r = _agent.get_signals(ctx)
+    out = _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary="The signals were read."))
+    return [c for c in out.caveats if c.startswith("Not evaluated: ")]
+
+
+# (under a question on what fires the output check first asks for the second look, so that half is held on the
+# caveats themselves, above)
+_ne_side31 = _made27(lambda: _signals_under31("Is this a mild winter for heating demand?")) or []
+checks.append(("through the output check, by the question asked: the signals' list of what was not evaluated is short under a question on the winter",
+               len(_ne_side31) == 1 and "They are not named under this answer" in _ne_side31[0] and "The snapshot did not compute" not in _ne_side31[0],
+               str(_ne_side31)))
+# (i) the forming reading's patterns view takes a subject (the paid check of 27 Dec 2026: asked about "gas", the pattern
+# on the gas price and storage was one of two the text had no room for, and the answer could not say whether it fires)
+_fp31 = {a: _made27(lambda a=a: engine.forming(source, "patterns", a)) for a in ("cushing", "gasoline", "gas", "zebra")}
+_fp_plain31 = _made27(lambda: engine.forming(source))
+checks.append(("the patterns about a subject are named with their state after the counts, by whole words: cushing one that fires, gasoline four, gas none",
+               all(_fp31.values()) and "About 'cushing': forced_storage_build (firing)." in _fp31["cushing"].context
+               and "About 'gasoline': refiner_margin_trap (off); gasoline_overhang (off); crude_build_products_at_lows (off); high_runs_low_gasoline (one condition short)." in _fp31["gasoline"].context
+               and "No pattern of the catalogue is about 'gas'." in _fp31["gas"].context and "No pattern of the catalogue is about 'zebra'." in _fp31["zebra"].context
+               and _fp31["cushing"].context.index("About 'cushing'") < _fp31["cushing"].context.index("Firing:"),
+               str({a: (r.context[:260] if r else None) for a, r in _fp31.items()})))
+_fr31 = _made27(lambda: engine.forming(source, "patterns", "freight"))
+_at31 = lambda r, n: r.context.index(f"One condition short: {n}") if r is not None and f"One condition short: {n}" in r.context else -1  # noqa: E731
+checks.append(("the subject's pattern is written out before the others: asked about freight, the pattern with the freight condition comes first, where without a subject it is the third",
+               0 <= _at31(_fr31, "supply_shock_signature") < _at31(_fr31, "high_runs_low_gasoline") < _at31(_fr31, "cold_snap_low_distillate")
+               and 0 <= _at31(_fp_plain31, "high_runs_low_gasoline") < _at31(_fp_plain31, "cold_snap_low_distillate") < _at31(_fp_plain31, "supply_shock_signature"),
+               str([(n, _at31(_fr31, n), _at31(_fp_plain31, n)) for n in ("supply_shock_signature", "high_runs_low_gasoline", "cold_snap_low_distillate")])))
+checks.append(("its key and title carry the subject, its request builds the same reading again, and without a subject the reading is as it was",
+               all(_fp31.values()) and _fp31["cushing"].key == "forming:patterns:cushing" and _fp31["cushing"].title.endswith("; those about cushing first")
+               and _fp31["cushing"].request["body"] == {"view": "patterns", "about": "cushing"}
+               and _made27(lambda: engine.REBUILD["forming"](source, _fp31["cushing"].request["body"]).context) == _fp31["cushing"].context
+               and _fp_plain31 is not None and _fp_plain31.key == "forming:patterns" and "About '" not in _fp_plain31.context
+               and _fp_plain31.request["body"] == {"view": "patterns"}, str(_fp31["cushing"].request if _fp31["cushing"] else None)))
+checks.append(("a subject's reading is checked for age and told its next release on the series of that subject's patterns alone; a word that names no pattern leaves them all",
+               all(_fp31.values()) and _fp31["cushing"].series_ids == ["ICE.BRENT.M1.D", "ICE.BRENT.M12.D", "PET.W_EPC0_SAX_YCUOK_MBBL.W"]
+               and _fp_plain31 is not None and _fp31["zebra"].series_ids == _fp_plain31.series_ids and len(_fp_plain31.series_ids) > 20,
+               str(_fp31["cushing"].series_ids if _fp31["cushing"] else None)))
 # (h) what the model is told (the sixth finding: the server's own reading for the question went unused in five of the
 # fifty answers; and one line for each of the rules above, so that a first draft meets them)
 checks.append(("the instructions send three kinds of question to the signals and the forming reading first, name the continuous front month, "
                "and say the span, the report's dates, the record's two counts and the caveats code writes",
                all(x in _agent.INSTRUCTIONS for x in (
                    "For them read get_signals (what\n  fires now) and get_forming (what is one condition short, and how far off) first",
-                   "what kind of move this is", "what to watch or what matters now", "one thing set against another",
+                   "what kind of move this is", "what to watch or what matters now: call get_watch and get_forming together",
+                   "one thing set against another", "call get_forming with `about` set to the subject",
                    "use the continuous front month\n  NYMEX.WTI.FRONT.D", "never the years asked for",
                    "carry the date of their own section", "give the number that do not overlap only beside it",
                    "do not guess that a later report \"may have been published\"")), ""))

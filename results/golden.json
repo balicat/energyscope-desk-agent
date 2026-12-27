@@ -2995,7 +2995,7 @@
  },
  "mild_winter": {
   "caveats": [
-   "Not evaluated: 13 of the server's 55 signals had no value for their metric in its snapshot. The snapshot did not compute the metric of bubble_detected, crude_building, eu_electricity_price_extreme, eu_oil_exports_rising, eu_oil_imports_declining, eu_oil_imports_surging, eu_oil_stocks_comfortable, eu_oil_stocks_tight, eu_renewables_accelerating, maintenance_detected, nl_stocks_tight, opec_iea_spread_inverted, opec_iea_spread_widening: for these, absence from what fires is not an all-clear. 7 of its 16 contradictions need one of these signals and were not tested.",
+   "Not evaluated: 13 of the server's 55 signals had no value for their metric in its snapshot. They are not named under this answer, which reads the signals beside its own subject; an answer on which signals fire names them. For those, absence from what fires is not an all-clear.",
    "Not current as of 2026-11-21: ICE_COT.BRENT.MM_Net ends on 2026-11-03 (18 days ago)."
   ],
   "cites": [
@@ -4109,7 +4109,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "Window 2023-11-21 to 2026-11-20. current_spread = first minus second on the latest common date; half_life is in observations: how fast the spread has returned toward its mean.",
+    "context": "Window 2026-11-02 to 2026-11-20. current_spread = first minus second on the latest common date; half_life is in observations: how fast the spread has returned toward its mean.",
     "counter": "Shorter history: NYMEX.HO.M1.D begins on 2026-11-02, so these figures are taken over the 18 days since then, not over 3 years. That is under half the window asked for: where the latest figure sits in so short a stretch does not say what is usual over a longer one.",
     "hypothetical": false,
     "key": "spread_stats:NYMEX.HO.M1.D,NYMEX.RBOB.M1.D:3",

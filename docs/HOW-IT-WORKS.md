@@ -1769,10 +1769,16 @@ read and how it framed it. Five of them are mended in code here.
   number scored too (`prose._record_count_problems`).
 - **A caveat that code already writes is not written twice.** Code adds its own caveats under every answer: a
   shorter history, a count from broadcast positions, what is not current, the next release. A caveat of the
-  model's that repeats one of these, or guesses that a later report "may have been published", is left out
-  (`prose.said_by_code`). And the signals reading's list of every signal the server did not evaluate stays whole
-  only where that reading leads the answer; beside another reading the caveat keeps the count and the warning
+  model's that only repeats one of these, or guesses that a later report "may have been published", is left out
+  (`prose.said_by_code`). Only the plain repeat goes: a caveat with a figure or a point of its own stays (the
+  first form dropped "all 388 days fall inside the disruption", which was the reviewer's finding). And the
+  signals reading's list of every signal the server did not evaluate stays whole only under a question about the
+  signals themselves; under another question the caveat keeps the count and the warning
   (`agent.short_of_side_signals`).
+- **The patterns about a subject.** The forming reading's list of patterns takes one plain word (`about`), names
+  the patterns about it with their state and writes those out first. Asked "Has TTF followed storage down?", a
+  paid check of these changes found the pattern for a gas price falling while storage is tight among those the
+  text had no room for.
 
 A sixth finding is in the model's instructions and not in code: in five of the fifty answers the server's own
 reading for the question went unused ("Has TTF followed storage down?" was answered "both fell", where the
@@ -1781,9 +1787,15 @@ three kinds of question to the signals and the forming reading first: what kind 
 and one thing set against another. They also say each of the five rules above in a line, so that a first draft
 meets them.
 
-`engine_controls.py` has 23 checks for these and `prose_controls.py` 12 true sentences and 9 false ones; 38
-planted mistakes are each named by one of the two. Two recorded answers changed, in their titles and caveats
-only.
+A paid check asked ten of the review's questions of the live model on the branch before any release: all ten
+passed the independent check, three drafts were sent back in three questions, none ran out. The gas question
+was answered on its point ("TTF has fallen while EU storage sits low for the season"), the petroleum report
+dated its stocks by their week, and the backwardation was ranked "against its own history since 2025-12-01".
+Answers that read the signals and the forming reading cost about twice as much and take about twenty seconds.
+
+`engine_controls.py` has 28 checks for these and `prose_controls.py` 13 true sentences and 10 false ones; 52
+planted mistakes are each named by one of the two. Three recorded answers changed, in their titles, texts and
+caveats only.
 
 ## Files
 

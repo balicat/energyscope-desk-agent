@@ -1599,6 +1599,8 @@ OUTLOOK_RIGHT += [
     dict(readings=[rec_crude], summary=_REC),
     dict(readings=[rec_crude], summary=_REC[:-1] + ", and of those 16 episodes, 14 episodes do not overlap."),
     dict(readings=[rec_crude], summary=_REC, caveats=["Of the 16 episodes scored over three months, 14 episodes do not overlap."]),
+    # the form the send-back gives
+    dict(readings=[rec_crude], summary="After three months the price was higher in 69% of cases: of the 16 episodes scored, 14 episodes do not overlap."),
     dict(readings=[rec_crude], summary="After one month the median change was +0.11% against a usual +0.84%, higher in 53% of 17 episodes."),
     # the day it begins alone, and the count of its days alone, each beside the years asked for
     dict(readings=[short_gap], summary="Since 2025-12-01, less than the three years asked for, the gap has averaged 14.09 USD/bbl."),
@@ -1625,6 +1627,8 @@ OUTLOOK_WRONG += [
         summary="After three months the median change was +3.10% against a usual +2.02%, higher in 69% of 14 episodes."), "do not overlap"),
 ]
 OUTLOOK_WRONG += [
+    # a count of a record without its noun: the hint names the noun once ("14 episodes"; it read "14 episodess")
+    ("record: a count without its noun", dict(readings=[rec_crude], summary=_REC[:-1] + ", 14 of them apart."), "as in '14 episodes')"),
     # the count scored stands in the sentence only as a percent: it is not given
     ("record: the count apart, with the count scored only as a percent", dict(readings=[rec_two],
         summary="The median change was -6.40% against a usual +5.50%, higher in 12% of 10 episodes."), "do not overlap"),

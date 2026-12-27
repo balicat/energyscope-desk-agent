@@ -92,8 +92,10 @@ How to work
   fires now) and get_forming (what is one condition short, and how far off) first, with the series you need,
   and lead with the pattern that fires or is forming for the things asked about, in plain words, then the
   figures: (1) what kind of move this is ("is this about supply or about demand", "is this a squeeze or a
-  glut"); (2) what to watch or what matters now (with get_watch); (3) one thing set against another ("is X
-  building while Y says ...", "has X followed Y down", "X although Y", "X despite Y"). Such a question is about
+  glut"); (2) what to watch or what matters now: call get_watch and get_forming together, the unusual moves and
+  what is closest to firing; (3) one thing set against another ("is X building while Y says ...", "has X
+  followed Y down", "X although Y", "X despite Y"): call get_forming with `about` set to the subject in one
+  plain word (gas, cushing, distillate), which names the patterns about it and their state. Such a question is about
   the two together, not about each on its own: "has the gas price followed storage down" asks whether the price
   is falling although storage is low for the season, and both having fallen does not answer it. If no pattern
   covers the pair, say so and answer from the series. A question about one level or one change does not need them.
@@ -172,7 +174,8 @@ How to answer
 - A standing report's figures carry the date of their own section, which the reading's text gives after "Dates:".
   Date the weekly stocks and supply by their week, never by the table's last date.
 - A record scores each stretch on a number of episodes, and its table says how many of those do not overlap. Give
-  the number scored; give the number that do not overlap only beside it, in the same sentence.
+  the number scored; give the number that do not overlap only beside it, in the same sentence, with the word
+  episodes after each ("of the 16 episodes scored, 14 episodes do not overlap").
 - Code adds some caveats itself, whatever you write: that a history is shorter than asked, that a count comes
   from broadcast positions (AIS), what is not current, and when the next report is due. Do not write those
   again, and do not guess that a later report "may have been published".
@@ -571,7 +574,9 @@ def get_forming(ctx: RunContext[Deps], view: Literal["patterns", "conditions"] =
     and in typical weekly moves, and the pattern's own record of how often such a week was followed by the pattern
     firing within four weeks. Use for 'is anything forming', 'which patterns are one condition short and how far
     off', 'how often does a forming pattern go on to fire', 'which near misses should I not lean on', 'which
-    patterns could not be checked, and why'.
+    patterns could not be checked, and why'. With `about`, one plain word (gas, cushing, distillate, gasoline,
+    crude, crack, freight): the patterns about that subject are named with their state and written out first ('is
+    the gas price falling while storage is tight').
     view "conditions": the single conditions that do not hold and are within one typical weekly move of their line,
     each with its own record ('which conditions are close to turning true'). With `about`, one plain word
     (gasoline, distillate, crude, cushing, crack, brent, freight, gas, weather): the conditions about that subject,
@@ -886,14 +891,14 @@ def get_arbitrage(ctx: RunContext[Deps], route: Literal["us_crude_to_europe", "d
     return _keep(ctx, readings.arbitrage(ctx.deps.source, route), f"Not enough recent data for {route}.")
 
 
-def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
+def code_caveats(source: DataSource, answer: DeskAnswer, asked: str | None = None) -> list[str]:
     """The caveats code writes, so the model cannot leave them out: the evidence against the balance,
     a pairing that is not like for like, an average-price contract, a figure that is a publisher's estimate of a
     period still running (readings.estimates), anything that is not current, and, last, the next scheduled release
     of the reports that update the series used (releases.py)."""
     used = [f.series_id for f in answer.facts] + [x for s in answer.spreads for x in (s.series_a, s.series_b)]
     used += [x for r in answer.readings for x in r.series_ids]
-    out = [short_of_side_signals(r, answer.readings) for r in answer.readings if r.counter]
+    out = [short_of_side_signals(r, asked) for r in answer.readings if r.counter]
     out += list(dict.fromkeys(s.note for s in answer.spreads if s.note))
     out += [f"Average-price contract: {i} settles on the average price of its month. It is not a spot price or a "
             "single delivery month, so it is not subtracted from one." for i in dict.fromkeys(used) if i in readings.AVERAGE_PRICE]
@@ -912,14 +917,22 @@ def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
             + ([coming] if coming else []))
 
 
-def short_of_side_signals(r: Reading, all_readings: list[Reading]) -> str:
-    """A reading's own caveat; for the signals reading where it is not the answer's first reading, the short of it.
+# A question about the signals themselves: what fires, the regime, the patterns, what was or was not evaluated.
+_ABOUT_SIGNALS = re.compile(r"\b(?:signals?|contradictions?|regimes?|patterns?|firing|fires?|fired|evaluated|tested)\b", re.I)
+
+
+def short_of_side_signals(r: Reading, asked: str | None) -> str:
+    """A reading's own caveat; for the signals reading under a question that is not about the signals, the short of it.
     The signals reading names every signal the server's snapshot had no value for, a list of ten or more names, and
     an answer that reads the signals beside its own subject carried the whole list: "Is diesel tight in the US?" was
     told that eu_electricity_price_extreme, nl_stocks_tight and eight more were not computed (the adviser's answer
-    review, question 011, 27 Dec 2026). Where the signals reading leads the answer (it is cited first, or alone)
-    the list stays whole: there the question is what fires, and what was not tested is part of the answer."""
-    if r.key.split(":", 1)[0] != "signals" or not r.counter.startswith("Not evaluated: ") or all_readings[0] is r:
+    review, question 011, 27 Dec 2026). Where the question is about the signals (what fires, the regime, the
+    patterns) the list stays whole: there what was not tested is part of the answer. By the QUESTION: the first
+    form went by the reading's place among the answer's readings, and the instructions now send many questions to
+    the signals first, so the list came back whole under a question on gas storage (the paid check, 27 Dec 2026).
+    With no question given (a caller that has none) the caveat is whole."""
+    if r.key.split(":", 1)[0] != "signals" or not r.counter.startswith("Not evaluated: ") or asked is None \
+            or _ABOUT_SIGNALS.search(asked):
         return r.counter
     first = r.counter.split(". ", 1)[0].rstrip(".")
     return (f"{first}. They are not named under this answer, which reads the signals beside its own subject; an answer "
@@ -1151,7 +1164,7 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         # A refusal has nothing but its caveat. Keep the reason even if it is clumsily worded, as long
         # as it states no number or date of its own and is not the visitor's sentence handed back.
         kept = prose.clean_caveats(answer, plumbing=False, asked=asked)
-    by_code = code_caveats(ctx.deps.source, answer)
+    by_code = code_caveats(ctx.deps.source, answer, asked)
     answer.caveats = [c for c in kept if not prose.said_by_code(c, by_code)] + by_code
     if not ctx.deps.enforce:
         return answer

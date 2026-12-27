@@ -1131,7 +1131,7 @@ def text_problems(text: str, pool: Pool) -> list[str]:
         if all(i in pool.metas for i, _ in hits) and None not in own and not _meta_before(clean, start, pool, hits) \
                 and not any(re.match(_META_WORDS_BEFORE + noun + r"\b", after, re.I) for noun in own):
             bad.append(f"{tok} (a count of the data: write it with its own noun, as in '{tok} "
-                       f"{sorted(n.split('?')[0].replace('(?:trading[\\s-]+)', 'trading ') for n in own)[0]}s')")
+                       f"{sorted(n.split('?')[0].replace('(?:trading[\\s-]+)', 'trading ') for n in own)[0].rstrip('s')}s')")
             continue
         if all(i in pool.metas for i, _ in hits) and not _META_NOUN.match(after) and not _meta_before(clean, start, pool, hits):
             bad.append(f"{tok} (a window or count of the data, not a market figure: write it with its noun, as in "
@@ -1533,20 +1533,37 @@ def clean_caveats(answer: DeskAnswer, plumbing: bool = True, asked: str = "") ->
 # (043), and "a later EIA report may have been published since" above code's own line that the next one is due
 # on 2026-12-30 (018). Such a caveat of the model's is left out. Nothing here judges a summary: a caveat that is
 # dropped takes only its own words with it, and code's caveat on the same point stays.
+# Only the plain repeat goes (the reviewer, 27 Dec 2026: the first form dropped any caveat that touched the point,
+# among them "All 388 days since 2025-12-01 fall inside the disruption", "a report on Chinese crude stocks may be
+# available elsewhere" and "ships that broadcast a false position are counted where they say they are, so the count
+# may be high"). So each of the three has a shape of its own, and a caveat with a figure of its own always stays:
+#   - the AIS point: a word for the broadcast AND the statement that such a ship is not counted, and no number;
+#   - the shorter history: the day it begins, the count of its days AND the years asked for, and no other number;
+#   - a later report: a word for LATER before the report, or "may have been published since".
 _AIS_POINT = re.compile(r"\bAIS\b|\btransponders?\b|\bgo(?:es|ing|ne)?\s+dark\b|\bbroadcast(?:s|ing)?\b", re.I)
-_MAY_BE_OUT = re.compile(r"\b(?:report|release|figures?|data|week|update)\b[^.;]*\bmay\s+(?:already\s+)?(?:have\s+been|be|now\s+be)\s+"
-                         r"(?:published|released|issued|out|available)\b", re.I)
+_NOT_COUNTED = re.compile(r"\b(?:not|never)\s+(?:be\s+)?(?:counted|included|captured|recorded|seen|in\s+(?:it|the\s+count))\b|"
+                          r"\bnot\s+(?:a\s+measure|the\s+number)\s+of\s+(?:the\s+)?(?:ships|vessels|tankers)\b|\bminimum\b", re.I)
+_LATER = r"(?:later|newer|more\s+recent|subsequent|fresher)"
+_OUT = r"(?:published|released|issued|out|available)(?!\s+of\b)"
+_MAY_BE_OUT = re.compile(rf"\b{_LATER}\s+(?:[\w'-]+\s+){{0,2}}?(?:reports?|releases?|figures?|data|weeks?|updates?)\b[^.;,]*\bmay\s+(?:already\s+)?"
+                         rf"(?:have\s+been|be|now\s+be)\s+{_OUT}\b|"
+                         r"\bmay\s+(?:already\s+)?have\s+been\s+(?:published|released|issued)\s+since\b", re.I)
 
 
 def said_by_code(caveat: str, code: list[str]) -> str:
     """Why a caveat of the model's adds nothing to the caveats code writes ("" when it does add something)."""
     text = normal(caveat)
-    if any(c.startswith("Counted from broadcast positions: ") for c in code) and _AIS_POINT.search(text):
+    plain = _blank_dates(text).replace(",", "")
+    if (any(c.startswith("Counted from broadcast positions: ") for c in code) and _AIS_POINT.search(text)
+            and _NOT_COUNTED.search(text) and not re.search(r"\d", plain)):
         return "code's caveat on counts from broadcast positions says it"
-    plain = text.replace(",", "")
     for c in code:
         cut = SHORTER.search(c)
-        if cut and cut["first"] in text and re.search(rf"(?<![\d.]){cut['days']}(?![\d.])", plain):
+        if not (cut and cut["first"] in text):
+            continue
+        numbers = set(re.findall(r"(?<![\w.])\d+(?:\.\d+)?", plain))
+        years = {int(m[1]) if m[1].isdigit() else _YEARWORD[m[1].lower()] for m in _WINDOW.finditer(text)}
+        if cut["days"] in numbers and int(cut["years"]) in years and numbers <= {cut["days"], cut["years"]} and len(_ISO.findall(text)) == 1:
             return "code's caveat on the shorter history says it"
     if any(c.startswith(("Next scheduled release: ", "Not current as of ")) for c in code) and _MAY_BE_OUT.search(text):
         return "code's own lines say what is current and when the next release is due"
@@ -2454,8 +2471,11 @@ def _record_count_problems(answer: DeskAnswer, text: str) -> list[str]:
         for sentence in re.split(r"(?<=[.;!?])\s+", text):
             if any(int(m[1]) == some for m in _EPISODES.finditer(sentence)) \
                     and not re.search(rf"(?<![\d.,]){scored}(?![\d]|[.,]\d|\s*(?:%|percent))", sentence):
+                # the form is given, because the count's own noun must follow each number (the rule above this one's
+                # send-back refused "16 episodes, of which 14 do not overlap": the reviewer, 27 Dec 2026)
                 out.append(f"{some} episodes ({some} is how many of the {scored} episodes scored over that stretch do not "
-                           f"overlap: give both counts in the one sentence, or the {scored} alone)")
+                           f"overlap: give the {scored} alone, or both in one sentence with the noun after each, as in "
+                           f"'of the {scored} episodes scored, {some} episodes do not overlap')")
     return out
 
 

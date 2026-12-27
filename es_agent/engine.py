@@ -255,6 +255,10 @@ def _reading(tool: str, action: str, body: dict, key: str, title: str, period: d
     # With a comma and "not": a sentence that repeats the title is then one sentence, and one that denies the years.
     short = prose.SHORTER.search(counter)
     if short:
+        # and its text gives the window the figures are over, not the one asked for: "Window 2023-12-27 to 2026-12-24"
+        # over a series that begins on 2025-12-01 let "its history since 2023-12-27" pass (the reviewer, 27 Dec 2026)
+        if body.get("start") and context.startswith(f"Window {body['start']} to "):
+            context = f"Window {short['first']} to " + context[len(f"Window {body['start']} to "):]
         title = title.replace(f"last {short['years']} years",
                               f"since {short['first']} ({short['days']} days, not the {short['years']} years asked for)")
     if all_quarterly(series_ids):
@@ -1585,9 +1589,21 @@ def forming(source: DataSource, view: str = "patterns", about: str | None = None
     """What is forming: the server's patterns and the condition in the way of each (view "patterns"), or the single
     conditions close to their line, or those a word names (view "conditions")."""
     body = {"view": "conditions" if view == "conditions" else "patterns"}
-    if body["view"] == "conditions" and about and about.strip():
+    # a subject in either view. In the patterns view it was passed over until 27 Dec 2026: asked "Has TTF followed
+    # storage down?" the live model called the patterns with about "gas", the pattern for a gas price falling while
+    # storage is tight was one of two the text had no room to write out, and the answer said it could not tell
+    # whether the pattern fires (the paid check of the answer review's batch).
+    if about and about.strip():
         body["about"] = " ".join(about.lower().split())[:60]
     return _forming(source, body)
+
+
+def _stem(word: str) -> str:      # stocks and stock, cracks and crack: one word
+    return word[:-1] if len(word) > 3 and word.endswith("s") else word
+
+
+def _words_of(*texts: str) -> set[str]:
+    return {_stem(w) for w in re.findall(r"[a-z0-9]+", " ".join(texts).lower().replace("_", " "))}
 
 
 def _forming(source, body):
@@ -1597,13 +1613,16 @@ def _forming(source, body):
     behind = sorted({sid for name, sig in signals.items() if sig.get("active") is not None
                      for sid in (behind_of.get(name) or ([sig["series_id"]] if sig.get("series_id") else []))})
     shown: list[str] = []        # the conditions the text names, for the note and the units
+    subject: list[str] = []      # the conditions of the patterns a subject names (the patterns view)
     told: list[str] = []         # the patterns the text writes out or says fire, for the note
     if body.get("view") == "conditions":
         values, vu, context, title, key = _forming_conditions(source, doc, schema, behind_of, body.get("about"), shown)
         table = []
     else:
-        values, vu, context, table = _forming_patterns(source, doc, schema, shown, told)
+        values, vu, context, table = _forming_patterns(source, doc, schema, shown, told, body.get("about"), subject)
         title, key = "What is forming: the server's patterns, and the condition in the way of each", "forming:patterns"
+        if body.get("about"):
+            title, key = f"{title}; those about {body['about']} first", f"{key}:{body['about']}"
     # the thresholds of the conditions named, and of every condition of a pattern whose sentence the note gives: that
     # sentence quotes them ("refinery utilisation above 92%"), and a number of the note is no value by itself
     legs = [leg for name in told for leg in (patterns.get(name) or {}).get("requires", []) + (patterns.get(name) or {}).get("excludes", [])]
@@ -1621,9 +1640,9 @@ def _forming(source, body):
         note = ("The patterns named, in the catalogue's own words: " + " | ".join(stories) + (" " + note if note else "")).strip()
     labels = sorted({(schema.get(name) or {}).get("label", "") for name in shown} - {""})
     units = sorted({u for u in vu.values() if u not in ("1", "percent")})
-    if body.get("about"):
+    if body.get("about") and (body.get("view") == "conditions" or subject):
         # a question about one subject is checked for age, and told its next release, on that subject's series alone
-        behind = sorted({sid for name in shown for sid in (behind_of.get(name) or
+        behind = sorted({sid for name in (shown if body.get("view") == "conditions" else subject) for sid in (behind_of.get(name) or
                          ([signals[name]["series_id"]] if (signals.get(name) or {}).get("series_id") else []))}) or behind
     reading = _reading("forming", "signal_outlook", body, key, title, clock.today(),
                        "as each condition: " + "; ".join(labels + units), behind, values, context, note,
@@ -1632,7 +1651,7 @@ def _forming(source, body):
     return reading
 
 
-def _forming_patterns(source, doc, schema, shown, told):
+def _forming_patterns(source, doc, schema, shown, told, about=None, subject=None):
     signals, patterns = doc["signals"], doc["contradictions"]
     by_state = {state: [n for n, c in patterns.items() if c.get("state") == state] for state, _ in _STATES}
     values = {f"{state}_count": float(len(by_state[state])) for state, _ in _STATES}
@@ -1690,16 +1709,35 @@ def _forming_patterns(source, doc, schema, shown, told):
         return d if d is not None else float("inf")
 
     order = by_state["forming"] + sorted(by_state["one_short"], key=nearness)
+    # A subject: the patterns whose own name, or one of whose conditions (by its name and the catalogue's words for
+    # it), holds every word of it, as whole words. Each is named with its state, and those that are forming or one
+    # condition short are written out before the others, so the room goes to what was asked about.
+    named = ""
+    if about:
+        tokens = [_stem(w) for w in re.findall(r"[a-z0-9]+", about)]
+
+        def hay(n: str) -> set[str]:
+            legs = (patterns[n].get("requires") or []) + (patterns[n].get("excludes") or [])
+            return _words_of(n, *(f"{leg} {(schema.get(leg) or {}).get('desc') or ''} {(schema.get(leg) or {}).get('label') or ''}" for leg in legs))
+
+        matched = [n for n in patterns if tokens and all(t in hay(n) for t in tokens)]
+        words = dict(_STATES)
+        named = (f"About '{about}': " + "; ".join(f"{n} ({words.get(patterns[n].get('state'), 'off')})" for n in matched) + "."
+                 if matched else f"No pattern of the catalogue is about '{about}'.")
+        order = [n for n in order if n in matched] + [n for n in order if n not in matched]
+        told.extend(n for n in matched if n not in by_state["firing"])
+        if subject is not None:
+            subject.extend(dict.fromkeys(leg for n in matched for leg in (patterns[n].get("requires") or []) + (patterns[n].get("excludes") or [])))
     entries = [entry(n) for n in order]
-    fixed = " ".join(x for x in (counts, firing, unchecked, off, closing) if x)
+    fixed = " ".join(x for x in (counts, named, firing, unchecked, off, closing) if x)
     none = "" if order else "Nothing is forming and no pattern is one condition short."
     detail, v, u, _ = _fit([(n, said, vals, units) for n, said, vals, units, _ in entries],
                            FORMING_MAX_CONTEXT - len(fixed) - len(none) - 8)
     values.update(v)
     vu.update(u)
     shown.extend(leg for n, _, vals, _, leg in entries if leg and any(k.startswith(f"{n}.") for k in v))
-    told.extend(by_state["firing"] + [n for n, _, _, _, _ in entries if any(k.startswith(f"{n}.") for k in v)])
-    context = " ".join(x for x in (counts, firing, none, detail, unchecked, off, closing) if x)
+    told.extend(n for n in by_state["firing"] + [n for n, _, _, _, _ in entries if any(k.startswith(f"{n}.") for k in v)] if n not in told)
+    context = " ".join(x for x in (counts, named, firing, none, detail, unchecked, off, closing) if x)
     table = [["Pattern", "State", "In the way", "Gap to its line", "In typical weekly moves"]]
     for state, word in _STATES:
         for n in by_state[state]:
