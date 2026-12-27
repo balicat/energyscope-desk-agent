@@ -121,7 +121,12 @@ _STOCKS = {"stocks", "inventories", "inventory", "fuel", "fuels", "products", "p
 # Two subjects are named in two words, and their second word is crude's: "heating oil" is distillate, and "oil
 # products" are distillate and gasoline (the tester's last note: "Are oil products tight?" pointed at crude). The
 # question is read with each joined into one word, so its "oil" is not counted for crude.
-_JOINED = {" heating oil ": " heatingoil ", " oil products ": " oilproducts ", " oil product ": " oilproducts "}
+_JOINED = {" heating oil ": " heatingoil ", " oil products ": " oilproducts ", " oil product ": " oilproducts ",
+           # the US strategic reserve, named in two or three words (the longer first). Its own words alone are not a
+           # subject: "reserves" is also proved reserves and spare capacity, "strategic" an outlook (the tester, 27
+           # Dec 2026: "What are Saudi Arabia's proved oil reserves?" owed the look at the US reserve).
+           " strategic petroleum reserves ": " strategicreserve ", " strategic petroleum reserve ": " strategicreserve ",
+           " strategic reserves ": " strategicreserve ", " strategic reserve ": " strategicreserve "}
 _CRUDE = {"crude", "oil", "wti", "brent", "cushing"}
 _DISTILLATE = {"distillate", "distillates", "diesel", "gasoil", "ulsd", "heatingoil", "oilproducts"}
 _GASOLINE = {"gasoline", "petrol", "rbob", "oilproducts"}
@@ -158,7 +163,7 @@ CONTRADICTION_SUBJECT: dict[str, set[str]] = {
     "refiner_margin_trap": _MARGIN,
     "fundamental_rally": {"spread", "positioning", "positioned"},
     "high_runs_low_gasoline": {"runs", "utilisation", "utilization", "refinery", "refineries", "refiners"},
-    "reserve_masks_crude_draw": {"reserve", "reserves", "spr", "strategic"},
+    "reserve_masks_crude_draw": {"spr", "strategicreserve"},
 }
 # These words are shared with markets that are not oil: a yield curve, the gas forward curve, EU gas storage, an
 # LNG build-out, the spread between two gas hubs. A question that names such a market owes no look for an oil

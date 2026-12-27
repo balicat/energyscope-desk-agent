@@ -36,8 +36,9 @@ MAX_CONTEXT = 2400       # characters of code-written text per reading
 # server's newer rules, and 23 signals: at 3,450 the contradictions took all of it, two of them kept only their
 # name, EVERY single signal was a name only and nine were not even named ("and 9 more"). The contradictions come
 # first by design, so room for them is room taken from the signals. With 5,400, and the server's count sentence
-# left out of each narrative (contradictions.without_record), that day has all five whole, eight signals whole and
-# the other fifteen by name (5,207 characters).
+# left out of each narrative (contradictions.without_record), that day has all five whole, and of the 23 signals
+# seven whole (legs of what fires, which go first when not all fit: see _signals) and sixteen by name (5,373
+# characters).
 SIGNALS_MAX_CONTEXT = 5400
 # A standing report's text: the positioning report names the eight rows whose change is measured against an earlier
 # report, and since 25 Dec 2026 says what its table could test and how a ranked position is ranked. On that day it
@@ -1016,7 +1017,17 @@ def _signals(source, body, fetched_at="", reasons=None):
     fixed = " ".join(x for x in (dominant, untested, pointer, closing) if x)
     least = len(_counted(firing, "Also firing")) + 1    # kept back, so the single signals are at least counted
     together = _whole(combos, SIGNALS_MAX_CONTEXT - len(fixed) - least - 1, "Contradictions also firing")
-    single = _whole(firing, SIGNALS_MAX_CONTEXT - len(fixed) - len(together) - 2)
+    room = SIGNALS_MAX_CONTEXT - len(fixed) - len(together) - 2
+    single = _whole(firing, room)
+    # When the single signals' sentences do not all fit, the legs of the contradictions that fire keep theirs
+    # first: a contradiction's sentence names its legs, and a leg that is a name only has lost its figure's own
+    # words and the day its data ended (27 Dec 2026: the diesel crack's move, a leg of a contradiction that fired,
+    # was a name among fifteen, and "data to 2026-12-22" could not be said; the tester's suggestion). The legs in
+    # the server's order, then the others in the server's order. On a day when everything fits nothing moves.
+    if single != " ".join(t for _, t in firing):
+        legs = {str(leg.get("id")) for c in doc.get("contradictions") or [] if c.get("active")
+                for leg in ((c.get("basis") or {}).get("requires") or [])}
+        single = _whole([x for x in firing if x[0] in legs] + [x for x in firing if x[0] not in legs], room)
     context = " ".join(x for x in (single, together, fixed) if x)
     # The units the metrics are in, as the server's catalogue labels them ("12-month curve, M12-M1 ($/bbl; ...)"),
     # so "15.26 dollars per barrel" for m1_m12 is not refused for want of a unit word (the live gate, 21 Nov 2026).

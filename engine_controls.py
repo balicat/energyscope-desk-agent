@@ -204,7 +204,8 @@ checks.append(("_whole: room for the names alone gives the names, in order", eng
 checks.append(("_whole: room for less than the names gives the count, never nothing", engine._whole(pair, 17) == "Also firing: 2."
                and engine._whole(pair, 0) == "Also firing: 2." and engine._whole([], 0) == "", (engine._whole(pair, 17), engine._whole(pair, 0))))
 busy = engine.signals(_Busy(source, 40))
-named = busy.context.split("Also firing: ", 1)[1].split(".", 1)[0].split(", ")
+# (no "Also firing" at all is a wrong text, said by the check below, and not a reason to stop this file)
+named = (busy.context.split("Also firing: ", 1) + [""])[1].split(".", 1)[0].split(", ")
 order = [x for x in doc.get("active") or []] + [f"standin_signal_{i:02d}" for i in range(40)]
 checks.append(("the signals without room keep their names, in the server's order",
                "Also firing:" in busy.context and named == order[-len(named):] and named[-1] == "standin_signal_39", named[:3]))
@@ -2810,6 +2811,58 @@ checks.append(("the reserve's look is owed for a question about the reserve or a
                and _rk27 not in [x["key"] for x in _sl.looks(_res27, "Is crude short?")]
                and _rk27 not in [x["key"] for x in _sl.looks(_res27, "How large are EU gas reserves?")],
                str([x["key"] for x in _sl.looks(_res27, "Is crude short?")])))
+# the tester's LOW 1 (27 Dec 2026): "reserves" and "strategic" alone are other subjects too
+_about27 = lambda q: _sl.asked_about_contradiction("reserve_masks_crude_draw", q)   # noqa: E731
+_yes27 = ["Is the strategic reserve hiding a crude draw?", "How large is the Strategic Petroleum Reserve?", "Did the SPR fall this month?",
+          "Are the strategic reserves being sold?", "Which signals are firing?"]
+_no27 = ["What are Saudi Arabia's proved oil reserves?", "How big are OPEC's spare capacity and reserves?", "What is the strategic outlook for oil?",
+         "How much gas is in Europe's reserves?", "Are crude stocks low?", "Is the reserve currency weaker?"]
+checks.append(("the reserve's question words are the reserve named as such (SPR, strategic reserve, strategic petroleum reserve), not 'reserves' or 'strategic' alone",
+               all(_about27(q) for q in _yes27) and not [q for q in _no27 if _about27(q)]
+               and _sl.CONTRADICTION_SUBJECT["reserve_masks_crude_draw"] == {"spr", "strategicreserve"},
+               str(([q for q in _yes27 if not _about27(q)], [q for q in _no27 if _about27(q)]))))
+checks.append(("a question that names the strategic petroleum reserve is about that reserve: it does not owe the looks of commercial crude stocks for the word petroleum",
+               not _sl.asked_about("crude_undersupplied", "How big is the strategic petroleum reserve?")
+               and _sl.asked_about("crude_undersupplied", "Are petroleum stocks low?") and _sl.asked_about("distillate_undersupplied", "Is heating oil short?"),
+               str(sorted(_sl._words("How big is the strategic petroleum reserve?")))))
+
+
+# the tester's suggestion: when the sentences do not all fit, the legs of what fires keep theirs first
+class _LateLeg:
+    """A busy day on which one more contradiction fires whose only leg is the LAST signal of the server's order."""
+
+    def __init__(self, inner, leg, active=True):
+        self.inner, self.leg, self.active = inner, leg, active
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def action(self, name, request):
+        out = self.inner.action(name, request)
+        if name == "derived_signals" and not request.get("schema"):
+            out = {**out, "contradictions": list(out.get("contradictions") or []) + [
+                {"id": "standin_pair", "active": self.active, "severity": "mild", "basis": {"requires": [{"id": self.leg, "score": 0.5}]},
+                 "explanation": {"narrative": "A stand-in pair.", "trigger": f"it fires because {self.leg}"}}]}
+        return out
+
+
+_plain27 = engine.signals(_Busy(source, 40))
+_late27 = engine.signals(_LateLeg(_Busy(source, 40), "standin_signal_39"))
+_front27 = _late27.context.split(" Not evaluated: ")[0]
+_names27 = (_front27.split("Also firing: ", 1) + [""])[1].split(".", 1)[0].split(", ")
+_all27 = list(doc.get("active") or []) + [f"standin_signal_{i:02d}" for i in range(40)]
+checks.append(("when the sentences do not all fit, a leg of a contradiction that fires keeps its sentence though it is last in the server's order; without that contradiction it is a name",
+               "Signal firing: standin_signal_39 " in _late27.context and "standin_signal_39" not in _names27
+               and "Signal firing: standin_signal_39 " not in _plain27.context
+               and _names27 == [x for x in _all27 if x in _names27] and len(_late27.context) <= engine.SIGNALS_MAX_CONTEXT
+               and all(f"Signal firing: {x} " in _front27 or x in _names27 for x in _all27),
+               str((_names27[-3:], "Signal firing: standin_signal_39 " in _late27.context))))
+_idle27 = engine.signals(_LateLeg(_Busy(source, 40), "standin_signal_39", active=False))
+checks.append(("the leg of a contradiction that does NOT fire is put before nothing", "Signal firing: standin_signal_39 " not in _idle27.context
+               and _idle27.context.split(" Not evaluated: ")[0] == _plain27.context.split(" Not evaluated: ")[0], _idle27.context[:120]))
+_at27 = [live.context.find(f"Signal firing: {x} ") for x in doc.get("active") or []]
+checks.append(("on a day when every sentence fits, the signals stand in the server's order, legs or not",
+               all(a >= 0 for a in _at27) and _at27 == sorted(_at27) and "Also firing" not in live.context, str(_at27[:6])))
 # a label that says "a day"
 _lab27 = _c27["metric_labels"]
 _mbd27 = engine.metric_unit(_lab27["eia_world_balance_forecast_mbd"])

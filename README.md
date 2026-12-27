@@ -1712,7 +1712,10 @@ two older ones. The Librarian had nothing for them, and its reading of the day s
 - **One look.** When the reserve contradiction fires, the further look is the four-week change of commercial crude
   and of the reserve side by side (`get_changes`). The first form asked for the reserve alone, which the tool
   refuses (it takes two to twenty series), and a refused look counts as made: a control now holds every such look
-  to the tool's own rule. The other four have no look yet; the editions of EIA's outlook are not read here.
+  to the tool's own rule. The look is owed for a question that names the reserve as such ("SPR", "strategic
+  reserve", "strategic petroleum reserve"): the independent reviewer showed that the bare words "reserves" and
+  "strategic" owed it for "What are Saudi Arabia's proved oil reserves?" and "What is the strategic outlook for
+  oil?". The other four have no look yet; the editions of EIA's outlook are not read here.
 - **The server's count sentence is left out of the reading's text.** A narrative may end "True in about 3% of weeks
   since 1987 (21 episodes). In the record, what followed such weeks did not differ from usual." A figure in a
   reading's text is not a value, so a draft that repeated the first sentence was refused on 3, 1987 and 21, and
@@ -1721,16 +1724,19 @@ two older ones. The Librarian had nothing for them, and its reading of the day s
   `fixtures/catalogue_2026-12-27.json`, seven of which have such a sentence).
 - **Room.** With five contradictions firing, their sentences took the whole text of the signals reading (3,450
   characters): two contradictions kept only their name, every single signal was a name only and nine of the 23
-  were not even named. The text has 5,400 characters now; on that day all five contradictions are whole, eight
-  signals are whole and the other fifteen are named.
+  were not even named. The text has 5,400 characters now, and when the signals' sentences do not all fit, the
+  legs of the contradictions that fire keep theirs first (the reviewer's suggestion): a contradiction's sentence
+  names its legs, and a leg that is a name only has lost its own figure's words and the day its data ended. On
+  that day all five contradictions are whole, seven of their eight legs are whole and the other sixteen signals
+  are named. On a day when everything fits, nothing moves: the signals stand in the server's order.
 - **"A day".** The server labels its new forecast measure "(million barrels a day)". Read as written that was the
   unit "million barrel a day", which no sentence can say: "a surplus of 3.81 million barrels a day", the server's
   own sentence, was refused. `engine.metric_unit` reads "a day" as "per day".
 
 Found by building the signals reading against the live server with no model in the path and passing true sentences
 through the answer check. Not mended: a signal whose sentence does not fit is a name only, so the day its data
-ended ("data to 2026-12-22") cannot be said for it; the order of the sentences is the server's, by score, and not
-"the legs of what fires first".
+ended cannot be said for it ("data to 2026-12-24" for the gas price's move on that day: it was a leg of nothing
+that fired).
 
 ## Files
 
