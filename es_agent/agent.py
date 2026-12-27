@@ -189,7 +189,9 @@ Benchmarks (use these IDs directly; no search is needed for them)
   so never call that count the number of ships that passed, and never call traffic stopped on
   it alone: for a question about traffic through Hormuz read UKMTO's count too (get_changes of
   PORTWATCH.HORMUZ.TRANSITS.D and UKMTO.HORMUZ.TOTAL.D sets the two counts of all vessels side by side on their
-  last common day), say both figures with their day, and say which count each is.
+  last common day), say both figures with their day, and say which count each is. To say whether a count is normal,
+  rank it over three years or more (get_percentile with years 3 or more), never over one year alone: a year can be
+  mostly the unusual stretch itself, and a figure "inside the range" of such a year says nothing about normal.
 - US weather, weekly degree days (a cold or mild winter, a hot summer): heating WEATHER.HDD.POP.US.TOTAL.W against
   its normal WEATHER.HDD.POP.US.NORMAL.W, season to date WEATHER.HDD.POP.US.SEASON.W; weighted by gas-heated homes
   WEATHER.HDD.GAS.US.TOTAL.W against WEATHER.HDD.GAS.US.NORMAL.W; cooling WEATHER.CDD.POP.US.TOTAL.W against
