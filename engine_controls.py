@@ -2958,6 +2958,7 @@ checks.append(("WPSR and ALSI are on the list with what they hold and GIE named;
                and "STEO_EDITIONS" not in _src.DATASETS and "STEO_EDITIONS" not in _agent.INSTRUCTIONS,
                str({k: _src.DATASETS.get(k) for k in ("WPSR", "ALSI", "STEO_EDITIONS")})))
 import polars as _pl27  # noqa: E402
+_z27 = ["ONE.Z%02d.A" % ((_k * 37) % 60) for _k in range(60)]
 with _tmp.TemporaryDirectory() as _root27:
     def _lake27(name, rows):
         _os2.makedirs(_os2.path.join(_root27, name))
@@ -2967,19 +2968,21 @@ with _tmp.TemporaryDirectory() as _root27:
     _lake27("ONE", [("ONE.MSTK.A", "Stocks of Crude Oil, Annual", "A"), ("ONE.WSTK.W", "Stocks of Crude Oil, Weekly", "W"),
                     ("ONE.QSTK.Q", "Stocks of Crude Oil, Quartr", "Q"), ("ONE.DSTK.D", "Stocks of Crude Oil, Daily.", "D"),
                     ("ONE.4STK.4", "Stocks of Crude Oil, 4 week", "4"), ("ONE.XSTK.X", "Stocks of Crude Oil, Other.", "X"),
-                    ("ONE.ZB.A", "Exports of Crude, Annual", "A"), ("ONE.ZA.A", "Exports of Crude, Annual", "A"),
-                    ("ONE.SHORT.A", "Stocks of Crude Oil", "A")])
+                    ("ONE.SHORT.A", "Stocks of Crude Oil", "A")]
+            # sixty series of one name and one frequency, their IDs in no order: a sort that does not keep the order
+            # of equal rows moves them already at this number (tried, 27 Dec 2026)
+            + [(_z, "Exports of Crude, Annual", "A") for _z in _z27])
     _lake27("TWO", [("TWO.LATE.W", "Stocks of Crude Oil, Weekly", "W"), ("TWO.OTHER.M", "Something else entirely here", "M")])
     _s1 = _src.ParquetLakeSource(root=_root27, datasets=("ONE",))
     _s2 = _src.ParquetLakeSource(root=_root27, datasets=("ONE", "TWO"))
-    _ids = lambda s, q: [h.series_id for h in s.search(q, limit=20)]  # noqa: E731
+    _ids = lambda s, q: [h.series_id for h in s.search(q, limit=100)]  # noqa: E731
     _one, _two = _ids(_s1, "stocks crude oil"), _ids(_s2, "stocks crude oil")
     _exp1, _exp2 = _ids(_s1, "exports crude"), _ids(_s2, "exports crude")
 checks.append(("a search puts the shortest name first, and among names of one length the series reported most often: daily, weekly, four-week, monthly, quarterly, yearly, then any other",
                _one == ["ONE.SHORT.A", "ONE.DSTK.D", "ONE.WSTK.W", "ONE.4STK.4", "ONE.QSTK.Q", "ONE.MSTK.A", "ONE.XSTK.X"], str(_one)))
 checks.append(("what is left equal keeps the catalogue's own order, and a dataset added to the list changes nothing among the hits that were there",
-               _exp1 == ["ONE.ZB.A", "ONE.ZA.A"] and _exp2 == _exp1 and [i for i in _two if i.startswith("ONE.")] == _one
-               and _two.index("TWO.LATE.W") == _two.index("ONE.WSTK.W") + 1, f"{_exp1} {_exp2} {_two}"))
+               _exp1 == _z27 and _z27 != sorted(_z27) and len(set(_z27)) == 60 and _exp2 == _exp1 and [i for i in _two if i.startswith("ONE.")] == _one
+               and _two.index("TWO.LATE.W") == _two.index("ONE.WSTK.W") + 1, f"{_exp1[:8]} {_exp2[:8]} {_two}"))
 _fx27 = FixtureSource.__new__(FixtureSource)
 _fx27._meta = {i: _Hit(series_id=i, name=n, units="kb", frequency=f) for i, n, f in
                [("F.A", "Stocks of Crude Oil, Annual", "A"), ("F.W", "Stocks of Crude Oil, Weekly", "W"), ("F.S", "Stocks of Crude Oil", "M"),
