@@ -452,7 +452,9 @@ def get_eia_outlook(ctx: RunContext[Deps],
     that was paid: say "EIA's outlook" or "EIA forecasts" in every sentence that carries one of its figures, name
     the year the figure is for, and call a difference between two editions a revision. An edition is named by its
     month as the title writes it ("the edition of 2026-12"): that month is when EIA published, not when anything
-    happened in the market. Do not compare it with the IEA's or OPEC's figures unless you read those too."""
+    happened in the market. Do not compare it with the IEA's or OPEC's figures unless you read those too.
+    Say which way every difference goes, in words the reading uses: "revised up by", "revised down by", "raised",
+    "cut", "a rise of", "a fall of". Write "a rise of 1.91", never "growth of 1.91"."""
     _emit(ctx, "get_eia_outlook", {"what": what, "year": year})
     return _keep(ctx, readings.eia_outlook(ctx.deps.source, what, year),
                  f"EIA's newest outlook has no figure for {what} in {year or 'the year it looks to'}, or its newest edition "

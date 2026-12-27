@@ -1297,6 +1297,16 @@ OUTLOOK_RIGHT = [
     dict(readings=[ol_bal], summary="EIA's outlook has a surplus of 3.81 million barrels per day for 2027, against -0.58 for 2026."),
     dict(readings=[ol_bal], summary="EIA forecasts a surplus of 3.81 million barrels per day for 2027 after a deficit of 0.58 in 2026."),
     dict(readings=[ol_bal], summary="EIA forecasts a surplus for 2027, after -0.58 million barrels per day for 2026."),
+    # how a forecast and its revisions are said (the tester's probe, 27 Dec 2026)
+    dict(readings=[ol_brent], summary="EIA cuts its 2027 Brent forecast by 0.83 dollars per barrel in the latest edition."),
+    dict(readings=[ol_brent], summary="EIA lowered its 2027 Brent forecast by 0.83 dollars per barrel, to 85.17."),
+    dict(readings=[ol_brent], summary="EIA raises its 2027 Brent forecast by 11.17 dollars per barrel over three editions."),
+    dict(readings=[ol_brent], summary="EIA has lifted its 2027 Brent forecast by 11.17 dollars per barrel over three editions."),
+    dict(readings=[ol_brent], summary="EIA's 2027 forecast is 11.00 below its 96.17 for 2026."),
+    dict(readings=[ol_brent], summary="EIA's 2027 forecast is 11.00 dollars per barrel lower than its forecast for 2026."),
+    dict(readings=[ol_brent], summary="EIA forecasts that Brent falls by 11.00 dollars per barrel from 2026 to 2027."),
+    dict(readings=[ol_cons], summary="EIA forecasts world oil demand to grow by 1.91 million barrels per day in 2027."),
+    dict(readings=[ol_cons], summary="EIA lowered its forecast of demand growth by 0.06 million barrels per day."),
     # a year and an edition's month belong to the figures of their own clause
     dict(readings=[ol_brent], summary="The edition of 2026-11 had 86.00, and over three editions the forecast was revised up by 11.17."),
     dict(readings=[ol_brent], summary="The edition of 2026-11 had 86.00, against 85.17 in EIA's latest outlook."),
@@ -1343,6 +1353,16 @@ OUTLOOK_WRONG += [  # from the probe that followed two planted mistakes no sente
     ("outlook: the edition before's growth given to the newest edition", dict(readings=[ol_cons],
                                                                             summary="In the edition of 2026-09 EIA forecast a rise of 1.97 million barrels per day from 2026 to 2027."),
      "is worked out from the edition of 2026-11"),
+    ("outlook: 'lowered' for a revision up", dict(readings=[ol_brent], summary="EIA lowered its 2027 Brent forecast by 11.17 dollars per barrel over three editions."),
+     "described as a fall"),
+    ("outlook: 'raises' for a revision down", dict(readings=[ol_brent], summary="EIA raises its 2027 Brent forecast by 0.83 dollars per barrel."), "described as a rise"),
+    ("outlook: 'grow' for a fall between the years", dict(readings=[ol_brent], summary="EIA forecasts Brent to grow by 11.00 dollars per barrel from 2026 to 2027."),
+     "described as a rise"),
+    ("outlook: 'above' for a fall between the years", dict(readings=[ol_brent], summary="EIA's 2027 forecast is 11.00 above its 96.17 for 2026."), "described as a rise"),
+    ("outlook: 'higher than' for a fall between the years", dict(readings=[ol_brent],
+                                                                summary="EIA's 2027 forecast is 11.00 dollars per barrel higher than its forecast for 2026."), "described as a rise"),
+    ("outlook: 'falls' for a rise in consumption", dict(readings=[ol_cons], summary="EIA forecasts that world consumption falls by 1.91 million barrels per day in 2027."),
+     "described as a fall"),
     ("outlook: the two years exchanged in one sentence", dict(readings=[ol_brent], summary="EIA expects Brent to average 85.17 dollars per barrel in 2026, down from 96.17 in 2027."),
      "is EIA's figure for 2027; the sentence names 2026"),
     ("outlook: two editions' figures exchanged in one sentence", dict(readings=[ol_brent], summary="EIA's forecast was 86.00 in the edition of 2026-01 and 54.00 in that of 2026-11."),
@@ -1359,6 +1379,11 @@ OUTLOOK_WRONG += [  # from the probe that followed two planted mistakes no sente
      "written with a plus sign"),
 ]
 OUTLOOK_LIMIT = [
+    # the tester's two false passes (27 Dec 2026): a level after "raised ... to" is held to no direction (it was cut in the
+    # last edition and raised over three), and a deficit said in words the balance rule does not read
+    ("outlook: 'raised to' a level that was cut in the last edition", dict(readings=[ol_brent], summary="EIA raised its 2027 Brent forecast to 85.17 dollars per barrel.")),
+    ("outlook: a surplus said as supply falling short", dict(readings=[ol_bal],
+                                                             summary="EIA forecasts world supply to fall short of demand by 3.81 million barrels per day in 2027.")),
     # a year or a month named in a clause AFTER the figure's is not held to it: "..., down from 2026" is true there
     ("outlook: the wrong year named in a clause after the figure", dict(readings=[ol_brent], summary="EIA's outlook puts Brent at 96.17 dollars per barrel, for 2027.")),
     ("outlook: Brent's forecast said of WTI", dict(readings=[ol_brent], summary="EIA's latest outlook puts WTI for 2027 at 85.17 dollars per barrel.")),

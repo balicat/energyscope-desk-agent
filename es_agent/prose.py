@@ -1472,9 +1472,16 @@ def clean_caveats(answer: DeskAnswer, plumbing: bool = True, asked: str = "") ->
 # ---- direction -------------------------------------------------------------------------------
 
 _CHANGE_UP = {"up", "rose", "risen", "rise", "rising", "increase", "increased", "gain", "gained", "climbed", "jumped",
-              "build", "built", "grew", "added", "raised", "lengthened", "bought", "higher"}
+              "build", "built", "grew", "added", "raised", "lengthened", "bought", "higher",
+              # how a forecast and its revisions are said, in the present tense (the tester's probe of the outlook
+              # reading, 27 Dec 2026: "EIA raises ...", "demand to grow by ..." were sent back for no direction)
+              "rises", "raises", "lifted", "lifts", "grow", "grows"}
 _CHANGE_DOWN = {"down", "fell", "fallen", "fall", "falling", "decrease", "decreased", "decline", "declined", "dropped",
-                "drop", "draw", "drew", "shrank", "lost", "cut", "reduced", "trimmed", "slipped", "shed", "sold", "lower"}
+                "drop", "draw", "drew", "shrank", "lost", "cut", "reduced", "trimmed", "slipped", "shed", "sold", "lower",
+                "falls", "cuts", "lowered", "lowers"}
+# Not "growth": in "EIA cut demand growth by 0.06" it stands nearer the figure than the verb and would say a rise.
+# Right after a change and its unit, these say which way: "11.00 dollars per barrel lower than", "11.00 below its ...".
+_AFTER_UP, _AFTER_DOWN = {"higher", "up", "above"}, {"lower", "down", "below"}
 _LEVEL_UP, _LEVEL_DOWN = {"above", "over", "premium"}, {"below", "under", "beneath", "discount"}
 # For a balance's figures against usual only (keys ending _vs_usual), "higher/lower/more/less/fewer than usual" are
 # read too: "1,235 thousand barrels a day lower than usual" passed when the flow ran above (an independent review,
@@ -2399,8 +2406,18 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     up, down = up | _SHORT_UP, down | _SHORT_DOWN
                 said = (sign == "+") if sign else next((w in up for w in before if w in up | down), None)
                 if said is None:
-                    after = [w for k, w in toks[i + 1:i + 4] if k == "word"]
-                    said = next((w in up for w in after if w in ("higher", "lower", "up", "down") or (wide and w in wide[0] | wide[1])), None)
+                    # the three words after the figure and its unit, up to the next number: until 27 Dec 2026 the
+                    # three tokens after the figure, so "11.00 dollars per barrel lower than" never reached "lower"
+                    after, unit = [], True
+                    for k, w in toks[i + 1:]:
+                        if k != "word" or len(after) == 3:
+                            break
+                        if unit and w in _UNIT_AFTER:
+                            continue
+                        unit = False
+                        after.append(w)
+                    said = next((w in _AFTER_UP or bool(wide and w in wide[0]) for w in after
+                                 if w in _AFTER_UP | _AFTER_DOWN or (wide and w in wide[0] | wide[1])), None)
                 if said is None and loud:
                     # The message gives the three forms a sentence can take, with this change's own direction. Until
                     # 21 Dec 2026 it said "write rose or fell (or up, down, a sign) right beside it", and the live

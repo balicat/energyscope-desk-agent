@@ -1840,21 +1840,32 @@ series' ID: read as any other monthly series it says "Brent was 85.17 in 2026-12
   the figures of their own clause, and a clause without a figure lends what it names to the next one ("For 2027,
   EIA forecasts ..."): read over the whole sentence, "85.17 in 2026, down from 96.17 in 2027" passed with the two
   years exchanged, and the true "the edition of 2026-11 had 86.00, and over three editions it was revised up by
-  11.17" was refused. `prose_controls.py` holds 24 true sentences that pass and 31 false ones that are sent back,
-  each with its reason, and two known limits.
+  11.17" was refused. `prose_controls.py` holds 33 true sentences that pass and 37 false ones that are sent back,
+  each with its reason, and four known limits.
+- **How a forecast is said.** The independent reviewer wrote 17 sentences of its own: four true ones were sent
+  back for a change with no direction ("EIA lowered its forecast by 0.83", "demand to grow by 1.91", "11.00
+  below its 96.17 for 2026"). The check on a change's direction, which every reading shares, now reads ten more
+  forms of words it already had ("rises", "raises", "lifted", "lifts", "grow", "grows", "falls", "cuts",
+  "lowered", "lowers"), steps over the unit after a figure before it looks for "higher" or "lower", and reads
+  "above" and "below" there. Not "growth": in "EIA cut demand growth by 0.06" it stands nearer the figure than
+  the verb. None of the 587 other sentences of the control changed its verdict, nor one of the reviewer's five
+  sentence files.
 - **The sheet** (`excel._eia_outlook`): each edition's figure with `ES.Value` on the first day of the edition's
   month, every revision a difference of two cells.
 
 Two questions joined the suite ("What does EIA forecast for Brent next year, and has it revised that?", "Does EIA
 forecast a surplus next year?"): 54 questions, 432 assertions. `engine_controls.py` has 15 checks on the reading
-from editions written by hand. 72 mistakes planted in the reading, the two searches, the tools' refusal, the sheet
+from editions written by hand. 79 mistakes planted in the reading, the two searches, the tools' refusal, the sheet
 and the sentence rules, one at a time on a copy, are each named by one of the two controls.
 
 Not held, or known: the two retail prices (gasoline, diesel) have no subject, because the dataset's series for
 them end with the edition of 2024-07. A yearly price is the mean of an edition's twelve monthly prices and can
 differ from EIA's own yearly figure by up to 0.34 percent; the note says so. A sentence that gives Brent's forecast
 as WTI's passes the check when it holds no other fault, and so does a wrong year named in a clause after the
-figure's ("... at 96.17 dollars per barrel, for 2027"). `ES.Value` on a month's first day for a monthly series has
+figure's ("... at 96.17 dollars per barrel, for 2027"). "EIA raised its forecast to 85.17" passes, though the last
+edition cut it (over three editions it was raised: a level after "raised ... to" is held to no direction). A
+surplus said as "supply to fall short of demand by 3.81" passes: the balance rule reads surplus, deficit, build
+and draw. "Growth of 1.91" is sent back, and the tool's description asks for "a rise of 1.91". `ES.Value` on a month's first day for a monthly series has
 not been seen in Excel by anyone. The contradiction that reads EIA's forecast surplus still owes no look: a look
 is owed under a key known from its arguments, and this reading's key names the year the newest edition looks to,
 which only the data gives.
