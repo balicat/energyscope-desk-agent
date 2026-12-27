@@ -1193,6 +1193,38 @@ def estimates(source: DataSource, series_ids) -> str:
 
 ESTIMATE = "Estimate, not a measurement: "
 
+# ---- a count from broadcast positions ------------------------------------------------------------------------
+#
+# IMF PortWatch counts ships by the positions they broadcast (AIS). A ship that sails with its transponder off, or
+# with a falsified position, is not in the count. On 27 Dec 2026 the owner asked the public page "Is tanker traffic
+# through Hormuz normal?" and was told "No, it is not normal: Hormuz tanker transits were 0.0 vessels/day on
+# 2026-12-20", from that count alone: on that day UKMTO, which counts from ship reports too, corroborated 33
+# transits where PortWatch saw 3 vessels and no tanker. The answer said nothing of what the count cannot see.
+# Code says it now, under every answer that shows such a figure.
+POSITION_COUNT = "Counted from broadcast positions: "
+POSITION_DATASET = "PORTWATCH."
+HORMUZ = "PORTWATCH.HORMUZ."
+UKMTO_ALL = "UKMTO.HORMUZ.TOTAL.D"
+UKMTO_TANKERS = "UKMTO.HORMUZ.TANKERS.W"
+
+
+def position_counts(series_ids) -> str:
+    """The caveat for figures of IMF PortWatch: what a count from broadcast positions cannot see, and, where one of
+    them is of the Strait of Hormuz, the count that holds more. "" when no such series is among them. No figure and
+    no date: it is true whatever the day's numbers are."""
+    ids = [s for s in dict.fromkeys(str(x) for x in series_ids) if s.startswith(POSITION_DATASET)]
+    if not ids:
+        return ""
+    names = ", ".join(ids[:4]) + (f" and {len(ids) - 4} more" if len(ids) > 4 else "")
+    verb = "counts" if len(ids) == 1 else "count"
+    text = (f"{POSITION_COUNT}{names} {verb} ships by the positions they broadcast (IMF PortWatch). A ship that sails with "
+            "its transponder off, or with a falsified position, is not counted: the figure is a minimum, and a low count "
+            "is not by itself a low number of ships.")
+    if any(s.startswith(HORMUZ) for s in ids):
+        text += (f" For the Strait of Hormuz, UKMTO's corroborated transits ({UKMTO_ALL} for all vessels by day, "
+                 f"{UKMTO_TANKERS} for tankers by week; themselves a minimum) hold transits this count cannot see.")
+    return text
+
 US_STOCKS = "PET.WCESTUS1.W"
 THESES = ("crude_tightness",)
 BASE_RATE_YEARS = 8

@@ -235,7 +235,7 @@ DATASETS = {
     "AGSI": "European gas storage by country and EU total: fullness %, TWh, injection, withdrawal, daily",
     "BAKER_HUGHES": "Baker Hughes rig counts: US, basins, Canada, weekly and monthly",
     "SHIP": "Shipping proxies: Breakwave tanker (BWET) and dry bulk (BDRY) freight ETFs, tanker equities",
-    "PORTWATCH": "IMF PortWatch: daily tanker and vessel transits at chokepoints (Hormuz, Suez, Bab el-Mandeb), port calls",
+    "PORTWATCH": "IMF PortWatch: daily tanker and vessel transits at chokepoints (Hormuz, Suez, Bab el-Mandeb), port calls; counted from the positions ships broadcast, so a ship with its transponder off is not in it",
     "WEATHER": "NOAA US heating and cooling degree days, weekly, by state, region and fuel",
     "EU_OIL_BULLETIN": "EU weekly consumer fuel prices by country, with and without tax",
     "GAS": "European gas and gas companies, daily: the TTF front-month future (EUR/MWh; the only future in this set), and share prices of US gas producers (EQT, Range Resources, Antero), LNG exporters (Cheniere, Cheniere Energy Partners) and LNG shipping companies (Flex LNG, Golar LNG, Capital Clean Energy Carriers)",
@@ -258,6 +258,9 @@ DATASETS = {
     # when the search's order is mended and those searches are a control.
     "SMARD": "German day-ahead power prices (Bundesnetzagentur, SMARD.de), daily, EUR/MWh: base price, peak price (08:00 to 20:00), the cheapest and the dearest hour of the day, and the number of hours below zero; the Germany-Luxembourg zone from October 2018, and the Germany-Austria-Luxembourg zone before it (2015 to 30 September 2018, ended)",
     "OECD_CLI": "OECD composite indicators by country and area, monthly, amplitude adjusted, long-term average 100: the composite leading indicator (CLI; the US from 1955), business confidence (BCI) and consumer confidence (CCI)",
+    # UKMTO's count at Hormuz (the pipeline's dataset of 27 Dec 2026): what IMF PortWatch's count from broadcast
+    # positions cannot see. Last on the list, so the order of the others is as it was.
+    "UKMTO": "UKMTO (UK Maritime Trade Operations): corroborated transits of the Strait of Hormuz, counted from ship reports as well as broadcast positions: all vessels daily, and weekly totals, tankers, crude tankers and direction; from 2026-11-26",
 }
 
 

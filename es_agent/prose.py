@@ -65,7 +65,7 @@ from .periods import all_annual, all_monthly, all_quarterly, is_annual, is_month
 # the same opening and appends its own, so the prefix marks text that needs no tracing.
 CODE_CAVEATS = ("Not current as of ", "Against the balance of the evidence: ", "Not like for like: ",
                 "Average-price contract: ", "Shorter history: ", "Thin record: ", "Not holding now: ", "Follows Brent: ",
-                "Estimate, not a measurement: ", "Next scheduled release: ")
+                "Estimate, not a measurement: ", "Next scheduled release: ", "Counted from broadcast positions: ")
 
 
 # ---- the text as a reader sees it -----------------------------------------------------------------------------------

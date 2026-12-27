@@ -228,6 +228,27 @@ def key_of(tool: str, args: dict) -> str | None:
         return None
 
 
+# A reading of PortWatch's count at the Strait of Hormuz alone (a percentile, a seasonal comparison, its history):
+# before answering from it, the two counts of ALL vessels side by side over the same days, PortWatch's from broadcast
+# positions and UKMTO's corroborated one. On 27 Dec 2026 a public answer called tanker traffic through Hormuz "not
+# normal" at "0.0 vessels/day" from the first count alone, on a day when the second held 33 transits.
+HORMUZ_LOOK = {
+    "tool": "get_changes", "args": {"series_ids": ["PORTWATCH.HORMUZ.TRANSITS.D", "UKMTO.HORMUZ.TOTAL.D"], "lookback_days": 7},
+    "key": "changes:PORTWATCH.HORMUZ.TRANSITS.D,UKMTO.HORMUZ.TOTAL.D:7",
+    "why": ("this reading is PortWatch's count at the Strait of Hormuz, taken from the positions ships broadcast: a ship "
+            "with its transponder off is not in it. UKMTO's corroborated count of all vessels beside PortWatch's count of "
+            "all vessels, on their last common day, shows how much of the traffic the broadcast count holds. Say both "
+            "figures with that day and which count each is, and do not call the PortWatch figure the number of ships "
+            "that passed"),
+}
+
+
+def about_hormuz_count(reading) -> bool:
+    """Is this a reading of PortWatch's Hormuz series and of nothing else?"""
+    ids = [str(i) for i in (_get(reading, "series_ids", []) or [])]
+    return bool(ids) and all(i.startswith("PORTWATCH.HORMUZ.") for i in ids)
+
+
 def looks(reading, question: str | None = None) -> list[dict]:
     """The calls to make before answering from this reading: at most MOST, none twice. With the run's question,
     a signals reading gives only the looks the question is about; with none (a control, a reading rebuilt for a
@@ -238,7 +259,7 @@ def looks(reading, question: str | None = None) -> list[dict]:
     often the strongest stock or margin signal has happened."""
     key = _get(reading, "key", "") or ""
     narrowed = question is not None and key.split(":", 1)[0] == "signals"
-    out: list[dict] = []
+    out: list[dict] = [_copy(HORMUZ_LOOK)] if about_hormuz_count(reading) else []
     for name in contradictions.firing(reading):
         if narrowed and not asked_about_contradiction(name, question):
             continue

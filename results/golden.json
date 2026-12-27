@@ -2781,6 +2781,7 @@
  },
  "hormuz_tankers": {
   "caveats": [
+   "Counted from broadcast positions: PORTWATCH.HORMUZ.TANKERS.D counts ships by the positions they broadcast (IMF PortWatch). A ship that sails with its transponder off, or with a falsified position, is not counted: the figure is a minimum, and a low count is not by itself a low number of ships. For the Strait of Hormuz, UKMTO's corroborated transits (UKMTO.HORMUZ.TOTAL.D for all vessels by day, UKMTO.HORMUZ.TANKERS.W for tankers by week; themselves a minimum) hold transits this count cannot see.",
    "Not current as of 2026-11-21: PORTWATCH.HORMUZ.TANKERS.D ends on 2026-11-15 (6 days ago)."
   ],
   "cites": [],

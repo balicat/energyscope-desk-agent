@@ -1739,6 +1739,34 @@ through the answer check. Not mended: a signal whose sentence does not fit is a 
 ended cannot be said for it ("data to 2026-12-24" for the gas price's move on that day: it was a leg of nothing
 that fired).
 
+## A count from broadcast positions is a minimum
+
+On 27 Dec 2026 the owner asked the public page "Is tanker traffic through Hormuz normal?" and was answered at the
+first draft: "No, it is not normal: Hormuz tanker transits were 0.0 vessels/day on 2026-12-20, against a three-year
+median of 42.0". Every figure was the data's. The answer was still misleading. IMF PortWatch counts ships by the
+positions they broadcast, and a ship that sails with its transponder off, or with a falsified position, is not in
+the count. On that day UKMTO, which counts ship reports too, corroborated 33 transits where PortWatch saw 3 vessels
+and no tanker. The answer said nothing of what its count cannot see, and the Librarian did not read UKMTO at all.
+
+- **Code says it.** Under any answer that shows a PortWatch figure (a fact, a spread, or a reading that is about
+  ship counts only) code adds a line that starts "Counted from broadcast positions: ": the figure is a minimum,
+  and a low count is not by itself a low number of ships. For a Hormuz series it names UKMTO's two counts. The line
+  holds no figure and no date, and a line the model types with that opening is taken out (`readings.position_counts`,
+  `agent.position_series`). Not under the signals reading, which lists such series among the inputs of many rules.
+- **UKMTO is on the list** (`sources.DATASETS`, 30 datasets): corroborated transits of the Strait of Hormuz, all
+  vessels by day and tankers by week, from 2026-11-26.
+- **A look is owed.** A reading of PortWatch's Hormuz count alone (a percentile, a seasonal comparison) calls for
+  the two counts of ALL vessels side by side over the same days, `get_changes` of `PORTWATCH.HORMUZ.TRANSITS.D` and
+  `UKMTO.HORMUZ.TOTAL.D`, before the answer; the validator sends back an answer that cites the first without it
+  (`second_look.HORMUZ_LOOK`). All vessels against all vessels: UKMTO counts tankers by week only.
+- **The model is told** to read both for a question about traffic through Hormuz, to say both figures with their
+  day and which count each is, and never to call the PortWatch count the number of ships that passed.
+
+One golden answer changed, by that one line (the question on the latest day's tankers at Hormuz). Not held by any
+check: the judgement itself. "Tanker traffic has stopped" beside the PortWatch figure still passes the number
+check; the line under the answer, the look and the instruction are what stand against it. And UKMTO's count is
+itself a minimum, of 28 days so far: it cannot say what is normal.
+
 ## Files
 
 ```

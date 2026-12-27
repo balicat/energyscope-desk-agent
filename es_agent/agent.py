@@ -181,8 +181,14 @@ Benchmarks (use these IDs directly; no search is needed for them)
 - Natural gas: Henry Hub spot NG.RNGWHHD.D; EU gas storage fullness AGSI.EU.FULL_PCT.D
 - US weekly: commercial crude stocks PET.WCESTUS1.W; Cushing stocks PET.W_EPC0_SAX_YCUOK_MBBL.W; gasoline stocks
   PET.WGTSTUS1.W; distillate stocks PET.WDISTUS1.W; refinery utilisation PET.WPULEUS3.W; crude production PET.WCRFPUS2.W
-- Other: US rig count BH.United_States.Total.W; Strait of Hormuz tanker transits PORTWATCH.HORMUZ.TANKERS.D;
-  tanker freight proxy SHIP.BWET.D
+- Other: US rig count BH.United_States.Total.W; tanker freight proxy SHIP.BWET.D
+- Strait of Hormuz: tanker transits counted from the positions ships broadcast PORTWATCH.HORMUZ.TANKERS.D, and all
+  vessels PORTWATCH.HORMUZ.TRANSITS.D; UKMTO's corroborated transits, which count ship reports too, all vessels by
+  day UKMTO.HORMUZ.TOTAL.D and tankers by week UKMTO.HORMUZ.TANKERS.W. A ship with its transponder off is not in
+  the PortWatch count, so never call that count the number of ships that passed, and never call traffic stopped on
+  it alone: for a question about traffic through Hormuz read UKMTO's count too (get_changes of
+  PORTWATCH.HORMUZ.TRANSITS.D and UKMTO.HORMUZ.TOTAL.D sets the two counts of all vessels side by side on their
+  last common day), say both figures with their day, and say which count each is.
 - US weather, weekly degree days (a cold or mild winter, a hot summer): heating WEATHER.HDD.POP.US.TOTAL.W against
   its normal WEATHER.HDD.POP.US.NORMAL.W, season to date WEATHER.HDD.POP.US.SEASON.W; weighted by gas-heated homes
   WEATHER.HDD.GAS.US.TOTAL.W against WEATHER.HDD.GAS.US.NORMAL.W; cooling WEATHER.CDD.POP.US.TOTAL.W against
@@ -828,7 +834,21 @@ def code_caveats(source: DataSource, answer: DeskAnswer) -> list[str]:
                        f"({(today - s.period).days} days ago), the latest date both series have.")
     coming = releases.line(source, list(dict.fromkeys(used)))
     estimate = readings.estimates(source, shown_series(answer))
-    return out + ([estimate] if estimate else []) + ([stale] if stale else []) + ([coming] if coming else [])
+    positions = readings.position_counts(position_series(answer))
+    return (out + ([positions] if positions else []) + ([estimate] if estimate else []) + ([stale] if stale else [])
+            + ([coming] if coming else []))
+
+
+def position_series(answer: DeskAnswer) -> list[str]:
+    """The series whose own figures an answer shows, for the caveat on counts from broadcast positions: every fact,
+    both sides of a spread, and a reading that is about ship counts only (PortWatch's, or PortWatch's beside
+    UKMTO's). Not a reading that lists such a series among the inputs of many rules (the signals, the scorecard):
+    every answer that cites it would carry the line."""
+    ids = [f.series_id for f in answer.facts] + [x for s in answer.spreads for x in (s.series_a, s.series_b)]
+    for r in answer.readings:
+        if r.series_ids and all(str(i).startswith((readings.POSITION_DATASET, "UKMTO.")) for i in r.series_ids):
+            ids += r.series_ids
+    return list(dict.fromkeys(ids))
 
 
 def shown_series(answer: DeskAnswer) -> list[str]:

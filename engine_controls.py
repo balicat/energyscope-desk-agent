@@ -2447,8 +2447,8 @@ checks.append(("the two datasets of 24 Dec are on the list, each with a line for
                str({k: _src.DATASETS.get(k) for k in _new24})))
 checks.append(("JODI's oil products are not on the list, and the model is not told of them, until the search is mended",
                "JODI_PRODUCTS" not in _src.DATASETS and "JODI_PRODUCTS" not in _agent.INSTRUCTIONS, str(_src.DATASETS.get("JODI_PRODUCTS"))))
-checks.append(("the list lost nothing and gained only these: 29 datasets, the 27 of before in their order",
-               len(_src.DATASETS) == 29 and list(_src.DATASETS)[27:] == list(_new24) and list(_src.DATASETS)[24:27] == ["NUC_STATUS", "TOTAL", "DALLASFED"]
+checks.append(("the list lost nothing and gained only these and, on 27 Dec, UKMTO at its end: 30 datasets, the 27 of before in their order",
+               len(_src.DATASETS) == 30 and list(_src.DATASETS)[27:] == list(_new24) + ["UKMTO"] and list(_src.DATASETS)[24:27] == ["NUC_STATUS", "TOTAL", "DALLASFED"]
                and list(_src.DATASETS)[:3] == ["PET", "NG", "ICE"],
                str(list(_src.DATASETS))))
 _gas, _mac = _src.DATASETS["GAS"], _src.DATASETS["MACRO"]
@@ -2883,6 +2883,65 @@ checks.append(("with five contradictions and 23 signals firing every contradicti
                and _day27.context.count("Signal firing: ") >= 8 and " more." not in _day27.context.split(" Not evaluated: ")[0]
                and len(_day27.context) <= engine.SIGNALS_MAX_CONTEXT,
                (_day27.context.count("Contradiction firing: "), _day27.context.count("Signal firing: "), len(_day27.context))))
+
+# ---- a count from broadcast positions (27 Dec 2026) ----------------------------------------------------------
+# The owner asked the public page whether tanker traffic through Hormuz was normal and was told "0.0 vessels/day,
+# not normal" from PortWatch's count alone, on a day when UKMTO corroborated 33 transits. Code says what such a
+# count cannot see; UKMTO is on the list; a reading of the Hormuz count alone owes the two counts side by side.
+_rdp = _rd.position_counts
+_hz, _bm = "PORTWATCH.HORMUZ.TANKERS.D", "PORTWATCH.BABELMANDEB.TANKERS.D"
+_hz_line = ("Counted from broadcast positions: PORTWATCH.HORMUZ.TANKERS.D counts ships by the positions they broadcast (IMF PortWatch). "
+            "A ship that sails with its transponder off, or with a falsified position, is not counted: the figure is a minimum, and a "
+            "low count is not by itself a low number of ships. For the Strait of Hormuz, UKMTO's corroborated transits "
+            "(UKMTO.HORMUZ.TOTAL.D for all vessels by day, UKMTO.HORMUZ.TANKERS.W for tankers by week; themselves a minimum) hold "
+            "transits this count cannot see.")
+checks.append(("the caveat for a PortWatch figure says what a count from broadcast positions cannot see; for Hormuz it names UKMTO's two counts; for another strait it does not",
+               _rdp([_hz]) == _hz_line and _rdp([_hz, _hz]) == _hz_line and "UKMTO" not in _rdp([_bm])
+               and _rdp([_bm]).startswith("Counted from broadcast positions: PORTWATCH.BABELMANDEB.TANKERS.D counts ships")
+               and _rdp([_bm]).endswith("is not by itself a low number of ships.")
+               and _rdp([_bm, "PET.RWTC.D", _hz]).startswith(f"Counted from broadcast positions: {_bm}, {_hz} count ships") and "UKMTO.HORMUZ.TOTAL.D" in _rdp([_bm, _hz]),
+               _rdp([_hz])))
+checks.append(("no such line for series that are not PortWatch's, UKMTO's own among them; and the line holds no figure and no date outside a series id",
+               _rdp([]) == "" and _rdp(["PET.RWTC.D", "UKMTO.HORMUZ.TOTAL.D", "SHIP.BWET.D", "XPORTWATCH.A.D", "PORTWATCHX.A.D"]) == ""
+               and not re.search(r"\d", re.sub(r"\b[A-Z_]+(?:\.[A-Z_0-9]+)+\b", "", _rdp([_hz, _bm]))),
+               re.sub(r"\b[A-Z_]+(?:\.[A-Z_0-9]+)+\b", "", _rdp([_hz, _bm]))))
+_pc = live.model_copy(update={"key": f"percentile:{_hz}:3", "series_ids": [_hz], "values": {"latest": 0.0, "percentile": 4.45}, "table": [],
+                              "context": "", "counter": "", "look_further": []})
+_cmp = live.model_copy(update={"key": "changes:PORTWATCH.HORMUZ.TRANSITS.D,UKMTO.HORMUZ.TOTAL.D:7", "table": [], "context": "", "counter": "",
+                               "series_ids": ["PORTWATCH.HORMUZ.TRANSITS.D", "UKMTO.HORMUZ.TOTAL.D"], "values": {"a": 3.0, "b": 33.0}, "look_further": []})
+# the signals reading as it is since 22 Dec 2026, with PortWatch's series among its many inputs (the frozen day has none)
+_many27 = live.model_copy(update={"series_ids": list(live.series_ids) + [_hz, _bm]})
+_cav = lambda *rs: [c for c in _agent.code_caveats(source, DeskAnswer(summary="x", facts=[], readings=list(rs))) if c.startswith(_rd.POSITION_COUNT)]   # noqa: E731
+checks.append(("code puts the line under an answer that shows a PortWatch reading, alone or beside UKMTO's count, once; not under the signals reading, which lists such series among many inputs",
+               _cav(_pc) == [_hz_line] and len(_cav(_pc, _cmp)) == 1 and "PORTWATCH.HORMUZ.TRANSITS.D" in (_cav(_cmp) + [""])[0]
+               and "UKMTO.HORMUZ.TOTAL.D, " not in (_cav(_cmp) + [""])[0].split(" count")[0]
+               and _cav(live) == [] and _cav(_many27) == [],
+               str((_cav(_cmp), _cav(live), _cav(_many27)))))
+_typed = DeskAnswer(summary="x", facts=[], readings=[_pc])
+_typed.caveats = ["Counted from broadcast positions: every ship is in it, 42 a day.", "PortWatch is the IMF's."]
+checks.append(("a line the model types with that opening is taken out, as the other lines of code are",
+               _rd.POSITION_COUNT in _prose_b.CODE_CAVEATS and _prose_b.clean_caveats(_typed) == ["PortWatch is the IMF's."], str(_prose_b.clean_caveats(_typed))))
+_hl = _sl.looks(_pc)
+checks.append(("a reading of PortWatch's Hormuz count alone owes the two counts of all vessels side by side, a call the changes tool takes, under the key that call gives",
+               len(_hl) == 1 and _hl[0]["tool"] == "get_changes" and _hl[0]["args"] == {"series_ids": ["PORTWATCH.HORMUZ.TRANSITS.D", "UKMTO.HORMUZ.TOTAL.D"], "lookback_days": 7}
+               and _hl[0]["key"] == "changes:PORTWATCH.HORMUZ.TRANSITS.D,UKMTO.HORMUZ.TOTAL.D:7" == _sl.key_of("get_changes", _hl[0]["args"])
+               and _hl[0]["args"]["series_ids"] is not _sl.HORMUZ_LOOK["args"]["series_ids"] and len(_hl[0]["why"]) > 80
+               and _sl.looks(_pc, "Is tanker traffic through Hormuz normal?") == _hl, str(_hl)))
+checks.append(("that look is owed by no other reading: not the comparison itself, not another strait's count, not a reading of Hormuz beside other series, not the signals",
+               _sl.looks(_cmp) == [] and _sl.looks(_pc.model_copy(update={"series_ids": [_bm]})) == []
+               and _sl.looks(_pc.model_copy(update={"series_ids": [_hz, "PET.RWTC.D"]})) == [] and _sl.looks(_pc.model_copy(update={"series_ids": []})) == []
+               and all(x["key"] != _sl.HORMUZ_LOOK["key"] for x in _sl.looks(live)), str(_sl.looks(_cmp))))
+_ow = _sl.owed([_pc.model_copy(update={"look_further": _hl})], set(), {}, [_pc.key])
+checks.append(("an answer that cites the Hormuz count without having looked still owes the look; once looked and cited it owes nothing",
+               [x["key"] for x in _ow[0]] == [_sl.HORMUZ_LOOK["key"]]
+               and _sl.owed([_pc.model_copy(update={"look_further": _hl})], {_sl.HORMUZ_LOOK["key"]}, {_sl.HORMUZ_LOOK["key"]: _cmp}, [_pc.key, _cmp.key]) == ([], []),
+               str(_ow)))
+checks.append(("UKMTO is on the list with what it counts, PortWatch's line says what it is counted from, and the model is told to read both for Hormuz and never to call the PortWatch count the number of ships",
+               "corroborated transits of the Strait of Hormuz" in _src.DATASETS.get("UKMTO", "") and "positions ships broadcast" in _src.DATASETS["PORTWATCH"]
+               and "- UKMTO: " in _agent.INSTRUCTIONS and all(s in _agent.INSTRUCTIONS for s in ("PORTWATCH.HORMUZ.TANKERS.D", "PORTWATCH.HORMUZ.TRANSITS.D",
+                                                                                              "UKMTO.HORMUZ.TOTAL.D", "UKMTO.HORMUZ.TANKERS.W"))
+               and "never call that count the number of ships that passed" in _agent.INSTRUCTIONS and "say both figures with their day" in _agent.INSTRUCTIONS,
+               _src.DATASETS.get("UKMTO")))
 
 wrong = 0
 for what, ok, detail in checks:
