@@ -124,6 +124,18 @@ check(lines[1].get("sent_back") == sent and lines[1]["answer"] == "The Librarian
       "a question that ended in an error keeps its send-backs too")
 check("sent_back" not in lines[2], "an answer that was never sent back has no such key in the log")
 check(set(lines[0]) == {"at", "status", "question", "detail", "answer", "sent_back"}, "the log line's other keys are as they were", str(sorted(lines[0])))
+# the caveats of the model's own that an answer does not show (28 Dec 2026: two are shown at most): kept beside the
+# answer in the log, never in what is sent, and only for a question that was answered
+CUT = [{"caveat": "A third caveat of the model's own.", "why": "more than 2 caveats of the model's own: the first 2 are shown"}]
+serve.Handler._log(None, 200, QUESTION, plain, None, [], {"left_out": CUT, "turn": 1})
+serve.Handler._log(None, 200, QUESTION, plain, None, [], {"left_out": [], "turn": 1})
+serve.Handler._log(None, 424, QUESTION, {"error": "The Librarian could not answer that just now."}, "x", [], {"left_out": CUT})
+more_lines = [json.loads(x) for x in open(os.environ["LIBRARIAN_LOG"], encoding="utf-8")][3:]
+check(len(more_lines) == 3 and more_lines[0].get("left_out") == CUT and "left_out" not in more_lines[0]["answer"] and more_lines[0].get("turn") == 1,
+      "the question log keeps the caveats that were cut beside the answer, with why", json.dumps(more_lines[0])[:300])
+check("left_out" not in more_lines[1] and "left_out" not in more_lines[2],
+      "no such key when nothing was cut, and none for a question that was not answered", json.dumps(more_lines[1:])[:300])
+check("left_out" not in plain and "left_out" not in json.dumps(plain), "the visitor is sent nothing of them")
 from es_agent import agent as A  # noqa: E402
 LONG = True
 _, private_long, _ = ask()

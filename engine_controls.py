@@ -3723,6 +3723,81 @@ checks.append(("the signals reading hands the table the measures of the server's
                and _sig_new32.table == _c32.table(_c32.firing(_sig_new32), measures={"refinery_util_pctl"}), ""))
 checks.append(("nothing in the section on another measure raised an error where a reading was expected", _raised32 == [], str(_raised32)))
 
+# 33. shorter answers (David, 28 Dec 2026: "can we make them more concise?"). Of 157 live answers the caveats were
+# longer than the summary: 98 carried three or more of the model's own. (a) an answer shows two of the model's caveats
+# at most, the first two, and code's own all; what is cut is kept for the log with why. (b) a repeat of code's line on
+# the shorter history that also counts the observations of the same stretch is a repeat. (c) the model is told both.
+_own33 = ["The first heating oil month is the contract that trades today, not the one of a year ago.",
+          "The statistics describe the window's history, not where the spread will go.",
+          "Refiners' own margins are not in this comparison.",
+          "A calendar spread between two products says nothing of crude."]
+_summary33 = "The heating oil minus RBOB spread is at the 6.67 percentile of the 18 days since 2026-11-02."
+
+
+def _capped33(caveats):
+    ctx = _ctx27(source)
+    r = _agent.get_spread_stats(ctx, "NYMEX.HO.M1.D", "NYMEX.RBOB.M1.D", 3)
+    out = _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary=_summary33, caveats=list(caveats)))
+    return out.caveats, list(ctx.deps.left_out), ctx
+
+
+_four33 = _made27(lambda: _capped33(_own33)) or ([], [], None)
+_code33 = [c for c in _four33[0] if c.startswith(_prose31.CODE_CAVEATS)]
+checks.append(("of four caveats of the model's own the answer shows the first two, in their order, and every caveat code writes",
+               _agent.MAX_OWN_CAVEATS == 2 and [c for c in _four33[0] if c not in _code33] == _own33[:2]
+               and any(c.startswith("Shorter history: ") for c in _code33) and _four33[0][:2] == _own33[:2], str(_four33[0])))
+checks.append(("the two that are cut are kept for the log, each with why, and are nowhere in the answer",
+               [x["caveat"] for x in _four33[1]] == _own33[2:] and all("more than 2 caveats of the model's own" in x["why"] for x in _four33[1])
+               and not any(c in _four33[0] for c in _own33[2:]), str(_four33[1])))
+_two33 = _made27(lambda: _capped33(_own33[:2])) or ([], [], None)
+_none33 = _made27(lambda: _capped33([])) or ([], [], None)
+checks.append(("two caveats or none are all shown and nothing is recorded as cut; code's caveats are the same in each case",
+               [c for c in _two33[0] if not c.startswith(_prose31.CODE_CAVEATS)] == _own33[:2] and _two33[1] == []
+               and [c for c in _none33[0] if not c.startswith(_prose31.CODE_CAVEATS)] == [] and _none33[1] == []
+               and [c for c in _two33[0] if c.startswith(_prose31.CODE_CAVEATS)] == _code33 == [c for c in _none33[0] if c.startswith(_prose31.CODE_CAVEATS)],
+               f"{_two33[0]} | {_none33[0]}"))
+_mixed33 = _made27(lambda: _capped33(["The first heating oil month begins on 2026-11-02, so the statistics cover 18 days rather than three years.",
+                                      *_own33[:3]])) or ([], [], None)
+checks.append(("a caveat that repeats code's does not take one of the two places: it is cut as a repeat, the next two are shown, the fourth is cut for the count",
+               [c for c in _mixed33[0] if not c.startswith(_prose31.CODE_CAVEATS)] == _own33[:2]
+               and [(x["caveat"][:24], x["why"][:38]) for x in _mixed33[1]]
+               == [("The first heating oil mo", "code's caveat on the shorter history s"), ("Refiners' own margins ar", "more than 2 caveats of the model's own")],
+               str(_mixed33[1])))
+
+
+def _twice33():
+    """Two drafts of one run: what the log keeps is of the draft that passed, not of the one before it."""
+    ctx = _ctx27(source)
+    r = _agent.get_spread_stats(ctx, "NYMEX.HO.M1.D", "NYMEX.RBOB.M1.D", 3)
+    _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary=_summary33, caveats=list(_own33)))
+    first = list(ctx.deps.left_out)
+    _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary=_summary33, caveats=list(_own33[:1])))
+    return first, list(ctx.deps.left_out)
+
+
+_drafts33 = _made27(_twice33) or ([], None)
+checks.append(("what is kept for the log is of the last draft checked: a second draft with one caveat leaves the record empty",
+               len(_drafts33[0]) == 2 and _drafts33[1] == [], str(_drafts33)))
+# (b) the repeat with a count of observations (the live Brent answer of 28 Dec 2026, id cead194179e9)
+_live33 = "The percentile and z-score cover 388 days since 2025-12-01 (269 observations), not the three years asked, so they say little about how unusual the slope is over a longer period."
+_stay33 = ["The 388 days since 2025-12-01, not three years, hold 40 days of the outage.",                       # a figure of its own
+           "The percentile covers 388 days since 2025-12-01 (269 observations), not three years, and the gap of 15.69 is ranked over those.",
+           "Of the 269 observations since 2025-12-01, most fall inside the disruption.",                          # no days, no years asked for
+           "The M1 to M12 history is short; no longer-run record of this slope was available.",                 # no date, no figure: stays (idea 480)
+           "The rank covers 388 days and 269 observations to 2026-12-24, not three years."]                     # another date than the day it begins
+checks.append(("a repeat of code's line on the shorter history that also counts the observations of that stretch is left out",
+               bool(_prose31.said_by_code(_live33, _code31))
+               and bool(_prose31.said_by_code("The statistics are over the 388 days since 2025-12-01, 269 trading values, rather than three years.", _code31)),
+               _prose31.said_by_code(_live33, _code31)))
+checks.append(("five near misses stay: a figure of its own beside the count, no days or years, no date, another date",
+               not any(_prose31.said_by_code(c, _code31) for c in _stay33), str([c for c in _stay33 if _prose31.said_by_code(c, _code31)])))
+checks.append(("the lists of 27 Dec are judged as before: the five go, the nineteen stay",
+               all(_prose31.said_by_code(c, _code31) for c in _out31) and not any(_prose31.said_by_code(c, _code31) for c in _stay31), ""))
+# (c) what the model is told
+checks.append(("the instructions give the length of a summary, say that the tables hold the other figures, and that only the first two caveats are shown",
+               all(x in _agent.INSTRUCTIONS for x in ("Two to four plain sentences, about eighty words at most (more only where a rule above asks for it", "two or three numbers\n  that carry it",
+                                                      "need not be said again in the summary", "Write two at most, the one that matters most first: only your first two are shown.")), ""))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

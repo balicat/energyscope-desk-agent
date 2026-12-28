@@ -1538,7 +1538,9 @@ def clean_caveats(answer: DeskAnswer, plumbing: bool = True, asked: str = "") ->
 # available elsewhere" and "ships that broadcast a false position are counted where they say they are, so the count
 # may be high"). So each of the three has a shape of its own, and a caveat with a figure of its own always stays:
 #   - the AIS point: a word for the broadcast AND the statement that such a ship is not counted, and no number;
-#   - the shorter history: the day it begins, the count of its days AND the years asked for, and no other number;
+#   - the shorter history: the day it begins, the count of its days AND the years asked for, and no other number
+#     but a count of the observations in that same stretch ("388 days since 2025-12-01 (269 observations), not the
+#     three years asked": the live answer of 28 Dec 2026 said the short history three times, idea 480);
 #   - a later report: a word for LATER before the report, or "may have been published since".
 _AIS_POINT = re.compile(r"\bAIS\b|\btransponders?\b|\bgo(?:es|ing|ne)?\s+dark\b|\bbroadcast(?:s|ing)?\b", re.I)
 _NOT_COUNTED = re.compile(r"\b(?:not|never)\s+(?:be\s+)?(?:counted|included|captured|recorded|seen|in\s+(?:it|the\s+count))\b|"
@@ -1548,6 +1550,9 @@ _OUT = r"(?:published|released|issued|out|available)(?!\s+of\b)"
 _MAY_BE_OUT = re.compile(rf"\b{_LATER}\s+(?:[\w'-]+\s+){{0,2}}?(?:reports?|releases?|figures?|data|weeks?|updates?)\b[^.;,]*\bmay\s+(?:already\s+)?"
                          rf"(?:have\s+been|be|now\s+be)\s+{_OUT}\b|"
                          r"\bmay\s+(?:already\s+)?have\s+been\s+(?:published|released|issued)\s+since\b", re.I)
+
+
+_OBSERVATIONS = re.compile(r"(?<![\w.])(\d+)\s+(?:(?:daily|weekly|trading)\s+)?(?:observations?|values|data\s+points)\b", re.I)
 
 
 def said_by_code(caveat: str, code: list[str]) -> str:
@@ -1563,7 +1568,9 @@ def said_by_code(caveat: str, code: list[str]) -> str:
             continue
         numbers = set(re.findall(r"(?<![\w.])\d+(?:\.\d+)?", plain))
         years = {int(m[1]) if m[1].isdigit() else _YEARWORD[m[1].lower()] for m in _WINDOW.finditer(text)}
-        if cut["days"] in numbers and int(cut["years"]) in years and numbers <= {cut["days"], cut["years"]} and len(_ISO.findall(text)) == 1:
+        observed = set(_OBSERVATIONS.findall(plain))       # how many values the stretch holds: the stretch said again
+        if (cut["days"] in numbers and int(cut["years"]) in years and numbers - observed <= {cut["days"], cut["years"]}
+                and len(_ISO.findall(text)) == 1):
             return "code's caveat on the shorter history says it"
     if any(c.startswith(("Next scheduled release: ", "Not current as of ")) for c in code) and _MAY_BE_OUT.search(text):
         return "code's own lines say what is current and when the next release is due"

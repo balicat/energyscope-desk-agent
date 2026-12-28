@@ -304,6 +304,8 @@ def answer(question: str, session: str | None = None, emit=lambda tool, args: No
     `private`, when a dict is given, receives what the question log keeps and the visitor is NOT sent: under
     `sent_back` every draft the output check refused in this run, each with its problems and the summary it
     refused (text nothing has checked). It is filled as the run goes, so it is there when the run ends in an error.
+    Under `left_out` the caveats of the model's own that the answer does not show, each with why (a repeat of one
+    code writes, or more than the two an answer shows): kept so that what the cap cuts can be read.
 
     With tracing on (es_agent/tracing.py) the whole of it is one span; with tracing off this is a plain call."""
     # The conversation's mark, also as `session.id`: the name by which trace viewers put the questions of one
@@ -333,6 +335,7 @@ def _answer(question: str, session: str | None, emit, private: dict | None) -> d
     deps = Deps(source=_source, emit=emit)
     if private is not None:
         private["sent_back"] = deps.sent_back   # the same list: filled as the run goes
+        private["left_out"] = deps.left_out     # caveats of the model's the answer does not show, of the draft that passed
         private["conversation"], private["turn"] = conversation_mark(session), turn
     degraded = None
     with _run_lock, capture_run_messages() as messages:
@@ -522,7 +525,9 @@ class Handler(BaseHTTPRequestHandler):
                     "answer": {k: v for k, v in body.items() if k != "charts"} if status == 200 else body.get("error")}
             if sent_back:
                 line["sent_back"] = list(sent_back)
-            line.update({k: v for k, v in (more or {}).items() if v is not None})
+            if status == 200 and (more or {}).get("left_out"):
+                line["left_out"] = list(more["left_out"])
+            line.update({k: v for k, v in (more or {}).items() if v is not None and k != "left_out"})
             with open(LOG, "a", encoding="utf-8") as f:
                 f.write(json.dumps(line) + "\n")
         except (OSError, TypeError, ValueError):
@@ -677,7 +682,7 @@ class Handler(BaseHTTPRequestHandler):
                 _leave_line(place)   # whatever became of the question, the next one's turn comes
         self._log(status, question, body, detail, private.get("sent_back"),
                   {"conversation": private.get("conversation") or conversation_mark(session), "turn": private.get("turn"),
-                   "waited": waited, "how": said.get("how"), "by": said.get("by")})
+                   "waited": waited, "how": said.get("how"), "by": said.get("by"), "left_out": private.get("left_out")})
         if status == 499:
             return   # nobody is there
         if status == 200:  # the log keeps the detail; the public gets a fixed phrase, never raw exception text

@@ -346,6 +346,9 @@ def one(line: dict, by_id: dict) -> tuple[list[str], dict]:
         for problem in (draft.get("problems") or [])[:4]:
             out.append(f"  draft {n} sent back: {_short(problem, 220)}")
         out += draft_caveats(n, draft)
+    # caveats of the model's own that the answer did not show (two are shown at most since 28 Dec 2026), with why
+    for cut in line.get("left_out") or []:
+        out.append(f"  caveat not shown ({_short(str(cut.get('why', '')), 70)}): {_short(str(cut.get('caveat', '')), 220)}")
     if answer.get("summary"):
         out.append(f"  answer: {_short(answer['summary'], 320)}")
     if answer:

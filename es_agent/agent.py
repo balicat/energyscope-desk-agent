@@ -43,6 +43,9 @@ class Deps:
     # trace, never for the page or the API (a refused summary is text nothing has checked).
     sent_back: list[dict] = field(default_factory=list)
     repeats: list[str] = field(default_factory=list)  # facts that repeated a cited reading: fetched by code, or dropped
+    # Caveats of the model's that the answer does not show, each with why (it repeats one of code's; more than
+    # MAX_OWN_CAVEATS of its own): of the draft that passed. For the question log, never for the page.
+    left_out: list[dict] = field(default_factory=list)
     # Ledger entries the VALIDATOR read from the data for such a fact, not a tool: on the next attempt the same typed
     # fact is still a repeat (`repeats_of_readings`). A fact tool that returns the entry later takes it out again.
     filled: set[tuple[str, int | None]] = field(default_factory=set)
@@ -155,7 +158,10 @@ How to work
   calls; make them together.
 
 How to answer
-- Two to four plain sentences. Lead with the answer to the question asked, then the numbers that support it.
+- Two to four plain sentences, about eighty words at most (more only where a rule above asks for it: a second
+  look, a contradiction that fires). Lead with the answer to the question asked, then the two or three numbers
+  that carry it. The page shows every fact and reading you cite in tables under your answer, so a figure that
+  does not change the answer need not be said again in the summary.
   Write for a person: no reading keys, tool names or series IDs in the summary; the page lists those itself.
 - Quote numbers from facts, spreads or cited readings. You may round (two decimals, or whole numbers with
   thousands separators such as 414,417) but never change units.
@@ -183,6 +189,8 @@ How to answer
   wording. Everything on the page is shown as yours and as checked.
 - Caveats are for the reader: what the data cannot show, what is old, what was left out of the comparison.
   Never mention tools, reading keys, series IDs, the facts list, or what was not requested.
+  Write two at most, the one that matters most first: only your first two are shown. None is better than one
+  that says the summary again, or that would stand under any answer.
 - After a number, give its unit as the tool gives it. When a tool result has an `also` figure (stocks in
   million barrels), use it when the question asks in that unit: quote it with that unit, never convert yourself.
 - Report what the data shows. Do not predict, and do not explain causes the data cannot show. When a question
@@ -1093,6 +1101,13 @@ def _precise(problems: list[str]) -> list[str]:
 
 SENT_BACK_PROBLEMS, SENT_BACK_TEXT, SENT_BACK_SUMMARY = 12, 600, 2000   # what one send-back keeps, at most
 SENT_BACK_CAVEATS, SENT_BACK_CAVEAT = 6, 400                             # and of the draft's own caveats
+# How many caveats of the model's own an answer shows (David, 28 Dec 2026: "can we make them more concise?"). Of the
+# 157 answers of the live site from 24 to 28 Dec 2026 the summary had a median of 71 words and the caveats were
+# longer than it: 98 answers carried three or more of the model's own (up to six), beside those code writes. The
+# model is told to write two at most, the most important first; a third and later are left out here, by code, so
+# the cap costs no draft sent back. Code's own caveats (CODE_CAVEATS, a reading's counter) are not counted: they are
+# the ones an answer may not lose.
+MAX_OWN_CAVEATS = 2
 
 
 @agent.output_validator
@@ -1165,7 +1180,16 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         # as it states no number or date of its own and is not the visitor's sentence handed back.
         kept = prose.clean_caveats(answer, plumbing=False, asked=asked)
     by_code = code_caveats(ctx.deps.source, answer, asked)
-    answer.caveats = [c for c in kept if not prose.said_by_code(c, by_code)] + by_code
+    own, ctx.deps.left_out[:] = [], []      # of this draft alone: an earlier draft's are not this answer's
+    for c in kept:
+        why = prose.said_by_code(c, by_code)
+        if not why and len(own) >= MAX_OWN_CAVEATS:
+            why = f"more than {MAX_OWN_CAVEATS} caveats of the model's own: the first {MAX_OWN_CAVEATS} are shown"
+        if why:
+            ctx.deps.left_out.append({"caveat": c[:SENT_BACK_CAVEAT], "why": why})
+        else:
+            own.append(c)
+    answer.caveats = own + by_code
     if not ctx.deps.enforce:
         return answer
     # A series that is read by its own tool alone is never a fact. A reading carries its series, and a fact typed

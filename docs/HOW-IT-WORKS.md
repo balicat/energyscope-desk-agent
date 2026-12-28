@@ -1802,6 +1802,26 @@ Answers that read the signals and the forming reading cost about twice as much a
 planted mistakes are each named by one of the two. Three recorded answers changed, in their titles, texts and
 caveats only.
 
+## Shorter answers
+
+The owner asked whether the answers could be more concise (28 Dec 2026). Counted on the live site's own record of
+157 answers from 24 to 28 Dec: the summary had a median of 71 words in two to four sentences, and the caveats
+under it were longer than the summary. 98 of the 157 answers carried three or more caveats written by the model,
+up to six, beside the ones code writes.
+
+- **An answer shows two of the model's caveats at most.** The model is told to write two, the one that matters
+  most first; a third and later are left out by code, so the cap costs no draft sent back. The caveats code
+  writes (a shorter history, a count from broadcast positions, what is not current, the next release, the
+  evidence against a scorecard's balance) are not counted: an answer cannot lose those.
+- **What is cut is kept.** The question log holds each caveat that was not shown, with the reason, beside the
+  answer and never in what the visitor is sent; the log reader (`why.py`) prints them. So whether the cap cuts
+  something a reader needed can be read from the record.
+- **A repeat of code's line on a shorter history that also counts the observations of the same stretch is a
+  repeat** and is left out; a caveat with a figure of its own on the same point stays, as before.
+- **The summary's length is asked for, not enforced**: about eighty words, the two or three numbers that carry
+  the answer, the rest left to the tables under it. A draft sent back for its length would cost a second model
+  call, and the summaries were already within four sentences in 156 of the 157.
+
 ## Files
 
 ```

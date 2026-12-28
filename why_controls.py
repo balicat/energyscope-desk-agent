@@ -212,6 +212,12 @@ with tempfile.TemporaryDirectory() as folder:
           and "  draft 2:" not in day and "  draft 1 caveat" not in day,
           "3 a draft whose problem names things that are not in its kept summary says that no caveat was kept; a draft whose problem names nothing says nothing")
     two = "Summary numbers ['two years (no reading or fact uses a window of 2 years)'] match no value in facts, spreads or cited readings."
+    cut_line = {"at": "2026-12-28T12:00:00+00:00", "status": 200, "question": "q", "detail": None, "answer": {"id": "zz", "summary": "A summary.", "caveats": ["First."], "facts": []},
+                "left_out": [{"caveat": "A third caveat of the model's own.", "why": "more than 2 caveats of the model's own: the first 2 are shown"}]}
+    shown = why.one(cut_line, {})[0]
+    check(any(x.startswith("  caveat not shown (more than 2 caveats of the model's own") and x.endswith("A third caveat of the model's own.") for x in shown)
+          and not any("caveat not shown" in x for x in why.one({**cut_line, "left_out": []}, {})[0]),
+          "a caveat the answer did not show is printed with why, and nothing when none was cut", str(shown))
     said = "Of these, ['two years (no reading or fact uses a window of 2 years)'] are in your caveats, not in the summary: change or drop that caveat."
     cav = ["Over the last two years air travel has grown.", "TSA counts people screened."]
     check(why.draft_caveats(3, {"problems": [two, said], "summary": "Air travel is down.", "caveats": cav})
