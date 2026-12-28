@@ -654,9 +654,9 @@ checks.append((f"the change the wrong way, the days as barrels and the level in 
 # must say so too, in a caveat that code adds (the tester, 21 Dec 2026: funds' positions beside weekly stocks were
 # compared to 11 Dec while a report of 16 Dec existed, and the older change read as the latest)
 _NOTE = "Computed through 2026-12-11 to align series \u2014 CFTC.WTI.MM_Net dropped 2 trailing rows (was through 2026-12-16)."
-_want = ("These series do not end on the same day, so the server compared them only up to 2026-12-11: CFTC.WTI.MM_Net "
-         "has later values, to 2026-12-16, which are not in this comparison. For the latest change of such a series ask "
-         "for it with series of its own days.")
+# 28 Dec 2026: in fewer words, and without the word to the model on how to ask again
+_want = ("These series do not end on the same day, so they are compared only up to 2026-12-11: CFTC.WTI.MM_Net "
+         "has later values, to 2026-12-16, not in this comparison.")
 checks.append(("the server's alignment note becomes a sentence with its two dates", engine.alignment_caveat(_NOTE) == _want
                and engine.alignment_caveat(None) == "" and engine.alignment_caveat("") == ""
                and engine.alignment_caveat("some other wording") == "The server's note on this comparison: some other wording",
@@ -846,20 +846,20 @@ finally:
 # and a series with no row there was passed over, so the older number went out with no caveat at all (the tester:
 # PET.RCLC1.D, last value 2024-04-05, with verify reading a latest value over the whole series).
 checks.append(("a series that ended 899 days ago and one that ended 901 days ago both get the caveat, with their own date",
-               _s_ended["X.D899.D"] == "Not current as of 2026-12-21: X.D899.D ends on 2024-07-05 (899 days ago)."
-               and _s_ended["X.D901.D"] == "Not current as of 2026-12-21: X.D901.D ends on 2024-07-03 (901 days ago).",
+               _s_ended["X.D899.D"] == "Not current as of 2026-12-21: the X daily series ends on 2024-07-05 (899 days ago)."
+               and _s_ended["X.D901.D"] == "Not current as of 2026-12-21: the X daily series ends on 2024-07-03 (901 days ago).",
                str((_s_ended["X.D899.D"], _s_ended["X.D901.D"]))))
 checks.append(("so do a daily series that ended in 2019 and an annual one of 2015; a current series gets none, alone or beside them",
-               _s_ended["X.LONG.D"] == "Not current as of 2026-12-21: X.LONG.D ends on 2019-06-28 (2733 days ago)."
-               and _s_ended["X.Y2015.A"] == "Not current as of 2026-12-21: X.Y2015.A ends on 2015-01-01 (4372 days ago)."
+               _s_ended["X.LONG.D"] == "Not current as of 2026-12-21: the X daily series ends on 2019-06-28 (2733 days ago)."
+               and _s_ended["X.Y2015.A"] == "Not current as of 2026-12-21: the X yearly series ends on 2015-01-01 (4372 days ago)."
                and _s_ended["X.NOW.D"] == ""
-               and _s_all == "Not current as of 2026-12-21: X.LONG.D ends on 2019-06-28 (2733 days ago); X.D901.D ends on 2024-07-03 (901 days ago).",
+               and _s_all == "Not current as of 2026-12-21: the X daily series ends on 2019-06-28 (2733 days ago); the X daily series ends on 2024-07-03 (901 days ago).",
                str((_s_ended["X.LONG.D"], _s_ended["X.Y2015.A"], _s_ended["X.NOW.D"], _s_all))))
 checks.append(("a quarter's age counts from its last day: 2026Q2 read on 21 Dec is not flagged (174 days; from its first day, 264)", _s_cur == "", _s_cur))
 checks.append(("an older quarter is flagged by its name and the days since it ended",
-               _s_old == "Not current as of 2026-12-21: X.OLD.Q ends with 2025Q4 (that quarter ended 355 days ago).", _s_old))
+               _s_old == "Not current as of 2026-12-21: the X quarterly series ends with 2025Q4 (that quarter ended 355 days ago).", _s_old))
 checks.append(("a monthly series is flagged as before, by its date",
-               _s_mon == "Not current as of 2026-12-21: X.MON.M ends on 2026-05-01 (234 days ago).", _s_mon))
+               _s_mon == "Not current as of 2026-12-21: the X monthly series ends on 2026-05-01 (234 days ago).", _s_mon))
 
 # 22. three questions on the new data went on the page (21 Dec 2026), each with a case in the suite.
 # (a) A quarter in words stays refused even when a returned NAME holds it. The Dallas Fed's forecast series is named
@@ -2139,13 +2139,14 @@ checks.append(("the weekly petroleum tables, gas storage and the positioning rep
                                                            "NG.NW2_EPG0_SWO_R48_BCF.W", "CFTC.WTI.MM_Net"], str(_ruled)))
 _cs = _Over({"upcoming_events": {"count": len(_cal), "days": 45, "events": _cal}})
 _ln = _rel.line(_cs, ["PET.WCESTUS1.W", "CFTC.WTI.MM_Net"])
-checks.append(("the line names each report, the date of its next release and the series it updates, asks for 45 days, gives no time of day, and says the calendar does not move for holidays",
+checks.append(("the line names each report and the date of its next release (not the series it updates: 28 Dec 2026), asks for 45 days, gives no time of day, and says the calendar does not move for holidays",
                _ln == ("Next scheduled release: CFTC Commitments of Traders (Monday positions), listed for 2026-11-25, the day before Thanksgiving Day "
-                       "(2026-11-26), a US public holiday: the day may move (updates CFTC.WTI.MM_Net); EIA Weekly Petroleum Status Report, listed for "
-                       "2026-11-25, the day before Thanksgiving Day (2026-11-26), a US public holiday: the day may move (updates PET.WCESTUS1.W). " + _rel.NOTE)
+                       "(2026-11-26), a US public holiday: the day may move; EIA Weekly Petroleum Status Report, listed for "
+                       "2026-11-25, the day before Thanksgiving Day (2026-11-26), a US public holiday: the day may move. " + _rel.NOTE)
+               and "(updates" not in _ln and "PET." not in _ln and "CFTC.WTI" not in _ln
                and _cs.asked == [("upcoming_events", {"days": 45})] and "UTC" not in _ln and "does not move a release for a public holiday" in _ln
                and _rel.line(_Over({"upcoming_events": {"events": [e for e in _cal if e["date"] >= "2026-12"]}}), ["PET.WCESTUS1.W"])
-               == "Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-02 (updates PET.WCESTUS1.W). " + _rel.NOTE
+               == "Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-02. " + _rel.NOTE
                + " By this calendar already released and not in these figures yet: EIA Weekly Petroleum Status Report for the week to 2026-11-20"
                  " (the figures here end with the week to 2026-11-13).", _ln))
 _late = _Over({"upcoming_events": {"events": [e for e in _cal if "Monday positions" not in e["label"]]
@@ -2154,11 +2155,11 @@ _lh = _rel.line(_late, ["CFTC.WTI.MM_Net", "NG.NW2_EPG0_SWO_R48_BCF.W"])
 _eve = _rel.line(_Over({"upcoming_events": {"events": [{"date": "2026-12-24 14:30 UTC", "label": "EIA Weekly Natural Gas Storage", "category": "EIA"}]}}),
                  ["NG.NW2_EPG0_SWO_R48_BCF.W"])
 checks.append(("a release listed for the day before a holiday says so: the gas storage report of Christmas week 2026, which came out a day early",
-               "EIA Weekly Natural Gas Storage, listed for 2026-12-24, the day before Christmas Day (2026-12-25), a US public holiday: the day may move "
-               "(updates NG.NW2_EPG0_SWO_R48_BCF.W)" in _eve, _eve))
+               "EIA Weekly Natural Gas Storage, listed for 2026-12-24, the day before Christmas Day (2026-12-25), a US public holiday: the day may move. " in _eve
+               and "(updates" not in _eve, _eve))
 checks.append(("a release listed in a holiday's week, or on the holiday, says so and does not guess the day",
-               "CFTC Commitments of Traders, listed for 2026-11-27, in the week of Thanksgiving Day (2026-11-26), a US public holiday: the day may move (updates CFTC.WTI.MM_Net)" in _lh
-               and "EIA Weekly Natural Gas Storage, listed for 2026-12-25, which is Christmas Day, a US public holiday: expect another day (updates NG.NW2_EPG0_SWO_R48_BCF.W)" in _lh, _lh))
+               "CFTC Commitments of Traders, listed for 2026-11-27, in the week of Thanksgiving Day (2026-11-26), a US public holiday: the day may move; " in _lh
+               and "EIA Weekly Natural Gas Storage, listed for 2026-12-25, which is Christmas Day, a US public holiday: expect another day. " in _lh, _lh))
 _unasked = _Over({"upcoming_events": {"events": _cal}})
 checks.append(("an answer whose series no report on the calendar updates gets no line, and the calendar is not asked",
                _rel.line(_unasked, ["PET.RWTC.D", "ICE.BRENT.M1.D"]) == "" and _unasked.asked == [], str(_unasked.asked)))
@@ -2168,7 +2169,7 @@ checks.append(("a calendar that cannot be read gives no line: the server's refus
 _cc = _agent.code_caveats(_cs, DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The tables show it."))
 checks.append(("code adds the line to an answer's caveats, once and last",
                len(_cc) >= 2 and _cc[-1].startswith("Next scheduled release: ") and _cc[-1].endswith(_rel.NOTE)
-               and sum(c.startswith("Next scheduled release") for c in _cc) == 1 and "PET.WCESTUS1.W" in _cc[-1], str(_cc[-1:])))
+               and sum(c.startswith("Next scheduled release") for c in _cc) == 1 and "EIA Weekly Petroleum Status Report" in _cc[-1], str(_cc[-1:])))
 _dated = DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The tables show it.", caveats=[_ln])
 _faked = DeskAnswer(facts=[], readings=[live], cites=[live.key], summary="The tables show it.",
                     caveats=["Next scheduled release: the EIA report, on 2026-11-30."])
@@ -2341,26 +2342,25 @@ checks.append(("an empty calendar from the new server says whose days it holds; 
                _rel.calendar_note([], {"calendar": _pc})))
 _pline = _rel.line(_ps, ["PET.WCESTUS1.W", "CFTC.WTI.MM_Net", "NG.NW2_EPG0_SWO_R48_BCF.W", "OPEC.X.A"])
 checks.append(("the release line with the publishers' dates: each day given plainly, no holiday warning, no hour's note, and the closing words say whose days they are",
-               _pline == ("Next scheduled release: CFTC Commitments of Traders (Monday positions), on 2026-12-30 (updates CFTC.WTI.MM_Net); "
-                          "EIA Weekly Petroleum Status Report, on 2026-12-30 (updates PET.WCESTUS1.W); EIA Weekly Natural Gas Storage, on 2026-12-31 "
-                          "(updates NG.NW2_EPG0_SWO_R48_BCF.W); OPEC Monthly Oil Market Report, on 2027-01-18 (updates OPEC.X.A). "
-                          "Dates only, from the publishers' own schedules as the server's calendar holds them.")
+               _pline == ("Next scheduled release: CFTC Commitments of Traders (Monday positions), on 2026-12-30; "
+                          "EIA Weekly Petroleum Status Report, on 2026-12-30; EIA Weekly Natural Gas Storage, on 2026-12-31; "
+                          "OPEC Monthly Oil Market Report, on 2027-01-18. Dates from the publishers' own schedules.")
                and "holiday" not in _pline and "listed for" not in _pline and "UTC" not in _pline and _ps.asked[-1] == ("upcoming_events", {"days": 45}), _pline))
 _moved = _rel.line(_Over({"upcoming_events": {**_pd, "events": _pe[4:] + [_mlk[1]]}}), ["CFTC.WTI.MM_Net", "PET.WCESTUS1.W"])
 checks.append(("a release the publisher moved says why in the line: the delayed Monday report and the oil report's Thursday",
-               _moved == ("Next scheduled release: CFTC Commitments of Traders, on 2027-01-04 (the Friday report, delayed to Monday by a federal holiday) "
-                          "(updates CFTC.WTI.MM_Net); EIA Weekly Petroleum Status Report, on 2027-01-21 (moved from Wednesday for Martin Luther King Jr. Day) "
-                          "(updates PET.WCESTUS1.W). " + _rel.NOTE_PUBLISHERS), _moved))
+               _moved == ("Next scheduled release: CFTC Commitments of Traders, on 2027-01-04 (the Friday report, delayed to Monday by a federal holiday); "
+                          "EIA Weekly Petroleum Status Report, on 2027-01-21 (moved from Wednesday for Martin Luther King Jr. Day). "
+                          + _rel.NOTE_PUBLISHERS), _moved))
 _past = [{"date": "2027-12-29 20:30 UTC", "label": "CFTC Commitments of Traders (Monday positions)", "category": "CFTC", "basis": "publisher"},
          {"date": "2028-01-05 15:30 UTC", "label": "EIA Weekly Petroleum Status Report", "category": "EIA", "basis": "usual day",
           "note": "the publisher's schedule is not in the calendar for this day"}]
 _mixed = _rel.line(_Over({"upcoming_events": {"events": _past}}), ["CFTC.WTI.MM_Net", "PET.WCESTUS1.W"])
 _usual = _rel.line(_Over({"upcoming_events": {"events": [{**_past[1], "date": "2028-01-19 15:30 UTC"}]}}), ["PET.WCESTUS1.W"])
 checks.append(("past the server's tables a day says it is the usual day and keeps its holiday warning; the closing words say which days are whose",
-               _mixed == ("Next scheduled release: CFTC Commitments of Traders (Monday positions), on 2027-12-29 (updates CFTC.WTI.MM_Net); "
-                          "EIA Weekly Petroleum Status Report, on 2028-01-05, its usual day (updates PET.WCESTUS1.W). " + _rel.NOTE_MIXED)
+               _mixed == ("Next scheduled release: CFTC Commitments of Traders (Monday positions), on 2027-12-29; "
+                          "EIA Weekly Petroleum Status Report, on 2028-01-05, its usual day. " + _rel.NOTE_MIXED)
                and _usual == ("Next scheduled release: EIA Weekly Petroleum Status Report, listed for 2028-01-19, its usual day, in the week of "
-                              "Martin Luther King Jr. Day (2028-01-17), a US public holiday: the day may move (updates PET.WCESTUS1.W). " + _rel.NOTE)
+                              "Martin Luther King Jr. Day (2028-01-17), a US public holiday: the day may move. " + _rel.NOTE)
                and _rel.NOTE_MIXED.endswith("a day said to be the usual day is not from a schedule, and the calendar does not move it for a public holiday."),
                _mixed + " | " + _usual))
 checks.append(("the calendar as it was is read as before: the same line, the same note, and next_for still gives three parts",
@@ -2533,7 +2533,7 @@ _SAID = " By this calendar already released and not in these figures yet: "
 _wed = _Ends([_wp("2026-12-30")], {_P27: _to11})
 _lw = _rel.line(_wed, [_P27])
 checks.append(("Wednesday after the release, the lake a week behind: the line names the report that is out, its week, and the week the figures end with",
-               _lw == "Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-30 (updates PET.WCESTUS1.W). " + _rel.NOTE_PUBLISHERS
+               _lw == "Next scheduled release: EIA Weekly Petroleum Status Report, on 2026-12-30. " + _rel.NOTE_PUBLISHERS
                + _SAID + "EIA Weekly Petroleum Status Report for the week to 2026-12-18 (the figures here end with the week to 2026-12-11).", _lw))
 checks.append(("it looks 28 days back from that week and no further, once for each series",
                _wed.read == [(_P27, _D(2026, 11, 20))] and _rel.BEHIND_AT_MOST == 28, str(_wed.read)))
@@ -2893,16 +2893,15 @@ checks.append(("with five contradictions and 23 signals firing every contradicti
 # count cannot see; UKMTO is on the list; a reading of the Hormuz count alone owes the two counts side by side.
 _rdp = _rd.position_counts
 _hz, _bm = "PORTWATCH.HORMUZ.TANKERS.D", "PORTWATCH.BABELMANDEB.TANKERS.D"
-_hz_line = ("Counted from broadcast positions: PORTWATCH.HORMUZ.TANKERS.D counts ships by the positions they broadcast over AIS (IMF PortWatch). "
-            "A ship that goes dark, sailing with its AIS transponder off or with a falsified position, is not counted: the figure is a minimum, and a "
-            "low count is not by itself a low number of ships. For the Strait of Hormuz, UKMTO's corroborated transits "
-            "(UKMTO.HORMUZ.TOTAL.D for all vessels by day, UKMTO.HORMUZ.TANKERS.W for tankers by week; themselves a minimum) hold "
-            "transits this count cannot see.")
-checks.append(("the caveat for a PortWatch figure says what a count from broadcast positions cannot see; for Hormuz it names UKMTO's two counts; for another strait it does not",
+_hz_line = ("Counted from broadcast positions: IMF PortWatch counts ships by the positions they broadcast (AIS). A ship that goes dark, "
+            "with its transponder off or its position falsified, is not counted, so the figure is a minimum. At Hormuz, UKMTO's "
+            "corroborated transits, also a minimum, hold transits this count cannot see.")
+checks.append(("the caveat for a PortWatch figure says what a count from broadcast positions cannot see; for Hormuz it names UKMTO's count; for another strait it does not; no series ID in it",
                _rdp([_hz]) == _hz_line and _rdp([_hz, _hz]) == _hz_line and "UKMTO" not in _rdp([_bm])
-               and _rdp([_bm]).startswith("Counted from broadcast positions: PORTWATCH.BABELMANDEB.TANKERS.D counts ships")
-               and _rdp([_bm]).endswith("is not by itself a low number of ships.")
-               and _rdp([_bm, "PET.RWTC.D", _hz]).startswith(f"Counted from broadcast positions: {_bm}, {_hz} count ships") and "UKMTO.HORMUZ.TOTAL.D" in _rdp([_bm, _hz]),
+               and _rdp([_bm]).startswith("Counted from broadcast positions: IMF PortWatch counts ships")
+               and _rdp([_bm]).endswith("is not counted, so the figure is a minimum.") and len(_hz_line.split()) == 50     # 68 and a row of IDs until 28 Dec 2026
+               and _rdp([_bm, "PET.RWTC.D", _hz]) == _hz_line and "PORTWATCH." not in _hz_line and "UKMTO." not in _hz_line
+               and "is not counted" in _hz_line and "minimum" in _hz_line and _rdp(["PET.RWTC.D"]) == "",
                _rdp([_hz])))
 checks.append(("no such line for series that are not PortWatch's, UKMTO's own among them; and the line holds no figure and no date outside a series id",
                _rdp([]) == "" and _rdp(["PET.RWTC.D", "UKMTO.HORMUZ.TOTAL.D", "SHIP.BWET.D", "XPORTWATCH.A.D", "PORTWATCHX.A.D"]) == ""
@@ -2916,8 +2915,7 @@ _cmp = live.model_copy(update={"key": "changes:PORTWATCH.HORMUZ.TRANSITS.D,UKMTO
 _many27 = live.model_copy(update={"series_ids": list(live.series_ids) + [_hz, _bm]})
 _cav = lambda *rs: [c for c in _agent.code_caveats(source, DeskAnswer(summary="x", facts=[], readings=list(rs))) if c.startswith(_rd.POSITION_COUNT)]   # noqa: E731
 checks.append(("code puts the line under an answer that shows a PortWatch reading, alone or beside UKMTO's count, once; not under the signals reading, which lists such series among many inputs",
-               _cav(_pc) == [_hz_line] and len(_cav(_pc, _cmp)) == 1 and "PORTWATCH.HORMUZ.TRANSITS.D" in (_cav(_cmp) + [""])[0]
-               and "UKMTO.HORMUZ.TOTAL.D, " not in (_cav(_cmp) + [""])[0].split(" count")[0]
+               _cav(_pc) == [_hz_line] and len(_cav(_pc, _cmp)) == 1 and _cav(_cmp) == [_hz_line]
                and _cav(live) == [] and _cav(_many27) == [],
                str((_cav(_cmp), _cav(live), _cav(_many27)))))
 _typed = DeskAnswer(summary="x", facts=[], readings=[_pc])
@@ -3501,7 +3499,7 @@ _other31 = _Reading(key="seasonal:PET.WDISTUS1.W:5", title="t", period=clock.tod
 _beside31 = _agent.short_of_side_signals(_sig31, "Is diesel tight in the US right now?")
 checks.append(("under a question that is not about the signals their caveat keeps its count and its warning and names no signal; under one about "
                "what fires, the regime or the patterns, or with no question given, it is whole; another reading's caveat is untouched",
-               _beside31.startswith("Not evaluated: 12 of the server's 72 signals had no value for their metric in its snapshot. ")
+               _beside31 == "Not evaluated: 12 of the server's 72 signals had no value for their metric in its snapshot: for those, absence from what fires is not an all-clear."
                and "eu_oil_stocks_tight" not in _beside31 and "absence from what fires is not an all-clear" in _beside31
                and _agent.short_of_side_signals(_sig31, "Has TTF followed storage down?") == _beside31
                and all(_agent.short_of_side_signals(_sig31, q) == _sig31.counter for q in (
@@ -3557,7 +3555,7 @@ def _signals_under31(question):
 # caveats themselves, above)
 _ne_side31 = _made27(lambda: _signals_under31("Is this a mild winter for heating demand?")) or []
 checks.append(("through the output check, by the question asked: the signals' list of what was not evaluated is short under a question on the winter",
-               len(_ne_side31) == 1 and "They are not named under this answer" in _ne_side31[0] and "The snapshot did not compute" not in _ne_side31[0],
+               len(_ne_side31) == 1 and _ne_side31[0].endswith("in its snapshot: for those, absence from what fires is not an all-clear.") and "The snapshot did not compute" not in _ne_side31[0],
                str(_ne_side31)))
 # (i) the forming reading's patterns view takes a subject (the paid check of 27 Dec 2026: asked about "gas", the pattern
 # on the gas price and storage was one of two the text had no room for, and the answer could not say whether it fires)
@@ -3800,6 +3798,33 @@ checks.append(("the lists of 27 Dec are judged as before: the five go, the ninet
 checks.append(("the instructions give the length of a summary, say that the tables hold the other figures, and that only the first two caveats are shown",
                all(x in _agent.INSTRUCTIONS for x in ("Two to four plain sentences, about eighty words at most (more only where a rule above asks for it", "two or three numbers\n  that carry it",
                                                       "need not be said again in the summary", "Write two at most, the one that matters most first: only your first two are shown.")), ""))
+
+# 34. what code writes under an answer, in fewer words and without series IDs (David, 28 Dec 2026: "yes" to shortening
+# the lines code writes). In the paid check of thirty answers code's caveats were the longest part: the next-release
+# line 39 words under twelve answers, "Not current as of" a row of IDs under nineteen.
+from es_agent import sources as _src34  # noqa: E402
+
+_named34 = set(_src34.DATASETS) | set(_src34.READ_BY_ID_ONLY)
+checks.append(("every dataset the Librarian reads has a short name for a reader, and none is an ID or longer than four words",
+               _named34 <= set(_src34.SHORT_NAMES) and all(0 < len(v.split()) <= 4 and "." not in v for v in _src34.SHORT_NAMES.values()),
+               str(sorted(_named34 - set(_src34.SHORT_NAMES)))))
+checks.append(("series are said by how many, of what and how often; one series as \"the ...\"; kinds joined; an unknown dataset by its own name",
+               _src34.in_words(["PORTWATCH.HORMUZ.TANKERS.D", "PORTWATCH.HORMUZ.TRANSITS.D", "PORTWATCH.GOODHOPE.TANKER_DWT.D"]) == "3 IMF PortWatch daily series"
+               and _src34.in_words(["PET.RWTC.D"]) == "the EIA petroleum daily series"
+               and _src34.in_words(["PET.RWTC.D", "PET.RBRTE.D", "PET.WCESTUS1.W"]) == "2 EIA petroleum daily series and the EIA petroleum weekly series"
+               and _src34.in_words(["CFTC.WTI.MM_Net"]) == "the CFTC positions series"
+               and _src34.in_words(["PET.RWTC.D", "UKMTO.HORMUZ.TOTAL.D", "MACRO.VIX.D"]) == "the EIA petroleum daily series, the UKMTO daily series and the financial market daily series"
+               and _src34.in_words(["ZZZ.A.Q"]) == "the ZZZ quarterly series", _src34.in_words(["PET.RWTC.D", "PET.RBRTE.D", "PET.WCESTUS1.W"])))
+_stale34 = _made27(lambda: _readings.stale_inputs(source, ["PET.RWTC.D", "PET.RBRTE.D"])) or ""
+checks.append(("the line on what is not current says the series by what they are and holds no series ID; each date keeps its days",
+               (_stale34 == "" or (_stale34.startswith("Not current as of ") and "PET." not in _stale34 and "EIA petroleum daily series" in _stale34
+                                   and " days ago)" in _stale34)), _stale34))
+_late34 = engine.alignment_caveat("Computed through 2026-12-22. ICE.BRENT.M1.D dropped 2 trailing rows (was through 2026-12-24); NYMEX.WTI.M1.D dropped 2 trailing rows "
+                                  "(was through 2026-12-24); SHIP.BWET.D dropped 2 trailing rows (was through 2026-12-24); UKMTO.HORMUZ.TOTAL.D dropped 1 trailing row (was through 2026-12-23)")
+checks.append(("series that end on different days: one series by its ID, three and more of one day by what they are, each day once, in the order of the days",
+               _late34 == ("These series do not end on the same day, so they are compared only up to 2026-12-22: UKMTO.HORMUZ.TOTAL.D has later "
+                           "values, to 2026-12-23; the Brent futures daily series, the NYMEX futures daily series and the freight proxy daily series "
+                           "have later values, to 2026-12-24, not in this comparison."), _late34))
 
 wrong = 0
 for what, ok, detail in checks:

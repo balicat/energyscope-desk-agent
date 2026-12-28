@@ -224,6 +224,35 @@ class Server:
 
 # Datasets a source reads by series ID and no search finds: EIA's outlook by edition, whose values are read only
 # by readings.outlook (a value's period there is an edition's month, and the year it is for stands in the ID).
+# What a dataset's series are, in two or three words, for a line a reader sees ("5 IMF PortWatch daily series end on
+# ..."): the IDs themselves stand in the tables under an answer. Every dataset the Librarian reads has one
+# (engine_controls.py holds that); a dataset without one is said by its own name.
+SHORT_NAMES = {
+    "PET": "EIA petroleum", "NG": "EIA natural gas", "ICE": "Brent futures", "NYMEX": "NYMEX futures", "GME": "Oman futures",
+    "ICE_GASOIL": "ICE gasoil", "CFTC": "CFTC positions", "ICE_COT": "ICE positions", "AGSI": "European gas storage",
+    "BAKER_HUGHES": "Baker Hughes rig count", "BH": "Baker Hughes rig count", "SHIP": "freight proxy", "PORTWATCH": "IMF PortWatch",
+    "WEATHER": "NOAA degree day", "EU_OIL_BULLETIN": "EU fuel price", "EUOB": "EU fuel price", "GAS": "European gas market",
+    "MACRO": "financial market", "FRED": "FRED", "OILEQ": "oil company share", "ECB": "ECB exchange rate", "OPEC": "OPEC report",
+    "JODI": "JODI", "IEA": "IEA report", "INTL": "EIA international", "PET_IMPORTS": "EIA crude import",
+    "NUC_STATUS": "EIA nuclear outage", "TOTAL": "EIA Monthly Energy Review", "DALLASFED": "Dallas Fed survey",
+    "SMARD": "German power price", "OECD_CLI": "OECD indicator", "UKMTO": "UKMTO", "WPSR": "EIA weekly balance",
+    "ALSI": "European LNG terminal", "STEO_EDITIONS": "EIA outlook", "TSA": "TSA checkpoint",
+}
+HOW_OFTEN = {"D": "daily", "W": "weekly", "4": "four-week", "M": "monthly", "Q": "quarterly", "A": "yearly"}
+
+
+def in_words(series_ids: list[str]) -> str:
+    """Series as a reader is told of them: how many, of what and how often ("5 IMF PortWatch daily series", "the EIA
+    petroleum daily series" for one), kinds joined with "and". The IDs are not said."""
+    kinds: dict[tuple[str, str], int] = {}
+    for sid in series_ids:
+        head, tail = sid.upper().split(".", 1)[0], sid.rsplit(".", 1)[-1].upper()
+        key = (SHORT_NAMES.get(head, head), HOW_OFTEN.get(tail, ""))
+        kinds[key] = kinds.get(key, 0) + 1
+    said = [" ".join(x for x in ((str(n) if n > 1 else "the"), name, often, "series") if x) for (name, often), n in kinds.items()]
+    return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
+
+
 READ_BY_ID_ONLY = {   # dataset: (the one tool that reads it, what its series are and why no other tool may read one)
     "STEO_EDITIONS": ("get_eia_outlook", "a series of EIA's Short-Term Energy Outlook by edition: a date in it is the month of an "
                                          "edition, not a month of data, so this tool would misread it"),

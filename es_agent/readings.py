@@ -1139,10 +1139,14 @@ def stale_inputs(source: DataSource, series_ids: list[str]) -> str:
             behind.setdefault(last, []).append(sid)
     if not behind:
         return ""
+    # Said by what the series are, not by their IDs (28 Dec 2026): "PORTWATCH.BABELMANDEB.TANKERS.D,
+    # PORTWATCH.GOODHOPE.TANKER_DWT.D, ... and 1 more end on 2026-12-20" stood under 19 of 30 answers of a paid check;
+    # the IDs are in the tables under the answer, each with its own date.
+    from .sources import in_words
     parts = []
     for d in sorted(behind)[:3]:
         ids = behind[d]
-        names = ", ".join(ids[:4]) + (f" and {len(ids) - 4} more" if len(ids) > 4 else "")
+        names = in_words(ids)
         verb = "ends" if len(ids) == 1 else "end"
         quarters = [s for s in ids if is_quarterly(s)]
         if quarters and len(quarters) == len(ids):
@@ -1230,14 +1234,12 @@ def position_counts(series_ids) -> str:
     ids = [s for s in dict.fromkeys(str(x) for x in series_ids) if s.startswith(POSITION_DATASET)]
     if not ids:
         return ""
-    names = ", ".join(ids[:4]) + (f" and {len(ids) - 4} more" if len(ids) > 4 else "")
-    verb = "counts" if len(ids) == 1 else "count"
-    text = (f"{POSITION_COUNT}{names} {verb} ships by the positions they broadcast over AIS (IMF PortWatch). A ship that "
-            "goes dark, sailing with its AIS transponder off or with a falsified position, is not counted: the figure is a minimum, and a low count "
-            "is not by itself a low number of ships.")
+    # 28 Dec 2026: without the series IDs and in fewer words (68 words under each such answer of a paid check). What
+    # it says is the same: the count is of broadcast positions, a dark ship is not in it, and UKMTO sees more at Hormuz.
+    text = (f"{POSITION_COUNT}IMF PortWatch counts ships by the positions they broadcast (AIS). A ship that goes dark, with "
+            "its transponder off or its position falsified, is not counted, so the figure is a minimum.")
     if any(s.startswith(HORMUZ) for s in ids):
-        text += (f" For the Strait of Hormuz, UKMTO's corroborated transits ({UKMTO_ALL} for all vessels by day, "
-                 f"{UKMTO_TANKERS} for tankers by week; themselves a minimum) hold transits this count cannot see.")
+        text += " At Hormuz, UKMTO's corroborated transits, also a minimum, hold transits this count cannot see."
     return text
 
 US_STOCKS = "PET.WCESTUS1.W"

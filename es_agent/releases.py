@@ -68,7 +68,7 @@ RULES: list[tuple[re.Pattern, re.Pattern]] = [
 
 NOTE = ("Dates only, from the server's calendar of usual weekdays: it does not move a release for a public holiday, "
         "so in a holiday week the publisher's own schedule has the day.")
-NOTE_PUBLISHERS = "Dates only, from the publishers' own schedules as the server's calendar holds them."
+NOTE_PUBLISHERS = "Dates from the publishers' own schedules."
 NOTE_MIXED = ("Dates only, from the publishers' own schedules as the server's calendar holds them; a day said to be "
               "the usual day is not from a schedule, and the calendar does not move it for a public holiday.")
 
@@ -284,13 +284,12 @@ def not_in_yet(source: DataSource, label: str, day: dt.date, ids: list[str]) -> 
     return max(ends), out
 
 
-def _listed(ids: list[str], most: int = 4) -> str:
-    return ", ".join(ids[:most]) + (f" and {len(ids) - most} more" if len(ids) > most else "")
-
-
 def line(source: DataSource, series_ids) -> str:
     """The caveat line for an answer that used `series_ids`; "" when no scheduled report on the calendar updates
-    any of them, or the calendar cannot be read."""
+    any of them, or the calendar cannot be read. It names each report and its day. Until 28 Dec 2026 it also listed
+    the series each report updates ("(updates PET.WCESTUS1.W, PET.WCRFPUS2.W, ... and 13 more)"): in a paid check of
+    thirty answers the line stood under twelve at 39 words each, most of them series IDs the tables under the answer
+    already show."""
     if not any(ids.match(sid) for sid in series_ids for ids, _ in RULES):
         return ""   # nothing to look up: no request is sent
     try:
@@ -308,7 +307,7 @@ def line(source: DataSource, series_ids) -> str:
             own += 1
             why = " ".join(str(event.get("note", "")).split())
             when = f"on {day}" + (f" ({why})" if _ABOUT_THE_DAY.search(why) else "")
-            parts.append(f"{label}, {when} (updates {_listed(ids)})")
+            parts.append(f"{label}, {when}")
             continue
         usual = ", its usual day" if "basis" in event else ""   # the server itself says it is not from a schedule
         hit = holiday_in_the_way(day)
@@ -320,7 +319,7 @@ def line(source: DataSource, series_ids) -> str:
             when = f"listed for {day}{usual}, the day before {hit[1]} ({hit[0]}), a US public holiday: the day may move"
         else:
             when = f"listed for {day}{usual}, in the week of {hit[1]} ({hit[0]}), a US public holiday: the day may move"
-        parts.append(f"{label}, {when} (updates {_listed(ids)})")
+        parts.append(f"{label}, {when}")
     if not parts:
         return ""
     closing = NOTE if not own else NOTE_PUBLISHERS if own == len(parts) else NOTE_MIXED

@@ -1818,6 +1818,13 @@ up to six, beside the ones code writes.
   something a reader needed can be read from the record.
 - **A repeat of code's line on a shorter history that also counts the observations of the same stretch is a
   repeat** and is left out; a caveat with a figure of its own on the same point stays, as before.
+- **What code writes under an answer is shorter too.** A paid check of thirty answers on the branch showed the
+  model keeping to two caveats, and code's own lines as the longest part: the next-release line at 39 words under
+  twelve answers, and "Not current as of" with a row of series IDs under nineteen. Now the next-release line names
+  each report and its day and no longer lists the series it updates; a series that is not current is said by what
+  it is ("5 IMF PortWatch daily series end on 2026-12-20 (8 days ago)"); the line on counts from broadcast
+  positions and the one on series that end on different days hold no series ID. The IDs stand where they always
+  did, in the tables under the answer, each with its own date.
 - **The summary's length is asked for, not enforced**: about eighty words, the two or three numbers that carry
   the answer, the rest left to the tables under it. A draft sent back for its length would cost a second model
   call, and the summaries were already within four sentences in 156 of the 157.

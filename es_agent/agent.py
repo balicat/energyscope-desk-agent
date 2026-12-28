@@ -943,8 +943,7 @@ def short_of_side_signals(r: Reading, asked: str | None) -> str:
             or _ABOUT_SIGNALS.search(asked):
         return r.counter
     first = r.counter.split(". ", 1)[0].rstrip(".")
-    return (f"{first}. They are not named under this answer, which reads the signals beside its own subject; an answer "
-            "on which signals fire names them. For those, absence from what fires is not an all-clear.")
+    return f"{first}: for those, absence from what fires is not an all-clear."
 
 
 def position_series(answer: DeskAnswer) -> list[str]:

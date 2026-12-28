@@ -2439,7 +2439,7 @@
  },
  "forming_patterns": {
   "caveats": [
-   "Not current as of 2026-11-21: ICE_COT.BRENT.MM_Net ends on 2026-11-03 (18 days ago)."
+   "Not current as of 2026-11-21: the ICE positions series ends on 2026-11-03 (18 days ago)."
   ],
   "cites": [
    "forming:patterns"
@@ -2970,8 +2970,8 @@
  },
  "hormuz_tankers": {
   "caveats": [
-   "Counted from broadcast positions: PORTWATCH.HORMUZ.TANKERS.D counts ships by the positions they broadcast over AIS (IMF PortWatch). A ship that goes dark, sailing with its AIS transponder off or with a falsified position, is not counted: the figure is a minimum, and a low count is not by itself a low number of ships. For the Strait of Hormuz, UKMTO's corroborated transits (UKMTO.HORMUZ.TOTAL.D for all vessels by day, UKMTO.HORMUZ.TANKERS.W for tankers by week; themselves a minimum) hold transits this count cannot see.",
-   "Not current as of 2026-11-21: PORTWATCH.HORMUZ.TANKERS.D ends on 2026-11-15 (6 days ago)."
+   "Counted from broadcast positions: IMF PortWatch counts ships by the positions they broadcast (AIS). A ship that goes dark, with its transponder off or its position falsified, is not counted, so the figure is a minimum. At Hormuz, UKMTO's corroborated transits, also a minimum, hold transits this count cannot see.",
+   "Not current as of 2026-11-21: the IMF PortWatch daily series ends on 2026-11-15 (6 days ago)."
   ],
   "cites": [],
   "facts": [
@@ -2995,8 +2995,8 @@
  },
  "mild_winter": {
   "caveats": [
-   "Not evaluated: 13 of the server's 55 signals had no value for their metric in its snapshot. They are not named under this answer, which reads the signals beside its own subject; an answer on which signals fire names them. For those, absence from what fires is not an all-clear.",
-   "Not current as of 2026-11-21: ICE_COT.BRENT.MM_Net ends on 2026-11-03 (18 days ago)."
+   "Not evaluated: 13 of the server's 55 signals had no value for their metric in its snapshot: for those, absence from what fires is not an all-clear.",
+   "Not current as of 2026-11-21: the ICE positions series ends on 2026-11-03 (18 days ago)."
   ],
   "cites": [
    "signals:live"
@@ -3572,7 +3572,7 @@
  "regime_signals": {
   "caveats": [
    "Not evaluated: 13 of the server's 55 signals had no value for their metric in its snapshot. The snapshot did not compute the metric of bubble_detected, crude_building, eu_electricity_price_extreme, eu_oil_exports_rising, eu_oil_imports_declining, eu_oil_imports_surging, eu_oil_stocks_comfortable, eu_oil_stocks_tight, eu_renewables_accelerating, maintenance_detected, nl_stocks_tight, opec_iea_spread_inverted, opec_iea_spread_widening: for these, absence from what fires is not an all-clear. 7 of its 16 contradictions need one of these signals and were not tested.",
-   "Not current as of 2026-11-21: ICE_COT.BRENT.MM_Net ends on 2026-11-03 (18 days ago)."
+   "Not current as of 2026-11-21: the ICE positions series ends on 2026-11-03 (18 days ago)."
   ],
   "cites": [
    "signals:live",
@@ -4328,7 +4328,7 @@
  },
  "week_surprises": {
   "caveats": [
-   "Not current as of 2026-11-21: ICE_COT.BRENT.MM_Net ends on 2026-11-03 (18 days ago)."
+   "Not current as of 2026-11-21: the ICE positions series ends on 2026-11-03 (18 days ago)."
   ],
   "cites": [
    "surprises:week"

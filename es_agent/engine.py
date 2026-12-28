@@ -660,10 +660,15 @@ def alignment_caveat(note: str | None) -> str:
     cut, late = _CUT.search(note), _CUT_SERIES.findall(note)
     if not (cut and late):
         return f"The server's note on this comparison: {note}"
-    held = "; ".join(f"{sid} has later values, to {end}" for sid, end in late)
-    return (f"These series do not end on the same day, so the server compared them only up to {cut[1]}: {held}, "
-            "which are not in this comparison. For the latest change of such a series ask for it with series of its "
-            "own days.")
+    # 28 Dec 2026, shorter: the later values by their day, the series by what they are when there are more than two
+    # (56 words and a row of IDs before). It no longer tells the reader how to ask again: that was a word to the model.
+    from .sources import in_words
+    by_end: dict[str, list[str]] = {}
+    for sid, end in late:
+        by_end.setdefault(end, []).append(sid)
+    held = "; ".join(f"{' and '.join(ids) if len(ids) <= 2 else in_words(ids)} {'has' if len(ids) == 1 else 'have'} later values, to {end}"
+                     for end, ids in sorted(by_end.items()))
+    return (f"These series do not end on the same day, so they are compared only up to {cut[1]}: {held}, not in this comparison.")
 
 
 def _changes(source, body):
