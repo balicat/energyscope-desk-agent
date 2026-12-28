@@ -934,7 +934,13 @@ def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
     def server_line(name: str) -> bool:
         """A line the server's signals score: its metric (fetched when the fetched figure equals the server's,
         otherwise typed in), the threshold of each signal, and the verdict by the signals' own comparisons."""
-        key, tight, loose, what = server[name]
+        listed, tight, loose, listed_what = server[name]
+        # the measure the server's rule reads (readings.line_measure): the figure and its thresholds are of one measure
+        measure = readings.line_measure(schema, name, listed, tight, loose, listed_what)
+        if measure is None:
+            return False
+        key, what = measure
+        figure = _SERVER_FIGURE[name] if key == listed else readings.OTHER_MEASURES[(name, key)][1]
         title, metric = _SERVER_TITLE[name], v.get(f"metric.{key}")
         specs = [(sig, schema.get(sig) or {}) for sig in (tight, loose) if sig]
         if metric is None or any(spec.get("op") not in readings._OP_WORD or engine._num(spec.get("threshold")) is None
@@ -963,7 +969,7 @@ def _scorecard(r: Reading, source: DataSource) -> Sheet | None:
                 x = p.add(f"{what} (ES.Seasonal reads the latest value: this row moves with the next one)",
                           fn_formula("seasonal", body, "percentile"), metric)
         if x is None:
-            x = p.typed(f"{title}, {_SERVER_FIGURE[name]}: {_TYPED}", metric)
+            x = p.typed(f"{title}, {figure}: {_TYPED}", metric)
         cells = [p.typed(f"{title}, threshold: reads {word} when {readings._OP_WORD[spec['op']]} (the server's signal {sig})",
                          float(spec["threshold"])) for (sig, spec), word in zip(specs, ("tight", "loose"))]
         inner = (f"IF(B{x}{specs[0][1]['op']}B{cells[0]},1,"

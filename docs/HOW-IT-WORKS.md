@@ -79,11 +79,16 @@ Sections:
   The first version counted the ten lines equally. The reviewer ran it over 417 weeks and showed why that was
   wrong: Cushing read "tight" in 300 of them (every week of three whole years), the four-week line changed its
   vote in 30% of consecutive weeks, refinery runs read "tight" every summer, and four of the ten lines were all
-  measuring backwardation. So the balance now counts three groups of physical evidence, a group reading tight or
-  loose only when more than half its lines do; positioning is sentiment and is shown but not counted; the bands
-  were set from the eight-year distribution so a line is neutral about half the time; refinery runs are compared
-  with the same week of earlier years; and every line with a history prints its own record ("since 2018-11-16
-  this line has read tight 24% of the time and loose 22%") so a reader can discount one that usually fires.
+  measuring backwardation. So the balance now counts three groups of physical evidence, not lines; positioning is
+  sentiment and is shown but not counted; the bands of the four lines without a server signal were set from the
+  eight-year distribution so a line is neutral about half the time; and every line with a history prints its own
+  record ("since 2018-11-16 this line has read tight 24% of the time and loose 22%") so a reader can discount one
+  that usually fires. A group's verdict is decided by code, and the reading's table gives the reason: a server
+  signal that fires inside a group decides it (so one line can set a group of two), two that disagree leave it
+  neutral, and with none firing the group reads tight or loose only when more than half its lines do. Refinery
+  runs were compared with the same week of earlier years until 21 Nov 2026; since then that line is the server's,
+  scored by the server's own rule on the measure that rule names, and the line prints that measure beside the
+  rule's thresholds (an outside reader found on 27 Dec 2026 that this page still described the earlier comparison).
   It covers the futures curves and US data, not the world balance. Whether a high crack spread is evidence of
   crude tightness at all is a judgement for the analyst, not a threshold, so the reading says each time whether
   its verdict would change without that line. The curves have no history of their own before 2026; the reading

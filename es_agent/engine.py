@@ -1135,7 +1135,9 @@ def _signals(source, body, fetched_at="", reasons=None):
                        clock.today(), "as each metric: " + "; ".join(labels), behind, values, context,
                        ". ".join(said), counter=counter, value_units=vu,
                        most=SIGNALS_MAX_CONTEXT)
-    reading.table = contradictions.table([name for name, _ in combos])
+    # the notes and counts under a contradiction are those of its legs' rules as the server has them now
+    reading.table = contradictions.table([name for name, _ in combos],
+                                         measures={spec.get("key") for spec in schema.values() if isinstance(spec, dict)} - {None})
     return reading
 
 

@@ -434,10 +434,57 @@ for _name in ("arb_shut_but_eu_drawing", "rotterdam_squeeze", "us_comfortable_eu
     RECORD[_name] = {"kind": "text", "text": _NO_EUROPE}
 
 
-def record(name: str) -> str:
-    """How often this contradiction has fired, as one or two sentences written from RECORD; "" for a name it does
-    not hold."""
-    r = RECORD.get(name)
+# Words and counts that hold only while a leg's rule reads a certain measure. NOTES and RECORD above describe the
+# server's catalogue as it stood on 27 Dec 2026, when refinery_strong was "utilisation above 92%". The server's rule
+# is to read utilisation against the same week of the ten prior years (the measure refinery_util_pctl: at or above
+# all ten), because the fixed line followed the season. On that rule "above 92%" in these notes is false and the
+# counts are others (the adviser's count of 28 Dec 2026, research/partial-contradictions/REFINERY-SEASONAL-2026-12-28.md,
+# to 2026-12-18, whose figures for the rule equal the builder's replay with the server's own function). The table
+# takes the words of the measure the server's rule names, so it is right on either side of the server's change.
+ON_MEASURE: dict[str, dict[str, dict]] = {
+    "refinery_util_pctl": {
+        "high_runs_low_gasoline": {
+            "notes": {
+                "reads": ("Refinery utilisation is at or above the same week of each of the ten prior years while "
+                          "gasoline stocks are below their seasonal range."),
+                "ends_when": ("Utilisation falls below the highest of the ten prior years for the week, or gasoline "
+                              "stocks return inside their range."),
+            },
+            "record": {
+                "kind": "weekly", "first": "2000-11-03", "last": "2026-12-18", "weeks": 1364, "true_weeks": 20,
+                "episodes": 2, "last_began": "in the week of 2026-06-12",
+                "rule": ("Counted with the rule that reads refinery utilisation against the same week of the ten prior "
+                         "years; with the earlier fixed line of 92% it held far more often. The first episode began in "
+                         "the week of 2022-09-30.")},
+        },
+        "high_runs_weak_gasoline_supplied": {
+            "notes": {
+                "reads": ("Refinery utilisation is at or above the same week of each of the ten prior years while "
+                          "gasoline product supplied (four-week average) is below all ten prior years for the same week."),
+                "ends_when": ("Utilisation below the highest of the ten prior years for the week, or product supplied "
+                              "back above one of the ten prior years."),
+            },
+            "record": {
+                "kind": "weekly", "first": "2001-03-09", "last": "2026-12-18", "weeks": 1346, "true_weeks": 0,
+                "episodes": 0, "last_began": ""},
+        },
+    },
+}
+
+
+def _on(name: str, measures, part: str) -> dict:
+    """The words (`notes`) or the count (`record`) of this contradiction that hold on a measure the server's rules read."""
+    for measure in sorted(set(measures or ()) & set(ON_MEASURE)):
+        hit = ON_MEASURE[measure].get(name)
+        if hit:
+            return hit[part]
+    return {}
+
+
+def record(name: str, measures=()) -> str:
+    """How often this contradiction has fired, as one or two sentences written from RECORD (from ON_MEASURE where a
+    leg's rule reads one of `measures`); "" for a name it does not hold."""
+    r = _on(name, measures, "record") or RECORD.get(name)
     if not r:
         return ""
     if r["kind"] == "text":
@@ -564,9 +611,10 @@ def firing(reading) -> list[str]:
 HEADER = ["Contradiction firing", "What could explain it, what separates the explanations, and how often it has fired"]
 
 
-def table(names: list[str]) -> list[list[str]]:
+def table(names: list[str], measures=()) -> list[list[str]]:
     """The table shown under a signals reading for the contradictions that fire: two columns, one block of rows for
-    each, and the status of the text as its last row. [] when none fires."""
+    each, and the status of the text as its last row. [] when none fires. `measures`: the metric keys the server's
+    rules read, so that a note and a count that depend on a leg's measure are those of the rule as it is (ON_MEASURE)."""
     if not names:
         return []
     rows = [list(HEADER)]
@@ -575,11 +623,12 @@ def table(names: list[str]) -> list[list[str]]:
         if not note:
             rows.append([name, "No explanations have been written for this contradiction yet."])
             continue
+        note = {**note, **_on(name, measures, "notes")}
         rows.append([name, note["reads"]])
         rows += [[f"Explanation ({chr(97 + i)})", text] for i, text in enumerate(note["explanations"])]
         rows.append(["What separates them", note["separates"]])
         rows.append(["It would end when", note["ends_when"]])
-        rows.append(["How often it has fired", record(name) or "Not counted."])
+        rows.append(["How often it has fired", record(name, measures) or "Not counted."])
     rows.append(["Status of this table", STATUS])
     return rows
 

@@ -3598,6 +3598,131 @@ checks.append(("the instructions send three kinds of question to the signals and
                    "do not guess that a later report \"may have been published\"")), ""))
 checks.append(("nothing in the answer review's section raised an error where a reading was expected", _raised27 == [], str(_raised27)))
 
+# 32. a scorecard line reads the measure the server's rule names (28 Dec 2026). The server's refinery_strong and
+# refinery_weak were "utilisation above 92%" and "below 85%", lines that follow the season, and are to read utilisation
+# against the same week of the ten prior years (refinery_util_pctl; at or above all ten, below all ten). The scorecard
+# printed the level, refinery_util, beside the rule's thresholds: on the day the server changed it would have said
+# "96.9 ... tight when above 90". The frozen catalogue has the old rule, so the new one is put over it here.
+_SEASONAL32 = {"refinery_strong": {"key": "refinery_util_pctl", "op": ">", "threshold": 90, "norm": 110},
+               "refinery_weak": {"key": "refinery_util_pctl", "op": "<", "threshold": 10, "norm": -10}}
+_HINT32 = {"handler": "seasonal", "series_ids": ["PET.WPULEUS3.W"], "transform": "seasonal_percentile", "window_days": None,
+           "extras": {"lookback_years": 10, "min_years": 10}, "status": "ready"}
+
+
+class _OtherMeasure:
+    """The frozen source with the server's two refinery rules on another measure, and that measure in its snapshot."""
+
+    def __init__(self, inner, key="refinery_util_pctl", value=100.0, level=True):
+        self.inner, self.key, self.value, self.level = inner, key, value, level
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def snapshot(self):
+        snap = self.inner.snapshot()
+        metrics = {**snap["metrics"], self.key: self.value}
+        if not self.level:
+            metrics.pop("refinery_util", None)
+        return {**snap, "metrics": metrics}
+
+    def action(self, name, body=None):
+        if name == "derived_signals" and "metrics" in (body or {}):
+            # the frozen source answers the evaluation of ITS snapshot's metrics: asked with those, so the verdicts are
+            # the recorded ones (refinery_strong fires in the recording, as it does on the percentile of 100 here)
+            body = {**body, "metrics": {k: v for k, v in self.inner.snapshot()["metrics"].items() if engine._num(v) is not None}}
+        doc = self.inner.action(name, body)
+        if name == "derived_signals" and (body or {}).get("schema"):
+            label = "US refinery utilization, percentile against the same week of the ten prior years"
+            return {**doc, "schema": {**doc["schema"], **{sig: {**doc["schema"][sig], **spec, "key": self.key, "label": label, "source_hint": _HINT32}
+                                                          for sig, spec in _SEASONAL32.items()}}}
+        return doc
+
+
+_raised32 = []
+
+
+def _made32(fn):
+    try:
+        return fn()
+    except Exception as e:  # noqa: BLE001 - a control must name the line, not stop the file
+        _raised32.append(f"{type(e).__name__}: {e}")
+        return None
+
+
+_ev_old32 = _made32(lambda: _readings.evidence(source, "crude_tightness"))
+_ev32 = _made32(lambda: _readings.evidence(_OtherMeasure(source), "crude_tightness"))
+_level32 = source.snapshot()["metrics"].get("refinery_util")
+_ctx32, _ctx_old32 = (_ev32.context if _ev32 else ""), (_ev_old32.context if _ev_old32 else "")
+checks.append(("on the frozen catalogue (the rule on the level) the refinery line is as it was: the level beside its own thresholds",
+               _ev_old32 is not None and f"US refinery utilisation, percent of capacity: {round(_level32, 2):g} (" in _ctx_old32
+               and "tight when above 92 (refinery_strong); loose when below 85 (refinery_weak)" in _ctx_old32
+               and "metric.refinery_util_pctl" not in _ev_old32.values and "percentile against the same week" not in _ctx_old32,
+               _ctx_old32[:400]))
+checks.append(("when the server's rule reads the percentile, the line's figure is the percentile, beside the percentile's thresholds",
+               _ev32 is not None and "US refinery utilisation, percentile against the same week of the ten prior years: 100 (" in _ctx32
+               and "tight when above 90 (refinery_strong); loose when below 10 (refinery_weak)" in _ctx32
+               and _ev32.values.get("metric.refinery_util_pctl") == 100.0 and _ev32.values.get("refinery_strong.threshold") == 90.0
+               and _ev32.values.get("refinery_weak.threshold") == 10.0, _ctx32[:600]))
+checks.append(("the level is said beside it as a figure of its own, and nowhere beside a threshold: no \"92\", no \"85\", and never the level before \"tight when above 90\"",
+               _ev32 is not None and f"; US refinery utilisation, percent of capacity: {round(_level32, 2):g}; scored by the server's signals" in _ctx32
+               and _ev32.values.get("metric.refinery_util") == _level32
+               and "above 92" not in _ctx32 and "below 85" not in _ctx32
+               and f"percent of capacity: {round(_level32, 2):g} (" not in _ctx32, _ctx32[:600]))
+_ev_bare32 = _made32(lambda: _readings.evidence(_OtherMeasure(source, level=False), "crude_tightness"))
+checks.append(("without the level in the snapshot the line stands on the percentile alone",
+               _ev_bare32 is not None and "percentile against the same week of the ten prior years: 100 (" in _ev_bare32.context
+               and "percent of capacity" not in _ev_bare32.context and "metric.refinery_util" not in _ev_bare32.values, (_ev_bare32.context if _ev_bare32 else "")[:400]))
+_ev_unknown32 = _made32(lambda: _readings.evidence(_OtherMeasure(source, key="refinery_runs_vs_plan", value=3.0), "crude_tightness"))
+checks.append(("a rule on a measure this module has no words for leaves the line out, and the scorecard says nothing of refinery utilisation",
+               _ev_unknown32 is not None and "refinery utilisation" not in _ev_unknown32.context.lower()
+               and "refinery_utilisation_verdict" not in _ev_unknown32.values and "refinery_strong.threshold" not in _ev_unknown32.values,
+               (_ev_unknown32.context if _ev_unknown32 else "")[:400]))
+checks.append(("the verdict is the server's own evaluation on either measure, and the other five server lines are word for word the same",
+               _ev32 is not None and _ev_old32 is not None
+               and _ev32.values.get("refinery_utilisation_verdict") == _ev_old32.values.get("refinery_utilisation_verdict")
+               and all(_ev32.values.get(f"{n}_verdict") == _ev_old32.values.get(f"{n}_verdict") and _ev32.values.get(f"metric.{k}") == _ev_old32.values.get(f"metric.{k}")
+                       for n, _g, k, _t, _l, _w in _readings.SERVER_LINES if n != "refinery_utilisation"), ""))
+checks.append(("line_measure: the listed measure while the rules name it or name none, a known other one, None for an unknown one or for two rules on two measures",
+               _readings.line_measure({}, "refinery_utilisation", "refinery_util", "refinery_strong", "refinery_weak", "w") == ("refinery_util", "w")
+               and _readings.line_measure({"refinery_strong": {"key": "refinery_util"}, "refinery_weak": {"key": "refinery_util"}}, "refinery_utilisation", "refinery_util", "refinery_strong", "refinery_weak", "w") == ("refinery_util", "w")
+               and _readings.line_measure(_SEASONAL32, "refinery_utilisation", "refinery_util", "refinery_strong", "refinery_weak", "w")
+               == ("refinery_util_pctl", "US refinery utilisation, percentile against the same week of the ten prior years")
+               and _readings.line_measure({"refinery_strong": {"key": "x"}, "refinery_weak": {"key": "x"}}, "refinery_utilisation", "refinery_util", "refinery_strong", "refinery_weak", "w") is None
+               and _readings.line_measure({"refinery_strong": {"key": "refinery_util_pctl"}, "refinery_weak": {"key": "refinery_util"}}, "refinery_utilisation", "refinery_util", "refinery_strong", "refinery_weak", "w") is None
+               and _readings.line_measure(_SEASONAL32, "crack", "crack_321_z", "crack_extreme", None, "w") == ("crack_321_z", "w"), ""))
+# the table under a contradiction that fires: its "reads", "ends when" and count are those of the rule the server has
+from es_agent import contradictions as _c32  # noqa: E402
+
+_pair32 = ["high_runs_low_gasoline", "high_runs_weak_gasoline_supplied"]
+_t_old32 = dict(map(tuple, [r for r in _c32.table(_pair32) if r[0] in _pair32]))
+_all_old32 = " ".join(c for r in _c32.table(_pair32) for c in r)
+_all_new32 = " ".join(c for r in _c32.table(_pair32, measures={"refinery_util_pctl", "gasoline_seasonal_pctl"}) for c in r)
+checks.append(("on the rule that reads the level the table says \"above 92%\" and gives the counts taken on that rule, as before",
+               "Refinery utilisation is above 92% while gasoline stocks" in _all_old32 and "Utilisation falls below 92%" in _all_old32
+               and "it was true in 183 of them, in 23 separate episodes" in _all_old32 and "it was true in 9 of them, in 4 separate episodes" in _all_old32
+               and _c32.table(_pair32, measures={"refinery_util", "gasoline_seasonal_pctl"}) == _c32.table(_pair32), _all_old32[:300]))
+checks.append(("on the rule that reads the percentile the table names that rule and its own counts, and says \"92%\" only of the earlier line",
+               "Refinery utilisation is at or above the same week of each of the ten prior years while gasoline stocks are below their seasonal range." in _all_new32
+               and "Utilisation falls below the highest of the ten prior years for the week" in _all_new32
+               and "In 1,364 weeks of data from 2000-11-03 to 2026-12-18 it was true in 20 of them, in 2 separate episodes" in _all_new32
+               and "the last began in the week of 2026-06-12." in _all_new32 and "The first episode began in the week of 2022-09-30." in _all_new32
+               and "It has not fired once in 1,346 weeks of data from 2001-03-09 to 2026-12-18." in _all_new32
+               and "above 92%" not in _all_new32 and "below 92%" not in _all_new32 and "183" not in _all_new32
+               and _all_new32.count("92%") == 1 and "with the earlier fixed line of 92%" in _all_new32, _all_new32[:900]))
+checks.append(("the explanations and what separates them are the same on either rule, and a contradiction without words for a measure keeps its own",
+               [r for r in _c32.table(_pair32) if r[0].startswith(("Explanation", "What separates"))]
+               == [r for r in _c32.table(_pair32, measures={"refinery_util_pctl"}) if r[0].startswith(("Explanation", "What separates"))]
+               and _c32.table(["cold_snap_low_distillate"], measures={"refinery_util_pctl"}) == _c32.table(["cold_snap_low_distillate"])
+               and _c32.record("high_runs_low_gasoline") != _c32.record("high_runs_low_gasoline", {"refinery_util_pctl"})
+               and _c32.record("crack_falling_distillate_low", {"refinery_util_pctl"}) == _c32.record("crack_falling_distillate_low"), ""))
+_sig_new32 = _made32(lambda: engine.signals(_OtherMeasure(source)))
+_sig_old32 = _made32(lambda: engine.signals(source))
+checks.append(("the signals reading hands the table the measures of the server's rules: the same table as before on the frozen catalogue",
+               _sig_old32 is not None and _sig_new32 is not None
+               and _sig_old32.table == _c32.table(_c32.firing(_sig_old32))
+               and _sig_new32.table == _c32.table(_c32.firing(_sig_new32), measures={"refinery_util_pctl"}), ""))
+checks.append(("nothing in the section on another measure raised an error where a reading was expected", _raised32 == [], str(_raised32)))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

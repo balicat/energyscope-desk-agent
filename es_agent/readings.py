@@ -1321,6 +1321,30 @@ SERVER_LINES = (
      "five years of weekly values"),
 )
 _OP_WORD = {">": "above", "<": "below", ">=": "at or above", "<=": "at or below"}
+# A line whose server rule reads ANOTHER measure than the one listed above. The first case, 28 Dec 2026: the server's
+# refinery_strong and refinery_weak were "utilisation above 92%" and "below 85%", lines that follow the season (true
+# in half of the weeks of a third quarter, in 8% of those of a first), and are to read utilisation against the same
+# week of the ten prior years. The line's figure and its thresholds must be of ONE measure: this scorecard printed
+# the level beside the rule's thresholds, and would have said "96.9 ... tight when above 90" on the day the server
+# changed. So the line reads the measure the server's rule names. Listed here: what to call it, and what kind of
+# figure it is (for a typed row of the workbook). A measure with no words here leaves the line out.
+OTHER_MEASURES: dict[tuple[str, str], tuple[str, str]] = {
+    ("refinery_utilisation", "refinery_util_pctl"):
+        ("US refinery utilisation, percentile against the same week of the ten prior years", "a percentile of the season"),
+}
+
+
+def line_measure(schema: dict, name: str, key: str, tight: str, loose: str | None, what: str) -> tuple[str, str] | None:
+    """(metric key, what it is) of the measure the server's signals for this line read: the listed one while the
+    rules name it (or name none: an older catalogue), another one this module has words for, else None."""
+    keys = {(schema.get(sig) or {}).get("key") for sig in (tight, loose) if sig} - {None}
+    if not keys or keys == {key}:
+        return key, what
+    if len(keys) == 1:
+        other = OTHER_MEASURES.get((name, next(iter(keys))))
+        if other:
+            return next(iter(keys)), other[0]
+    return None
 # The four lines with no server signal: the band (low, high) outside which a line reads tight or loose, and which
 # side is tight. Stated once: evidence() scores with them and the scorecard tab of the workbook (excel.py) writes
 # the same numbers into its threshold rows.
@@ -1344,7 +1368,11 @@ def _server_lines(source: DataSource) -> list[dict]:
     schema, metrics_ = _schema(source), body["metrics"]
     active, allsig = set(doc.get("active") or []), doc.get("signals") or {}
     out = []
-    for name, group, key, tight, loose, what in SERVER_LINES:
+    for name, group, listed, tight, loose, listed_what in SERVER_LINES:
+        measure = line_measure(schema, name, listed, tight, loose, listed_what)
+        if measure is None:
+            continue
+        key, what = measure
         x = _num(metrics_.get(key))
         specs = [(sig, schema.get(sig)) for sig in (tight, loose) if sig]
         if x is None or not all(spec and _num(spec.get("threshold")) is not None for _, spec in specs):
@@ -1362,9 +1390,16 @@ def _server_lines(source: DataSource) -> list[dict]:
         fired = tight if verdict == 1 else loose if verdict == -1 else None
         beyond = (_num((allsig.get(fired) or {}).get("score")) or 0.0) if fired else 0.0
         values = {f"metric.{key}": x, **_thresholds(schema, [s for s, _ in specs])}
+        # the rule reads another measure than the listed one: the listed figure (the level) is said beside it when
+        # the snapshot has it, as a figure of its own and never beside the thresholds
+        level = _num(metrics_.get(listed)) if key != listed else None
+        beside = ""
+        if level is not None:
+            values[f"metric.{listed}"] = level
+            beside = f"; {listed_what}: {round(level, 2):g}"
         out.append({"name": name, "group": group, "verdict": verdict, "beyond": beyond, "date": date, "ids": ids,
-                    "values": values, "signal": fired,
-                    "text": f"{what}: {round(x, 2):g} ({date}; scored by the server's signals: {rules})"})
+                    "values": values, "signal": fired, "key": key,
+                    "text": f"{what}: {round(x, 2):g} ({date}{beside}; scored by the server's signals: {rules})"})
     return out
 
 
@@ -1375,12 +1410,14 @@ def evidence(source: DataSource, thesis: str) -> Reading | None:
     futures for WTI and Brent), US crude stocks (the seasonal percentile of the level, Cushing's
     z-score, the four-week change against its usual), refining demand (refinery utilisation, the 3-2-1
     crack's z-score), and fund positioning, which is sentiment and is shown but not counted. The lines
-    inside a group measure nearly the same thing, so the balance counts groups: a group reads tight or
-    loose only when more than half of its lines do.
+    inside a group measure nearly the same thing, so the balance counts groups. A server signal that fires
+    inside a group decides it, two that disagree leave it neutral, and with none firing a group reads tight
+    or loose only when more than half of its lines do (`judge` below).
 
     Six lines are the server's (SERVER_LINES, 21 Nov 2026): the metric comes from its live snapshot and
     the verdict from its own evaluation of the named signals, so the scorecard reads exactly what
-    get_signals reads; they mark extremes and have no record of their own here. The other four have no
+    get_signals reads; they mark extremes and have no record of their own here. A line reads the measure
+    the server's rule names (`line_measure`), so its figure and its thresholds are of one measure. The other four have no
     server signal; their thresholds are fixed here, set from eight years of weekly data so that a line
     is neutral in roughly half of all weeks, and each with a history prints how often it has read tight
     and loose. The model writes the conclusion; it cannot choose the lines or leave out the ones that
