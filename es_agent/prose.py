@@ -2486,6 +2486,62 @@ def _record_count_problems(answer: DeskAnswer, text: str) -> list[str]:
     return out
 
 
+# ---- a rule on a percentile of the season, beside the level it ranks (the tester's M1, 28 Dec 2026) -------------------
+# Since the server's refinery_strong and refinery_weak read utilisation against the same week of the ten prior years
+# (refinery_util_pctl), a reading can hold the level (refinery_util: 98.2 percent of capacity) and the rules' lines (90
+# and 10, percentiles of the season) side by side. The number check passed "utilisation is 95.7%, above the server's
+# line of 90", "above the 90% threshold", "the 10% weak line" and "at the 95.7 percentile of its season": each puts
+# the level and a percentile's line on one scale, the muddle the scorecard's own line was changed to stop. So, in a
+# sentence about that measure: a rule's line is not written as a percent, and beside the level it is said with the
+# percentile's words; and the level is never called a percentile. Only while a reading holds the percentile measure:
+# a server whose rule reads the level has no such muddle to make.
+SEASON_LINES: dict[str, dict] = {
+    "refinery_util_pctl": {"level": "refinery_util", "series": ("PET.WPULEUS3.W",), "signals": ("refinery_strong", "refinery_weak"),
+                           "about": re.compile(r"\brefin|\butili[sz]ation\b|\bruns\b", re.I),
+                           "level_words": "refinery utilisation in percent of capacity",
+                           "rank_words": "a percentile of the same week in the ten prior years"},
+}
+_SEASON_WORDS = re.compile(r"percentile|same week|prior years|earlier years|season|for the week", re.I)
+_PERCENT_AFTER = re.compile(r"\s*(?:%|per[ -]?cent\b)", re.I)
+_PERCENTILE_AFTER = re.compile(r"(?:st|nd|rd|th)?\s*percentile\b", re.I)
+
+
+def _of_key(values: dict, name: str) -> set[float]:
+    return {float(v) for k, v in values.items() if (k == name or k.endswith("." + name)) and v is not None}
+
+
+def _season_line_problems(answer: DeskAnswer, text: str) -> list[str]:
+    out: list[str] = []
+    for measure, spec in SEASON_LINES.items():
+        ranks = set().union(*(_of_key(r.values, measure) for r in answer.readings)) if answer.readings else set()
+        if not ranks:
+            continue
+        lines = {float(r.values[f"{s}.threshold"]) for r in answer.readings for s in spec["signals"]
+                 if r.values.get(f"{s}.threshold") is not None}
+        levels = set().union(*(_of_key(r.values, spec["level"]) for r in answer.readings))
+        levels |= {f.latest_value for f in answer.facts if f.series_id in spec["series"] and f.latest_value is not None}
+        for sentence in re.split(r"(?<=[.!?;])\s+", _blank_dates(text)):
+            if not spec["about"].search(sentence):
+                continue
+            beside_level = any(any(_rounds_to(v, *_parse(tok)) for v in levels) for tok, *_ in _numbers(sentence))
+            for tok, _start, end, _whole, _glued in _numbers(sentence):
+                n, dp = _parse(tok)
+                after = sentence[end:]
+                other = any(_rounds_to(v, n, dp) for v in levels | ranks)
+                if any(_quotes(v, n, dp) for v in lines) and not other:
+                    if _PERCENT_AFTER.match(after):
+                        out.append(f"{tok} is the line of a rule on {spec['rank_words']}, not a percent: write it as that "
+                                   f"percentile (\"above the server's line of {tok}, {spec['rank_words']}\")")
+                    elif beside_level and not _SEASON_WORDS.search(sentence):
+                        out.append(f"{tok} is the line of a rule on {spec['rank_words']}, and this sentence sets it beside "
+                                   f"{spec['level_words']} without saying so: say that the line is {spec['rank_words']}")
+                elif not any(_rounds_to(v, n, dp) for v in ranks) and any(_rounds_to(v, n, dp) for v in levels) \
+                        and _PERCENTILE_AFTER.match(after):
+                    out.append(f"{tok} is {spec['level_words']}, not a percentile; the percentile of the season is "
+                               + " or ".join(f"{v:g}" for v in sorted(ranks)))
+    return list(dict.fromkeys(out))
+
+
 def _gap_words(answer: DeskAnswer) -> tuple[set[str], set[str], float] | None:
     """(the words that say the gap's change is a rise, those that say it is a fall, the change) for the one
     curve_move reading of an answer. The gap is first minus twelfth: in backwardation a wider gap is a rise, in
@@ -2611,8 +2667,8 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
                 + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text)
                 + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text)
-                + _record_count_problems(answer, text))
-    changes = [c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
+                + _record_count_problems(answer, text) + _season_line_problems(answer, text))
+    changes =[c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     short_moves = _short_moves(answer)
     if _SHORT_OF_A_NEGATIVE.search(text):

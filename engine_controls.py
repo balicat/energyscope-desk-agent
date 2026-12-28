@@ -3826,6 +3826,71 @@ checks.append(("series that end on different days: one series by its ID, three a
                            "values, to 2026-12-23; the Brent futures daily series, the NYMEX futures daily series and the freight proxy daily series "
                            "have later values, to 2026-12-24, not in this comparison."), _late34))
 
+# 35. a rule on a percentile of the season, beside the level it ranks (the tester's review of 28 Dec 2026, M1, L1, L2).
+# With the server's refinery rules on refinery_util_pctl a reading holds the level (95.7 on the frozen data) and the
+# rules' lines (90 and 10, percentiles) side by side, and the number check passed sentences that put them on one scale.
+from es_agent import excel as _excel35, metrics as _metrics35  # noqa: E402
+
+
+def _says35(summary, ev):
+    a = DeskAnswer(summary=summary, facts=[], readings=[ev])
+    return _metrics35.untraceable_numbers(a) + _metrics35.direction_problems(a)
+
+
+_lv35 = f"{_level32:g}" if _level32 is not None else "?"
+_false35 = [f"Refinery utilisation is {_lv35}%, above the server's line of 90.",
+            f"Refinery utilisation of {_lv35}% is above the 90% threshold, so refining demand reads tight.",
+            f"Refinery utilisation is at the {_lv35} percentile of its season.",
+            f"Refinery utilisation of {_lv35}% is well above the 10% weak line.",
+            f"Refinery utilisation is {_lv35}%, above 90."]
+_true35 = [f"Refinery utilisation is {_lv35}% of capacity, at the 100th percentile of the same week in the ten prior years, above the server's line of 90.",
+           f"Refinery utilisation is {_lv35}% of capacity, the highest for the week in ten years.",
+           "Refining demand reads tight: utilisation is at the 100th percentile of the same week in the ten prior years.",
+           "The server's refinery rule fires above the 90th percentile of the season.",
+           f"Refinery utilisation stands at {_lv35}% of capacity."]
+_said35 = {s: _made32(lambda s=s: _says35(s, _ev32)) for s in _false35 + _true35} if _ev32 is not None else {}
+checks.append(("on the percentile rule the check refuses the level and a line on one scale: a line as a percent, a line beside the level with no word of the season, the level called a percentile",
+               bool(_said35) and all(_said35.get(s) for s in _false35)
+               and any("not a percent" in p for p in _said35.get(_false35[1]) or [])
+               and any("without saying so" in p for p in _said35.get(_false35[0]) or [])
+               and any("not a percentile" in p for p in _said35.get(_false35[2]) or []),
+               str({s[:40]: _said35.get(s) for s in _false35 if not _said35.get(s)})))
+checks.append(("... and passes the true forms: the line said as a percentile, the level said as a percent of capacity",
+               bool(_said35) and all(_said35.get(s) == [] for s in _true35), str({s[:50]: _said35.get(s) for s in _true35 if _said35.get(s)})))
+checks.append(("on a rule that reads the level (the frozen catalogue) the new rule says nothing: no answer of today changes",
+               _ev_old32 is not None and not any("season" in p or "not a percent" in p for s in _false35 for p in _says35(s, _ev_old32)), ""))
+# L1: the workbook's scorecard tab under the same stand-in: the row its refinery verdict compares is the percentile,
+# beside the thresholds 90 and 10, and is said to be a percentile (the level beside 90 was the fault itself)
+_card35 = _made32(lambda: _excel35._scorecard(_ev32, _OtherMeasure(source))) if _ev32 is not None else None
+_rows35 = list(enumerate(_card35.rows, 1)) if _card35 is not None else []
+_verdict35 = next((row for _i, row in _rows35 if "efinery" in row.label and "verdict" in row.label), None)
+_cmp35 = re.findall(r"B(\d+)", _verdict35.formula) if _verdict35 is not None else []
+_by35 = {i: row for i, row in _rows35}
+checks.append(("the workbook's refinery verdict compares the percentile (100, said to be a percentile) with the thresholds 90 and 10, never the level",
+               sorted(_by35[int(c)].value for c in set(_cmp35) if int(c) in _by35) == [10.0, 90.0, 100.0]
+               and all("percentile" in _by35[int(c)].label.lower() for c in set(_cmp35) if int(c) in _by35 and _by35[int(c)].value == 100.0)
+               and not any(row.value == _level32 for _i, row in _rows35 if "efinery" in row.label),
+               str([(i, row.label[:70], row.value) for i, row in _rows35 if "efinery" in row.label]) + " " + (_verdict35.formula if _verdict35 else "")))
+# L2: the signals reading hands the contradictions' table the measures of the server's rules (on the frozen snapshot no
+# high-runs contradiction fires, so the tables compared in section 32 are equal either way: the call itself is read)
+_seen35 = []
+_table35 = _c32.table
+
+
+def _spy35(names, measures=()):
+    _seen35.append(set(measures))
+    return _table35(names, measures)
+
+
+_c32.table = _spy35
+try:
+    _made32(lambda: engine.signals(_OtherMeasure(source)))
+    _made32(lambda: engine.signals(source))
+finally:
+    _c32.table = _table35
+checks.append(("the signals reading hands the table the measure its server rules read: refinery_util_pctl on the percentile rule, not on the frozen one",
+               len(_seen35) == 2 and "refinery_util_pctl" in _seen35[0] and "refinery_util_pctl" not in _seen35[1], str(_seen35)))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
