@@ -457,17 +457,9 @@ ON_MEASURE: dict[str, dict[str, dict]] = {
                          "years; with the earlier fixed line of 92% it held far more often. The first episode began in "
                          "the week of 2022-09-30.")},
         },
-        "high_runs_weak_gasoline_supplied": {
-            "notes": {
-                "reads": ("Refinery utilisation is at or above the same week of each of the ten prior years while "
-                          "gasoline product supplied (four-week average) is below all ten prior years for the same week."),
-                "ends_when": ("Utilisation below the highest of the ten prior years for the week, or product supplied "
-                              "back above one of the ten prior years."),
-            },
-            "record": {
-                "kind": "weekly", "first": "2001-03-09", "last": "2026-12-18", "weeks": 1346, "true_weeks": 0,
-                "episodes": 0, "last_began": ""},
-        },
+        # high_runs_weak_gasoline_supplied has no words here: on this rule it has never been true (0 of 1,346 weeks
+        # since 2001-03-09, the adviser's count), and the owner took it out of the server's catalogue with the change
+        # of the rule (28 Dec 2026). NOTES and RECORD above keep it for the catalogue that still has it.
     },
 }
 

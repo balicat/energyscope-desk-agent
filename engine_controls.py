@@ -3706,9 +3706,12 @@ checks.append(("on the rule that reads the percentile the table names that rule 
                and "Utilisation falls below the highest of the ten prior years for the week" in _all_new32
                and "In 1,364 weeks of data from 2000-11-03 to 2026-12-18 it was true in 20 of them, in 2 separate episodes" in _all_new32
                and "the last began in the week of 2026-06-12." in _all_new32 and "The first episode began in the week of 2022-09-30." in _all_new32
-               and "It has not fired once in 1,346 weeks of data from 2001-03-09 to 2026-12-18." in _all_new32
-               and "above 92%" not in _all_new32 and "below 92%" not in _all_new32 and "183" not in _all_new32
-               and _all_new32.count("92%") == 1 and "with the earlier fixed line of 92%" in _all_new32, _all_new32[:900]))
+               # the second one leaves the server's catalogue with the new rule (never true on it): no words for it on
+               # this measure, so if it were ever shown there its notes would be the old ones, said to be of the old line
+               and "high_runs_weak_gasoline_supplied" not in _c32.ON_MEASURE["refinery_util_pctl"]
+               and "183" not in _all_new32 and "with the earlier fixed line of 92%" in _all_new32
+               and "92%" not in " ".join(c for r in _c32.table(_pair32[:1], measures={"refinery_util_pctl"}) for c in r).replace("with the earlier fixed line of 92%", ""),
+               _all_new32[:900]))
 checks.append(("the explanations and what separates them are the same on either rule, and a contradiction without words for a measure keeps its own",
                [r for r in _c32.table(_pair32) if r[0].startswith(("Explanation", "What separates"))]
                == [r for r in _c32.table(_pair32, measures={"refinery_util_pctl"}) if r[0].startswith(("Explanation", "What separates"))]
