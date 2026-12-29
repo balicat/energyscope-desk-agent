@@ -3991,6 +3991,13 @@ checks.append(("a word that says one quoted change is the larger is held to thei
                all(_cmp37(s, [_long37, _short37]) for s in _wrong37), str([s[:40] for s in _wrong37 if not _cmp37(s, [_long37, _short37])])))
 checks.append(("... and four true forms pass (the larger named, both named, a comparison with something else)",
                all(_cmp37(s, [_long37, _short37]) == [] for s in _right37), str({s[:40]: _cmp37(s, [_long37, _short37]) for s in _right37 if _cmp37(s, [_long37, _short37])})))
+# wired into the answer check (the same false form through metrics.direction_problems), and a clause that names both
+# sides is not judged (the facts listed smaller first, so that a rule that took the first named would refuse it)
+_wired37 = _metrics35.direction_problems(DeskAnswer(summary=_wrong37[0], facts=[_long37, _short37], readings=[]))
+checks.append(("the comparison rule is part of the answer check: the false form is refused through it",
+               any("moved more" in p for p in _wired37), str(_wired37)))
+_both37 = _cmp37("The long-short split was most even this week: longs 9,888 against shorts 7,467.", [_short37, _long37])
+checks.append(("a clause that names both sides is not judged", _both37 == [], str(_both37)))
 _big37 = _Reading(key="signals:x", title="t", period=_dt.date(2026, 12, 28), units="u", series_ids=[], values={"metric.us_total_stocks_change_larger_mb": -25.23})
 checks.append(("the larger of two changes said of two spans joined by 'and' is refused; said as the larger, or of one span or the other, it passes",
                bool(_cmp37("Stocks are 25.23 million barrels lower than 13 weeks and 52 weeks ago.", readings=[_big37]))
