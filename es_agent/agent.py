@@ -1276,6 +1276,11 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
     cited = answer.model_copy(update={"readings": [*answer.readings, *(ctx.deps.readings[k] for k in named)]}) if named else answer
     problems += list(dict.fromkeys(p[0].upper() + p[1:] + "." for p in
                                    metrics.direction_problems(answer) + (metrics.direction_problems(cited) if named else [])))
+    # A question of what kind of move this is reads the server's patterns first (idea 502, 29 Dec 2026): the
+    # instruction alone did not hold in five live answers of 28 Dec
+    if prose.kind_of_move(asked) and not any(k.startswith("signals:") for k in ctx.deps.readings):
+        problems.append("This question asks what kind of move this is, which the server's patterns were written for: call "
+                        "get_signals (and get_forming) first, lead with what fires for the things asked about, then the figures.")
     # "The data has no X" with no search in the run, and what the answer did not fetch (idea 501, 29 Dec 2026)
     said = " ".join([answer.summary or "", *prose.model_caveats(answer)])
     # not for a refusal (no facts, spreads or readings): "the data has no football results" answers a question outside

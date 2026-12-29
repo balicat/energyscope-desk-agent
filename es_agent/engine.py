@@ -42,8 +42,9 @@ MAX_CONTEXT = 2400       # characters of code-written text per reading
 SIGNALS_MAX_CONTEXT = 5400
 # A standing report's text: the positioning report names the eight rows whose change is measured against an earlier
 # report, and since 25 Dec 2026 says what its table could test and how a ranked position is ranked. On that day it
-# was 2,561 characters, and the cut at 2,400 took the closing line that says what the row values are.
-REPORT_MAX_CONTEXT = 2800
+# was 2,561 characters, and the cut at 2,400 took the closing line that says what the row values are. Since 29 Dec
+# 2026 it also gives each row's own report when a section's rows differ (idea 506), about 250 characters more.
+REPORT_MAX_CONTEXT = 3100
 MAX_LINES = 12           # list items (breakpoints, outliers, events, signals) written into the context
 
 
@@ -797,6 +798,26 @@ def _report_dates(rows: list[dict]) -> list[tuple[str, str]]:
     return [(_and(sections), when) for when, sections in by_date.items()]   # a section's name as the table writes it
 
 
+def _row_dates(rows: list[dict]) -> list[tuple[str, str, str]]:
+    """(the rows that share them, their report's date, the report their change is measured from), when the rows of one
+    section carry different dates; [] otherwise. The positioning report holds the CFTC's markets (report of 2026-12-21,
+    change from 2026-12-14) beside ICE's (2026-12-22, from 2026-12-15) in one section, so the section's dates gave
+    "2026-12-21 to 2026-12-22" and said nothing, and a live answer put Brent's change on the CFTC's dates (the adviser's
+    answer review, question 073, 28 Dec 2026; idea 506)."""
+    by_section: dict[str, set[tuple[str, str]]] = {}
+    for r in rows:
+        by_section.setdefault(str(r.get("section") or ""), set()).add((str(r.get("period") or ""), str(r.get("change_from") or "")))
+    if not any(len(d) > 1 for d in by_section.values()):
+        return []
+    groups: dict[tuple[str, str], list[str]] = {}
+    for r in rows:
+        key = (str(r.get("period") or ""), str(r.get("change_from") or ""))
+        label = str(r.get("label") or "")
+        if label and label not in groups.setdefault(key, []):
+            groups[key].append(label)
+    return [(_and(labels), period, base) for (period, base), labels in groups.items()]
+
+
 def _and(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
@@ -884,7 +905,12 @@ def _report(source, body):
     parts = [f"Headline: {n.get('headline', '')}"]
     # The rows' own dates, first after the headline: a figure is dated by its row, never by the table's last date.
     dated = _report_dates(rows)
-    if len(dated) > 1:
+    by_row = _row_dates(rows)
+    if by_row:
+        parts.append("Dates by row: " + "; ".join(f"{labels}: the report of {period}" + (f", its change against the report of {base}" if base else "")
+                                                   for labels, period, base in by_row)
+                     + ". Give a figure and its change the dates of its own row, never another row's.")
+    elif len(dated) > 1:
         parts.append("Dates: " + "; ".join(f"{sections} dated {when}" for sections, when in dated)
                      + ". Give a figure the date of its own section.")
     # before the long lists, so that the cut at REPORT_MAX_CONTEXT cannot take it

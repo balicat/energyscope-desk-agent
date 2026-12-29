@@ -585,7 +585,8 @@ for x in _own + [f"WTI managed money net rose by 5,275 contracts from the report
     if found:
         _refused.append(f"{x[:70]} -> {found[:2]}")
 checks.append((f"the positioning report's text quoted back (headline, lede, funds, open interest, signals): {len(_own) + 1 - len(_refused)} of {len(_own) + 1} pass",
-               len(_own) == 7 and not _refused, "; ".join(_refused)[:600]))
+               # 8 since 29 Dec 2026: the sentence that dates each row by its own report (idea 506)
+               len(_own) == 8 and not _refused, "; ".join(_refused)[:600]))
 # the new values are a count of days and two plain counts: none of them is an amount of the report (the tester's
 # review, 21 Dec 2026: with no unit, 8 days passed as "8 contracts" and a count of signals as million barrels)
 _as_amounts = ["Funds' net position in WTI crude rose by 8 contracts.",
@@ -2717,7 +2718,8 @@ _long29 = _NewReport("cot_weekly")
 _long29.doc = dict(_long29.doc, narrative=dict(_long29.doc["narrative"], supporting=["A sentence that runs on. " * 400]))
 _cut29 = engine.report(_long29, "cot_weekly")
 checks.append(("a report's text is cut at its own bound, which lies between a reading's and the signals reading's",
-               engine.MAX_CONTEXT < engine.REPORT_MAX_CONTEXT <= 3000 < engine.SIGNALS_MAX_CONTEXT
+               # 3,200 since 29 Dec 2026 (was 3,000): the sentence that dates each row by its own report (idea 506)
+               engine.MAX_CONTEXT < engine.REPORT_MAX_CONTEXT <= 3200 < engine.SIGNALS_MAX_CONTEXT
                and engine.MAX_CONTEXT < len(_cut29.context) <= engine.REPORT_MAX_CONTEXT + 4 and _note29 in _cut29.context and _rules29 in _cut29.context,
                f"{len(_cut29.context)} characters, bound {engine.REPORT_MAX_CONTEXT}"))
 # ---- part B of the build list of 26 Dec 2026: the five contradictions read from commentary -------------------
@@ -4053,6 +4055,70 @@ checks.append(("the words of everyday answers are not taken for such claims",
                not any(_prose35.missing_data_claims(s) or _prose35.did_not_fetch_claims(s) for s in (
                    "No series fired this week.", "The 2027 figure is not available yet.", "No signal fires on refinery runs.",
                    "I checked the curve: backwardation is steep.")), ""))
+
+# 38. three findings of the adviser's answer review of 28 Dec 2026 (ideas 506, 507, 502; David's "go", 29 Dec 2026)
+# 506: a report whose rows in one section carry different dates says each row's own report and base
+checks.append(("506: a report section whose rows carry two dates names each row's own report (the stand-in: WTI 2026-12-16, Brent 2026-12-15)",
+               "Dates by row: WTI crude: the report of 2026-12-16; Brent crude (ICE): the report of 2026-12-15." in cot.context, cot.context[:500]))
+_rows38 = [{"section": "Managed money net", "label": "WTI crude", "period": "2026-12-21", "change_from": "2026-12-14"},
+           {"section": "Managed money net", "label": "Brent crude (ICE)", "period": "2026-12-22", "change_from": "2026-12-15"},
+           {"section": "Managed money net", "label": "Gasoil (ICE)", "period": "2026-12-22", "change_from": "2026-12-15"},
+           {"section": "Open interest", "label": "WTI crude", "period": "2026-12-21", "change_from": "2026-12-14"}]
+checks.append(("506: rows grouped by their report and the report their change is from; one date per section gives nothing",
+               engine._row_dates(_rows38) == [("WTI crude", "2026-12-21", "2026-12-14"), ("Brent crude (ICE) and Gasoil (ICE)", "2026-12-22", "2026-12-15")]
+               and engine._row_dates([r for r in _rows38 if r["label"] == "WTI crude"]) == [], str(engine._row_dates(_rows38))))
+
+
+class _Due38:
+    """The frozen source with a calendar of the next seven days."""
+
+    def __init__(self, inner, events):
+        self.inner, self.events = inner, events
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def action(self, name, body=None):
+        if name == "upcoming_events":
+            return {"events": self.events}
+        return self.inner.action(name, body)
+
+
+_ev38 = [{"label": "EIA Weekly Petroleum Status Report", "date": "2026-11-25T15:30:00Z"},
+         {"label": "CFTC Commitments of Traders (Monday positions)", "date": "2026-11-25"}]
+_w38 = _made32(lambda: _readings.watch(_Due38(source, _ev38), "week"))
+_w38none = _made32(lambda: _readings.watch(_Due38(source, []), "week"))
+checks.append(("507: the watch reading names the releases due in the next seven days, each with its day; none due, nothing said",
+               _w38 is not None and ("Scheduled in the next seven days: EIA Weekly Petroleum Status Report on 2026-11-25; "
+                                     "CFTC Commitments of Traders (Monday positions) on 2026-11-25.") in _w38.context
+               and _w38none is not None and "Scheduled in the next seven days" not in _w38none.context, (_w38.context if _w38 else "")[-300:]))
+
+
+def _kind38(question, readings=()):
+    ctx = _ctx27(source)
+    ctx.prompt = question
+    for r in readings:
+        ctx.deps.readings[r.key] = r
+    try:
+        _agent.grounded(ctx, DeskAnswer(facts=[_long37], summary="Oil rose.", caveats=["A caveat."]))
+        return ""
+    except _Retry as e:
+        return str(e)
+
+
+_k1 = _made27(lambda: _kind38("Is oil rising with volatility?")) or ""
+_k2 = _made27(lambda: _kind38("Is oil rising with volatility?", [_sig31])) or ""
+_k3 = _made27(lambda: _kind38("How volatile has WTI been lately?")) or ""
+checks.append(("502: a question of what kind of move this is is sent back to read the signals first; once read, it is not; "
+               "a question about one series' volatility is not",
+               "what kind of move this is" in _k1 and "what kind of move this is" not in _k2 and "what kind of move this is" not in _k3, _k1[:200]))
+checks.append(("502: the page's four questions of that group are read as such, its single-series ones are not",
+               all(_prose35.kind_of_move(q) for q in ("Is this week's oil price move about supply or about demand?",
+                                                      "Are oil and equities moving together or apart this week?",
+                                                      "Is oil rising with volatility?", "Is the oil price moving with stocks drawing or building?"))
+               and not any(_prose35.kind_of_move(q) for q in ("When did the WTI price level shift in the last three years?",
+                                                              "How volatile has WTI been lately?",
+                                                              "How closely have WTI and Brent moved together, and has that changed?")), ""))
 
 wrong = 0
 for what, ok, detail in checks:

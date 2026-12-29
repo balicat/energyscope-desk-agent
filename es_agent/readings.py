@@ -1032,6 +1032,27 @@ def _pct_change(hist: History, days: int) -> float | None:
     return round((v - base[-1]) / base[-1] * 100, 2) if base and base[-1] else None
 
 
+WATCH_DUE_DAYS, WATCH_DUE_MOST = 7, 6
+
+
+def _due_this_week(source: DataSource) -> str:
+    """The releases on the server's calendar in the next seven days, each with its day, or "" when none or the calendar
+    cannot be read. Dates only: the label and the day as the server gives them."""
+    from .sources import ServerError
+    try:
+        doc = source.action("upcoming_events", {"days": WATCH_DUE_DAYS})
+    except ServerError:
+        return ""
+    events = [e for e in ((doc or {}).get("events") or []) if isinstance(e, dict)] if isinstance(doc, dict) else []
+    said: list[str] = []
+    for e in events:
+        label, day = str(e.get("label") or "").strip(), str(e.get("date") or e.get("day") or "")[:10]
+        if label and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and f"{label} on {day}" not in said:
+            said.append(f"{label} on {day}")
+    more = f"; and {len(said) - WATCH_DUE_MOST} more" if len(said) > WATCH_DUE_MOST else ""
+    return "; ".join(said[:WATCH_DUE_MOST]) + more
+
+
 def watch(source: DataSource, window: str) -> Reading | None:
     """What a desk should look at: unusual moves, stretched positioning, curve change, stocks outside their
     seasonal range, and markets that usually move together going separate ways. A list of flags, each a
@@ -1097,6 +1118,11 @@ def watch(source: DataSource, window: str) -> Reading | None:
     values["flags"] = len(flags)
     context = ("Flags, in no order of importance: " + "; ".join(flags) + "." if flags
                else f"Nothing on the watchlist is outside its usual range over the {window}.")
+    # What is due: a watch list is also the week's calendar. A live answer gave the flags and the patterns and no word
+    # of the EIA and CFTC reports due two days later (the adviser's answer review, question 093, 28 Dec 2026; idea 507).
+    due = _due_this_week(source)
+    if due:
+        context += " Scheduled in the next seven days: " + due + "."
     return Reading(
         key=f"watch:{window}", title=f"What to watch: flags from prices, stocks, the curve and positioning over a {window}",
         period=latest, units="each item in its own units", series_ids=list(dict.fromkeys(ids)), values=values,

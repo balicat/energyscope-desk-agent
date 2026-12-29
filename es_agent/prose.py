@@ -2661,6 +2661,19 @@ _DID_NOT_FETCH = re.compile(r"\bI (?:did not|didn't|have not|haven't) (?:pull|fe
 _NOT_YET = re.compile(r"\byet\b|\bpublish\w*|\breleased?\b", re.I)
 
 
+# ---- a question of what kind of move this is (idea 502; the adviser's answer review, questions 051 to 055) ----------
+# The instructions send such a question to get_signals first; none of five live answers called it, and 051 ("Is oil
+# rising with volatility?") could not answer what `oil_and_volatility_up` reads. Read from the QUESTION, as the page's
+# group "What kind of move this is" words it; a question about one series' level or history is not one of them.
+_KIND_OF_MOVE = re.compile(r"\b(?:about supply or (?:about )?demand|supply or demand|squeeze or (?:a )?glut|kind of move|"
+                           r"moving together or apart|(?:rising|falling|moving) with volatility|"
+                           r"moving with stocks (?:drawing|building)|about money)\b", re.I)
+
+
+def kind_of_move(asked: str | None) -> bool:
+    return bool(asked and _KIND_OF_MOVE.search(asked))
+
+
 def missing_data_claims(text: str) -> list[str]:
     out = []
     for sentence in re.split(r"(?<=[.!?;])\s+", text or ""):
