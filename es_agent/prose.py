@@ -299,6 +299,16 @@ _PLAIN_WORDS = {"a", "an", "the", "to", "of", "at", "in", "on", "by", "for", "an
                 "are", "be", "as", "up", "down", "over", "under", "than", "per", "its", "it", "this", "that"}
 
 
+# The day a reading's own text gives as the start of what it counts, and the one place its year may be written. The
+# record reading says "the data begin on 1990-01-05 and the condition could first be tested on 1994-12-30 ... it held
+# in 25 episodes"; the live model wrote "has held in 25 episodes since 1994", true, and the bare year was sent back
+# in 5 of the 11 live gate runs of 27 to 29 Dec 2026. Only after the noun of a count and "since": "the highest since
+# 1994" and "has risen since 1994" say something no reading counted. The count starts on the day the condition
+# could first be tested, where the text gives one, and else on the day the data begin: never on another day of the
+# text ("the latest began on 2026-04-30" made "25 episodes since 2026" pass in the first form of this rule).
+_TESTED_FROM = re.compile(r"\bcould first be tested on ((?:19|20)\d\d)-\d\d-\d\d")
+_DATA_FROM = re.compile(r"\bThe data begin on ((?:19|20)\d\d)-\d\d-\d\d")
+_SINCE_A_START = re.compile(r"\b(?:episodes?|times|weeks)\s+since\s+$", re.I)
 _COMPOUND = re.compile(r"\d+(?:[-,:]\d+)+|\d+-[A-Za-z]+")    # 3-2-1, 2027-01, 1,1, 2:1, 20-day
 # segments.1.count, metric.crack_321_z, value_in_2021: a letter somewhere, so a decimal (92.94) is never one
 _IDENT = re.compile(r"(?=[\w.]*[A-Za-z])[A-Za-z0-9]+(?:[._][A-Za-z0-9]+)+")
@@ -387,6 +397,9 @@ class Pool:
     idents: set[str] = field(default_factory=set)      # key-like identifiers: segments.1.count, value_in_2021
     key_numbers: set[str] = field(default_factory=set)  # plain numbers of keys and ids: a window, written with its noun
     key_years: set[str] = field(default_factory=set)    # years of keys and ids: written only where a year goes
+    # years of the days a reading's own text gives as the start of what it counts ("the condition could first be
+    # tested on 1994-12-30"): written only as "episodes since 1994" (`_SINCE_A_START`)
+    start_years: set[str] = field(default_factory=set)
     signed: set[str] = field(default_factory=set)        # numbers a name writes with a sign: the -2 and +2 of a scale
     tokens: set[str] = field(default_factory=set)   # names that mix letters and digits: M12, PF4
     hyphens: set[str] = field(default_factory=set)  # whole numbers of a hyphenated term of a text: the 12 of 12-month
@@ -527,6 +540,7 @@ class Pool:
                 self.dates.add(dt.date.fromisoformat(d))
             except ValueError:
                 pass
+        self.start_years |= set(_TESTED_FROM.findall(text) or _DATA_FROM.findall(text))
         # A whole number that is part of a hyphenated term of the text ("12-month roll yield", "3-2-1") may be
         # written the same way, hyphenated. Not a digit of a decimal (the 8 of "1.8-sigma"), and not the number on
         # its own: "fell by 8 million barrels" passed on that 8 until the adversary's round 3 (21 Nov 2026).
@@ -1090,6 +1104,8 @@ def text_problems(text: str, pool: Pool) -> list[str]:
             continue  # "the 2027-12 contract": a delivery month a tool returned, and the word names the contract
         if not glued and not unit.any() and pool.named(clean, start, end, tok):
             continue  # a number of a name, written beside its name's own words and without a unit of its own
+        if not glued and not unit.any() and tok in pool.start_years and _SINCE_A_START.search(clean[max(0, start - 24):start]):
+            continue  # "in 25 episodes since 1994": the year of the day the reading's count starts, after its count
         if not glued and not unit.any() and tok in pool.period_values and _period_year_position(clean, start, end) \
                 and _tied(clean, start, end, tok, pool, clocks):
             continue  # "105.64 mb/d for 2026": a yearly series' own year, where a year goes, beside ITS figure
@@ -2802,6 +2818,30 @@ def direction_problems(answer: DeskAnswer, text: str | None = None) -> list[str]
     return _direction_released(answer, normal(answer.summary if text is None else text))
 
 
+# "Growth was revised down by 0.06 from the 2026-11 edition's 1.97": the 0.06 was revised down, and the 1.97 is what
+# it was revised FROM, a rise that the word "growth" names. The look back for the direction of 1.97 took "down", the
+# nearest direction word, over the other figure, and a true sentence the outlook reading's own text leads to
+# ("... was +1.97: growth revised down by 0.06") was sent back in 4 of the 11 live gate runs of 27 to 29 Dec 2026.
+# A direction word is bound elsewhere when it stands right before another figure (with or without "by") and "from"
+# stands between that figure and this one. A direction word of this figure's own between the two is nearer and is
+# read first, as before. Then the words before the bound one are read in its place, and there "growth" says a rise:
+# nowhere else, where it can stand nearer a figure than the verb that says which way it went ("EIA cut demand
+# growth by 0.06").
+_BEFORE_A_BOUND_WORD = 5
+_BASE_SAYS = {"growth": "rise"}
+
+
+def _bound_elsewhere(toks: list[tuple[str, str]], i: int) -> int | None:
+    """The place in `toks` of a direction word that belongs to the figure before the one at `i`, or None."""
+    j = next((j for j in range(i - 1, max(0, i - 8) - 1, -1) if toks[j][0] == "num"), None)
+    if j is None:
+        return None
+    if ("word", "from") not in toks[j + 1:i] or ("word", "by") in toks[j + 1:i]:
+        return None   # "down by 0.24 from the 2026-11 edition and by 1.08": the 1.08 is a second change, not what the first started from
+    k = j - 2 if j >= 2 and toks[j - 1] == ("word", "by") else j - 1
+    return k if k >= 0 and toks[k][0] == "word" and toks[k][1] in _CHANGE_UP | _CHANGE_DOWN else None
+
+
 def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str]:
     """Direction words that contradict the data, and quoted changes with no direction at all.
     Reads the summary, or `text` when one of the model's caveats is being checked."""
@@ -2866,7 +2906,13 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 closed = max((c for p, c in zip(earlier, earlier[1:])
                               if (re.match(r"\s*([A-Za-z]+)", sentence[p + 1:c]) or [""] * 2)[1].lower() in _CLAUSE_OPENS
                               or _CLAUSE_JOINS.match(sentence, c + 1)), default=-1)
-                before = [w for (k, w), at in zip(reversed(toks[max(0, i - 8):i]), reversed(found[max(0, i - 8):i])) if k == "word" and at.start() > closed]
+                # a direction word with a figure of its own between it and this one belongs to that figure
+                # (_bound_elsewhere); what is read in its place are the words that stand before it
+                bound = _bound_elsewhere(toks, i)
+                first = max(0, i - 8) if bound is None else max(0, bound - _BEFORE_A_BOUND_WORD)
+                before = [_BASE_SAYS.get(w, w) if bound is not None and j < bound else w
+                          for j, (k, w), at in zip(range(i - 1, first - 1, -1), reversed(toks[first:i]), reversed(found[first:i]))
+                          if k == "word" and at.start() > closed and j != bound]
                 # the change of a curve's gap may be said with widened / narrowed: "the gap widened by 1.46" is the
                 # sentence the live model writes first, and it was sent back in 4 of 6 answers (a paid check, 22 Dec 2026)
                 wide = gap_words if gap_words and _quotes(gap_words[2], n, dp) else None
@@ -2887,6 +2933,17 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                         after.append(w)
                     said = next((w in _AFTER_UP or bool(wide and w in wide[0]) for w in after
                                  if w in _AFTER_UP | _AFTER_DOWN or (wide and w in wide[0] | wide[1])), None)
+                if said is None and i >= 3 and toks[i - 2:i] == [("word", "and"), ("word", "by")]:
+                    # "revised down by 0.24 from the 2026-11 edition's 4.05 and by 1.08 over three editions": the
+                    # second change shares the word of the one before it, the nearest "<word> by <figure>" of the
+                    # same clause. Past the eight words of the look back it was "a change and the sentence does not
+                    # say which way": 4 of the 11 live gate runs of 27 to 29 Dec 2026. A comma right before the "and"
+                    # does not part the two ("... from 74.00 in the edition of 2026-09, and by 31.17 since ..."):
+                    # it closes a clause for a word, and here the figure itself says it goes on.
+                    edge = -1 if not sentence[closed + 1:found[i - 2].start()].strip() else closed
+                    said = next((toks[m][1] in up for m in range(i - 3, -1, -1)
+                                 if found[m].start() > edge and toks[m][0] == "word" and toks[m][1] in up | down
+                                 and toks[m + 1] == ("word", "by") and toks[m + 2][0] == "num"), None)
                 if said is None and loud:
                     # The message gives the three forms a sentence can take, with this change's own direction. Until
                     # 21 Dec 2026 it said "write rose or fell (or up, down, a sign) right beside it", and the live

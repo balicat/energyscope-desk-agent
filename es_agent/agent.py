@@ -152,7 +152,9 @@ How to work
   unchanged. A spread comes back with its own history (`context`) when the two series are of one kind, and
   with a `note` when they are not: use the first, respect the second. Prefer daily (D) or weekly (W) series unless asked otherwise.
 - Never compute, convert or estimate a number yourself. If you need a difference, a ratio or a comparison, a tool
-  must return it.
+  must return it. Asked for two prices or two levels, give the two as the tools returned them; do not add the
+  gap between them ("that puts one about so much above the other"): it is a number of your own, and only
+  get_spread may give it.
 - Use the fewest tool calls that answer the question asked. Do not fetch context nobody asked for (the second
   look a reading lists is the one exception), and do not call a second tool for a number a reading already gave you. A question with several parts needs several
   calls; make them together.
@@ -1293,7 +1295,9 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         problems.append(f"The answer says something is not in the data ({prose.missing_data_claims(said)[0]!r}), and no search was "
                         "made in this run. Search for it first (search_series, a few plain words), and say it is missing only if "
                         "the search finds nothing.")
-    if prose.did_not_fetch_claims(said):
+    # nor this for a refusal: "I have not fetched any data for it" closes an answer to "Who will win the next
+    # election?", true and with nothing to fetch (sent back in the gate's live run of 29 Dec 2026 and in a probe)
+    if prose.did_not_fetch_claims(said) and not refusal:
         problems.append(f"The answer tells the reader what it did not fetch ({prose.did_not_fetch_claims(said)[0]!r}). If it matters "
                         "to the question, make the call and say what it showed; if not, leave it out.")
     if prose.echoes(answer.summary, asked, prose.ECHO_SUMMARY):

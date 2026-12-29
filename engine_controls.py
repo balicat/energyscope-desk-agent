@@ -4131,6 +4131,40 @@ checks.append(("502: the page's four questions of that group are read as such, i
                                                               "How volatile has WTI been lately?",
                                                               "How closely have WTI and Brent moved together, and has that changed?")), ""))
 
+# 39. the regular retries of the release gate (the live runs of 27 to 29 Dec 2026)
+# a refusal that says it fetched nothing is true and has nothing to fetch; an answer that shows a fact is still held
+_off39 = _made27(lambda: _sent_back37("This is outside the energy markets this desk covers, and I have not fetched any data for it.", facts=[])) or ""
+_has39 = _made27(lambda: _sent_back37("WTI rose on the week, and I did not check the forward curve.")) or ""
+checks.append(("a refusal (no facts, no readings) that says it fetched nothing is not sent back for it; an answer with a fact still is",
+               "what it did not fetch" not in _off39 and "what it did not fetch" in _has39, (_off39 + " | " + _has39)[:300]))
+# the suite's follow-up carries an earlier turn written from the data the run reads: that data's own WTI day and value
+import run_evals as _re39  # noqa: E402
+from es_agent.agent import read_fact as _read39  # noqa: E402
+
+
+class _Later39:
+    """The frozen data with one more WTI day."""
+    def __init__(self, inner):
+        self.inner = inner
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def history(self, series_id, start=None):
+        rows = list(self.inner.history(series_id, start=start))
+        return rows + [(rows[-1][0] + _dt.timedelta(days=41), 86.64)] if series_id == _re39.WTI and rows else rows
+
+
+_turn39 = _re39.follow_up_on(_Later39(source))
+_wti39 = _read39(source, _re39.WTI, None)
+_frozen39 = _re39.follow_up_on(source)
+checks.append(("the suite's follow-up: on the frozen data its earlier turn carries the frozen data's own WTI day and value",
+               f"A: WTI spot was {_wti39.value:.2f} {_wti39.units} on {_wti39.period}." in _frozen39
+               and _frozen39.endswith("New question: And Brent?") and _frozen39.split("A: ")[0] == _re39.FOLLOW_UP.split("A: ")[0], _frozen39[-160:]))
+checks.append(("the suite's follow-up: on later data the earlier turn carries that data's own WTI day and value, and the question is unchanged",
+               _turn39 != _re39.FOLLOW_UP and f"WTI spot was 86.64 {_wti39.units} on {_wti39.period + _dt.timedelta(days=41)}." in _turn39
+               and _turn39.endswith("New question: And Brent?"), _turn39[-160:]))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

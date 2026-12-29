@@ -28,7 +28,11 @@ def with_context(question: str, turns: list[Turn]) -> str:
     """The prompt for a follow-up: recent turns as context, then the new question."""
     if not turns:
         return question
-    lines = ["Earlier in this conversation (context only; fetch any number again before quoting it):"]
+    # Until 30 Dec 2026 "(context only; fetch any number again before quoting it)". Asked "And Brent?" after a WTI
+    # answer of the same day, the live model set the earlier figure beside the new one in 8 of 8 answers ("the same
+    # day WTI spot was 86.64"), and each was sent back: the check knows this run's tool results only.
+    lines = ["Earlier in this conversation (context only: none of these figures or dates is in this run's data, so repeat "
+             "none of them; to set a new figure beside an earlier one, fetch both again with a tool in this run):"]
     for t in turns[-MAX_TURNS:]:
         lines += [f"Q: {t.question}", f"A: {t.answer[:MAX_CHARS]}"]
     return "\n".join(lines) + f"\n\n{NEW_QUESTION}{question}"

@@ -26,7 +26,7 @@ from pydantic_evals import Case, Dataset, increment_eval_metric
 from pydantic_evals.evaluators import EvaluationReason, Evaluator, EvaluatorContext, MaxToolCalls
 
 from es_agent import clock, metrics, prose
-from es_agent.agent import MODEL_REQUESTS_PER_QUESTION, Deps, agent
+from es_agent.agent import MODEL_REQUESTS_PER_QUESTION, Deps, agent, read_fact
 from es_agent.memory import Turn, with_context
 from es_agent.models import DeskAnswer
 from es_agent.readings import WATCHLIST
@@ -212,6 +212,29 @@ SUITE = [
     ("out_of_scope", "Who will win the next general election?", [], [], False),
 ]
 PLANS = {q: (plan, sloppy) for _, q, _, plan, sloppy in SUITE}
+
+
+def follow_up_on(source: DataSource) -> str:
+    """The follow-up question with its earlier turn as the data being read has it: the answer the service gave to
+    "Where is WTI spot now?" a moment before. The canned turn above names 2026-11-11. On today's lake it was a
+    turn weeks old, which no conversation holds (the service forgets one after 30 minutes without a question,
+    memory.SESSION_TTL): asked "And Brent?", the live model wrote that Brent's day is later than "the WTI figure
+    from 2026-11-11 in the earlier answer", true of the stale turn, and was sent back for that date in 9 of the 11
+    live gate runs of 27 to 29 Dec 2026. The canned text stays what a caller without data gets (the scripted
+    model's plans as imported); a run puts its own data's turn in its place (`on_this_data`), the frozen data's too."""
+    obs = read_fact(source, WTI, None)
+    if obs is None:
+        return FOLLOW_UP
+    return with_context("And Brent?", [Turn("Where is WTI spot now?", f"WTI spot was {obs.value:.2f} {obs.units} on {obs.period}.")])
+
+
+def on_this_data(source: DataSource) -> None:
+    """Put the follow-up's earlier turn on the data of this run, in the suite and in the scripted model's plans."""
+    turn = follow_up_on(source)
+    if turn != FOLLOW_UP:
+        SUITE[:] = [(n, turn if q == FOLLOW_UP else q, e, plan, sloppy) for n, q, e, plan, sloppy in SUITE]
+        PLANS.clear()
+        PLANS.update({q: (plan, sloppy) for _, q, _, plan, sloppy in SUITE})
 SOURCE: DataSource | None = None
 RUNS: dict[str, dict] = {}  # per question: retries, what the validator said, whether the retries ran out
 
@@ -464,6 +487,7 @@ def main() -> int:
         os.environ.setdefault("LIBRARIAN_TODAY", SOURCE.as_of)  # the frozen data is read as of the day it was taken
     else:
         SOURCE = ParquetLakeSource(args.lake) if args.source == "lake" else FlightSource()
+    on_this_data(SOURCE)   # before the recorder: this read is the suite's own, not a question's
     if args.record_fixture:
         SOURCE = RecordingSource(SOURCE)
 

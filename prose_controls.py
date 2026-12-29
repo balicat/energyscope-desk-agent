@@ -1655,6 +1655,77 @@ OUTLOOK_LIMIT = [
     ("outlook: Brent's forecast said of WTI", dict(readings=[ol_brent], summary="EIA's latest outlook puts WTI for 2027 at 85.17 dollars per barrel.")),
 ]
 
+# ---- the regular retries of the release gate (the live runs of 27 to 29 Dec 2026) -------------------------------------
+# Sentences the live model writes in most runs and the check sent back, each true: the figure a revision starts
+# FROM took the revision's own direction word ("growth was revised down by 0.06 from the 2026-11 edition's 1.97"),
+# and the year of the day a record's count starts from had no place ("in 25 episodes since 1994").
+_E27 = "EIA's outlook for 2027 "
+rec_since = rec_crude.model_copy(update={"context": "The data begin on 1990-01-05 and the condition could first be tested on 1994-12-30 "
+                                                     "(it needs five earlier years). " + rec_crude.context
+                                                     + " The latest began on 2019-04-30."})
+rec_data = rec_crude.model_copy(update={"context": "The data begin on 1990-01-05. " + rec_crude.context + " The latest began on 2019-04-30."})
+_STOCKS = "US commercial crude stocks are below every level of the same week in the previous five years"
+OUTLOOK_RIGHT += [
+    dict(readings=[ol_cons], summary=_E27 + "has consumption rising by 1.91 million barrels per day, and growth was revised down by 0.06 from the 2026-11 edition's 1.97."),
+    dict(readings=[ol_cons], summary=_E27 + "has consumption rising by 1.91, with growth revised down by 0.06 from the 2026-11 edition's 1.97."),
+    dict(readings=[ol_cons], summary=_E27 + "has a rise of 1.91; the growth figure was revised down by 0.06 from the 1.97 of the 2026-11 edition."),
+    dict(readings=[ol_cons], summary=_E27 + "has a rise of 1.91, against a rise of 1.97 in the 2026-11 edition, so growth was revised down by 0.06."),
+    dict(readings=[ol_bal], summary=_E27 + "shows a world surplus of 3.81 million barrels per day, revised down by 0.24 from the 2026-11 edition's 4.05."),
+    dict(readings=[rec_since], summary=_STOCKS + ", and that has held in 17 episodes since 1994."),
+    dict(readings=[rec_since], summary=_STOCKS + ": 17 episodes since 1994."),
+    # the word bound without "by"; and a record whose text gives no day it could first be tested on: the data's start
+    dict(readings=[ol_cons], summary=_E27 + "has a rise of 1.91, with growth trimmed 0.06 from the 2026-11 edition's 1.97."),
+    dict(readings=[rec_data], summary=_STOCKS + ", and that has held in 17 episodes since 1990."),
+    # a second change that shares the word of the first: "<word> by A ... and by B"
+    dict(readings=[ol_bal], summary="EIA's outlook in its 2026-12 edition shows a world surplus for 2027 of 3.81 million barrels per day, "
+                                    "though that was revised down by 0.24 from the 2026-11 edition and by 1.08 over three editions."),
+    dict(readings=[ol_bal], summary=_E27 + "shows a surplus of 3.81, revised down by 0.24 from the 2026-11 edition's 4.05 and by 1.08 over three editions."),
+    # the word shared is one that has a figure of its own after "by": a direction word without one, nearer, is passed over
+    dict(readings=[ol_bal], summary=_E27 + "shows a surplus of 3.81, revised down by 0.24 from the 4.05 that followed a rise in the edition "
+                                           "of 2026-11 a month before and by 1.08 over three editions."),
+    # a comma before the "and" does not part the second change from the word it shares (the live draft of 29 Dec 2026)
+    dict(readings=[ol_brent], summary=_E27 + "puts Brent at 85.17 dollars per barrel. It was revised up by 11.17 over three editions from 74.00 "
+                                             "in the edition of 2026-09, and by 31.17 since the first edition covering 2027."),
+    # a figure with "by" before it is a second change, never what the first one started from
+    dict(readings=[ol_bal], summary=_E27 + "shows a surplus of 3.81, revised down by 0.24 from the 2026-11 edition, by 1.08 over three editions."),
+    dict(readings=[ol_brent], summary=_E27 + "puts Brent at 85.17 dollars per barrel: revised down by 0.83 in one edition but up by 11.17 over three "
+                                      "editions from the 74.00 of the edition of 2026-09 and by 31.17 since the first edition."),
+]
+OUTLOOK_WRONG += [
+    # the tester's (29 Dec 2026): the figure is a rise, and no other figure takes the word
+    ("base of a revision: 'revised down to' a rise", dict(readings=[ol_cons], summary=_E27 + "has consumption growth revised down to 1.97."), "described as a fall"),
+    ("base of a revision: the revision itself the wrong way", dict(readings=[ol_cons],
+        summary=_E27 + "has consumption growth revised up by 0.06 from the 2026-11 edition's 1.97."), "'0.06' is described as a rise"),
+    ("base of a revision: the base called a decline", dict(readings=[ol_cons],
+        summary=_E27 + "has the decline revised down by 0.06 from the 2026-11 edition's 1.97."), "'1.97' is described as a fall"),
+    ("base of a revision: the base called a fall, the word further back", dict(readings=[ol_cons],
+        summary=_E27 + "has consumption falling, a fall revised down by 0.06 from the 2026-11 edition's 1.97."), "'1.97' is described as a fall"),
+    ("base of a revision: a rise said as 'down by ... from' a year", dict(readings=[ol_cons], summary=_E27 + "has consumption down by 1.97 from 2026."), "described as a fall"),
+    ("base of a revision: a fall named right before the base", dict(readings=[ol_cons], summary=_E27 + "cut 0.06 from the edition's fall of 1.97."), "'1.97' is described as a fall"),
+    ("base of a revision: the surplus revised the wrong way", dict(readings=[ol_bal],
+        summary=_E27 + "shows a surplus of 3.81, revised up by 0.24 from the 2026-11 edition's 4.05."), "'0.24' is described as a rise"),
+    ("a second change: 'and by' a figure that went the other way", dict(readings=[ol_bal],
+        summary=_E27 + "shows a surplus of 3.81, revised down by 0.24 from the 2026-11 edition's 4.05 and by 1.72 since the first edition."), "'1.72' is described as a fall"),
+    ("a second change: 'and by' after a word of the wrong way", dict(readings=[ol_brent],
+        summary=_E27 + "puts Brent at 85.17 dollars per barrel: revised down by 0.83 in one edition and by 11.17 over three editions from "
+                       "the 74.00 of the edition of 2026-09."), "'11.17' is described as a fall"),
+    ("a second change: ', and by' a figure that went the other way", dict(readings=[ol_brent],
+        summary=_E27 + "puts Brent at 85.17 dollars per barrel. It was revised up by 11.17 over three editions from 74.00 in the edition "
+                       "of 2026-09, and by 0.83 from the edition of 2026-11."), "'0.83' is described as a rise"),
+    # the word of a clause that "while" opens and a comma closes is not shared across it, as for any figure
+    ("a second change: the word stands in an earlier clause", dict(readings=[ol_bal],
+        summary="While EIA's outlook for 2027 has the surplus down by 0.24 in one edition, the revision over three editions is larger and by 1.08."),
+     "'1.08' is a change and the sentence does not say which way"),
+    ("a count's start: the year with no count before it", dict(readings=[rec_since], summary=_STOCKS + ", the lowest since 1994."), "1994"),
+    ("a count's start: the year said of a price move", dict(readings=[rec_since], summary=_STOCKS + ", and WTI has risen since 1994."), "1994"),
+    ("a count's start: a year the reading does not start from", dict(readings=[rec_since], summary=_STOCKS + ", and that has held in 17 episodes since 1987."), "1987"),
+    ("a count's start: the year the latest episode began in", dict(readings=[rec_since], summary=_STOCKS + ", and that has held in 17 episodes since 2019."), "2019"),
+    ("a count's start: the data's first year where the text gives a later day it could first be tested on",
+     dict(readings=[rec_since], summary=_STOCKS + ", and that has held in 17 episodes since 1990."), "1990"),
+    ("a count's start: the year as an amount", dict(readings=[rec_since], summary=_STOCKS + ", and WTI stood at 1994 dollars per barrel."), "1994"),
+    ("a count's start: the year of a reading whose text names no start", dict(readings=[rec_crude], summary=_STOCKS + ", and that has held in 17 episodes since 1994."), "1994"),
+]
+
 
 def problems(kw: dict) -> list[str]:
     a = DeskAnswer(**{"facts": [], **kw})
