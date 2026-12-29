@@ -1038,6 +1038,8 @@ WATCH_DUE_DAYS, WATCH_DUE_MOST = 7, 6
 def _due_this_week(source: DataSource) -> str:
     """The releases on the server's calendar in the next seven days, each with its day, or "" when none or the calendar
     cannot be read. Dates only: the label and the day as the server gives them."""
+    from .engine import _positions_dated
+    from .releases import from_publisher, holiday_in_the_way
     from .sources import ServerError
     try:
         doc = source.action("upcoming_events", {"days": WATCH_DUE_DAYS})
@@ -1046,9 +1048,16 @@ def _due_this_week(source: DataSource) -> str:
     events = [e for e in ((doc or {}).get("events") or []) if isinstance(e, dict)] if isinstance(doc, dict) else []
     said: list[str] = []
     for e in events:
+        e = _positions_dated(e)   # "(Monday positions)" -> "(positions of 2026-12-28)", as the calendar reading writes it
         label, day = str(e.get("label") or "").strip(), str(e.get("date") or e.get("day") or "")[:10]
-        if label and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and f"{label} on {day}" not in said:
-            said.append(f"{label} on {day}")
+        if not (label and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)):
+            continue
+        item = f"{label} on {day}"
+        hit = None if from_publisher(e) else holiday_in_the_way(dt.date.fromisoformat(day))
+        if hit:     # a usual weekday, not the publisher's own date, beside a US public holiday: the day may move
+            item += f" (listed by its usual day, beside {hit[1]}, a US public holiday: the day may move)"
+        if item not in said:
+            said.append(item)
     more = f"; and {len(said) - WATCH_DUE_MOST} more" if len(said) > WATCH_DUE_MOST else ""
     return "; ".join(said[:WATCH_DUE_MOST]) + more
 

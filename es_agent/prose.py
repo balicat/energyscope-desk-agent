@@ -2651,7 +2651,7 @@ def _comparison_problems(answer: DeskAnswer, text: str) -> list[str]:
 # A claim that a SERIES is missing: the 084 form. "Are not in the data" and "the data holds no ..." also repeat what a
 # reading itself says it could not check (a condition with no value), where a search would find nothing new: the
 # release gate of 29 Dec 2026 sent two such true sentences back.
-_NO_DATA = re.compile(r"\b(?:(?:has|have|holds|contains) no (?:[\w-]+ )?series\b|there (?:is|are) no (?:[\w-]+ )?series\b|"
+_NO_DATA = re.compile(r"\b(?:(?:has|have|holds|contains) no (?:[\w-]+ ){0,4}series\b|there (?:is|are) no (?:[\w-]+ ){0,4}series\b|"
                       r"no (?:data )?series (?:for|on|of|weighted|that|covering|about|with)\b)", re.I)
 _DID_NOT_FETCH = re.compile(r"\bI (?:did not|didn't|have not|haven't) (?:pull|fetch|retrieve|check|look|request|query|call|get)\w*\b", re.I)
 

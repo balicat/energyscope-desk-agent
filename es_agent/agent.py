@@ -1278,7 +1278,10 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
                                    metrics.direction_problems(answer) + (metrics.direction_problems(cited) if named else [])))
     # A question of what kind of move this is reads the server's patterns first (idea 502, 29 Dec 2026): the
     # instruction alone did not hold in five live answers of 28 Dec
-    if prose.kind_of_move(asked) and not any(k.startswith("signals:") for k in ctx.deps.readings):
+    # called counts as read: when the server's signals fail, _server keeps no reading, and every draft would be sent
+    # back until the run ran out (the tester's review of 29 Dec 2026)
+    if prose.kind_of_move(asked) and not any(c.get("tool") == "get_signals" for c in ctx.deps.calls.values()) \
+            and not any(k.startswith("signals:") for k in ctx.deps.readings):
         problems.append("This question asks what kind of move this is, which the server's patterns were written for: call "
                         "get_signals (and get_forming) first, lead with what fires for the things asked about, then the figures.")
     # "The data has no X" with no search in the run, and what the answer did not fetch (idea 501, 29 Dec 2026)

@@ -4015,6 +4015,8 @@ _gate37 = [("The most unusual moves over the week were a rise in WTI spot to 86.
            ("The larger move was in Brent spot, up 9.72 dollars, beside Brent funds' net position up 57,488 contracts.", [_brent37, _icemm37])]
 checks.append(("the gate's two true sentences pass: 'most unusual' is no claim of size, and changes in other units are not compared",
                all(_cmp37(s, fs) == [] for s, fs in _gate37), str([_cmp37(s, fs) for s, fs in _gate37])))
+checks.append(("a missing series with a few words before 'series' is a claim (the tester, 15:16: 'no Japanese LNG price series')",
+               bool(_prose35.missing_data_claims("The lake has no Japanese LNG price series.")), ""))
 checks.append(("a reading's own 'not in the data' or 'holds no news' is not taken for a missing series",
                not any(_prose35.missing_data_claims(s) for s in ("European stocks are not in the data, so three patterns could not be checked.",
                                                                   "The data holds no news on why the price moved.")), ""))
@@ -4084,21 +4086,27 @@ class _Due38:
         return self.inner.action(name, body)
 
 
-_ev38 = [{"label": "EIA Weekly Petroleum Status Report", "date": "2026-11-25T15:30:00Z"},
+# the EIA report with the publisher's own date; the CFTC's by its usual weekday, the day before Thanksgiving
+_ev38 = [{"label": "EIA Weekly Petroleum Status Report", "date": "2026-11-25T15:30:00Z", "basis": "publisher"},
          {"label": "CFTC Commitments of Traders (Monday positions)", "date": "2026-11-25"}]
 _w38 = _made32(lambda: _readings.watch(_Due38(source, _ev38), "week"))
 _w38none = _made32(lambda: _readings.watch(_Due38(source, []), "week"))
 checks.append(("507: the watch reading names the releases due in the next seven days, each with its day; none due, nothing said",
-               _w38 is not None and ("Scheduled in the next seven days: EIA Weekly Petroleum Status Report on 2026-11-25; "
-                                     "CFTC Commitments of Traders (Monday positions) on 2026-11-25.") in _w38.context
+               _w38 is not None and "Scheduled in the next seven days: EIA Weekly Petroleum Status Report on 2026-11-25; " in _w38.context
+               # the CFTC's label by its positions' day (as the calendar reading writes it), and the holiday said for a usual
+               # weekday, never for a publisher's own date (the tester's review of 29 Dec 2026, 15:06)
+               and "CFTC Commitments of Traders (positions of 2026-11-23) on 2026-11-25 (listed by its usual day, beside" in _w38.context
+               and "Monday positions" not in _w38.context and _w38.context.count("the day may move") == 1
                and _w38none is not None and "Scheduled in the next seven days" not in _w38none.context, (_w38.context if _w38 else "")[-300:]))
 
 
-def _kind38(question, readings=()):
+def _kind38(question, readings=(), called=()):
     ctx = _ctx27(source)
     ctx.prompt = question
     for r in readings:
         ctx.deps.readings[r.key] = r
+    for i, tool in enumerate(called):
+        ctx.deps.calls[f"c{i}"] = {"tool": tool, "args": {}}
     try:
         _agent.grounded(ctx, DeskAnswer(facts=[_long37], summary="Oil rose.", caveats=["A caveat."]))
         return ""
@@ -4109,9 +4117,12 @@ def _kind38(question, readings=()):
 _k1 = _made27(lambda: _kind38("Is oil rising with volatility?")) or ""
 _k2 = _made27(lambda: _kind38("Is oil rising with volatility?", [_sig31])) or ""
 _k3 = _made27(lambda: _kind38("How volatile has WTI been lately?")) or ""
+# get_signals called and refused by the server: no reading, and the send-back must not repeat until the run runs out
+_k4 = _made27(lambda: _kind38("Is oil rising with volatility?", called=["get_signals"])) or ""
 checks.append(("502: a question of what kind of move this is is sent back to read the signals first; once read, it is not; "
                "a question about one series' volatility is not",
-               "what kind of move this is" in _k1 and "what kind of move this is" not in _k2 and "what kind of move this is" not in _k3, _k1[:200]))
+               "what kind of move this is" in _k1 and "what kind of move this is" not in _k2 and "what kind of move this is" not in _k3
+               and "what kind of move this is" not in _k4, _k1[:200]))
 checks.append(("502: the page's four questions of that group are read as such, its single-series ones are not",
                all(_prose35.kind_of_move(q) for q in ("Is this week's oil price move about supply or about demand?",
                                                       "Are oil and equities moving together or apart this week?",
