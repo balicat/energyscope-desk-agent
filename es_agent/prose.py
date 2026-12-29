@@ -2497,13 +2497,15 @@ def _record_count_problems(answer: DeskAnswer, text: str) -> list[str]:
 # a server whose rule reads the level has no such muddle to make.
 SEASON_LINES: dict[str, dict] = {
     "refinery_util_pctl": {"level": "refinery_util", "series": ("PET.WPULEUS3.W",), "signals": ("refinery_strong", "refinery_weak"),
-                           "about": re.compile(r"\brefin|\butili[sz]ation\b|\bruns\b", re.I),
+                           "about": re.compile(r"\brefin|\butili[sz]ation\b|\bruns\b|\bcapacity\b|\bplants?\b", re.I),
                            "level_words": "refinery utilisation in percent of capacity",
                            "rank_words": "a percentile of the same week in the ten prior years"},
 }
-_SEASON_WORDS = re.compile(r"percentile|same week|prior years|earlier years|season|for the week", re.I)
+# the percentile's own words: "season" or "for the week" alone also stand beside a level ("for the week was 95.7%",
+# "in this season"; the tester's L1 of 29 Dec 2026), so they do not say that a line is a percentile
+_SEASON_WORDS = re.compile(r"percentile|same week|prior years|earlier years", re.I)
 _PERCENT_AFTER = re.compile(r"\s*(?:%|per[ -]?cent\b)", re.I)
-_PERCENTILE_AFTER = re.compile(r"(?:st|nd|rd|th)?\s*percentile\b", re.I)
+_PERCENTILE_AFTER = re.compile(r"(?:st|nd|rd|th)?\s*(?:[a-z-]+\s+)?percentile\b", re.I)   # "95.7 seasonal percentile" too
 
 
 def _of_key(values: dict, name: str) -> set[float]:

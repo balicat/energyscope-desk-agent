@@ -222,10 +222,10 @@ with tempfile.TemporaryDirectory() as folder:
     gone_line = {**cut_line, "left_out": [], "undelivered": {"gone_after_seconds": 6.2}}
     shown_gone, shown_kept = why.one(gone_line, {}), why.one(cut_line, {})
     told = why.summary([shown_gone[1], shown_kept[1]])
-    check("  not delivered: the visitor was found gone 6.2 s after asking; the answer was made and went to nobody" in shown_gone[0]
+    check("  not delivered: the visitor seemed gone 6.2 s after asking; the answer was made and most likely read by nobody" in shown_gone[0]
           and not any("not delivered" in x for x in shown_kept[0])
-          and "  1 finished with nobody to send them to (the visitor had gone after the turn came)" in told
-          and not any("nobody to send" in x for x in why.summary([shown_kept[1]])),
+          and "  1 finished with the visitor seemingly gone (after the turn came)" in told
+          and not any("seemingly gone" in x for x in why.summary([shown_kept[1]])),
           "an answer sent to nobody is printed with when the visitor was found gone and counted in the summary; nothing for one that was delivered",
           str(shown_gone[0]) + str(told))
     said = "Of these, ['two years (no reading or fact uses a window of 2 years)'] are in your caveats, not in the summary: change or drop that caveat."

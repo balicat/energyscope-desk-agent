@@ -3842,7 +3842,12 @@ _false35 = [f"Refinery utilisation is {_lv35}%, above the server's line of 90.",
             f"Refinery utilisation of {_lv35}% is above the 90% threshold, so refining demand reads tight.",
             f"Refinery utilisation is at the {_lv35} percentile of its season.",
             f"Refinery utilisation of {_lv35}% is well above the 10% weak line.",
-            f"Refinery utilisation is {_lv35}%, above 90."]
+            f"Refinery utilisation is {_lv35}%, above 90.",
+            # the tester's L1 of 29 Dec 2026: "for the week" and "season" alone, a word for the plants, a word between
+            f"Refinery utilisation for the week was {_lv35}%, above the server's line of 90.",
+            f"Refinery utilisation of {_lv35}% is above the server's line of 90 in this season.",
+            f"Plants ran at {_lv35}% of capacity, above the server's line of 90.",
+            f"Refinery utilisation sits at a {_lv35} seasonal percentile."]
 _true35 = [f"Refinery utilisation is {_lv35}% of capacity, at the 100th percentile of the same week in the ten prior years, above the server's line of 90.",
            f"Refinery utilisation is {_lv35}% of capacity, the highest for the week in ten years.",
            "Refining demand reads tight: utilisation is at the 100th percentile of the same week in the ten prior years.",
@@ -3859,6 +3864,24 @@ checks.append(("... and passes the true forms: the line said as a percentile, th
                bool(_said35) and all(_said35.get(s) == [] for s in _true35), str({s[:50]: _said35.get(s) for s in _true35 if _said35.get(s)})))
 checks.append(("on a rule that reads the level (the frozen catalogue) the new rule says nothing: no answer of today changes",
                _ev_old32 is not None and not any("season" in p or "not a percent" in p for s in _false35 for p in _says35(s, _ev_old32)), ""))
+# the tester's L2 of 29 Dec 2026: the two guards had no control. H1: a number that is both a line and the level is
+# left alone (a level of exactly 90). H2: the level given as a fact on PET.WPULEUS3.W, with no level in the reading.
+from es_agent import prose as _prose35  # noqa: E402
+from es_agent.models import SeriesFact as _Fact35  # noqa: E402
+
+if _ev32 is not None:
+    _at90 = _ev32.model_copy(update={"values": {**_ev32.values, "metric.refinery_util": 90.0}})
+    _nolevel = _ev32.model_copy(update={"values": {k: v for k, v in _ev32.values.items() if k != "metric.refinery_util"}})
+    _fact35 = _Fact35(series_id="PET.WPULEUS3.W", name="U.S. Percent Utilization of Refinery Operable Capacity", units="Percent",
+                      latest_period=_dt.date(2026, 11, 13), latest_value=_level32)
+    _h1 = _prose35._season_line_problems(DeskAnswer(summary="x", facts=[], readings=[_at90]), "Refinery utilisation is 90% of capacity.")
+    _h2 = _prose35._season_line_problems(DeskAnswer(summary="x", facts=[_fact35], readings=[_nolevel]), f"Refinery utilisation is {_lv35}%, above the server's line of 90.")
+    _h2_none = _prose35._season_line_problems(DeskAnswer(summary="x", facts=[], readings=[_nolevel]), f"Refinery utilisation is {_lv35}%, above the server's line of 90.")
+else:
+    _h1 = _h2 = _h2_none = None
+checks.append(("a level that is also a line's number is left alone (90% of capacity with the line at 90)", _h1 == [], str(_h1)))
+checks.append(("the level given as a fact on the utilisation series counts as the level: the line beside it must be said as a percentile",
+               bool(_h2) and _h2_none == [], f"{_h2} / without the fact: {_h2_none}"))
 # L1: the workbook's scorecard tab under the same stand-in: the row its refinery verdict compares is the percentile,
 # beside the thresholds 90 and 10, and is said to be a percentile (the level beside 90 was the fault itself)
 _card35 = _made32(lambda: _excel35._scorecard(_ev32, _OtherMeasure(source))) if _ev32 is not None else None

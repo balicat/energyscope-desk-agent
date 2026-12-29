@@ -518,8 +518,9 @@ class Handler(BaseHTTPRequestHandler):
         value: `conversation` (the conversation's mark, never the session id), `turn` (the question's number in
         it), `waited` (how many questions were ahead when it came in, and the seconds it waited its turn), `how`
         the question came (typed, a button of the page and of which kind of group, a follow-up) and `by` whom of
-        us it was asked, when the caller said so (HOW, OURS); `undelivered`, when the visitor was found gone after
-        the question's turn had come (the seconds from its arrival): answered, paid for and sent to nobody."""
+        us it was asked, when the caller said so (HOW, OURS); `undelivered`, when the visitor seemed gone after the
+        question's turn had come (the seconds from its arrival): answered and paid for, and most likely read by
+        nobody. "Seemed": a client that closes its sending side after the request reads as gone and may still read."""
         try:
             line = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                     "status": status, "question": question[:MAX_CHARS], "detail": detail,
@@ -686,27 +687,29 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if place is not None:
                 _leave_line(place)   # whatever became of the question, the next one's turn comes
-        if status != 499:    # 499: nobody is there, and the log says so
+        # Whether the visitor seemed gone, from what is known before the last send: a write that failed during the
+        # run, or the connection found closed now. The log line is written BEFORE the send, as it always was: a
+        # restart rebuilds the day's spending and the issued ids from the log, and a reader of the log must find the
+        # line once the answer has been sent (the tester's review of 29 Dec 2026; a form that logged after the send
+        # let the queue control read the log before the line was there). A visitor who leaves during the last write
+        # itself is not noted.
+        if status != 499 and self._gone():
+            lost.setdefault("seconds", round(time.time() - began, 1))
+        self._log(status, question, body, detail, private.get("sent_back"),
+                  {"conversation": private.get("conversation") or conversation_mark(session), "turn": private.get("turn"),
+                   "waited": waited, "how": said.get("how"), "by": said.get("by"), "left_out": private.get("left_out"),
+                   "undelivered": ({"gone_after_seconds": lost["seconds"]} if lost and status != 499 else None)})
+        if status != 499:    # 499: nobody is there
             sent = dict(body)  # the log keeps the body as it was; the visitor's copy has the public phrases
             if status == 200:  # the log keeps the detail; the public gets a fixed phrase, never raw exception text
                 if sent.get("degraded"):   # one of two fixed phrases, by the kind of ending (agent.tables_only)
                     sent["degraded_reason"] = public_reason(sent.get("degraded_reason"))
                 sent["check_problems"] = ["The check could not be run." if str(p).startswith("check failed to run") else p
                                           for p in sent.get("check_problems", [])]
-            # Sent whatever the visitor's state, as before; whether anybody was there is only noted, for the log.
-            if self._gone():
-                lost.setdefault("seconds", round(time.time() - began, 1))
             if started:  # the event stream is open: errors travel as events too
                 event("answer" if status == 200 else "error", sent)
             else:
-                try:
-                    self._send(status, sent)
-                except OSError:
-                    lost.setdefault("seconds", round(time.time() - began, 1))
-        self._log(status, question, body, detail, private.get("sent_back"),
-                  {"conversation": private.get("conversation") or conversation_mark(session), "turn": private.get("turn"),
-                   "waited": waited, "how": said.get("how"), "by": said.get("by"), "left_out": private.get("left_out"),
-                   "undelivered": ({"gone_after_seconds": lost["seconds"]} if lost and status != 499 else None)})
+                self._send(status, sent)
 
     def log_message(self, fmt, *args):  # the JSONL file is the log
         pass

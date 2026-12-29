@@ -55,6 +55,7 @@ STARTED: list[str] = []          # the questions the model was asked, in the ord
 RUNNING = {"now": 0, "most": 0}
 count_lock = threading.Lock()
 HOPELESS = "a question whose answer never passes"
+UNSEEN = "leaves unseen during the answer"   # two tool calls: a write after the visitor has gone fails only at the second
 
 
 def check(ok: bool, what: str, detail: str = "") -> None:
@@ -81,6 +82,9 @@ def model_for(question: str):
             return ModelResponse(parts=[ToolCallPart("get_change", {"series_id": "PET.RWTC.D", "lookback_days": 7})])
         if question == HOPELESS:
             return ModelResponse(parts=[ToolCallPart(out_tool, {"facts": [], "cites": ["nokey"], "summary": "Never.", "caveats": []})])
+        if question == UNSEEN and len(returns) < 3:
+            time.sleep(0.1)    # the visitor reads the first step and leaves; the next writes go to a closed connection
+            return ModelResponse(parts=[ToolCallPart("get_change", {"series_id": "PET.RBRTE.D", "lookback_days": 7 + len(returns)})])
         return ModelResponse(parts=[ToolCallPart(out_tool, SC._answer(returns, question))])
     return FunctionModel(fn, model_name="slow")
 
@@ -393,6 +397,19 @@ for who, v in (("leaves during the answer", w), ("program leaves during the answ
           and isinstance(gone_at, (int, float)) and 0 < gone_at < 30 and set(ln["undelivered"]) == {"gone_after_seconds"},
           f"{'a visitor' if v.stream else 'a program'} that leaves while its answer is written: the answer is made and logged, "
           "and the log says it went to nobody, and when the visitor was found gone", json.dumps(ln)[:300])
+# the failed write alone (the tester's (c), 29 Dec 2026): with the closed connection not seen by _gone, the write
+# that fails is what notes it
+n1 = fresh()
+seen_gone = serve.Handler._gone
+serve.Handler._gone = lambda self: False
+try:
+    blind = ask_all([{"question": UNSEEN, "leave": SLOW / 2}])[0]
+    settle()
+finally:
+    serve.Handler._gone = seen_gone
+blind_line = next((ln for ln in log_lines()[n1:] if ln["question"] == UNSEEN), {})
+check(blind.left and blind_line.get("status") == 200 and isinstance(blind_line.get("undelivered"), dict),
+      "with the closed connection not seen before the last send, the write that fails notes it", json.dumps(blind_line)[:300])
 check(stay.answered() and "undelivered" not in lines.get("stays to the end", {"undelivered": 1}),
       "a visitor who stays to the end has no such note", json.dumps(lines.get("stays to the end"))[:200])
 check(not any("undelivered" in ln for ln in log_lines() if ln["status"] in (499, 429) or ln["question"] in ("visitor alone",)),
