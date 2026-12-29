@@ -3966,6 +3966,61 @@ _wti36 = _made32(lambda: _readings.evidence(_OtherMeasure(source), "crude_tightn
 checks.append(("the line keeps the prefix code's caveats are known by, so a model's caveat that repeats it is still left out",
                _c36.startswith(_prose31.CODE_CAVEATS) and (_wti36 is None or not _wti36.counter or _wti36.counter.startswith("Against the balance of the evidence: ")), _c36))
 
+# 37. a comparison between two quoted figures, and "the data has no X" (ideas 500 and 501; the adviser's answer review
+# of 28 Dec 2026, questions 071, 094, 084, 062; David's "Go", relayed, 29 Dec 2026)
+_long37 = _Fact35(series_id="CFTC.WTI.MM_Long", name="WTI Crude Oil (NYMEX) - Managed Money Long", units="Contracts",
+                  latest_period=_dt.date(2026, 12, 21), latest_value=150200.0, lookback_days=7, base_period=_dt.date(2026, 12, 14),
+                  base_value=140312.0, change_abs=9888.0, change_pct=7.047152)
+_short37 = _Fact35(series_id="CFTC.WTI.MM_Short", name="WTI Crude Oil (NYMEX) - Managed Money Short", units="Contracts",
+                   latest_period=_dt.date(2026, 12, 21), latest_value=140520.0, lookback_days=7, base_period=_dt.date(2026, 12, 14),
+                   base_value=147987.0, change_abs=-7467.0, change_pct=-5.045713)
+
+
+def _cmp37(summary, facts=(), readings=()):
+    return _prose35._comparison_problems(DeskAnswer(summary=summary, facts=list(facts), readings=list(readings)), summary)
+
+
+_wrong37 = ["Shorts were cut by 7,467 contracts and longs were added by 9,888 contracts, so the short cover did more of the work.",
+            "Most of the rise came from shorts, cut by 7,467, while longs were added by 9,888.",
+            "The bulk of the change was short covering (7,467 contracts) rather than new longs (9,888)."]
+_right37 = ["Longs were added by 9,888 contracts and shorts cut by 7,467, so new longs did more of the work.",
+            "Both sides moved: longs up 9,888 and shorts down 7,467; longs moved more.",
+            "Longs rose 9,888 and shorts fell 7,467, more than the week before.",
+            "Longs were added by 9,888 contracts, the larger move, and shorts were cut by 7,467."]
+checks.append(("a word that says one quoted change is the larger is held to their sizes: three false forms refused",
+               all(_cmp37(s, [_long37, _short37]) for s in _wrong37), str([s[:40] for s in _wrong37 if not _cmp37(s, [_long37, _short37])])))
+checks.append(("... and four true forms pass (the larger named, both named, a comparison with something else)",
+               all(_cmp37(s, [_long37, _short37]) == [] for s in _right37), str({s[:40]: _cmp37(s, [_long37, _short37]) for s in _right37 if _cmp37(s, [_long37, _short37])})))
+_big37 = _Reading(key="signals:x", title="t", period=_dt.date(2026, 12, 28), units="u", series_ids=[], values={"metric.us_total_stocks_change_larger_mb": -25.23})
+checks.append(("the larger of two changes said of two spans joined by 'and' is refused; said as the larger, or of one span or the other, it passes",
+               bool(_cmp37("Stocks are 25.23 million barrels lower than 13 weeks and 52 weeks ago.", readings=[_big37]))
+               and _cmp37("Stocks are 25.23 million barrels lower than 13 weeks or 52 weeks ago, whichever change is larger.", readings=[_big37]) == []
+               and _cmp37("The larger of its changes over 13 weeks and over 52 weeks is a fall of 25.23 million barrels.", readings=[_big37]) == []
+               and _cmp37("Stocks are down 25.23 million barrels.", readings=[_big37]) == [], ""))
+
+
+def _sent_back37(summary, searches=0):
+    ctx = _ctx27(source)
+    ctx.deps.searches = searches
+    try:
+        _agent.grounded(ctx, DeskAnswer(facts=[], summary=summary, caveats=["A caveat."]))
+        return ""
+    except _Retry as e:
+        return str(e)
+
+
+_none37 = _made27(lambda: _sent_back37("The data has no series weighted to oil-heated homes.")) or ""
+_after37 = _made27(lambda: _sent_back37("The data has no series weighted to oil-heated homes.", searches=1)) or ""
+_pull37 = _made27(lambda: _sent_back37("I did not pull the forward curve, so the reason is not established.", searches=2)) or ""
+checks.append(("'the data has no X' with no search in the run is sent back to search first; after a search it is not",
+               "no search was made in this run" in _none37 and "no search was made in this run" not in _after37, _none37[:200]))
+checks.append(("an answer that tells the reader what it did not fetch is sent back, searches or not",
+               "what it did not fetch" in _pull37, _pull37[:200]))
+checks.append(("the words of everyday answers are not taken for such claims",
+               not any(_prose35.missing_data_claims(s) or _prose35.did_not_fetch_claims(s) for s in (
+                   "No series fired this week.", "The 2027 figure is not available yet.", "No signal fires on refinery runs.",
+                   "I checked the curve: backwardation is steep.")), ""))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

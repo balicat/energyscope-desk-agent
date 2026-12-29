@@ -2579,6 +2579,80 @@ def _season_line_problems(answer: DeskAnswer, text: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+# ---- a comparison between two quoted figures (idea 500; the adviser's answer review, 28 Dec 2026) -------------------
+# Each figure passed and the claim between them did not: 071 "shorts were cut by 7,467 contracts and longs were added
+# by 9,888 contracts, so the short cover did more of the work" (it did less); 094 "25.23 million barrels lower than 13
+# weeks and 52 weeks ago", where 25.23 is the larger of the two changes and is true of one span only.
+# (1) Two changes of facts quoted in one sentence, and a word that says one is the larger ("more", "most", "the
+# bulk", "larger", ...) in a clause that names one side only by the words its name has and the other's has not: that
+# side's change must be the larger. A clause that names both sides, or says "less", is not judged.
+# (2) A reading's value named "..._larger..." is the larger of two changes: quoted beside two spans joined by "and",
+# it is said of each span; the sentence must say it is the larger, or name one span ("or", "at least").
+_COMPARATIVE = re.compile(r"\b(?:more|most|bulk|larger|largest|bigger|biggest|greater|greatest|majority|outweigh\w*|dominat\w*)\b", re.I)
+_LESSER = re.compile(r"\b(?:less|least|fewer|smaller|smallest)\b", re.I)
+_CLAUSE_EDGE = re.compile(r"[,;:()]|\b(?:so|while|but|whereas|than|and)\b", re.I)
+_TWO_SPANS = re.compile(r"\b\d+[- ]?(?:weeks?|months?|days?|years?)\b[^.;]{0,40}?\band\b[^.;]{0,20}?\b\d+[- ]?(?:weeks?|months?|days?|years?)\b", re.I)
+_ONE_OF_TWO = re.compile(r"\b(?:larger|largest|bigger|greater|at least|either|whichever)\b|\bor\b", re.I)
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in re.findall(r"[a-z]+", text.lower())}
+
+
+def _comparison_problems(answer: DeskAnswer, text: str) -> list[str]:
+    out: list[str] = []
+    changes = [f for f in answer.facts if f.change_abs]
+    larger = [(k, v) for r in answer.readings for k, v in r.values.items() if "_larger" in k and v]
+    for sentence in re.split(r"(?<=[.!?;])\s+", _blank_dates(text)):
+        toks = [_parse(tok) for tok, *_ in _numbers(sentence)]
+        for k, v in larger:
+            spans = _TWO_SPANS.search(sentence)
+            if spans and any(_rounds_to(abs(v), n, dp) for n, dp in toks) and not _ONE_OF_TWO.search(sentence):
+                out.append(f"{abs(v):g} is the larger of two changes, not the change over each of {spans.group(0)!r}: say that "
+                           f"it is the larger of them (\"the larger of its changes over {spans.group(0)}\")")
+        if len(changes) < 2 or not _COMPARATIVE.search(sentence):
+            continue
+        quoted = [f for f in changes if any(_rounds_to(abs(f.change_abs), n, dp) for n, dp in toks)]
+        for i, a in enumerate(quoted):
+            for b in quoted[i + 1:]:
+                own = {id(a): _stems(a.name) - _stems(b.name), id(b): _stems(b.name) - _stems(a.name)}
+                if not own[id(a)] or not own[id(b)]:
+                    continue
+                for m in _COMPARATIVE.finditer(sentence):
+                    lo = max((e.end() for e in _CLAUSE_EDGE.finditer(sentence, 0, m.start())), default=0)
+                    hi = next((e.start() for e in _CLAUSE_EDGE.finditer(sentence, m.end())), len(sentence))
+                    clause = sentence[lo:hi]
+                    words = _stems(clause)
+                    named = [f for f in (a, b) if own[id(f)] & words]
+                    if len(named) != 1 or _LESSER.search(clause):
+                        continue
+                    big, small = named[0], (b if named[0] is a else a)
+                    if abs(big.change_abs) < abs(small.change_abs):
+                        out.append(f"the sentence says {' '.join(sorted(own[id(big)]))} moved more ({clause.strip()!r}), but its "
+                                   f"change ({abs(big.change_abs):,g}) is smaller than that of "
+                                   f"{' '.join(sorted(own[id(small)]))} ({abs(small.change_abs):,g})")
+    return list(dict.fromkeys(out))
+
+
+# ---- "the data has no X", and what the answer did not fetch (idea 501; the adviser's answer review, 28 Dec 2026) -----
+# 084 "the data has no series weighted to oil-heated homes", with no search in the run (WEATHER.HDD.OIL.* exists and a
+# search for "heating oil degree days" finds it); 062 "I did not pull the forward curve", one call away. A claim that
+# something is missing is sent back when the run made no search; a sentence about what the answer did not fetch is
+# sent back always (agent._grounded).
+_NO_DATA = re.compile(r"\b(?:the (?:data|lake|server) (?:has|have|holds|contains) no|there (?:is|are) no (?:series|data)\b|"
+                      r"no (?:series|data) (?:for|on|of|weighted|that|covering|about)\b|"
+                      r"(?:is|are) not in the (?:data|lake)\b|the (?:data|lake) (?:does not|doesn't) (?:have|hold|cover)\b)", re.I)
+_DID_NOT_FETCH = re.compile(r"\bI (?:did not|didn't|have not|haven't) (?:pull|fetch|retrieve|check|look|request|query|call|get)\w*\b", re.I)
+
+
+def missing_data_claims(text: str) -> list[str]:
+    return [m.group(0) for m in _NO_DATA.finditer(text or "")]
+
+
+def did_not_fetch_claims(text: str) -> list[str]:
+    return [m.group(0) for m in _DID_NOT_FETCH.finditer(text or "")]
+
+
 def _gap_words(answer: DeskAnswer) -> tuple[set[str], set[str], float] | None:
     """(the words that say the gap's change is a rise, those that say it is a fall, the change) for the one
     curve_move reading of an answer. The gap is first minus twelfth: in backwardation a wider gap is a rise, in
@@ -2704,7 +2778,8 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
                 + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text)
                 + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text)
-                + _record_count_problems(answer, text) + _season_line_problems(answer, text))
+                + _record_count_problems(answer, text) + _season_line_problems(answer, text)
+                + _comparison_problems(answer, text))
     changes =[c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     short_moves = _short_moves(answer)

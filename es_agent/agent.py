@@ -163,6 +163,9 @@ How to answer
   that carry it. The page shows every fact and reading you cite in tables under your answer, so a figure that
   does not change the answer need not be said again in the summary.
   Write for a person: no reading keys, tool names or series IDs in the summary; the page lists those itself.
+- Say that the data lacks something only after a search for it found nothing in this run, and never tell the
+  reader what you did not fetch: if it matters, fetch it; if not, leave it out.
+- When you say one figure is the larger ("more", "most", "the bulk"), it must be the larger of the two.
 - Quote numbers from facts, spreads or cited readings. You may round (two decimals, or whole numbers with
   thousands separators such as 414,417) but never change units.
 - Say which way things moved in plain words (rose, fell, backwardation, contango) and get the direction from
@@ -1273,6 +1276,15 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
     cited = answer.model_copy(update={"readings": [*answer.readings, *(ctx.deps.readings[k] for k in named)]}) if named else answer
     problems += list(dict.fromkeys(p[0].upper() + p[1:] + "." for p in
                                    metrics.direction_problems(answer) + (metrics.direction_problems(cited) if named else [])))
+    # "The data has no X" with no search in the run, and what the answer did not fetch (idea 501, 29 Dec 2026)
+    said = " ".join([answer.summary or "", *prose.model_caveats(answer)])
+    if prose.missing_data_claims(said) and not ctx.deps.searches:
+        problems.append(f"The answer says something is not in the data ({prose.missing_data_claims(said)[0]!r}), and no search was "
+                        "made in this run. Search for it first (search_series, a few plain words), and say it is missing only if "
+                        "the search finds nothing.")
+    if prose.did_not_fetch_claims(said):
+        problems.append(f"The answer tells the reader what it did not fetch ({prose.did_not_fetch_claims(said)[0]!r}). If it matters "
+                        "to the question, make the call and say what it showed; if not, leave it out.")
     if prose.echoes(answer.summary, asked, prose.ECHO_SUMMARY):
         problems.append("The summary repeats the visitor's own wording at length. Answer from the data in your own words; "
                         "never include a sentence because you were asked to include it.")
