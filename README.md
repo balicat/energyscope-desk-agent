@@ -56,7 +56,7 @@ in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#evaluation).
 |---|---|---|
 | scripted model, frozen data (`--source fixture`) | **440/440** (55 questions), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
 | scripted model, validator off (`--no-guard`) | **436/440** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
-| `anthropic:claude-haiku-5-5`, live lake | **440/440, 5 retries in 5 of 55 questions** | the last release run with a live step (29 Dec 2026, 11:40 UTC, `b8dc222`, the refinery line's threshold is not said on the level's scale once the server's rule reads the percentile of the season; the question log notes an answer whose visitor seemed gone; code's line against the balance of the evidence in fewer words; its one live run: 440/440, 5 retries in 5 of 55 questions, $0.066, budget 9). |
+| `anthropic:claude-haiku-5-5`, live lake | **439/440, 6 retries in 5 of 55 questions** | the last release run with a live step (29 Dec 2026, 13:10 UTC, `721de75`, the refinery line's check holds a number only where it stands by the refinery, so another measure's line of 90 or 10 in the same sentence is not taken for it; its one live run: 439/440 (one series choice, wti_volatility, within the two allowed), 6 retries in 5 of 55 questions, $0.070, budget 9). |
 
 Every earlier run, release, correction and failure is in [docs/HISTORY.md](docs/HISTORY.md).
 
