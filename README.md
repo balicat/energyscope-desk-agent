@@ -56,7 +56,7 @@ in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#evaluation).
 |---|---|---|
 | scripted model, frozen data (`--source fixture`) | **440/440** (55 questions), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
 | scripted model, validator off (`--no-guard`) | **436/440** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
-| `anthropic:claude-haiku-5-5`, live lake | **440/440, 7 retries in 6 of 55 questions** | the last release run with a live step (28 Dec 2026, 13:48 UTC, `8ca0e5d`, shorter answers: two of the model's own caveats at most, the rest kept for the log with why, and the lines code writes under an answer in fewer words and without series IDs; the scorecard's refinery line reads the measure the server's rule names; its one live run: 440/440, 7 retries in 6 of 55 questions, $0.067, budget 9). |
+| `anthropic:claude-haiku-5-5`, live lake | **440/440, 5 retries in 5 of 55 questions** | the last release run with a live step (29 Dec 2026, 11:40 UTC, `b8dc222`, the refinery line's threshold is not said on the level's scale once the server's rule reads the percentile of the season; the question log notes an answer whose visitor seemed gone; code's line against the balance of the evidence in fewer words; its one live run: 440/440, 5 retries in 5 of 55 questions, $0.066, budget 9). |
 
 Every earlier run, release, correction and failure is in [docs/HISTORY.md](docs/HISTORY.md).
 
