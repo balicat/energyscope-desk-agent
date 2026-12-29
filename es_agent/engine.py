@@ -1716,6 +1716,13 @@ def _forming_patterns(source, doc, schema, shown, told, about=None, subject=None
         return d if d is not None else float("inf")
 
     order = by_state["forming"] + sorted(by_state["one_short"], key=nearness)
+    # Every pattern that is forming or one condition short by its name, in a sentence that stays whatever the room:
+    # those whose detail did not fit were named only as "Not written out here", which does not say their state, and
+    # answers counted five patterns one condition short and named three (the adviser's answer review, questions 096,
+    # 097 and 101, 28 Dec 2026; idea 505).
+    states_named = " ".join(x for x in (
+        f"Forming: {', '.join(by_state['forming'])}." if by_state["forming"] else "",
+        f"One condition short, nearest first: {', '.join(sorted(by_state['one_short'], key=nearness))}." if by_state["one_short"] else "") if x)
     # A subject: the patterns whose own name, or one of whose conditions (by its name and the catalogue's words for
     # it), holds every word of it, as whole words. Each is named with its state, and those that are forming or one
     # condition short are written out before the others, so the room goes to what was asked about.
@@ -1736,7 +1743,7 @@ def _forming_patterns(source, doc, schema, shown, told, about=None, subject=None
         if subject is not None:
             subject.extend(dict.fromkeys(leg for n in matched for leg in (patterns[n].get("requires") or []) + (patterns[n].get("excludes") or [])))
     entries = [entry(n) for n in order]
-    fixed = " ".join(x for x in (counts, named, firing, unchecked, off, closing) if x)
+    fixed = " ".join(x for x in (counts, named, firing, states_named, unchecked, off, closing) if x)
     none = "" if order else "Nothing is forming and no pattern is one condition short."
     detail, v, u, _ = _fit([(n, said, vals, units) for n, said, vals, units, _ in entries],
                            FORMING_MAX_CONTEXT - len(fixed) - len(none) - 8)
@@ -1744,7 +1751,7 @@ def _forming_patterns(source, doc, schema, shown, told, about=None, subject=None
     vu.update(u)
     shown.extend(leg for n, _, vals, _, leg in entries if leg and any(k.startswith(f"{n}.") for k in v))
     told.extend(n for n in by_state["firing"] + [n for n, _, _, _, _ in entries if any(k.startswith(f"{n}.") for k in v)] if n not in told)
-    context = " ".join(x for x in (counts, named, firing, none, detail, unchecked, off, closing) if x)
+    context = " ".join(x for x in (counts, named, firing, states_named, none, detail, unchecked, off, closing) if x)
     table = [["Pattern", "State", "In the way", "Gap to its line", "In typical weekly moves"]]
     for state, word in _STATES:
         for n in by_state[state]:

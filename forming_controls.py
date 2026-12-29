@@ -137,8 +137,12 @@ check("1 freight, with no counted history: the gap and no distance, said in fixe
       v[F + "gap"] == 0.587014 and F + "gap_in_typical_moves" not in v
       and "freight_extreme does not hold: its measure is 0.587014 from its line (it reads 2.413 on 2026-12-24); the history of this rule "
           "has not been counted, so there is no typical weekly move to measure the gap in. It has no record with this condition in the way." in P.context)
+# every pattern one condition short by its name in one sentence that stays, nearest first (idea 505, 29 Dec 2026); the
+# details after it in the same order
+SHORT1 = "One condition short, nearest first: high_runs_low_gasoline, cold_snap_low_distillate, supply_shock_signature."
 check("1 the nearest in typical moves comes first, one with no distance last",
-      P.context.index("high_runs_low_gasoline") < P.context.index("cold_snap_low_distillate (") < P.context.index("supply_shock_signature"))
+      SHORT1 in P.context and (lambda d: d.index("high_runs_low_gasoline") < d.index("cold_snap_low_distillate (") < d.index("supply_shock_signature"))(
+          P.context.split(SHORT1, 1)[-1]), P.context[:400])
 check("1 the five that could not be checked, by the condition without a value, and that this is not quiet",
       "Could not be checked: arb_shut_but_eu_drawing, us_comfortable_eu_tight, global_stocks_tight (eu_oil_stocks_tight has no value); "
       "eu_comfortable_us_tight (eu_oil_stocks_comfortable has no value); rotterdam_squeeze (nl_stocks_tight has no value): the condition's "
@@ -203,7 +207,9 @@ doc["signals"]["gasoline_undersupplied"].update(distance=0.9, margin=3786.0, cur
 Fm = engine.forming(Frozen(doc))
 check("3 a pattern the server calls forming is written FORMING, first, and counted",
       Fm.values["forming_count"] == 1 and Fm.values["one_short_count"] == 2
-      and "8 off; 13 could be checked. Firing: forced_storage_build, regime_curve_destruction. FORMING: high_runs_low_gasoline (refinery_strong holds)." in Fm.context
+      and ("8 off; 13 could be checked. Firing: forced_storage_build, regime_curve_destruction. Forming: high_runs_low_gasoline. "
+           "One condition short, nearest first: cold_snap_low_distillate, supply_shock_signature. "
+           "FORMING: high_runs_low_gasoline (refinery_strong holds).") in Fm.context
       and ["high_runs_low_gasoline", "forming", "gasoline_undersupplied", "3,786", "0.9"] in Fm.table, Fm.context[:330])
 check("3 and its text says that the first rate, of weeks within one typical move, is this week's",
       "in 15 of 395 weeks (3.8%). This week it is within one typical move: the first rate is this week's. The two rates are apart" in Fm.context)
@@ -268,6 +274,11 @@ check("3 fifteen patterns one short: the text stays within its bound, the closin
 check("3 a pattern that is not written out gives no value: a figure the text does not show is not handed to the model",
       left_names and not any(k.startswith(n + ".") for n in left_names for k in Many.values) and every_number_is_a_value(Many) == [],
       [k for n in left_names for k in Many.values if k.startswith(n + ".")][:4])
+short_line = re.search(r"One condition short, nearest first: ([^.]*)\.", Many.context)
+short_names = short_line[1].split(", ") if short_line else []
+check("3 every pattern one condition short is named as such, those not written out too: fifteen counted, fifteen named (idea 505)",
+      len(short_names) == 15 == Many.values["one_short_count"] and set(left_names) <= set(short_names)
+      and len(Many.context) <= engine.FORMING_MAX_CONTEXT, (len(short_names), left_names[:3]))
 
 # ---- 4. what cannot be read ---------------------------------------------------------------------------------------------
 try:
