@@ -3998,6 +3998,24 @@ checks.append(("the comparison rule is part of the answer check: the false form 
                any("moved more" in p for p in _wired37), str(_wired37)))
 _both37 = _cmp37("The long-short split was most even this week: longs 9,888 against shorts 7,467.", [_short37, _long37])
 checks.append(("a clause that names both sides is not judged", _both37 == [], str(_both37)))
+# the release gate of 29 Dec 2026 (2772830, blocked): two true sentences of the live model were sent back by this rule
+_wti37 = _Fact35(series_id="PET.RWTC.D", name="Cushing, OK WTI Spot Price FOB", units="Dollars per Barrel", latest_period=_dt.date(2026, 12, 22),
+                 latest_value=86.64, lookback_days=7, base_period=_dt.date(2026, 12, 15), base_value=77.73, change_abs=8.91, change_pct=11.46)
+_brent37 = _Fact35(series_id="PET.RBRTE.D", name="Europe Brent Spot Price FOB", units="Dollars per Barrel", latest_period=_dt.date(2026, 12, 22),
+                   latest_value=93.05, lookback_days=7, base_period=_dt.date(2026, 12, 15), base_value=83.33, change_abs=9.72, change_pct=11.66)
+_icemm37 = _Fact35(series_id="ICE_COT.BRENT.MM_Net", name="Brent crude (ICE) managed money net long minus short", units="Contracts",
+                   latest_period=_dt.date(2026, 12, 22), latest_value=89317.0, lookback_days=7, base_period=_dt.date(2026, 12, 15),
+                   base_value=31829.0, change_abs=57488.0, change_pct=180.6)
+_gate37 = [("The most unusual moves over the week were a rise in WTI spot to 86.64 dollars per barrel, up 8.91, and in Brent, up 9.72.", [_wti37, _brent37]),
+           ("The largest weekly moves against each series' own two-year history were Brent spot up 9.72 to 93.05 dollars per barrel "
+            "and Brent funds' net position up 57,488 contracts.", [_brent37, _icemm37]),
+           # a claim of size between dollars and contracts: not judged (the unit guard alone lets it pass)
+           ("The larger move was in Brent spot, up 9.72 dollars, beside Brent funds' net position up 57,488 contracts.", [_brent37, _icemm37])]
+checks.append(("the gate's two true sentences pass: 'most unusual' is no claim of size, and changes in other units are not compared",
+               all(_cmp37(s, fs) == [] for s, fs in _gate37), str([_cmp37(s, fs) for s, fs in _gate37])))
+checks.append(("a reading's own 'not in the data' or 'holds no news' is not taken for a missing series",
+               not any(_prose35.missing_data_claims(s) for s in ("European stocks are not in the data, so three patterns could not be checked.",
+                                                                  "The data holds no news on why the price moved.")), ""))
 _big37 = _Reading(key="signals:x", title="t", period=_dt.date(2026, 12, 28), units="u", series_ids=[], values={"metric.us_total_stocks_change_larger_mb": -25.23})
 checks.append(("the larger of two changes said of two spans joined by 'and' is refused; said as the larger, or of one span or the other, it passes",
                bool(_cmp37("Stocks are 25.23 million barrels lower than 13 weeks and 52 weeks ago.", readings=[_big37]))

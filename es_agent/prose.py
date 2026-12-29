@@ -2588,7 +2588,14 @@ def _season_line_problems(answer: DeskAnswer, text: str) -> list[str]:
 # side's change must be the larger. A clause that names both sides, or says "less", is not judged.
 # (2) A reading's value named "..._larger..." is the larger of two changes: quoted beside two spans joined by "and",
 # it is said of each span; the sentence must say it is the larger, or name one span ("or", "at least").
-_COMPARATIVE = re.compile(r"\b(?:more|most|bulk|larger|largest|bigger|biggest|greater|greatest|majority|outweigh\w*|dominat\w*)\b", re.I)
+# Only words that claim one change is the larger in SIZE. The release gate of 29 Dec 2026 (2772830, blocked at 10
+# retries) sent back "The most unusual moves over the week were ..." (unusual, by z-score, not by size) and "The largest
+# weekly moves against each series' own two-year history ..." beside a change in contracts: a bare "most" or "largest"
+# is about something else as often as not, and changes in other units are not compared at all.
+_COMPARATIVE = re.compile(r"\b(?:the bulk|most of|more of|majority of|did (?:more|most)|"
+                          r"(?:moved|rose|fell|added|cut|dropped|grew|changed|counted|weighed) (?:more|most)|"
+                          r"(?:the )?(?:larger|largest|bigger|biggest|greater|greatest) (?:move|change|rise|fall|share|part|drop|gain|"
+                          r"increase|decrease|swing|shift)s?|outweigh\w*|dominat\w*)\b", re.I)
 _LESSER = re.compile(r"\b(?:less|least|fewer|smaller|smallest)\b", re.I)
 _CLAUSE_EDGE = re.compile(r"[,;:()]|\b(?:so|while|but|whereas|than|and)\b", re.I)
 _TWO_SPANS = re.compile(r"\b\d+[- ]?(?:weeks?|months?|days?|years?)\b[^.;]{0,40}?\band\b[^.;]{0,20}?\b\d+[- ]?(?:weeks?|months?|days?|years?)\b", re.I)
@@ -2615,6 +2622,8 @@ def _comparison_problems(answer: DeskAnswer, text: str) -> list[str]:
         quoted = [f for f in changes if any(_rounds_to(abs(f.change_abs), n, dp) for n, dp in toks)]
         for i, a in enumerate(quoted):
             for b in quoted[i + 1:]:
+                if unit_key(a.units or "") != unit_key(b.units or ""):
+                    continue     # dollars against contracts: no size between them
                 own = {id(a): _stems(a.name) - _stems(b.name), id(b): _stems(b.name) - _stems(a.name)}
                 if not own[id(a)] or not own[id(b)]:
                     continue
@@ -2639,9 +2648,11 @@ def _comparison_problems(answer: DeskAnswer, text: str) -> list[str]:
 # search for "heating oil degree days" finds it); 062 "I did not pull the forward curve", one call away. A claim that
 # something is missing is sent back when the run made no search; a sentence about what the answer did not fetch is
 # sent back always (agent._grounded).
-_NO_DATA = re.compile(r"\b(?:the (?:data|lake|server) (?:has|have|holds|contains) no|there (?:is|are) no (?:series|data)\b|"
-                      r"no (?:series|data) (?:for|on|of|weighted|that|covering|about)\b|"
-                      r"(?:is|are) not in the (?:data|lake)\b|the (?:data|lake) (?:does not|doesn't) (?:have|hold|cover)\b)", re.I)
+# A claim that a SERIES is missing: the 084 form. "Are not in the data" and "the data holds no ..." also repeat what a
+# reading itself says it could not check (a condition with no value), where a search would find nothing new: the
+# release gate of 29 Dec 2026 sent two such true sentences back.
+_NO_DATA = re.compile(r"\b(?:(?:has|have|holds|contains) no (?:[\w-]+ )?series\b|there (?:is|are) no (?:[\w-]+ )?series\b|"
+                      r"no (?:data )?series (?:for|on|of|weighted|that|covering|about|with)\b)", re.I)
 _DID_NOT_FETCH = re.compile(r"\bI (?:did not|didn't|have not|haven't) (?:pull|fetch|retrieve|check|look|request|query|call|get)\w*\b", re.I)
 
 
