@@ -518,7 +518,8 @@ class Handler(BaseHTTPRequestHandler):
         value: `conversation` (the conversation's mark, never the session id), `turn` (the question's number in
         it), `waited` (how many questions were ahead when it came in, and the seconds it waited its turn), `how`
         the question came (typed, a button of the page and of which kind of group, a follow-up) and `by` whom of
-        us it was asked, when the caller said so (HOW, OURS)."""
+        us it was asked, when the caller said so (HOW, OURS); `undelivered`, when the visitor was found gone after
+        the question's turn had come (the seconds from its arrival): answered, paid for and sent to nobody."""
         try:
             line = {"at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                     "status": status, "question": question[:MAX_CHARS], "detail": detail,
@@ -623,6 +624,10 @@ class Handler(BaseHTTPRequestHandler):
         place, session, waited = None, None, None
         said: dict = {}      # how the question came and by whom of us, when the caller says so
         write_lock = threading.Lock()
+        began = time.time()
+        # When the visitor was first found gone after its turn had come: the answer is still written, paid for and
+        # logged, and nobody is there to read it (idea 493: counted before an answer is made to outlive its connection)
+        lost: dict = {}
 
         def event(name: str, data: dict) -> bool:
             with write_lock:
@@ -631,6 +636,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.flush()
                     return True
                 except OSError:
+                    lost.setdefault("seconds", round(time.time() - began, 1))
                     return False  # the visitor left; a run that has begun finishes and is logged anyway
 
         try:
@@ -680,20 +686,27 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if place is not None:
                 _leave_line(place)   # whatever became of the question, the next one's turn comes
+        if status != 499:    # 499: nobody is there, and the log says so
+            sent = dict(body)  # the log keeps the body as it was; the visitor's copy has the public phrases
+            if status == 200:  # the log keeps the detail; the public gets a fixed phrase, never raw exception text
+                if sent.get("degraded"):   # one of two fixed phrases, by the kind of ending (agent.tables_only)
+                    sent["degraded_reason"] = public_reason(sent.get("degraded_reason"))
+                sent["check_problems"] = ["The check could not be run." if str(p).startswith("check failed to run") else p
+                                          for p in sent.get("check_problems", [])]
+            # Sent whatever the visitor's state, as before; whether anybody was there is only noted, for the log.
+            if self._gone():
+                lost.setdefault("seconds", round(time.time() - began, 1))
+            if started:  # the event stream is open: errors travel as events too
+                event("answer" if status == 200 else "error", sent)
+            else:
+                try:
+                    self._send(status, sent)
+                except OSError:
+                    lost.setdefault("seconds", round(time.time() - began, 1))
         self._log(status, question, body, detail, private.get("sent_back"),
                   {"conversation": private.get("conversation") or conversation_mark(session), "turn": private.get("turn"),
-                   "waited": waited, "how": said.get("how"), "by": said.get("by"), "left_out": private.get("left_out")})
-        if status == 499:
-            return   # nobody is there
-        if status == 200:  # the log keeps the detail; the public gets a fixed phrase, never raw exception text
-            if body.get("degraded"):   # one of two fixed phrases, by the kind of ending (agent.tables_only)
-                body["degraded_reason"] = public_reason(body.get("degraded_reason"))
-            body["check_problems"] = ["The check could not be run." if str(p).startswith("check failed to run") else p
-                                      for p in body.get("check_problems", [])]
-        if started:  # the event stream is open: errors travel as events too
-            event("answer" if status == 200 else "error", body)
-        else:
-            self._send(status, body)
+                   "waited": waited, "how": said.get("how"), "by": said.get("by"), "left_out": private.get("left_out"),
+                   "undelivered": ({"gone_after_seconds": lost["seconds"]} if lost and status != 499 else None)})
 
     def log_message(self, fmt, *args):  # the JSONL file is the log
         pass

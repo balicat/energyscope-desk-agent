@@ -349,6 +349,10 @@ def one(line: dict, by_id: dict) -> tuple[list[str], dict]:
     # caveats of the model's own that the answer did not show (two are shown at most since 28 Dec 2026), with why
     for cut in line.get("left_out") or []:
         out.append(f"  caveat not shown ({_short(str(cut.get('why', '')), 70)}): {_short(str(cut.get('caveat', '')), 220)}")
+    # answered and sent to nobody: the visitor had gone after the question's turn came (serve.py, since 29 Dec 2026)
+    if isinstance(line.get("undelivered"), dict):
+        out.append(f"  not delivered: the visitor was found gone {line['undelivered'].get('gone_after_seconds', '?')} s after asking; "
+                   "the answer was made and went to nobody")
     if answer.get("summary"):
         out.append(f"  answer: {_short(answer['summary'], 320)}")
     if answer:
@@ -376,6 +380,9 @@ def summary(seen: list[dict], wants: list[dict] | None = None, rows: dict[str, s
     # answered: status 200 AND an answer that is one (as `outcome` reads it; a 200 with anything else is an ERROR there)
     answered = [x for x in seen if x["line"].get("status") == 200 and isinstance(x["line"].get("answer"), dict)]
     out.append(f"  a trace is kept for {sum(x['traced'] for x in answered)} of the {len(answered)} that were answered")
+    nobody = [x for x in seen if x["line"].get("status") != 499 and isinstance(x["line"].get("undelivered"), dict)]
+    if nobody:
+        out.append(f"  {len(nobody)} finished with nobody to send them to (the visitor had gone after the turn came)")
     costs = [x["line"]["answer"].get("usd") for x in answered if isinstance(x["line"]["answer"].get("usd"), (int, float))]
     times = sorted(x["line"]["answer"].get("seconds") for x in answered if isinstance(x["line"]["answer"].get("seconds"), (int, float)))
     if costs and times:

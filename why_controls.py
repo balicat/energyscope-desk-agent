@@ -218,6 +218,16 @@ with tempfile.TemporaryDirectory() as folder:
     check(any(x.startswith("  caveat not shown (more than 2 caveats of the model's own") and x.endswith("A third caveat of the model's own.") for x in shown)
           and not any("caveat not shown" in x for x in why.one({**cut_line, "left_out": []}, {})[0]),
           "a caveat the answer did not show is printed with why, and nothing when none was cut", str(shown))
+    # an answer made and sent to nobody (serve.py, idea 493, 29 Dec 2026)
+    gone_line = {**cut_line, "left_out": [], "undelivered": {"gone_after_seconds": 6.2}}
+    shown_gone, shown_kept = why.one(gone_line, {}), why.one(cut_line, {})
+    told = why.summary([shown_gone[1], shown_kept[1]])
+    check("  not delivered: the visitor was found gone 6.2 s after asking; the answer was made and went to nobody" in shown_gone[0]
+          and not any("not delivered" in x for x in shown_kept[0])
+          and "  1 finished with nobody to send them to (the visitor had gone after the turn came)" in told
+          and not any("nobody to send" in x for x in why.summary([shown_kept[1]])),
+          "an answer sent to nobody is printed with when the visitor was found gone and counted in the summary; nothing for one that was delivered",
+          str(shown_gone[0]) + str(told))
     said = "Of these, ['two years (no reading or fact uses a window of 2 years)'] are in your caveats, not in the summary: change or drop that caveat."
     cav = ["Over the last two years air travel has grown.", "TSA counts people screened."]
     check(why.draft_caveats(3, {"problems": [two, said], "summary": "Air travel is down.", "caveats": cav})

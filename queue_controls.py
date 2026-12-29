@@ -375,6 +375,29 @@ check(t2.get("librarian.ahead") == 1 and t2.get("librarian.waited_seconds", 0) >
       "and how many were ahead and how long it waited, when it waited", str({k: v for k, v in t2.items() if "ahead" in k or "waited" in k}))
 check(S3 not in blob, "the session id itself is in no span")
 
+# ── 9. a visitor who leaves while the answer is written (idea 493, 29 Dec 2026) ──────────────────────────────────
+# Once its turn has come the answer is made, paid for and logged whether or not anybody is there. The log notes when
+# nobody was, so the case can be counted before an answer is made to outlive its connection. What is sent is unchanged.
+n0 = fresh()
+w = ask_all([{"question": "leaves during the answer", "leave": SLOW / 2}])[0]
+settle()
+p = ask_all([{"question": "program leaves during the answer", "stream": False, "leave": SLOW / 2}])[0]
+settle()
+stay = ask_all([{"question": "stays to the end"}])[0]
+settle()
+lines = {ln["question"]: ln for ln in log_lines()[n0:]}
+for who, v in (("leaves during the answer", w), ("program leaves during the answer", p)):
+    ln = lines.get(who, {})
+    gone_at = (ln.get("undelivered") or {}).get("gone_after_seconds")
+    check(v.left and who in STARTED and ln.get("status") == 200 and isinstance(ln.get("answer"), dict) and ln["answer"].get("id")
+          and isinstance(gone_at, (int, float)) and 0 < gone_at < 30 and set(ln["undelivered"]) == {"gone_after_seconds"},
+          f"{'a visitor' if v.stream else 'a program'} that leaves while its answer is written: the answer is made and logged, "
+          "and the log says it went to nobody, and when the visitor was found gone", json.dumps(ln)[:300])
+check(stay.answered() and "undelivered" not in lines.get("stays to the end", {"undelivered": 1}),
+      "a visitor who stays to the end has no such note", json.dumps(lines.get("stays to the end"))[:200])
+check(not any("undelivered" in ln for ln in log_lines() if ln["status"] in (499, 429) or ln["question"] in ("visitor alone",)),
+      "nor a question that left the line before its turn (499) or was turned away")
+
 httpd.shutdown()
 print(f"\n{len(FAILS)} FAIL(s)")
 sys.exit(1 if FAILS else 0)
