@@ -3891,6 +3891,29 @@ finally:
 checks.append(("the signals reading hands the table the measure its server rules read: refinery_util_pctl on the percentile rule, not on the frozen one",
                len(_seen35) == 2 and "refinery_util_pctl" in _seen35[0] and "refinery_util_pctl" not in _seen35[1], str(_seen35)))
 
+# 36. the line against the balance of the evidence, in fewer words (David, 29 Dec 2026: "what can we do about making the
+# answer more concise and readable?"). Each line that points the other way by its name, its verdict and its figure in a
+# few words; the thresholds and the record stay in the reading's context and the workbook.
+_ev36 = _made32(lambda: _readings.evidence(source, "crude_tightness"))
+_c36 = _ev36.counter if _ev36 is not None else ""
+checks.append(("on the frozen data the line names fund positioning, its verdict and its percentile, and no threshold, signal name or record",
+               _c36 == "Against the balance of the evidence: fund positioning in WTI (sentiment, not counted) reads loose (percentile 6.78).", _c36))
+_names36 = {n for n, *_ in _readings.SERVER_LINES} | {"wti_curve", "wti_spot_premium", "brent_spot_premium", "us_stocks_4w"}
+checks.append(("every line of the scorecard has a name for that line, and every measure a server line can read has its few words",
+               _names36 <= set(_readings.LINE_NAMES) and {k for _n, _g, k, *_ in _readings.SERVER_LINES} | {k for _n, k in _readings.OTHER_MEASURES} <= set(_readings.MEASURE_SHORT),
+               str(sorted(_names36 - set(_readings.LINE_NAMES)))))
+_w36 = {1: "tight", -1: "loose", 0: "neutral"}
+_two36 = _readings.against_the_balance(
+    [{"name": "us_stocks_4w", "verdict": -1, "short": "a build of 4,403 thousand barrels against a usual draw of 8,024", "text": "x"},
+     {"name": "somebody_new", "verdict": -1, "short": "z 3", "text": "A line with no name here: 3 (2026-12-28; its thresholds)"}], _w36)
+checks.append(("two lines are joined; a line with no name here keeps its whole text; no line, no sentence",
+               _two36 == ("Against the balance of the evidence: US crude stocks over four weeks reads loose (a build of 4,403 thousand barrels "
+                          "against a usual draw of 8,024); A line with no name here: 3 (2026-12-28; its thresholds).")
+               and _readings.against_the_balance([], _w36) == "", _two36))
+_wti36 = _made32(lambda: _readings.evidence(_OtherMeasure(source), "crude_tightness"))
+checks.append(("the line keeps the prefix code's caveats are known by, so a model's caveat that repeats it is still left out",
+               _c36.startswith(_prose31.CODE_CAVEATS) and (_wti36 is None or not _wti36.counter or _wti36.counter.startswith("Against the balance of the evidence: ")), _c36))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

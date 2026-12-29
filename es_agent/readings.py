@@ -1288,13 +1288,45 @@ def _base_rate(hist: History, metric, lo: float, hi: float, tight_when: str, ste
 
 
 def _scored(name: str, group: str, text: str, x: float, lo: float, hi: float, tight_when: str, date: dt.date,
-            ids: list[str], values: dict[str, float], base: tuple[dict[str, float], str] = ({}, "")) -> dict:
+            ids: list[str], values: dict[str, float], base: tuple[dict[str, float], str] = ({}, ""), short: str = "") -> dict:
     """One line of evidence. Outside the band lo..hi it reads tight or loose; `beyond` is how far
-    outside, in widths of the band, so lines can be ordered by strength."""
+    outside, in widths of the band, so lines can be ordered by strength. `short`: its figure in a few words, for
+    the line under the answer that names the lines against the balance (`against_the_balance`)."""
     beyond = ((x - hi) if x > hi else (lo - x) if x < lo else 0.0) / (hi - lo)
     values = dict(values, **{f"{name}_{k}": v for k, v in base[0].items()})
     return {"name": name, "group": group, "text": text + base[1] + ")", "verdict": _verdict(x, lo, hi, tight_when),
-            "beyond": beyond, "date": date, "ids": ids, "values": values}
+            "beyond": beyond, "date": date, "ids": ids, "values": values, "short": short}
+
+
+# The line under a scorecard answer that names the lines pointing against its balance (David, 29 Dec 2026: "what can
+# we do about making the answer more concise and readable?"). It gave each such line's whole text, thresholds and
+# record included: 95 of the 249 words of the live answer to "Is the crude market tight?" that day, the stock
+# figures of the summary said again. Now each line by its name, its verdict and its figure in a few words; the
+# thresholds and the record stay in the reading's context and the workbook's scorecard tab. A line with no short
+# form keeps its whole text.
+LINE_NAMES = {
+    "wti_curve": "the WTI futures curve", "wti_spot_premium": "WTI spot against its future",
+    "brent_spot_premium": "Brent spot against its future", "us_stocks_4w": "US crude stocks over four weeks",
+    "brent_curve": "the Brent 12-month curve", "us_stocks": "US commercial crude stocks for the time of year",
+    "cushing_stocks": "Cushing crude stocks", "refinery_utilisation": "US refinery utilisation",
+    "crack": "the 3-2-1 crack spread", "fund_positioning": "fund positioning in WTI (sentiment, not counted)",
+}
+# a server line's figure in a few words, by the measure its rule reads
+MEASURE_SHORT = {
+    "m1_m12": "M12 minus M1 of {x} dollars a barrel", "crude_seasonal_pctl": "seasonal percentile {x}",
+    "cushing_z": "z-score {x}", "refinery_util": "{x}% of capacity",
+    "refinery_util_pctl": "percentile {x} of the same week in the ten prior years", "crack_321_z": "z-score {x}",
+    "wti_mm_pctl": "percentile {x}",
+}
+
+
+def against_the_balance(lines: list[dict], word: dict[int, str]) -> str:
+    """'Against the balance of the evidence: ...' for the lines that point the other way, or '' for none."""
+    if not lines:
+        return ""
+    parts = [f"{LINE_NAMES[ln['name']]} reads {word[ln['verdict']]} ({ln['short']})" if ln.get("short") and ln["name"] in LINE_NAMES
+             else ln["text"] for ln in lines]
+    return "Against the balance of the evidence: " + "; ".join(parts) + "."
 
 
 def _side(x: float, up: str = "above", down: str = "below") -> str:
@@ -1401,6 +1433,7 @@ def _server_lines(source: DataSource) -> list[dict]:
             beside = f"; {listed_what}: {round(level, 2):g}"
         out.append({"name": name, "group": group, "verdict": verdict, "beyond": beyond, "date": date, "ids": ids,
                     "values": values, "signal": fired, "key": key,
+                    "short": MEASURE_SHORT[key].format(x=f"{round(x, 2):g}") if key in MEASURE_SHORT else "",
                     "text": f"{what}: {round(x, 2):g} ({date}{beside}; scored by the server's signals: {rules})"})
     return out
 
@@ -1450,7 +1483,8 @@ def evidence(source: DataSource, thesis: str) -> Reading | None:
                 f"{label} futures curve: M1 is {abs(slope):.2f} {_side(slope)} M{n}, {abs(pct):.2f}% of M1 "
                 f"({c.period}; tight when M1 is more than 2% above, loose when more than 2% below; {record}",
                 pct, *OWN_BANDS[f"{market}_curve"], c.period, c.series_ids,
-                {f"{market}_M1_minus_M{n}": slope, f"{market}_slope_pct": pct, **record_values}))
+                {f"{market}_M1_minus_M{n}": slope, f"{market}_slope_pct": pct, **record_values},
+                short=f"M1 {abs(slope):.2f} {_side(slope)} M{n}, {abs(pct):.2f}% of M1"))
     parts = futures_spread_parts(source)
     rows = aligned(source, [BRENT_SPOT, CRUDE, f"ICE.BRENT.{parts[0]}.D", f"NYMEX.WTI.{parts[0]}.D"], 60) if parts else []
     if rows and rows[-1][0] >= _since(30):
@@ -1461,7 +1495,8 @@ def evidence(source: DataSource, thesis: str) -> Reading | None:
                 f"{name}_premium", "structure",
                 f"{label}: {abs(x):.2f} dollars {_side(x)} its {parts[0]} future "
                 f"({d}; tight when more than 1 dollar above, loose when more than 1 dollar below; no record, the history starts in 2026",
-                x, *OWN_BANDS[f"{name}_premium"], d, [sid, fid], {f"{name}_minus_its_future": x}))
+                x, *OWN_BANDS[f"{name}_premium"], d, [sid, fid], {f"{name}_minus_its_future": x},
+                short=f"{abs(x):.2f} dollars {_side(x)} its {parts[0]} future"))
 
     long_ago = _since(366 * (BASE_RATE_YEARS + 7))
     stocks = source.history(US_STOCKS, start=long_ago)
@@ -1477,7 +1512,9 @@ def evidence(source: DataSource, thesis: str) -> Reading | None:
                 f"({stocks[-1][0]}; tight below -2%, loose above 2%",
                 g, *OWN_BANDS["us_stocks_4w"], stocks[-1][0], [US_STOCKS],
                 {"us_stocks_4w_change": chg, "us_stocks_4w_usual_change": usual, "us_stocks_4w_gap_pct": g},
-                _base_rate(stocks, lambda i: (q := _gap_4w(stocks, idx, i)) and q[2], *OWN_BANDS["us_stocks_4w"])))
+                _base_rate(stocks, lambda i: (q := _gap_4w(stocks, idx, i)) and q[2], *OWN_BANDS["us_stocks_4w"]),
+                short=f"a {_side(chg, 'build', 'draw')} of {abs(chg):,.0f} thousand barrels against a usual "
+                      f"{_side(usual, 'build', 'draw')} of {abs(usual):,.0f}"))
     # Cushing, refinery runs, the crack and fund positioning are server lines: the server's metric and its signals'
     # verdict (SERVER_LINES), so this scorecard reads what get_signals reads.
     lines += _server_lines(source)
@@ -1570,7 +1607,7 @@ def evidence(source: DataSource, thesis: str) -> Reading | None:
               "discounted. It covers the futures curves and US data, not the world balance, and it is not a forecast."
               + depends),
         context=context,
-        counter=("Against the balance of the evidence: " + "; ".join(ln["text"] for ln in minority) + ".") if minority else "")
+        counter=against_the_balance(minority, word))
 
 
 def why_no_evidence(source: DataSource, thesis: str) -> str:
