@@ -3888,8 +3888,8 @@ checks.append(("the level given as a fact on the utilisation series counts as th
 # nothing of another measure between, and not right after a value's key.
 if _ev32 is not None:
     _fund35 = _ev32.values.get("metric.wti_mm_pctl")
-    _mixed35 = (f"Refinery utilisation is {_lv35}% of capacity and funds sit at the {_fund35:g} percentile, below the server's line of 10."
-                if _fund35 is not None else "")
+    # no word of the season in it: the guard alone must let it pass (a form with "percentile" passed on that word)
+    _mixed35 = f"Refinery utilisation is {_lv35}% of capacity, and funds are net short, under the server's line of 10."
     _dump35 = f"Evidence on 2026-11-17: lines 10.00, metric.refinery_util {_level32:.2f}, refinery_strong.threshold 90.00, wti_specs_short.threshold 10.00."
     _said_mixed = _prose35._season_line_problems(DeskAnswer(summary="x", facts=[], readings=[_ev32]), _mixed35) if _mixed35 else None
     _said_dump = _prose35._season_line_problems(DeskAnswer(summary="x", facts=[], readings=[_ev32]), _dump35)
