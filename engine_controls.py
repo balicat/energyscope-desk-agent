@@ -3882,6 +3882,23 @@ else:
 checks.append(("a level that is also a line's number is left alone (90% of capacity with the line at 90)", _h1 == [], str(_h1)))
 checks.append(("the level given as a fact on the utilisation series counts as the level: the line beside it must be said as a percentile",
                bool(_h2) and _h2_none == [], f"{_h2} / without the fact: {_h2_none}"))
+# On the first lake after the server's change (29 Dec 2026) the released rule refused the scripted model's dumps of
+# values by key ("lines 10.00"), and would refuse a true sentence that sets fund positioning's line (also 90 and 10)
+# beside refinery utilisation. A line's number now counts only when it stands by the refinery's words or level with
+# nothing of another measure between, and not right after a value's key.
+if _ev32 is not None:
+    _fund35 = _ev32.values.get("metric.wti_mm_pctl")
+    _mixed35 = (f"Refinery utilisation is {_lv35}% of capacity and funds sit at the {_fund35:g} percentile, below the server's line of 10."
+                if _fund35 is not None else "")
+    _dump35 = f"Evidence on 2026-11-17: lines 10.00, metric.refinery_util {_level32:.2f}, refinery_strong.threshold 90.00, wti_specs_short.threshold 10.00."
+    _said_mixed = _prose35._season_line_problems(DeskAnswer(summary="x", facts=[], readings=[_ev32]), _mixed35) if _mixed35 else None
+    _said_dump = _prose35._season_line_problems(DeskAnswer(summary="x", facts=[], readings=[_ev32]), _dump35)
+else:
+    _said_mixed = _said_dump = None
+checks.append(("a line of fund positioning (10) in a sentence that also gives refinery utilisation is not taken for the refinery rule's",
+               _said_mixed == [], str(_said_mixed)))
+checks.append(("values written by their keys (the scripted model's dumps: lines 10.00, ...threshold 90.00) are not taken for a line",
+               _said_dump == [], str(_said_dump)))
 # L1: the workbook's scorecard tab under the same stand-in: the row its refinery verdict compares is the percentile,
 # beside the thresholds 90 and 10, and is said to be a percentile (the level beside 90 was the fault itself)
 _card35 = _made32(lambda: _excel35._scorecard(_ev32, _OtherMeasure(source))) if _ev32 is not None else None

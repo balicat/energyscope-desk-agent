@@ -2508,6 +2508,32 @@ _PERCENT_AFTER = re.compile(r"\s*(?:%|per[ -]?cent\b)", re.I)
 _PERCENTILE_AFTER = re.compile(r"(?:st|nd|rd|th)?\s*(?:[a-z-]+\s+)?percentile\b", re.I)   # "95.7 seasonal percentile" too
 
 
+# A line's number belongs to the refinery rule only when nothing of another measure stands between it and the measure's
+# own words or its level: fund positioning's lines are also 90 and 10, and the scripted model writes every value by its
+# key ("lines 10.00", "metric.refinery_util 98.20"). Released on 29 Dec 2026 without this, the rule refused those on the
+# first lake after the server's change (the builder's free checks of that day; the release gate had run before it).
+_OTHER_MEASURE = re.compile(r"\b(?:funds?|positioning|positions?|managed|money|speculat\w*|specs|cracks?|stocks?|inventor\w*|"
+                            r"cushing|curves?|backwardation|contango|spreads?|brent|wti|gasoline|distillates?|diesel|gas|"
+                            r"freight|tankers?|prices?|z-scores?)\b|\b\w+[._]\w+", re.I)
+
+
+def _anchored(sentence: str, start: int, end: int, anchors: list[tuple[int, int]]) -> bool:
+    """Is the number at sentence[start:end] tied to one of the anchors (the measure's words, its level), with no word
+    of another measure and no value's key between them?"""
+    for a, b in anchors:
+        between = sentence[b:start] if b <= start else sentence[end:a] if a >= end else ""
+        if (b <= start or a >= end) and not _OTHER_MEASURE.search(between):
+            return True
+    return False
+
+
+def _by_its_key(sentence: str, start: int, keys: set[str]) -> bool:
+    """Is the number at `start` written right after a value's key ("lines 10.00", "metric.cushing_z -0.30")? Such a
+    number is that value, not a rule's line."""
+    m = re.search(r"([\w.]+)\s*[:=]?\s*[-\u2212]?$", sentence[:start])
+    return bool(m) and (m[1] in keys or "_" in m[1] or "." in m[1].strip("."))
+
+
 def _of_key(values: dict, name: str) -> set[float]:
     return {float(v) for k, v in values.items() if (k == name or k.endswith("." + name)) and v is not None}
 
@@ -2522,15 +2548,19 @@ def _season_line_problems(answer: DeskAnswer, text: str) -> list[str]:
                  if r.values.get(f"{s}.threshold") is not None}
         levels = set().union(*(_of_key(r.values, spec["level"]) for r in answer.readings))
         levels |= {f.latest_value for f in answer.facts if f.series_id in spec["series"] and f.latest_value is not None}
+        keys = {k for r in answer.readings for k in r.values}
         for sentence in re.split(r"(?<=[.!?;])\s+", _blank_dates(text)):
             if not spec["about"].search(sentence):
                 continue
-            beside_level = any(any(_rounds_to(v, *_parse(tok)) for v in levels) for tok, *_ in _numbers(sentence))
-            for tok, _start, end, _whole, _glued in _numbers(sentence):
+            level_at = [(s, e) for tok, s, e, *_ in _numbers(sentence) if any(_rounds_to(v, *_parse(tok)) for v in levels)]
+            beside_level = bool(level_at)
+            anchors = level_at + [(m.start(), m.end()) for m in spec["about"].finditer(sentence)]
+            for tok, start, end, _whole, _glued in _numbers(sentence):
                 n, dp = _parse(tok)
                 after = sentence[end:]
                 other = any(_rounds_to(v, n, dp) for v in levels | ranks)
-                if any(_quotes(v, n, dp) for v in lines) and not other:
+                if any(_quotes(v, n, dp) for v in lines) and not other and not _by_its_key(sentence, start, keys) \
+                        and _anchored(sentence, start, end, anchors):
                     if _PERCENT_AFTER.match(after):
                         out.append(f"{tok} is the line of a rule on {spec['rank_words']}, not a percent: write it as that "
                                    f"percentile (\"above the server's line of {tok}, {spec['rank_words']}\")")
