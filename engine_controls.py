@@ -4006,11 +4006,12 @@ checks.append(("the larger of two changes said of two spans joined by 'and' is r
                and _cmp37("Stocks are down 25.23 million barrels.", readings=[_big37]) == [], ""))
 
 
-def _sent_back37(summary, searches=0):
+def _sent_back37(summary, searches=0, facts=None):
+    """The send-back for `summary` in an answer that shows a fact (not a refusal), or with `facts=[]` one that shows none."""
     ctx = _ctx27(source)
     ctx.deps.searches = searches
     try:
-        _agent.grounded(ctx, DeskAnswer(facts=[], summary=summary, caveats=["A caveat."]))
+        _agent.grounded(ctx, DeskAnswer(facts=[_long37] if facts is None else facts, summary=summary, caveats=["A caveat."]))
         return ""
     except _Retry as e:
         return str(e)
@@ -4023,6 +4024,13 @@ checks.append(("'the data has no X' with no search in the run is sent back to se
                "no search was made in this run" in _none37 and "no search was made in this run" not in _after37, _none37[:200]))
 checks.append(("an answer that tells the reader what it did not fetch is sent back, searches or not",
                "what it did not fetch" in _pull37, _pull37[:200]))
+_off37 = _made27(lambda: _sent_back37("The data has no football results: this desk covers energy markets.", facts=[])) or ""
+checks.append(("a refusal of a question outside the desk (no facts, no readings) is not sent back to search",
+               "no search was made in this run" not in _off37, _off37[:200]))
+checks.append(("what is not published yet is not taken for a claim about the lake",
+               not any(_prose35.missing_data_claims(s) for s in ("There is no data for 2027 yet: the latest week is 2026-12-18.",
+                                                                  "No data for the week of 2026-12-25 has been published."))
+               and _prose35.missing_data_claims("The data has no series weighted to oil-heated homes."), ""))
 checks.append(("the words of everyday answers are not taken for such claims",
                not any(_prose35.missing_data_claims(s) or _prose35.did_not_fetch_claims(s) for s in (
                    "No series fired this week.", "The 2027 figure is not available yet.", "No signal fires on refinery runs.",

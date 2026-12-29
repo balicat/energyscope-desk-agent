@@ -2645,8 +2645,17 @@ _NO_DATA = re.compile(r"\b(?:the (?:data|lake|server) (?:has|have|holds|contains
 _DID_NOT_FETCH = re.compile(r"\bI (?:did not|didn't|have not|haven't) (?:pull|fetch|retrieve|check|look|request|query|call|get)\w*\b", re.I)
 
 
+# A sentence about what is not published YET is a true statement of the calendar, not a claim about the lake (the
+# tester's L1 of 29 Dec 2026: "There is no data for 2027 yet", "No data for the week of 2026-12-25 has been published").
+_NOT_YET = re.compile(r"\byet\b|\bpublish\w*|\breleased?\b", re.I)
+
+
 def missing_data_claims(text: str) -> list[str]:
-    return [m.group(0) for m in _NO_DATA.finditer(text or "")]
+    out = []
+    for sentence in re.split(r"(?<=[.!?;])\s+", text or ""):
+        if not _NOT_YET.search(sentence):
+            out += [m.group(0) for m in _NO_DATA.finditer(sentence)]
+    return out
 
 
 def did_not_fetch_claims(text: str) -> list[str]:

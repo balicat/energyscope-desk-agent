@@ -1278,7 +1278,10 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
                                    metrics.direction_problems(answer) + (metrics.direction_problems(cited) if named else [])))
     # "The data has no X" with no search in the run, and what the answer did not fetch (idea 501, 29 Dec 2026)
     said = " ".join([answer.summary or "", *prose.model_caveats(answer)])
-    if prose.missing_data_claims(said) and not ctx.deps.searches:
+    # not for a refusal (no facts, spreads or readings): "the data has no football results" answers a question outside
+    # the desk's subject, and a search for it would be wasted (the tester's L1 of 29 Dec 2026)
+    refusal = not answer.facts and not answer.spreads and not answer.readings
+    if prose.missing_data_claims(said) and not ctx.deps.searches and not refusal:
         problems.append(f"The answer says something is not in the data ({prose.missing_data_claims(said)[0]!r}), and no search was "
                         "made in this run. Search for it first (search_series, a few plain words), and say it is missing only if "
                         "the search finds nothing.")
