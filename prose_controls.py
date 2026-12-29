@@ -1716,6 +1716,9 @@ OUTLOOK_WRONG += [
     ("a second change: the word stands in an earlier clause", dict(readings=[ol_bal],
         summary="While EIA's outlook for 2027 has the surplus down by 0.24 in one edition, the revision over three editions is larger and by 1.08."),
      "'1.08' is a change and the sentence does not say which way"),
+    # the tester's L1 (29 Dec 2026): the noun of a count with no count before it
+    ("a count's start: 'the most weeks since'", dict(readings=[rec_since], summary=_STOCKS + ", for the most weeks since 1994."), "1994"),
+    ("a count's start: 'more times since ... than ever'", dict(readings=[rec_since], summary=_STOCKS + ", more times since 1994 than ever."), "1994"),
     ("a count's start: the year with no count before it", dict(readings=[rec_since], summary=_STOCKS + ", the lowest since 1994."), "1994"),
     ("a count's start: the year said of a price move", dict(readings=[rec_since], summary=_STOCKS + ", and WTI has risen since 1994."), "1994"),
     ("a count's start: a year the reading does not start from", dict(readings=[rec_since], summary=_STOCKS + ", and that has held in 17 episodes since 1987."), "1987"),

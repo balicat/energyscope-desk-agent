@@ -308,7 +308,9 @@ _PLAIN_WORDS = {"a", "an", "the", "to", "of", "at", "in", "on", "by", "for", "an
 # text ("the latest began on 2026-04-30" made "25 episodes since 2026" pass in the first form of this rule).
 _TESTED_FROM = re.compile(r"\bcould first be tested on ((?:19|20)\d\d)-\d\d-\d\d")
 _DATA_FROM = re.compile(r"\bThe data begin on ((?:19|20)\d\d)-\d\d-\d\d")
-_SINCE_A_START = re.compile(r"\b(?:episodes?|times|weeks)\s+since\s+$", re.I)
+# A number stands before the noun: "for the most weeks since 1994" and "more times since 1994 than ever" passed in
+# the first form of this rule, superlatives no reading counted (the tester's L1, 29 Dec 2026).
+_SINCE_A_START = re.compile(r"\b\d[\d,]*\s+(?:episodes?|times|weeks)\s+since\s+$", re.I)
 _COMPOUND = re.compile(r"\d+(?:[-,:]\d+)+|\d+-[A-Za-z]+")    # 3-2-1, 2027-01, 1,1, 2:1, 20-day
 # segments.1.count, metric.crack_321_z, value_in_2021: a letter somewhere, so a decimal (92.94) is never one
 _IDENT = re.compile(r"(?=[\w.]*[A-Za-z])[A-Za-z0-9]+(?:[._][A-Za-z0-9]+)+")

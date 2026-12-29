@@ -4165,6 +4165,31 @@ checks.append(("the suite's follow-up: on later data the earlier turn carries th
                _turn39 != _re39.FOLLOW_UP and f"WTI spot was 86.64 {_wti39.units} on {_wti39.period + _dt.timedelta(days=41)}." in _turn39
                and _turn39.endswith("New question: And Brent?"), _turn39[-160:]))
 
+# the run itself puts that turn into the suite and into the scripted model's plans, and main() does so on its source
+# (the tester's L3, 29 Dec 2026: without these two the gate could go back to the stale turn with every control green)
+import inspect as _inspect39  # noqa: E402
+_suite39, _plans39 = list(_re39.SUITE), dict(_re39.PLANS)
+try:
+    _re39.on_this_data(_Later39(source))
+    _q39 = {n: q for n, q, *_ in _re39.SUITE}["follow_up"]
+    checks.append(("the suite's follow-up: a run on later data asks it with that data's turn, the scripted model has a plan for those words "
+                   "and none for the canned ones, and every other question is as it was",
+                   _q39 == _turn39 and _turn39 in _re39.PLANS and _re39.FOLLOW_UP not in _re39.PLANS
+                   and _re39.PLANS[_turn39] == _plans39[_re39.FOLLOW_UP] and len(_re39.SUITE) == len(_suite39)
+                   and all(a == b for a, b in zip(_re39.SUITE, _suite39) if a[0] != "follow_up"), _q39[-140:]))
+finally:
+    _re39.SUITE[:] = _suite39
+    _re39.PLANS.clear()
+    _re39.PLANS.update(_plans39)
+checks.append(("the suite's follow-up: main() puts the turn on the data it has opened, before it builds its cases",
+               0 < _inspect39.getsource(_re39.main).find("on_this_data(SOURCE)") < _inspect39.getsource(_re39.main).find("build_dataset("), ""))
+# the words over the earlier turns tell the model to repeat none of their figures: the instruction that brought the
+# follow-up's send-backs from 8 of 8 to 1 of 8 in a paid probe; no free check can count that, this one holds the words
+from es_agent import memory as _mem39  # noqa: E402
+_head39 = _mem39.with_context("And Brent?", [_mem39.Turn("Where is WTI spot now?", "WTI spot was 86.64 Dollars per Barrel on 2026-12-22.")]).splitlines()[0]
+checks.append(("the words over a conversation's earlier turns say that none of their figures or dates is to be repeated",
+               "repeat none of them" in _head39 and "fetch both again" in _head39, _head39))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
