@@ -2514,14 +2514,19 @@ _PERCENTILE_AFTER = re.compile(r"(?:st|nd|rd|th)?\s*(?:[a-z-]+\s+)?percentile\b"
 # first lake after the server's change (the builder's free checks of that day; the release gate had run before it).
 _OTHER_MEASURE = re.compile(r"\b(?:funds?|positioning|positions?|managed|money|speculat\w*|specs|cracks?|stocks?|inventor\w*|"
                             r"cushing|curves?|backwardation|contango|spreads?|brent|wti|gasoline|distillates?|diesel|gas|"
-                            r"freight|tankers?|prices?|z-scores?)\b|\b\w+[._]\w+", re.I)
+                            r"freight|tankers?|prices?|z-scores?)\b|\b[a-z][a-z0-9]*(?:[._][a-z][a-z0-9]*)+\b", re.I)
+# a value's key: letters joined by "." or "_" ("metric.cushing_z", "groups_tight"), never a decimal ("1.2"; the tester, 29 Dec)
+_KEY_SHAPED = re.compile(r"^[a-z][a-z0-9]*(?:[._][a-z][a-z0-9]*)+$", re.I)
 
 
-def _anchored(sentence: str, start: int, end: int, anchors: list[tuple[int, int]]) -> bool:
+def _anchored(sentence: str, start: int, end: int, anchors: list[tuple[int, int]], own: tuple[str, ...] = ()) -> bool:
     """Is the number at sentence[start:end] tied to one of the anchors (the measure's words, its level), with no word
-    of another measure and no value's key between them?"""
+    of another measure and no value's key between them? `own`: the measure's own names (its signals, its key), which
+    are the measure's words, not another's ("above refinery_strong's line of 90"; the tester, 29 Dec 2026)."""
     for a, b in anchors:
         between = sentence[b:start] if b <= start else sentence[end:a] if a >= end else ""
+        for name in own:
+            between = re.sub(re.escape(name), " ", between, flags=re.I)
         if (b <= start or a >= end) and not _OTHER_MEASURE.search(between):
             return True
     return False
@@ -2531,7 +2536,7 @@ def _by_its_key(sentence: str, start: int, keys: set[str]) -> bool:
     """Is the number at `start` written right after a value's key ("lines 10.00", "metric.cushing_z -0.30")? Such a
     number is that value, not a rule's line."""
     m = re.search(r"([\w.]+)\s*[:=]?\s*[-\u2212]?$", sentence[:start])
-    return bool(m) and (m[1] in keys or "_" in m[1] or "." in m[1].strip("."))
+    return bool(m) and (m[1] in keys or bool(_KEY_SHAPED.match(m[1].strip("."))))
 
 
 def _of_key(values: dict, name: str) -> set[float]:
@@ -2560,7 +2565,7 @@ def _season_line_problems(answer: DeskAnswer, text: str) -> list[str]:
                 after = sentence[end:]
                 other = any(_rounds_to(v, n, dp) for v in levels | ranks)
                 if any(_quotes(v, n, dp) for v in lines) and not other and not _by_its_key(sentence, start, keys) \
-                        and _anchored(sentence, start, end, anchors):
+                        and _anchored(sentence, start, end, anchors, (*spec["signals"], measure, spec["level"])):
                     if _PERCENT_AFTER.match(after):
                         out.append(f"{tok} is the line of a rule on {spec['rank_words']}, not a percent: write it as that "
                                    f"percentile (\"above the server's line of {tok}, {spec['rank_words']}\")")

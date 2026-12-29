@@ -3899,6 +3899,18 @@ checks.append(("a line of fund positioning (10) in a sentence that also gives re
                _said_mixed == [], str(_said_mixed)))
 checks.append(("values written by their keys (the scripted model's dumps: lines 10.00, ...threshold 90.00) are not taken for a line",
                _said_dump == [], str(_said_dump)))
+# the tester's L1 and L2 of 29 Dec 2026, 12:00: a decimal between the level and the line is not a key; the measure's own
+# signal names are its words; a key between the level and the line (not right before it) keeps the line apart
+if _ev32 is not None:
+    _ans36 = DeskAnswer(summary="x", facts=[], readings=[_ev32])
+    _dec36 = _prose35._season_line_problems(_ans36, f"Refinery utilisation, at {_lv35}% after a 1.20-point rise, is above the server's line of 90.")
+    _own36 = _prose35._season_line_problems(_ans36, f"Refinery utilisation of {_lv35}% is above refinery_strong's line of 90.")
+    _key36 = _prose35._season_line_problems(_ans36, f"Refinery utilisation is {_lv35}%, groups_tight 2, above the line of 90.")
+else:
+    _dec36 = _own36 = _key36 = None
+checks.append(("a decimal between the level and the line is no key: the line is still held (\"after a 1.20-point rise\")", bool(_dec36), str(_dec36)))
+checks.append(("the rule's own signal name is the measure's word: \"above refinery_strong's line of 90\" beside the level is refused", bool(_own36), str(_own36)))
+checks.append(("a value's key between the level and the line keeps the line apart from the level", _key36 == [], str(_key36)))
 # L1: the workbook's scorecard tab under the same stand-in: the row its refinery verdict compares is the percentile,
 # beside the thresholds 90 and 10, and is said to be a percentile (the level beside 90 was the fault itself)
 _card35 = _made32(lambda: _excel35._scorecard(_ev32, _OtherMeasure(source))) if _ev32 is not None else None
