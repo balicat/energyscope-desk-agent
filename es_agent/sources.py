@@ -237,6 +237,7 @@ SHORT_NAMES = {
     "NUC_STATUS": "EIA nuclear outage", "TOTAL": "EIA Monthly Energy Review", "DALLASFED": "Dallas Fed survey",
     "SMARD": "German power price", "OECD_CLI": "OECD indicator", "UKMTO": "UKMTO", "WPSR": "EIA weekly balance",
     "ALSI": "European LNG terminal", "STEO_EDITIONS": "EIA outlook", "TSA": "TSA checkpoint",
+    "JODI_PRODUCTS": "JODI oil product",
 }
 HOW_OFTEN = {"D": "daily", "W": "weekly", "4": "four-week", "M": "monthly", "Q": "quarterly", "A": "yearly"}
 
@@ -261,6 +262,14 @@ READ_BY_ID_ONLY = {   # dataset: (the one tool that reads it, what its series ar
 }
 
 # Among names of one length a search puts the series reported most often first (see ParquetLakeSource.search).
+# Datasets whose series come AFTER every other hit in a search that names no dataset (they are searched by
+# themselves, so an exact match in one of them does not hide the nearest names of the others), and in which
+# a word of two letters matches whole words only. JODI's oil products have 8,746 short names, a country and a
+# product ("Russia, gasoline: demand"): ordered by the shortest name they took the first eight places of "gasoline
+# stocks", and "US" found Russia, Austria and Cyprus by their letters before "United States (US)". A search that
+# names the dataset gets its series alone, in the usual order. Nothing changes among the hits of other datasets.
+SEARCHED_LAST = ("JODI_PRODUCTS",)
+
 FREQUENCY_ORDER = {"D": 0, "W": 1, "4": 2, "M": 3, "Q": 4, "S": 5, "A": 6}
 
 # Datasets the agent may search, with the one line the model is given about each.
@@ -292,11 +301,10 @@ DATASETS = {
     "NUC_STATUS": "EIA US nuclear outages, daily from 2007: capacity out of service (MW) and percent of capacity out, US total, by plant and by reactor",
     "TOTAL": "EIA Monthly Energy Review: US energy production, consumption, trade, stocks, prices and emissions across all fuels, annual from 1949 and monthly from 1973",
     "DALLASFED": "Dallas Fed Energy Survey of oil and gas firms: quarterly indexes of activity, production, spending, costs and outlook; the firms' year-end WTI and Henry Hub price forecasts; yearly breakeven WTI prices to drill a new well and to run existing wells, by basin",
-    # NOT YET: "JODI_PRODUCTS" (JODI's oil products by country, 8,746 monthly series, served by Flight since 24 Dec
-    # 2026). The search orders its hits by the shortest name, and this set's names are short ("Iran, gasoline:
+    # "JODI_PRODUCTS" is at the end of this list and in SEARCHED_LAST below (30 Dec 2026). It was held back from
+    # 24 Dec: the search orders its hits by the shortest name, and this set's names are short ("Iran, gasoline:
     # closing stocks") where the EIA's are long: with it on the list "gasoline stocks" returned eight countries and
-    # no US weekly series, and 24 of 57 plain searches got another first hit (the tester, 24 Dec 2026). It comes on
-    # when the search's order is mended and those searches are a control.
+    # no US weekly series, and 24 of 57 plain searches got another first hit (the tester, 24 Dec 2026).
     "SMARD": "German day-ahead power prices (Bundesnetzagentur, SMARD.de), daily, EUR/MWh: base price, peak price (08:00 to 20:00), the cheapest and the dearest hour of the day, and the number of hours below zero; the Germany-Luxembourg zone from October 2018, and the Germany-Austria-Luxembourg zone before it (2015 to 30 September 2018, ended)",
     "OECD_CLI": "OECD composite indicators by country and area, monthly, amplitude adjusted, long-term average 100: the composite leading indicator (CLI; the US from 1955), business confidence (BCI) and consumer confidence (CCI)",
     # UKMTO's count at Hormuz (the pipeline's dataset of 27 Dec 2026): what IMF PortWatch's count from broadcast
@@ -309,6 +317,11 @@ DATASETS = {
     # with a reading of its own.
     "WPSR": "EIA Weekly Petroleum Status Report, the lines of the US petroleum balance sheet that PET does not hold: unaccounted-for crude oil (the adjustment), transfers to crude oil supply, stock changes, refinery processing gain, natural gas liquids, oxygenates; weekly from 2001, and as four-week averages",
     "ALSI": "GIE ALSI: LNG at Europe's import terminals, daily from 2012, the EU and 11 countries: LNG in the tanks, send-out, the declared maximum inventory and reference send-out, and send-out as a share of the declared rate (source: GIE ALSI)",
+    # JODI's oil products (idea 259, 30 Dec 2026): last on the list and searched last (SEARCHED_LAST)
+    "JODI_PRODUCTS": "JODI oil products by country, monthly from 2002, 116 countries: refinery output, imports, exports, demand and "
+                     "closing stocks of gasoline, diesel and gas oil, jet fuel and kerosene, fuel oil, LPG, naphtha and other "
+                     "products. For a country's products pass dataset='JODI_PRODUCTS' to the search: without it this set's "
+                     "series come after every other hit. The newest month is provisional",
 }
 
 
@@ -333,15 +346,31 @@ class ParquetLakeSource:
         return SeriesHit(series_id=r["series_id"], name=r["name"] or "", units=r["units"] or "", frequency=r["f"] or "")
 
     def search(self, query: str, limit: int = 10, dataset: str | None = None) -> list[SeriesHit]:
-        """All query words in the name first; if none match, names holding most of the words (whole words only)."""
+        """All query words in the name first; if none match, names holding most of the words (whole words only).
+        With no dataset named, the datasets of SEARCHED_LAST are searched by themselves and their hits come after
+        all the others: the other hits are what they would be without those datasets."""
         tokens = list(dict.fromkeys(t for t in _norm(query).split() if t))
         if not tokens:
             return []
         meta = self._meta.filter(~pl.col("dataset").is_in(list(READ_BY_ID_ONLY)))
-        meta = meta if dataset is None else meta.filter(pl.col("dataset") == dataset.upper())
+        late = pl.col("dataset").is_in(list(SEARCHED_LAST))
+        if dataset is not None:
+            rows = self._ranked(meta.filter(pl.col("dataset") == dataset.upper()), tokens, dataset.upper() in SEARCHED_LAST)
+        else:
+            rows = pl.concat([self._ranked(meta.filter(~late), tokens, False), self._ranked(meta.filter(late), tokens, True)])
+        rows = rows.head(limit)
+        return [self._hit(r) for r in rows.iter_rows(named=True)]
+
+    @staticmethod
+    def _ranked(meta, tokens: list[str], whole_short: bool):
+        """The rows of `meta` that match, in the search's order. `whole_short`: a word of two letters matches whole
+        words only ("us" is in "russia" and "austria": for a set of country names)."""
         expr = pl.lit(True)
         for t in tokens:
-            expr = expr & pl.col("_norm").str.contains(t, literal=True)
+            found = pl.col("_norm").str.contains(t, literal=True)
+            if whole_short and len(t) <= 2:
+                found = found & pl.col("_norm").str.contains(rf"\b{re.escape(t)}\b")
+            expr = expr & found
         rows = meta.filter(expr)
         if rows.is_empty() and len(tokens) > 1:
             # A desk word the publisher does not use ("commercial", "inventories") must not sink the search.
@@ -356,13 +385,11 @@ class ParquetLakeSource:
         # the most often first; what is still equal keeps the catalogue's order. Without it their order was whatever the sort left, and it
         # changed for searches that had nothing to do with a dataset when that dataset was added to the list
         # ("US crude production forecast" got another first hit when the weekly balance sheet was tried, 27 Dec 2026).
-        rows = (
+        return (
             rows.with_columns(pl.col("name").str.len_chars().alias("_len"),
                               pl.col("f").replace_strict(FREQUENCY_ORDER, default=len(FREQUENCY_ORDER), return_dtype=pl.Int32).alias("_often"))
             .sort(["_score", "_len", "_often"], descending=[True, False, False], maintain_order=True)
-            .head(limit)
         )
-        return [self._hit(r) for r in rows.iter_rows(named=True)]
 
     def meta(self, series_id: str) -> SeriesHit | None:
         r = self._by_id.get(series_id)

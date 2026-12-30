@@ -49,11 +49,17 @@ def all_annual(series_ids) -> bool:
     return bool(ids) and all(is_annual(s) for s in ids)
 
 
+# Datasets in which every series is monthly and no ID says so: JODI's crude file (3,335 series) and its oil products
+# (8,746), each with f = M alone (read from the lake, 30 Dec 2026). Their month was written as its first day, and
+# "408.05 KBD in 2026-10" was sent back for its 2026 and its 10 in 4 first drafts of 6 (the paid check of that day).
+MONTHLY_DATASETS = ("JODI", "JODI_PRODUCTS")
+
+
 def is_monthly(series_id: str) -> bool:
     """A monthly series: its id ends in .M. True of 115,987 of the 119,328 series with f = M in the 29 listed
     datasets and of none with another frequency: checked on the lake, 26 Dec 2026. (The 3,341 monthly series whose
     id ends otherwise are simply not read as monthly: their month is written as its first day, as before.)"""
-    return str(series_id).endswith(".M")
+    return str(series_id).endswith(".M") or str(series_id).split(".", 1)[0] in MONTHLY_DATASETS
 
 
 def all_monthly(series_ids) -> bool:

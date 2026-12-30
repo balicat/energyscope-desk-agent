@@ -228,7 +228,9 @@ _UNIT_WORDS = {"usd": "dollars", "$": "dollars", "us$": "dollars", "/": " per ",
                "gal": "gallon", "gallons": "gallon", "mt": "tonne", "tonnes": "tonne", "ton": "tonne", "mmbtu": "million btu",
                # for the unit rule (21 Nov 2026): OPEC's mb/d, plurals of the nouns a value's unit names
                "mb": "million barrel", "kb": "thousand barrel", "tb": "thousand barrel", "d": "day", "bbls": "barrel", "contracts": "contract",
-               "rigs": "rig", "dollar": "dollars", "tons": "tonne"}
+               "rigs": "rig", "dollar": "dollars", "tons": "tonne",
+               # JODI's two units (30 Dec 2026): "408.05 thousand barrels per day" was sent back beside a value in KBD
+               "kbd": "thousand barrel per day", "kbbl": "thousand barrel"}
 
 
 # The currency a unit or a written number is in (ported from the display-forms branch's checker, df-checker 759ee70,

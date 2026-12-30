@@ -2447,10 +2447,12 @@ _new24 = ("SMARD", "OECD_CLI")
 checks.append(("the two datasets of 24 Dec are on the list, each with a line for the model",
                all(len(_src.DATASETS.get(k, "")) > 60 for k in _new24) and all(f"- {k}: " in _agent.INSTRUCTIONS for k in _new24),
                str({k: _src.DATASETS.get(k) for k in _new24})))
-checks.append(("JODI's oil products are not on the list, and the model is not told of them, until the search is mended",
-               "JODI_PRODUCTS" not in _src.DATASETS and "JODI_PRODUCTS" not in _agent.INSTRUCTIONS, str(_src.DATASETS.get("JODI_PRODUCTS"))))
-checks.append(("the list lost nothing and gained only these and, on 27 Dec, UKMTO, WPSR and ALSI at its end: 32 datasets, the 27 of before in their order",
-               len(_src.DATASETS) == 32 and list(_src.DATASETS)[27:] == list(_new24) + ["UKMTO", "WPSR", "ALSI"] and list(_src.DATASETS)[24:27] == ["NUC_STATUS", "TOTAL", "DALLASFED"]
+checks.append(("JODI's oil products are on the list since the search was mended (idea 259, 30 Dec 2026): searched last, and the model is told "
+               "to name the dataset for a country's products",
+               "JODI_PRODUCTS" in _src.SEARCHED_LAST and "dataset='JODI_PRODUCTS'" in _src.DATASETS.get("JODI_PRODUCTS", "")
+               and "- JODI_PRODUCTS: " in _agent.INSTRUCTIONS, str(_src.DATASETS.get("JODI_PRODUCTS"))))
+checks.append(("the list lost nothing and gained only these and, on 27 Dec, UKMTO, WPSR and ALSI, and on 30 Dec JODI_PRODUCTS, at its end: 33 datasets, the 27 of before in their order",
+               len(_src.DATASETS) == 33 and list(_src.DATASETS)[27:] == list(_new24) + ["UKMTO", "WPSR", "ALSI", "JODI_PRODUCTS"] and list(_src.DATASETS)[24:27] == ["NUC_STATUS", "TOTAL", "DALLASFED"]
                and list(_src.DATASETS)[:3] == ["PET", "NG", "ICE"],
                str(list(_src.DATASETS))))
 _gas, _mac = _src.DATASETS["GAS"], _src.DATASETS["MACRO"]
@@ -2987,6 +2989,27 @@ with _tmp.TemporaryDirectory() as _root27:
     _ids = lambda s, q: [h.series_id for h in s.search(q, limit=200)]  # noqa: E731
     _one, _two = _ids(_s1, "stocks crude oil"), _ids(_s2, "stocks crude oil")
     _exp1, _exp2 = _ids(_s1, "exports crude"), _ids(_s2, "exports crude")
+    # a dataset that is searched last (idea 259): short names of a country and a product, made up
+    _last27 = _src.SEARCHED_LAST[0]
+    _lake27(_last27, [(f"{_last27}.RU.GAS.STK", "Russia, gasoline: stocks", "M"), (f"{_last27}.AT.GAS.STK", "Austria, gasoline: stocks", "M"),
+                      (f"{_last27}.US.GAS.STK", "United States (US), gasoline: stocks", "M"), (f"{_last27}.DE.GAS.STK", "Germany, gasoline: stocks", "M"),
+                      (f"{_last27}.DE.CRU.STK", "Germany: stocks of crude oil", "M")])
+    _lake27("LONG", [("LONG.USGAS.W", "U.S. Ending Stocks of Total Gasoline, Weekly", "W"), ("LONG.USGAS.M", "U.S. Ending Stocks of Total Gasoline, Monthly", "M")])
+    _s3 = _src.ParquetLakeSource(root=_root27, datasets=("ONE", "LONG", _last27))
+    _s3b = _src.ParquetLakeSource(root=_root27, datasets=("ONE", "LONG"))
+    _g3, _g3b = _ids(_s3, "gasoline stocks"), _ids(_s3b, "gasoline stocks")
+    _us3, _in3 = _ids(_s3, "US gasoline stocks"), [h.series_id for h in _s3.search("US gasoline stocks", limit=200, dataset=_last27)]
+    _de3, _cr3 = _ids(_s3, "Germany gasoline stocks"), _ids(_s3, "stocks crude oil")
+    # every word in a name of the late set, most of the words in the names of the others: the others still come first
+    _near3, _near3b = _ids(_s3, "United States gasoline stocks"), _ids(_s3b, "United States gasoline stocks")
+checks.append(("a dataset that is searched last: its short names come after every other hit, so the hits that were there keep their places; "
+               "a search that names it gets its series alone; inside it a word of two letters is a whole word (US is not Russia or Austria); "
+               "what only it holds is found, after the nearest names of the others",
+               _g3[:len(_g3b)] == _g3b == ["LONG.USGAS.W", "LONG.USGAS.M"] and set(_g3[2:]) == {f"{_last27}.{c}.GAS.STK" for c in ("RU", "AT", "US", "DE")}
+               and _us3 == ["LONG.USGAS.W", "LONG.USGAS.M", f"{_last27}.US.GAS.STK"] and _in3 == [f"{_last27}.US.GAS.STK"]
+               and _de3 == ["LONG.USGAS.W", "LONG.USGAS.M", f"{_last27}.DE.GAS.STK"] and _cr3[:len(_one)] == _one and _cr3[len(_one):] == [f"{_last27}.DE.CRU.STK"]
+               and _near3b == ["LONG.USGAS.W", "LONG.USGAS.M"] and _near3 == _near3b + [f"{_last27}.US.GAS.STK"],
+               str((_g3, _us3, _in3, _de3, _cr3[-2:], _near3, _near3b))))
 checks.append(("a search puts the shortest name first, and among names of one length the series reported most often: daily, weekly, four-week, monthly, quarterly, yearly, then any other",
                _one == ["ONE.SHORT.A", "ONE.DSTK.D", "ONE.WSTK.W", "ONE.4STK.4", "ONE.QSTK.Q", "ONE.MSTK.A", "ONE.XSTK.X"], str(_one)))
 checks.append(("what is left equal keeps the catalogue's own order, and a dataset added to the list changes nothing among the hits that were there",
@@ -2997,9 +3020,10 @@ checks.append(("what is left equal keeps the catalogue's own order, and a datase
 # does in 2.1.0, it does not in 2.2.0: the reviewer, 27 Dec 2026), so the check above cannot be the only guard.
 # The search's own sort is read: it must ask for that order by name.
 import inspect as _inspect27  # noqa: E402
-_sorts27 = _re.findall(r"\.sort\((.*?)\)\s*\n", _inspect27.getsource(_src.ParquetLakeSource.search), flags=_re.S)
-checks.append(("the search sorts once, by score, the shortest name and how often, and asks the sort to keep the order of equal rows",
+_sorts27 = _re.findall(r"\.sort\((.*?)\)\s*\n", _inspect27.getsource(_src.ParquetLakeSource._ranked), flags=_re.S)
+checks.append(("the search sorts in one place, by score, the shortest name and how often, and asks the sort to keep the order of equal rows",
                len(_sorts27) == 1 and '["_score", "_len", "_often"]' in _sorts27[0] and "descending=[True, False, False]" in _sorts27[0]
+               and ".sort(" not in _inspect27.getsource(_src.ParquetLakeSource.search)
                and "maintain_order=True" in _sorts27[0], str(_sorts27)))
 _fx27 = FixtureSource.__new__(FixtureSource)
 _fx27._meta = {i: _Hit(series_id=i, name=n, units="kb", frequency=f) for i, n, f in
@@ -4573,6 +4597,14 @@ checks.append(("a model's caveat that only says one of code's lines against the 
                and not any(_prose35.said_by_code(c, []) for c in _bal41)
                and not any(_prose35.said_by_code(c, ["Not current as of 2026-12-30: 4 EIA petroleum daily series end on 2026-12-22."]) for c in _bal41),
                str(_bal41)))
+# JODI's series (idea 259): monthly with no .M in the ID, and in KBD and KBBL
+from es_agent import periods as _per41  # noqa: E402
+checks.append(("a JODI series is read as monthly though its ID does not end in .M, and KBD and KBBL are thousand barrels per day and thousand barrels",
+               _per41.is_monthly("JODI_PRODUCTS.DE.GASOLINE.TOTDEMO") and _per41.is_monthly("JODI.SA.CRUDEOIL.INDPROD")
+               and _per41.is_monthly("PET.MCRFPUS2.M") and not _per41.is_monthly("PET.WCESTUS1.W") and not _per41.is_monthly("JODIX.A.B")
+               and _per41.all_monthly(["JODI_PRODUCTS.DE.GASOLINE.TOTDEMO"]) and not _per41.is_annual("JODI.SA.CRUDEOIL.INDPROD")
+               and _prose35.unit_key("KBD") == _prose35.unit_key("Thousand Barrels per Day") == "thousand barrel per day"
+               and _prose35.unit_key("KBBL") == _prose35.unit_key("Thousand Barrels") == "thousand barrel", ""))
 # 41. a line for THIS question, by code (idea 517, 30 Dec 2026): a question of what kind of move this is gets the line
 # that sends it to get_signals first, in the instructions the model is handed; no other question does, and an earlier
 # turn of a conversation does not make the new question one
