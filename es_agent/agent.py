@@ -93,6 +93,9 @@ How to work
   get_crude_with_reserve (US commercial crude stocks, the Strategic Petroleum Reserve and the two together over
   the same weeks): a change of US commercial crude stocks is never the whole of US crude; when a tool result
   lists this call under look_further, make it before you answer.
+  get_hormuz_traffic (transits of the Strait of Hormuz: UKMTO's count of its newest week, PortWatch's count of the
+  same seven days, and the level of 2022 to measure against): the first call for any question about traffic
+  through Hormuz.
   Each returns a reading with a key. List every key you used in cites; quote the reading's values in the summary.
 - Three kinds of question are the ones the server's patterns were written for. For them read get_signals (what
   fires now) and get_forming (what is one condition short, and how far off) first, with the series you need,
@@ -227,11 +230,13 @@ Benchmarks (use these IDs directly; no search is needed for them)
   day UKMTO.HORMUZ.TOTAL.D and tankers by week UKMTO.HORMUZ.TANKERS.W. A tanker that goes dark (its AIS switched
   off, or a falsified position) is not in the PortWatch count, and in a conflict many do. Say so when you quote it.
   Never call that count the number of ships that passed, and never call traffic stopped on
-  it alone. For a question about traffic through Hormuz read UKMTO's count too (get_changes of
-  PORTWATCH.HORMUZ.TRANSITS.D and UKMTO.HORMUZ.TOTAL.D sets the two counts of all vessels side by side on their
-  last common day), say both figures with their day, and say which count each is. To say whether a count is normal,
-  rank it over three years or more (get_percentile with years 3 or more), never over one year alone: a year can be
-  mostly the unusual stretch itself, and a figure "inside the range" of such a year says nothing about normal.
+  it alone. For a question about traffic through Hormuz (is it normal, how many ships pass, how much is getting
+  through) make get_hormuz_traffic your FIRST call. Open the summary with UKMTO's count, the week's total or its
+  average a day with the week's last day, before any figure of PortWatch; then give the level of 2022 and say that
+  it is PortWatch's count of 2022, another count than UKMTO's. Say which count each figure is. A transit is a
+  ship, not barrels: a sentence that carries one of these counts does not speak of barrels. Do not rank a count
+  with get_percentile to say whether it is normal: a window of years holds the unusual stretch itself, and a
+  figure "inside the range" of such a window says nothing about normal.
 - US weather, weekly degree days (a cold or mild winter, a hot summer): heating WEATHER.HDD.POP.US.TOTAL.W against
   its normal WEATHER.HDD.POP.US.NORMAL.W, season to date WEATHER.HDD.POP.US.SEASON.W; weighted by gas-heated homes
   WEATHER.HDD.GAS.US.TOTAL.W against WEATHER.HDD.GAS.US.NORMAL.W; cooling WEATHER.CDD.POP.US.TOTAL.W against
@@ -548,6 +553,25 @@ def get_crude_with_reserve(ctx: RunContext[Deps], lookback_days: int = 28) -> Re
         raise ModelRetry("lookback_days is between 7 and 1830 (28 = four weeks).")
     return _keep(ctx, readings.crude_with_reserve(ctx.deps.source, lookback_days),
                  "EIA's weekly commercial crude stocks or the Strategic Petroleum Reserve lack a report on one of the two dates.")
+
+
+@agent.tool
+def get_hormuz_traffic(ctx: RunContext[Deps]) -> Reading:
+    """Traffic through the Strait of Hormuz: the transits UKMTO corroborated in its newest week (all vessels, and
+    tankers; from ship reports as well as broadcast positions), IMF PortWatch's count of the same seven days (only
+    the ships that broadcast their position), and PortWatch's average of 2022 as the level to measure against, with
+    each count in percent of that level. Use for 'is tanker traffic through Hormuz normal', 'how many ships pass
+    Hormuz', 'how much is getting through Hormuz', 'is Hormuz open'. Open the summary with UKMTO's count and the
+    week's last day; never open with PortWatch's count. Then give the level of 2022, named as PortWatch's count of
+    2022: a percent of it sets one count against another count's old level, so call it rough. A figure a day here
+    is a week's count divided by seven: say "a day". Both counts are minimums. A transit is one ship, not a cargo:
+    never give a count as barrels, and say in a sentence of its own, without a figure, that the counts do not say
+    how much oil passed; code adds that line too. When the reading says no recent count by UKMTO is in the data,
+    say so first and give PortWatch's count as a minimum."""
+    _emit(ctx, "get_hormuz_traffic", {})
+    return _keep(ctx, readings.hormuz_traffic(ctx.deps.source),
+                 "IMF PortWatch's counts at the Strait of Hormuz lack the year 2022, or no count of the last sixteen days "
+                 "is in the data.")
 
 
 @agent.tool
@@ -995,6 +1019,9 @@ def code_caveats(source: DataSource, answer: DeskAnswer, asked: str | None = Non
     # what the data does not show about the reserve's barrels, under every answer that cites that reading
     out += list(dict.fromkeys(readings.RESERVE_CAUSE[r.values["reserve_change"] < 0] for r in answer.readings
                               if r.key.startswith("crude_with_reserve:") and r.values.get("reserve_change")))
+    # what a count of ships does not say, under every answer that cites the reading of Hormuz traffic
+    if any(r.key.startswith("hormuz_traffic:") for r in answer.readings):
+        out.append(readings.HORMUZ_NOT_BARRELS)
     coming = releases.line(source, list(dict.fromkeys(used)))
     estimate = readings.estimates(source, shown_series(answer))
     positions = readings.position_counts(position_series(answer))
@@ -1238,6 +1265,11 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
                             "summary the change of commercial crude, of the Strategic Petroleum Reserve and of the two together "
                             f"({r.values['commercial_change']:+,.0f}, {r.values['reserve_change']:+,.0f} and "
                             f"{r.values['together_change']:+,.0f} thousand barrels), in words that say which way each went.")
+    # An answer that cites the reading of Hormuz traffic names UKMTO's count before PortWatch's, and one that is
+    # about Hormuz alone gives UKMTO's count and the level of 2022 in its summary (the outside review's item 4)
+    opening = prose.hormuz_opening(answer)
+    if opening:
+        problems.append(opening)
     # An answer that is the arbitrage reading and nothing else opens with what that reading cannot say (question 064
     # of the adviser's review opened with a verdict and gave the limits after; readings.ARB_LIMIT)
     if not prose.arbitrage_limit_first(answer):

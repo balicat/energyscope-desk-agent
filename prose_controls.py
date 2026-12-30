@@ -1658,6 +1658,76 @@ OUTLOOK_WRONG += [
     ("record: the count apart, with the count scored only as a percent", dict(readings=[rec_two],
         summary="The median change was -6.40% against a usual +5.50%, higher in 12% of 10 episodes."), "do not overlap"),
 ]
+# ---- traffic through the Strait of Hormuz (readings.hormuz_traffic, 30 Dec 2026) -------------------------------------
+# The reading as the tool gives it, with the figures of the lake of 30 Dec 2026.
+hormuz = Reading(key="hormuz_traffic:week", period=dt.date(2026, 12, 23), units="transits",
+                 title="Strait of Hormuz transits: UKMTO's count first, PortWatch's count, and the level of 2022",
+                 series_ids=["UKMTO.HORMUZ.TOTAL.W", "UKMTO.HORMUZ.TANKERS.W", "PORTWATCH.HORMUZ.TRANSITS.D", "PORTWATCH.HORMUZ.TANKERS.D"],
+                 values={"portwatch_2022_a_day": 93.528767, "portwatch_2022_tankers_a_day": 57.726027, "ukmto_week": 176.0, "ukmto_a_day": 25.142857,
+                         "ukmto_pct_of_2022": 26.882485, "ukmto_tankers_week": 111.0, "ukmto_tankers_a_day": 15.857143, "ukmto_tankers_pct_of_2022": 27.469659,
+                         "portwatch_week": 25.0, "portwatch_a_day": 3.571429, "portwatch_tankers_week": 6.0, "portwatch_tankers_a_day": 0.857143,
+                         "portwatch_pct_of_2022": 3.818535, "portwatch_tankers_pct_of_2022": 1.484846},
+                 value_units={"portwatch_2022_a_day": "vessels/day", "portwatch_2022_tankers_a_day": "vessels/day", "ukmto_week": "transits",
+                              "ukmto_a_day": "transits/day", "ukmto_pct_of_2022": "percent", "ukmto_tankers_week": "transits",
+                              "ukmto_tankers_a_day": "transits/day", "ukmto_tankers_pct_of_2022": "percent", "portwatch_week": "vessels",
+                              "portwatch_a_day": "vessels/day", "portwatch_tankers_week": "vessels", "portwatch_tankers_a_day": "vessels/day",
+                              "portwatch_pct_of_2022": "percent", "portwatch_tankers_pct_of_2022": "percent"},
+                 context="UKMTO corroborated 176 transits of the Strait of Hormuz in the seven days to 2026-12-23, 25.1 a day; 111 of them were tankers, "
+                         "15.9 a day. IMF PortWatch, which counts only the ships that broadcast their position, counted 25 vessels in the same seven days, "
+                         "3.6 a day, 6 of them tankers. The level to measure against is IMF PortWatch's average of 2022 (another count than UKMTO's: "
+                         "PortWatch counts the ships that broadcast their position): 93.5 vessels a day, 57.7 of them tankers. UKMTO's count of all "
+                         "vessels is 26.9% of that 2022 level, and its count of tankers 27.5%: two different counts, so a rough measure. Both counts "
+                         "are minimums. A transit is one ship, not a cargo: neither count says how many barrels passed.")
+OUTLOOK_RIGHT += [
+    dict(readings=[hormuz], summary=hormuz.context),
+    dict(readings=[hormuz], summary="UKMTO corroborated 176 transits of the Strait of Hormuz in the seven days to 2026-12-23, 25.1 a day; 111 of them were tankers, 15.9 a day."),
+    dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the week to 2026-12-23, about 25 a day. PortWatch counted 25 vessels in the same seven days."),
+    dict(readings=[hormuz], summary="Traffic is far below the level of 2022: UKMTO counted 25.1 transits a day in the week to 2026-12-23, against 93.5 vessels a day "
+                                    "in 2022 by PortWatch's count, a different count."),
+    dict(readings=[hormuz], summary="UKMTO's count is 26.9% of the 2022 level, and its tanker count 27.5%."),
+    # the year stands in the sentence before the percent
+    dict(readings=[hormuz], summary="No: UKMTO corroborated 111 tanker transits in the week to 2026-12-23, 15.9 a day. In 2022 PortWatch counted 57.7 tankers a day. "
+                                    "That is 27.5% of the earlier level."),
+    # barrels named to say what the counts do not show
+    dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the seven days to 2026-12-23. The counts do not say how many barrels passed."),
+    dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the seven days to 2026-12-23, which says nothing about barrels."),
+    dict(readings=[hormuz], summary="IMF PortWatch, which counts only ships that broadcast, saw 25 vessels in the same seven days, 3.6 a day, 6 of them tankers."),
+    dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the week to 2026-12-23, of which 111 were tankers."),
+    dict(readings=[hormuz], summary="PortWatch's own count is 3.8% of its 2022 level."),
+    dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the week to 2026-12-23, 26.9% of PortWatch's 2022 level of 93.5 vessels a day."),
+]
+OUTLOOK_WRONG += [
+    ("Hormuz: the average a day said as the week's count", dict(readings=[hormuz], summary="UKMTO corroborated 25.1 transits in the seven days to 2026-12-23."),
+     "is an average a day"),
+    ("Hormuz: PortWatch's count of the week said of UKMTO", dict(readings=[hormuz], summary="UKMTO corroborated 3.6 transits a day in the seven days to 2026-12-23."),
+     "is IMF PortWatch's count; the sentence says it of UKMTO"),
+    ("Hormuz: UKMTO's count said of PortWatch", dict(readings=[hormuz], summary="PortWatch counted 176 vessels in the seven days to 2026-12-23."),
+     "is UKMTO's count; the sentence says it of PortWatch"),
+    ("Hormuz: UKMTO's tanker count said of PortWatch", dict(readings=[hormuz], summary="PortWatch counted 111 tankers in the same seven days."),
+     "is UKMTO's count; the sentence says it of PortWatch"),
+    ("Hormuz: the count of all vessels said of tankers", dict(readings=[hormuz], summary="UKMTO corroborated 176 tankers in the seven days to 2026-12-23."),
+     "is a count of all vessels; the sentence says it of tankers"),
+    ("Hormuz: the week's count said as a day's", dict(readings=[hormuz], summary="UKMTO corroborated 111 transits a day in the week to 2026-12-23."),
+     "is the count of seven days"),
+    ("Hormuz: a percent of the level with no year", dict(readings=[hormuz], summary="UKMTO's count is 26.9% of the normal level."), "has to name the year 2022"),
+    ("Hormuz: the level of 2022 with no year", dict(readings=[hormuz], summary="Normal traffic is 93.5 vessels a day."), "has to name the year 2022"),
+    ("Hormuz: the level of 2022 said as this week's count", dict(readings=[hormuz], summary="PortWatch counted 93.5 vessels a day in the seven days to 2026-12-23."),
+     "has to name the year 2022"),
+    ("Hormuz: the level of 2022 given to UKMTO", dict(readings=[hormuz], summary="UKMTO corroborated 93.5 transits a day in 2022."),
+     "is IMF PortWatch's count; the sentence says it of UKMTO"),
+    ("Hormuz: a count given as barrels a day", dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the week to 2026-12-23, about 25 million barrels a day."),
+     "does not speak of barrels"),
+    ("Hormuz: a count given as barrels", dict(readings=[hormuz], summary="About 176 million barrels passed in the week to 2026-12-23."), "does not speak of barrels"),
+    ("Hormuz: a count beside a cargo in barrels", dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the week to 2026-12-23, carrying 176 barrels."),
+     "does not speak of barrels"),
+]
+HORMUZ_LIMIT = [
+    # the percent of all vessels under the tankers' name: the rule reads the words right after a count, not a percent's subject
+    ("Hormuz: the all-vessels percent said of tankers", dict(readings=[hormuz], summary="UKMTO's tanker count is 26.9% of the 2022 level.")),
+    # a verdict the figures do not bear: the check holds the figures, not the word
+    ("Hormuz: 'traffic is normal' beside a count at a quarter of the 2022 level", dict(readings=[hormuz],
+        summary="UKMTO corroborated 176 transits in the week to 2026-12-23, so traffic through Hormuz is normal.")),
+]
 OUTLOOK_LIMIT = [
     # a reading that has its three years makes "three-year" sayable in the answer, also of the reading that has not
     ("span: 'three-year norm' of a short reading beside a reading that has three years", dict(readings=[short_gap, freight],
@@ -2062,7 +2132,7 @@ def main() -> int:
         print(f"{'rejected ' if ok else 'ACCEPTED ' if not found else 'WRONG REASON'} {label}"
               + ("" if ok or not found else f"\n          -> {found} (expected '{why}')"))
         failed += not ok
-    for label, kw in LIMIT + OUTLOOK_LIMIT:
+    for label, kw in LIMIT + OUTLOOK_LIMIT + HORMUZ_LIMIT:
         found = problems(kw)
         print(f"{'now caught: move it to WRONG' if found else 'limit    '} {label}")
         failed += bool(found)
@@ -2077,7 +2147,7 @@ def main() -> int:
     print(f"{len(WRONG) + len(FIXES_LF2B) + len(FORMS_WRONG) + len(OUTLOOK_WRONG)} wrong answers, "
           f"{len(RIGHT) + len(FIXES_LF2B_RIGHT) + len(FORMS_RIGHT) + len(OUTLOOK_RIGHT)} right answers "
           f"({len(RIGHT_BB2C261) + len(RIGHT_89AB3AD) + len(RIGHT_7510ED6)} of them also as caveats), {len(golden)} recorded answers, "
-          f"{len(LIMIT) + len(OUTLOOK_LIMIT)} known limits; "
+          f"{len(LIMIT) + len(OUTLOOK_LIMIT) + len(HORMUZ_LIMIT)} known limits; "
           f"{failed} expectation(s) not met")
     return 1 if failed else 0
 

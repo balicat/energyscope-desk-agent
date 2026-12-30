@@ -50,13 +50,13 @@ Known limits of the wording checks are tracked; the tick says that the numbers w
 
 ## Latest results
 
-The suite asks 55 questions and applies eight evaluators to each (440 assertions). The evaluators are described
+The suite asks 56 questions and applies eight evaluators to each (448 assertions). The evaluators are described
 in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#evaluation).
 
 | Run | Assertions | What it shows |
 |---|---|---|
-| scripted model, frozen data (`--source fixture`) | **440/440** (55 questions), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
-| scripted model, validator off (`--no-guard`) | **436/440** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
+| scripted model, frozen data (`--source fixture`) | **448/448** (56 questions), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
+| scripted model, validator off (`--no-guard`) | **444/448** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
 | `anthropic:claude-haiku-5-5`, live lake | **440/440, 2 retries in 2 of 55 questions** | the last release run with a live step (30 Dec 2026, 21:36 UTC, `24d5215`, three things from a list of open answer items: a question of what kind of move this is gets one line, by code, that sends it to the server's patterns first (the live model had skipped that call every time and was sent back once for it); a caveat of the model's that only says one of code's lines against the balance again is left out; JODI's oil products by country are on the list (33 datasets), searched by themselves and after every other dataset, and only when the words name a country, so the searches that were there return what they did, and a JODI month and its units are read; the first run of this commit was blocked with every number right and 5 retries, at 87 facts the validator read from the data itself where 80 are allowed; this run: 440/440, 2 retries in 2 of 55 questions, 70 such facts, $0.064, budget 9). |
 
 Every earlier run, release, correction and failure is in [docs/HISTORY.md](docs/HISTORY.md).

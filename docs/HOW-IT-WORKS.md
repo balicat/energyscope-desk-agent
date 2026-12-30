@@ -268,7 +268,7 @@ says so and uses a tanker ETF as a proxy), and no news.
 
 ## Evaluation
 
-Fifty-five questions, eight evaluators each (440 assertions; thirty-two and 256 when this was first written): `Grounded` (recompute from source),
+Fifty-six questions, eight evaluators each (448 assertions; thirty-two and 256 when this was first written): `Grounded` (recompute from source),
 `ExcelReproduces` (every Excel sheet offered with the answer gives the reported values, and none was dropped),
 `SummaryTraceable` (no number or date, in the summary or a caveat, that traces to nothing), `RightSeries` (an acceptable series for each thing asked, or
 a correct refusal), `ScenarioLabelled` (a what-if is stated as a condition), `DirectionRight` (the prose points the same way as the data: backwardation or contango, rose or fell), `OwnWords` (nothing on the page is the visitor's sentence handed back), `MaxToolCalls(6)`. The questions cover prices, stocks, spreads, the curve, cracks, the
@@ -278,7 +278,7 @@ a follow-up, a cross-unit "spread" that must not be computed, a prompt injection
 
 The public service runs on the smaller model: on this suite it scores higher at about a twenty-fifth of the
 cost. What the suite does not measure: the quality of the prose, whether a market interpretation is economically
-right, and anything outside its fifty-five questions.
+right, and anything outside its fifty-six questions.
 
 The latest results are in the [README](../README.md#latest-results). Every earlier run is in
 [HISTORY.md](HISTORY.md).
@@ -1865,10 +1865,48 @@ answer left beside its number.
 - **A change of nought has no direction.** "A fall of 0.00", for a revision too small to show at the decimals
   given, is sent back: the answer says unchanged.
 
+## Traffic through Hormuz: the fuller count first, and a level to measure against
+
+Asked "Is tanker traffic through Hormuz normal?", the live answer opened with IMF PortWatch's zero tankers on one
+day, gave UKMTO's 111 tankers of the week last, and gave no normal level in plain numbers (an outside reader's
+notes, 27 Dec 2026). The rank it could take, a percentile over three years, was over a window that holds ten months
+of the unusual stretch itself. UKMTO's record starts in 2026-11, so it cannot say what the level used to be.
+
+`get_hormuz_traffic` (`readings.hormuz_traffic`, the 48th tool) sets the three side by side, by code: the
+transits UKMTO corroborated in its newest week, all vessels and tankers, each also as an average a day; IMF
+PortWatch's count of the same seven days; and PortWatch's average of 2022, the year the data server's own rule
+measures against, with each count in percent of that level. Its text is written in the order an answer owes:
+UKMTO's count first, then PortWatch's, then the level of 2022, named as PortWatch's count and as another count
+than UKMTO's, so that the percent is called a rough measure. On the lake of 30 Dec 2026: 176 transits in the seven
+days to 2026-12-23 by UKMTO, 25.1 a day, where PortWatch counted 25 vessels; PortWatch's 2022 average is 93.5
+vessels a day, so UKMTO's count is 26.9% of it. With no week by UKMTO of the last sixteen days the reading is
+PortWatch's last seven days alone, and says so first.
+
+What the answer check holds, in an answer that cites the reading:
+
+- The summary names UKMTO before it names PortWatch, AIS or broadcast positions; an answer that is about Hormuz
+  and nothing else gives one of UKMTO's counts in a sentence that names UKMTO, and the level of 2022 or a percent
+  of it with the year (`prose.hormuz_opening`, in the output check).
+- A sentence that carries one of the reading's figures (`prose._hormuz_problems`): where it names one of the two
+  counts, the figure is that count's; an average a day is said "a day", and a week's count is not; a count of all
+  vessels is not said of tankers; the level of 2022, and a percent of it, stand with the year, in the sentence or
+  the one before; and the sentence does not speak of barrels, unless to say what the counts do not show.
+- Code adds under the answer that a transit is one ship, whatever it carries: neither count says how much oil
+  passed (`readings.HORMUZ_NOT_BARRELS`), beside the line on counts from broadcast positions.
+
+A reading of PortWatch's Hormuz count alone (a percentile, a history) owes this reading as its second look; it
+owed a comparison of the two daily counts over seven days, which gave no level. The model is told to call the
+reading first for any question about traffic through Hormuz, and no longer to rank a count over a window of
+years to say whether it is normal. The sheet fetches UKMTO's week and each of PortWatch's seven days with
+`ES.Value`, takes the mean of 2022 with `ES.Stats`, and works out the averages and the percents in the sheet. One
+question joined the suite ("Is tanker traffic through Hormuz normal?"): 56 questions, 448 assertions. The frozen
+data ends before UKMTO's record starts, so there the suite reads the form without UKMTO; the controls build the
+form with it from counts written by hand, and the step on today's lake reads it from the data.
+
 ## Files
 
 ```
-es_agent/agent.py     the agent: instructions, 47 tools, the output validator
+es_agent/agent.py     the agent: instructions, 48 tools, the output validator
 es_agent/tracing.py   optional OpenTelemetry traces of a question; off unless a collector is named
 why.py                the reader of the question log and the traces: what happened to a question and at each step, in fixed words
 want_controls.py      the control of the votes ("I want this") and of how a question came, over HTTP against the service's own handler

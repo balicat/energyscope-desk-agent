@@ -90,6 +90,11 @@ def _answer(returns: list[ToolReturnPart], question: str) -> dict:
                 lead = body["context"].split(". ")[0] + ". "
             when = (f"in {quarter_label(dt.date.fromisoformat(str(body['period'])))}" if all_quarterly(body.get("series_ids"))
                     else f"on {body['period']}")
+            # the reading of Hormuz traffic is written by code in the order an answer owes (UKMTO's count first, then
+            # the level of 2022), each figure with the count it is of: the stand-in repeats it, as a model is told to
+            if r.tool_name == "get_hormuz_traffic":
+                lines.append(str(body["context"]))
+                continue
             lines.append(f"{lead}{_said(body['title'])} {when}: {shown}.{shape}")
     if not facts and not spreads and not cites:
         return {"facts": [], "summary": "No EnergyScope series matched the question.",

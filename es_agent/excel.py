@@ -329,6 +329,52 @@ def _crude_with_reserve(r: Reading) -> Sheet:
     return Sheet(title=r.title, rows=rows)
 
 
+def _hormuz_traffic(r: Reading, source: DataSource) -> Sheet | None:
+    """A reading of traffic through the Strait of Hormuz (readings.hormuz_traffic): UKMTO's week fetched with ES.Value,
+    PortWatch's seven days each fetched with ES.Value and added, the mean of 2022 with ES.Stats, and each average a
+    day and each percent as plain arithmetic. The week's last day is the first row, so it is the tab's date and
+    every other day is a number of days before it: move the date to another week's last day and the sheet shows that
+    week. The year 2022 is written into ES.Stats and does not move. None when a day of PortWatch's seven is missing
+    from the source, or the reading holds a value this sheet has no row for."""
+    v, last, p = r.values, r.period, _Pasted()
+    all_id, tankers_id = readings.HORMUZ_PORTWATCH_ALL, readings.HORMUZ_PORTWATCH_TANKERS
+    days = [last - dt.timedelta(days=k) for k in range(7)]
+    rows: dict[str, int] = {}
+
+    def by_day(key: str, of: str) -> None:
+        rows[key + "_a_day"] = p.add(f"{of}: average a day", f"=B{rows[key + '_week']}/7", v[key + "_a_day"])
+
+    if "ukmto_week" in v:
+        rows["ukmto_week"] = p.fetch(f"UKMTO: transits corroborated in the seven days to {last}", readings.HORMUZ_UKMTO_WEEK, last, v["ukmto_week"])
+        by_day("ukmto", "UKMTO, all vessels")
+        if "ukmto_tankers_week" in v:
+            rows["ukmto_tankers_week"] = p.fetch("UKMTO: tankers among them", readings.HORMUZ_UKMTO_TANKERS_WEEK, last, v["ukmto_tankers_week"])
+            by_day("ukmto_tankers", "UKMTO, tankers")
+    if "portwatch_week" in v:
+        for key, sid, of in (("portwatch", all_id, "all vessels"), ("portwatch_tankers", tankers_id, "tankers")):
+            first, by = len(p.rows) + 1, dict(source.history(sid, start=days[-1]))
+            if any(d not in by for d in days):
+                return None
+            for d in days:   # a day's own count is not a value of the reading: the seven together are held to it
+                p.fetch(f"IMF PortWatch, {of}, on {d}", sid, d, by[d])
+            rows[key + "_week"] = p.add(f"IMF PortWatch, {of}: the seven days together",
+                                        "=" + "+".join(f"B{n}" for n in range(first, first + 7)), v[key + "_week"])
+            by_day(key, f"IMF PortWatch, {of}")
+    year = readings.HORMUZ_BASE_YEAR
+    for key, sid, of in (("portwatch_2022_a_day", all_id, "all vessels"), ("portwatch_2022_tankers_a_day", tankers_id, "tankers")):
+        rows[key] = p.add(f"IMF PortWatch, {of}: mean of the days of {year}",
+                          fn_formula("stats", {"series": sid, "start": f"{year}-01-01", "end": f"{year}-12-31"}, "mean"), v[key])
+    for key, base in (("ukmto", "portwatch_2022_a_day"), ("ukmto_tankers", "portwatch_2022_tankers_a_day"),
+                      ("portwatch", "portwatch_2022_a_day"), ("portwatch_tankers", "portwatch_2022_tankers_a_day")):
+        if key + "_pct_of_2022" in v:
+            who = "UKMTO" if key.startswith("ukmto") else "IMF PortWatch"
+            rows[key + "_pct_of_2022"] = p.add(f"{who}, {'tankers' if 'tankers' in key else 'all vessels'}: percent of the {year} level",
+                                               f"=B{rows[key + '_a_day']}/B{rows[base]}*100", v[key + "_pct_of_2022"])
+    if set(rows) != set(v):
+        return None
+    return Sheet(title=r.title, rows=p.rows)
+
+
 def _days_between(r: Reading) -> int:
     """The days between the two reports of a crude-with-reserve reading, as the reading itself holds them. Never
     the lookback asked for: a year back on a weekly series is the report nearest that day, 364 days back, and 30 days
@@ -1108,6 +1154,9 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
         return [sheet] if sheet is not None else []
     if kind == "crude_with_reserve":
         return [_crude_with_reserve(r)]
+    if kind == "hormuz_traffic":
+        sheet = _hormuz_traffic(r, source)
+        return [sheet] if sheet is not None else []
     if kind == "forming":
         sheet = _forming(r)
         return [sheet] if sheet is not None else []

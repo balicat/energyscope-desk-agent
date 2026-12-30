@@ -262,6 +262,7 @@ _KEY_OF = {
     "get_maintenance": lambda a: "maintenance:PET.WPULEUS3.W",
     "get_crude_with_reserve": lambda a: f"crude_with_reserve:{int(a.get('lookback_days', 28))}",
     "get_seasonal": lambda a: f"seasonal:{a['series_id']}:{int(a.get('years', 5))}",
+    "get_hormuz_traffic": lambda a: "hormuz_traffic:week",
 }
 
 
@@ -280,19 +281,24 @@ def key_of(tool: str, args: dict) -> str | None:
 # before answering from it, the two counts of ALL vessels side by side over the same days, PortWatch's from broadcast
 # positions and UKMTO's corroborated one. On 27 Dec 2026 a public answer called tanker traffic through Hormuz "not
 # normal" at "0.0 vessels/day" from the first count alone, on a day when the second held 33 transits.
+# Since 30 Dec 2026 the look is the reading of the two counts with the level of 2022 (readings.hormuz_traffic): it was
+# get_changes of the two daily series over seven days, which set the counts side by side on one day and gave no level
+# to measure them against (the outside review's item 4; idea 416).
 HORMUZ_LOOK = {
-    "tool": "get_changes", "args": {"series_ids": ["PORTWATCH.HORMUZ.TRANSITS.D", "UKMTO.HORMUZ.TOTAL.D"], "lookback_days": 7},
-    "key": "changes:PORTWATCH.HORMUZ.TRANSITS.D,UKMTO.HORMUZ.TOTAL.D:7",
+    "tool": "get_hormuz_traffic", "args": {}, "key": "hormuz_traffic:week",
     "why": ("this reading is PortWatch's count at the Strait of Hormuz, taken from the positions ships broadcast over AIS: a "
-            "ship that goes dark, its AIS off, is not in it. UKMTO's corroborated count of all vessels beside PortWatch's count of "
-            "all vessels, on their last common day, shows how much of the traffic the broadcast count holds. Say both "
-            "figures with that day and which count each is, and do not call the PortWatch figure the number of ships "
-            "that passed"),
+            "ship that goes dark, its AIS off, is not in it. UKMTO's corroborated count of its newest week beside PortWatch's "
+            "count of the same seven days shows how much of the traffic the broadcast count holds, and the level of 2022 "
+            "gives both something to be measured against. Lead with UKMTO's count, say which count each figure is, and do "
+            "not call the PortWatch figure the number of ships that passed"),
 }
 
 
 def about_hormuz_count(reading) -> bool:
-    """Is this a reading of PortWatch's Hormuz series and of nothing else?"""
+    """Is this a reading of PortWatch's Hormuz series and of nothing else? Not the reading the look itself asks for
+    (without a recent count by UKMTO it holds PortWatch's series alone)."""
+    if (_get(reading, "key", "") or "").startswith("hormuz_traffic:"):
+        return False
     ids = [str(i) for i in (_get(reading, "series_ids", []) or [])]
     return bool(ids) and all(i.startswith("PORTWATCH.HORMUZ.") for i in ids)
 

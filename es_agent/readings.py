@@ -2165,6 +2165,138 @@ RESERVE_CAUSE = {True: "The data does not show where the barrels that left the r
                  False: "The data does not show where the barrels the reserve took in came from."}
 
 
+# ---- traffic through the Strait of Hormuz: the fuller count first, and what normal was ----------------------------
+# The outside review of 27 Dec 2026 (its item 4) and idea 416: asked "Is tanker traffic through Hormuz normal?" the
+# live answer opened with IMF PortWatch's zero tankers on one day, gave UKMTO's 111 tankers of the week last, and gave
+# no normal level in plain numbers; the rank it could take ("the 4.4th percentile of three years") was over a window
+# that holds ten months of the disruption itself. UKMTO's record starts on 2026-11-26, so it cannot say what normal
+# was. This reading sets, by code: UKMTO's corroborated transits of its newest week, first; PortWatch's count of the
+# same seven days; and PortWatch's average of 2022, the year the server's own rule measures against
+# (hormuz_two_counts_ratio), as the level before the disruption, named as another count. With no UKMTO week of the
+# last sixteen days it is PortWatch's last seven days alone, and says so.
+HORMUZ_UKMTO_WEEK, HORMUZ_UKMTO_TANKERS_WEEK = "UKMTO.HORMUZ.TOTAL.W", "UKMTO.HORMUZ.TANKERS.W"
+HORMUZ_PORTWATCH_ALL, HORMUZ_PORTWATCH_TANKERS = "PORTWATCH.HORMUZ.TRANSITS.D", "PORTWATCH.HORMUZ.TANKERS.D"
+HORMUZ_BASE_YEAR = 2022
+HORMUZ_MAX_AGE_DAYS = 16        # a week's count comes two days after its last day and stands until the next
+HORMUZ_BASE_DAYS_NEEDED = 350   # days of the base year a mean of it needs
+# what neither count says, by code under every answer that cites the reading (agent.code_caveats)
+HORMUZ_NOT_BARRELS = ("Ships, not barrels: a transit is one ship, whatever it carries and whether it is laden. Neither count "
+                      "says how much oil passed.")
+
+
+def hormuz_traffic(source: DataSource) -> Reading | None:
+    """Transits of the Strait of Hormuz: UKMTO's corroborated count of its newest week (all vessels, and tankers),
+    IMF PortWatch's count from broadcast positions over the same seven days, and PortWatch's average of 2022 as the
+    level before the disruption, with each count in percent of that level. Without a UKMTO week of the last sixteen
+    days: PortWatch's last seven days against its own 2022 average. None when PortWatch lacks either series, the
+    year 2022, or (with no UKMTO week) a count of the last sixteen days."""
+    today = clock.today()
+    base_start, base_end = dt.date(HORMUZ_BASE_YEAR, 1, 1), dt.date(HORMUZ_BASE_YEAR, 12, 31)
+    counts = {}
+    for name, sid in (("all", HORMUZ_PORTWATCH_ALL), ("tankers", HORMUZ_PORTWATCH_TANKERS)):
+        if source.meta(sid) is None:
+            return None
+        counts[name] = {d: v for d, v in source.history(sid, start=base_start) if d <= today}
+    base = {}
+    for name, by in counts.items():
+        year = [v for d, v in by.items() if base_start <= d <= base_end]
+        if len(year) < HORMUZ_BASE_DAYS_NEEDED:
+            return None
+        base[name] = sum(year) / len(year)
+        if base[name] <= 0:
+            return None
+
+    def newest(sid: str):
+        if source.meta(sid) is None:
+            return None
+        hist = [(d, v) for d, v in source.history(sid, start=today - dt.timedelta(days=60)) if d <= today]
+        return hist[-1] if hist and (today - hist[-1][0]).days <= HORMUZ_MAX_AGE_DAYS else None
+
+    week = newest(HORMUZ_UKMTO_WEEK)
+    values: dict[str, float] = {}
+    units: dict[str, str] = {}
+
+    def put(key: str, value: float, unit: str) -> None:
+        values[key], units[key] = round(float(value), 6), unit
+
+    def seven(by: dict, end: dt.date):
+        days = [end - dt.timedelta(days=k) for k in range(7)]
+        return None if any(d not in by for d in days) else sum(by[d] for d in days)
+
+    def n(x: float) -> str:
+        return f"{x:,.0f}"
+
+    put("portwatch_2022_a_day", base["all"], "vessels/day")
+    put("portwatch_2022_tankers_a_day", base["tankers"], "vessels/day")
+    before = (f"The level to measure against is IMF PortWatch's average of {HORMUZ_BASE_YEAR} (another count than UKMTO's: "
+              f"PortWatch counts the ships that broadcast their position): {base['all']:.1f} vessels a day, {base['tankers']:.1f} "
+              "of them tankers.")
+    ids = [HORMUZ_PORTWATCH_ALL, HORMUZ_PORTWATCH_TANKERS]
+    if week is not None:
+        end, total = week
+        tankers = dict(source.history(HORMUZ_UKMTO_TANKERS_WEEK, start=end - dt.timedelta(days=7))).get(end) \
+            if source.meta(HORMUZ_UKMTO_TANKERS_WEEK) is not None else None
+        put("ukmto_week", total, "transits")
+        put("ukmto_a_day", total / 7, "transits/day")
+        put("ukmto_pct_of_2022", total / 7 / base["all"] * 100, "percent")
+        text = (f"UKMTO corroborated {n(total)} transits of the Strait of Hormuz in the seven days to {end}, "
+                f"{total / 7:.1f} a day")
+        ids = [HORMUZ_UKMTO_WEEK] + ids
+        if tankers is not None:
+            put("ukmto_tankers_week", tankers, "transits")
+            put("ukmto_tankers_a_day", tankers / 7, "transits/day")
+            put("ukmto_tankers_pct_of_2022", tankers / 7 / base["tankers"] * 100, "percent")
+            text += f"; {n(tankers)} of them were tankers, {tankers / 7:.1f} a day"
+            ids.insert(1, HORMUZ_UKMTO_TANKERS_WEEK)
+        text += "."
+        seen, seen_tankers = seven(counts["all"], end), seven(counts["tankers"], end)
+        if seen is not None and seen_tankers is not None:
+            put("portwatch_week", seen, "vessels")
+            put("portwatch_a_day", seen / 7, "vessels/day")
+            put("portwatch_tankers_week", seen_tankers, "vessels")
+            put("portwatch_tankers_a_day", seen_tankers / 7, "vessels/day")
+            put("portwatch_pct_of_2022", seen / 7 / base["all"] * 100, "percent")
+            put("portwatch_tankers_pct_of_2022", seen_tankers / 7 / base["tankers"] * 100, "percent")
+            text += (f" IMF PortWatch, which counts only the ships that broadcast their position, counted {n(seen)} vessels "
+                     f"in the same seven days, {seen / 7:.1f} a day, {n(seen_tankers)} of them tankers.")
+        else:
+            text += (f" IMF PortWatch's count from broadcast positions does not reach those seven days yet (its last day is "
+                     f"{max(counts['all'])}).")
+        text += (f" {before} UKMTO's count of all vessels is {values['ukmto_pct_of_2022']:.1f}% of that {HORMUZ_BASE_YEAR} level"
+                 + (f", and its count of tankers {values['ukmto_tankers_pct_of_2022']:.1f}%" if tankers is not None else "")
+                 + ": two different counts, so a rough measure. Both counts are minimums.")
+        period, title = end, "Strait of Hormuz transits: UKMTO's count first, PortWatch's count, and the level of 2022"
+    else:
+        last = max(counts["all"])
+        seen, seen_tankers = seven(counts["all"], last), seven(counts["tankers"], last)
+        if (today - last).days > HORMUZ_MAX_AGE_DAYS or seen is None or seen_tankers is None:
+            return None
+        put("portwatch_week", seen, "vessels")
+        put("portwatch_a_day", seen / 7, "vessels/day")
+        put("portwatch_tankers_week", seen_tankers, "vessels")
+        put("portwatch_tankers_a_day", seen_tankers / 7, "vessels/day")
+        put("portwatch_pct_of_2022", seen / 7 / base["all"] * 100, "percent")
+        put("portwatch_tankers_pct_of_2022", seen_tankers / 7 / base["tankers"] * 100, "percent")
+        text = (f"No recent count by UKMTO is in the data, so this is IMF PortWatch's count alone, taken from the positions "
+                f"ships broadcast: {n(seen)} vessels passed the Strait of Hormuz in the seven days to {last}, {seen / 7:.1f} a day, "
+                f"{n(seen_tankers)} of them tankers, {seen_tankers / 7:.1f} a day. The level to measure against is the same count's "
+                f"average of {HORMUZ_BASE_YEAR}: {base['all']:.1f} vessels a day, {base['tankers']:.1f} of them "
+                f"tankers. The seven days are {values['portwatch_pct_of_2022']:.1f}% of that level for all vessels and "
+                f"{values['portwatch_tankers_pct_of_2022']:.1f}% for tankers. A ship that does not broadcast is not counted, so "
+                "the count is a minimum.")
+        period, title = last, "Strait of Hormuz transits: PortWatch's count of seven days, and the level of 2022"
+    text += " A transit is one ship, not a cargo: neither count says how many barrels passed."
+    return Reading(
+        key="hormuz_traffic:week", period=period, units="transits", title=title, series_ids=ids, values=values,
+        value_units=units, context=text,
+        note=("UKMTO (UK Maritime Trade Operations) corroborates transits from ship reports as well as broadcast positions; "
+              "IMF PortWatch counts only ships whose broadcast position (AIS) crosses the strait, so a ship that goes dark is "
+              f"not in it. UKMTO's record starts in 2026-11, so the level to measure against is PortWatch's average of "
+              f"{HORMUZ_BASE_YEAR}, the year the data server's own rule measures against. The percent sets one count against "
+              "another count's old level: it is a rough measure, not a like-for-like one. A daily figure here is a week's "
+              "count divided by seven."))
+
+
 def outlook_for_model(reading: Reading) -> Reading:
     """The outlook reading as the model is handed it: a change that rounds to nought at the two decimals its text
     uses is given as 0, as the text says "unchanged". Handed the exact figure (a revision of -0.0037), the live model
@@ -2203,6 +2335,8 @@ def compute(source: DataSource, key: str) -> Reading | None:
             return air_travel(source) if rest == "us" else None
         if kind == "crude_with_reserve":
             return crude_with_reserve(source, int(rest))
+        if kind == "hormuz_traffic":
+            return hormuz_traffic(source) if rest == "week" else None
         if kind == "eia_outlook":
             what, _, year = rest.partition(":")
             return eia_outlook(source, what, int(year))

@@ -2525,6 +2525,126 @@ def _air_travel_problems(answer: DeskAnswer, text: str) -> list[str]:
     return list(dict.fromkeys(problems))
 
 
+# ---- traffic through the Strait of Hormuz (readings.hormuz_traffic, 30 Dec 2026) ------------------------------------
+#
+# The reading holds two counts of a week (UKMTO's, PortWatch's), each as a week's total and as an average a day, of
+# all vessels and of tankers, the level of 2022 by PortWatch's count, and each count in percent of that level. Tried
+# on the lake before any model saw it, each of these passed the checks that stood: PortWatch's 25 said as UKMTO's,
+# the average a day said as the week's count, the count of all vessels said of tankers, the level of 2022 with no
+# year on it, a percent of that level with nothing said of what it is a percent of, and "176 transits, about 25
+# million barrels". So a sentence that carries one of the reading's figures, and not a figure of something else in
+# the answer: names the count the figure is of when it names one of the two; says "a day" for an average a day; does
+# not call a count of all vessels tankers; says 2022 for the level and for a percent of it (or the sentence before
+# does); and does not speak of barrels, unless to say what the counts do not show.
+_HORMUZ_UKMTO = re.compile(r"\bUKMTO\b")
+_HORMUZ_PORTWATCH = re.compile(r"\bPortWatch\b|\bAIS\b|\bbroadcast", re.I)
+_HORMUZ_BARRELS = re.compile(r"\bbarrels?\b|\bbbls?\b|\b[mk]?b/d\b|\bbpd\b", re.I)
+_HORMUZ_DENIES = re.compile(r"\b(?:not|no|neither|nor|nothing|cannot|never|without)\b|n't\b", re.I)
+_HORMUZ_TANKERS_NEXT = re.compile(r"\s*(?:(?:crude|oil|laden)\s+)*tankers?\b", re.I)
+_HORMUZ_PCT_NEXT = re.compile(r"\s*(?:%|percent\b|per\s+cent\b)", re.I)
+# "111 transits a day", "176 a day": the unit check reads a rate only right after the number or its unit's noun
+_HORMUZ_A_DAY_NEXT = re.compile(r"(?:\s+[A-Za-z-]+){0,3}?\s+(?:a|per|each)\s+day\b", re.I)
+HORMUZ_YEAR = "2022"
+
+
+def _hormuz_cited(answer: DeskAnswer) -> list:
+    return [r for r in answer.readings if r.key.startswith("hormuz_traffic:")]
+
+
+def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
+    cited = _hormuz_cited(answer)
+    if not cited:
+        return []
+    elsewhere = [x for f in answer.facts for x in (f.latest_value, f.base_value, f.change_abs, f.change_pct) if x is not None]
+    elsewhere += [s.spread for s in answer.spreads] + [v for r in answer.readings if r not in cited for v in r.values.values()]
+    problems: list[str] = []
+    clean = _blank_dates(text)
+    cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?;])\s+", clean)] + [len(clean)]
+    year_before = False
+    for a, b in zip(cuts, cuts[1:]):
+        sentence = clean[a:b]
+        year_here = HORMUZ_YEAR in sentence
+        ukmto, portwatch = bool(_HORMUZ_UKMTO.search(sentence)), bool(_HORMUZ_PORTWATCH.search(sentence))
+        for m in (t for t in _TOKEN.finditer(sentence) if t.lastgroup == "num"):
+            tok = m.group().rstrip(",")
+            try:
+                n, dp = _parse(tok)
+            except ValueError:
+                continue
+            if tok == HORMUZ_YEAR or any(_quotes(x, n, dp) for x in elsewhere):
+                continue
+            after = sentence[m.start() + len(tok):]
+            as_pct = bool(_HORMUZ_PCT_NEXT.match(after))
+            # a whole number may be an average a day rounded ("about 25 a day" for 25.14), which _quotes alone leaves out
+            hit = {k for r in cited for k, v in r.values.items() if k.endswith("_pct_of_2022") == as_pct
+                   and (_quotes(v, n, dp) or (dp == 0 and k.endswith("_a_day") and _rounds_to(v, n, dp)))}
+            if not hit:
+                continue
+            if _HORMUZ_BARRELS.search(sentence) and not _HORMUZ_DENIES.search(sentence):
+                problems.append(f"'{tok}' is a count of ships that passed the Strait of Hormuz, or a share of such a count; a sentence "
+                                "that carries it does not speak of barrels. Say what was counted, and say in a sentence of its own, "
+                                "without a figure, that the counts do not show how much oil passed")
+                break
+            if ukmto != portwatch:      # the sentence names one of the two counts: the figure is that count's
+                named = "ukmto" if ukmto else "portwatch"
+                if not any(k.startswith(named) for k in hit):
+                    problems.append(f"'{tok}' is {'IMF PortWatch' if ukmto else 'UKMTO'}'s count; the sentence says it of "
+                                    f"{'UKMTO' if ukmto else 'PortWatch'}")
+                    break
+                hit = {k for k in hit if k.startswith(named)}
+            if all(k.endswith("_a_day") for k in hit) and not all(k.startswith("portwatch_2022") for k in hit) \
+                    and not _AIR_RATE.search(sentence):
+                problems.append(f"'{tok}' is an average a day, a week's count divided by seven; the sentence has to say \"a day\"")
+                break
+            if all(k.endswith("_week") for k in hit) and _HORMUZ_A_DAY_NEXT.match(after):
+                problems.append(f"'{tok}' is the count of seven days; the sentence says it as a day's")
+                break
+            if not any("tankers" in k for k in hit) and _HORMUZ_TANKERS_NEXT.match(after):
+                problems.append(f"'{tok}' is a count of all vessels; the sentence says it of tankers")
+                break
+            if (as_pct or all(k.startswith("portwatch_2022") for k in hit)) and not (year_here or year_before):
+                problems.append(f"'{tok}' is {'a percent of ' if as_pct else ''}the level of {HORMUZ_YEAR} by PortWatch's count; the "
+                                f"sentence has to name the year {HORMUZ_YEAR}")
+                break
+        year_before = year_here
+    return list(dict.fromkeys(problems))
+
+
+def hormuz_opening(answer: DeskAnswer) -> str:
+    """What the summary of an answer that cites the reading of Hormuz traffic still owes, "" when nothing. Where the
+    reading holds UKMTO's count: the summary names UKMTO before it names PortWatch (or AIS, or broadcast positions),
+    the outside review's finding of 27 Dec 2026 ("it opened with PortWatch's zero tankers a day ... UKMTO's 111
+    tankers for the week came last"). And an answer that is about Hormuz and nothing else gives one of UKMTO's
+    counts in a sentence that names UKMTO, and the level of 2022 or a percent of it with the year. A rule about the
+    whole answer, so it is the output check's (agent.grounded), not a sentence's."""
+    cited = [r for r in _hormuz_cited(answer) if "ukmto_week" in r.values]
+    if not cited:
+        return ""
+    summary = _blank_dates(answer.summary or "")
+    first_u, first_p = _HORMUZ_UKMTO.search(summary), _HORMUZ_PORTWATCH.search(summary)
+    if first_p and (first_u is None or first_p.start() < first_u.start()):
+        return ("Open with UKMTO's count: the summary names PortWatch's count from broadcast positions before UKMTO's "
+                "corroborated transits. Give UKMTO's count of the week first, with the week's last day, then PortWatch's.")
+    about = [str(i) for r in answer.readings for i in r.series_ids] + [f.series_id for f in answer.facts]
+    only = not answer.spreads and all(i.startswith(("PORTWATCH.HORMUZ.", "UKMTO.HORMUZ.")) for i in about)
+    if not only:
+        return ""
+    r = cited[0]
+    sentences = re.split(r"(?<=[.!?;])\s+", summary)
+    counts = [r.values[k] for k in ("ukmto_week", "ukmto_a_day", "ukmto_tankers_week", "ukmto_tankers_a_day") if k in r.values]
+    said = any(_HORMUZ_UKMTO.search(s) and any(quotes_value(s, v) for v in counts) for s in sentences)
+    level = [v for k, v in r.values.items() if k.startswith("portwatch_2022") or k.endswith("_pct_of_2022")]
+    measured = HORMUZ_YEAR in summary and any(quotes_value(summary, v) for v in level)
+    if said and measured:
+        return ""
+    return ("Say in the summary " + " and ".join(
+        ([f"UKMTO's count of the week ({r.values['ukmto_week']:,.0f} transits in the seven days to {r.period}, "
+          f"{r.values['ukmto_a_day']:.1f} a day), in a sentence that names UKMTO"] if not said else [])
+        + ([f"the level to measure it against (PortWatch's average of {HORMUZ_YEAR}, {r.values['portwatch_2022_a_day']:.1f} vessels "
+            f"a day, or UKMTO's count as {r.values['ukmto_pct_of_2022']:.1f}% of that {HORMUZ_YEAR} level), with the year"]
+           if not measured else [])) + ".")
+
+
 # ---- a record's two counts ---------------------------------------------------------------------------------------
 # A record scores a stretch on the episodes that have the whole stretch after them (episode_count) and says how many
 # of those do not overlap one another (separate_count). Both are counts of episodes, and where they differ a
@@ -3080,7 +3200,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     all_words = set(lowered)
     problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
                 + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text)
-                + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text)
+                + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text) + _hormuz_problems(answer, text)
                 + _record_count_problems(answer, text) + _season_line_problems(answer, text)
                 + _comparison_problems(answer, text) + _correlation_problems(answer, text)
                 + _arbitrage_problems(answer, text) + _arbitrage_sign_problems(answer, text) + _zero_change_problems(text))

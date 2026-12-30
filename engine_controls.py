@@ -2931,27 +2931,31 @@ _typed.caveats = ["Counted from broadcast positions: every ship is in it, 42 a d
 checks.append(("a line the model types with that opening is taken out, as the other lines of code are",
                _rd.POSITION_COUNT in _prose_b.CODE_CAVEATS and _prose_b.clean_caveats(_typed) == ["PortWatch is the IMF's."], str(_prose_b.clean_caveats(_typed))))
 _hl = _sl.looks(_pc)
-checks.append(("a reading of PortWatch's Hormuz count alone owes the two counts of all vessels side by side, a call the changes tool takes, under the key that call gives",
-               len(_hl) == 1 and _hl[0]["tool"] == "get_changes" and _hl[0]["args"] == {"series_ids": ["PORTWATCH.HORMUZ.TRANSITS.D", "UKMTO.HORMUZ.TOTAL.D"], "lookback_days": 7}
-               and _hl[0]["key"] == "changes:PORTWATCH.HORMUZ.TRANSITS.D,UKMTO.HORMUZ.TOTAL.D:7" == _sl.key_of("get_changes", _hl[0]["args"])
-               and _hl[0]["args"]["series_ids"] is not _sl.HORMUZ_LOOK["args"]["series_ids"] and len(_hl[0]["why"]) > 80
+# since 30 Dec 2026 the look is the reading of the two counts with the level of 2022 (section 42); it was get_changes of the two daily series
+checks.append(("a reading of PortWatch's Hormuz count alone owes the reading of the two counts with the level of 2022, under the key that call gives",
+               len(_hl) == 1 and _hl[0]["tool"] == "get_hormuz_traffic" and _hl[0]["args"] == {}
+               and _hl[0]["key"] == "hormuz_traffic:week" == _sl.key_of("get_hormuz_traffic", _hl[0]["args"])
+               and _hl[0]["args"] is not _sl.HORMUZ_LOOK["args"] and len(_hl[0]["why"]) > 80 and "Lead with UKMTO's count" in _hl[0]["why"]
                and _sl.looks(_pc, "Is tanker traffic through Hormuz normal?") == _hl, str(_hl)))
 checks.append(("that look is owed by no other reading: not the comparison itself, not another strait's count, not a reading of Hormuz beside other series, not the signals",
                _sl.looks(_cmp) == [] and _sl.looks(_pc.model_copy(update={"series_ids": [_bm]})) == []
+               and _sl.looks(_pc.model_copy(update={"key": "hormuz_traffic:week"})) == []      # the look's own reading, in its form without UKMTO
                and _sl.looks(_pc.model_copy(update={"series_ids": [_hz, "PET.RWTC.D"]})) == [] and _sl.looks(_pc.model_copy(update={"series_ids": []})) == []
                and all(x["key"] != _sl.HORMUZ_LOOK["key"] for x in _sl.looks(live)), str(_sl.looks(_cmp))))
 _ow = _sl.owed([_pc.model_copy(update={"look_further": _hl})], set(), {}, [_pc.key])
 checks.append(("an answer that cites the Hormuz count without having looked still owes the look; once looked and cited it owes nothing",
                [x["key"] for x in _ow[0]] == [_sl.HORMUZ_LOOK["key"]]
-               and _sl.owed([_pc.model_copy(update={"look_further": _hl})], {_sl.HORMUZ_LOOK["key"]}, {_sl.HORMUZ_LOOK["key"]: _cmp}, [_pc.key, _cmp.key]) == ([], []),
+               and _sl.owed([_pc.model_copy(update={"look_further": _hl})], {_sl.HORMUZ_LOOK["key"]}, {_sl.HORMUZ_LOOK["key"]: _cmp}, [_pc.key, _sl.HORMUZ_LOOK["key"]]) == ([], [])
+               and _sl.owed([_pc.model_copy(update={"look_further": _hl})], {_sl.HORMUZ_LOOK["key"]}, {_sl.HORMUZ_LOOK["key"]: _cmp}, [_pc.key]) == ([], [_sl.HORMUZ_LOOK["key"]]),
                str(_ow)))
 checks.append(("UKMTO is on the list with what it counts, PortWatch's line says what it is counted from, and the model is told to read both for Hormuz and never to call the PortWatch count the number of ships",
                "corroborated transits of the Strait of Hormuz" in _src.DATASETS.get("UKMTO", "") and "goes dark (AIS off)" in _src.DATASETS["PORTWATCH"]
                and "goes dark" in _agent.INSTRUCTIONS.split("- Strait of Hormuz:")[1][:900] and "goes dark" in _sl.HORMUZ_LOOK["why"] and "goes dark" in _rdp([_bm])
                and "- UKMTO: " in _agent.INSTRUCTIONS and all(s in _agent.INSTRUCTIONS for s in ("PORTWATCH.HORMUZ.TANKERS.D", "PORTWATCH.HORMUZ.TRANSITS.D",
                                                                                               "UKMTO.HORMUZ.TOTAL.D", "UKMTO.HORMUZ.TANKERS.W"))
-               and "Never call that count the number of ships that passed" in _agent.INSTRUCTIONS and "say both figures with their day" in _agent.INSTRUCTIONS
-               and "rank it over three years or more" in _agent.INSTRUCTIONS and "never over one year alone" in _agent.INSTRUCTIONS,
+               and "Never call that count the number of ships that passed" in _agent.INSTRUCTIONS and "Say which count each figure is" in _agent.INSTRUCTIONS
+               # since 30 Dec 2026 "normal" is the level of 2022 in the reading of section 42, not a rank over a window of years
+               and "Do not rank a count" in _agent.INSTRUCTIONS and "rank it over three years or more" not in _agent.INSTRUCTIONS,
                _src.DATASETS.get("UKMTO")))
 
 # ---- two more datasets, and the order of a search among names of one length (27 Dec 2026) ---------------------------
@@ -3186,7 +3190,7 @@ _took27 = {n: v for n, v in _took27.items() if v is not None}
 checks.append(("every tool that takes a series refuses an ID of the outlook's editions and points to the outlook's own tool, in small letters too; a series of another dataset is read as before",
                len(_took27) == 23 and set(_took27.values()) == {"sent on"} and {"get_latest", "get_change", "get_history", "get_changes", "describe_series"} <= set(_took27)
                and _taken27("get_latest", "steo_editions.brepuus.2027.m") == "sent on" and _taken27("get_latest", "PET.RBRTE.D") == "ran"
-               and _taken27("get_latest", "STEO.BREPUUS.M") != "sent on" and len(_tools27) == 47,
+               and _taken27("get_latest", "STEO.BREPUUS.M") != "sent on" and len(_tools27) == 48,
                str((len(_tools27), {n: v for n, v in _took27.items() if v != "sent on"}))))
 # no search finds one: the frozen source (which holds six of these series) and a small lake
 _fx_ids27 = [i for i in source._meta if i.startswith("STEO_EDITIONS.")]
@@ -3327,7 +3331,7 @@ checks.append(("the tool gives that reading and says in plain words when there i
                and all(_sent_to(n, "TSA.PASSENGERS.D", "get_air_travel") and _sent_to(n, "tsa.passengers.d", "get_air_travel")
                        and _sent_to(n, "STEO_EDITIONS.BREPUUS.2027.M", "get_eia_outlook") and not _sent_to(n, "PET.RWTC.D", "get_air_travel") for n in _took27)
                and list(_src.READ_BY_ID_ONLY) == ["STEO_EDITIONS", "TSA"] and [v[0] for v in _src.READ_BY_ID_ONLY.values()] == ["get_eia_outlook", "get_air_travel"]
-               and all(v[0] in _tools27 for v in _src.READ_BY_ID_ONLY.values()) and "TSA" not in _src.DATASETS and len(_tools27) == 47,
+               and all(v[0] in _tools27 for v in _src.READ_BY_ID_ONLY.values()) and "TSA" not in _src.DATASETS and len(_tools27) == 48,
                str((_none_air, len(_tools27), [n for n in _took27 if not _sent_to(n, "TSA.PASSENGERS.D", "get_air_travel")]))))
 # A problem that stands in a CAVEAT: the send-back says so, and the kept draft holds its caveats (the paid check of
 # 27 Dec 2026: "the two years compared" in a caveat, the model rewrote its summary four times, the question ran out,
@@ -4656,6 +4660,179 @@ checks.append(("the model is handed that line with the standing instructions for
                and _agent.FIRST_CALL_SIGNALS not in _h41[_after41],
                str({q[:40]: (len(v), v[-160:]) for q, v in _h41.items()})))
 checks.append(("nothing in the section raised an error where a reading was expected", not _raised27[_raised_before40:], str(_raised27[_raised_before40:])[:400]))
+
+# ---- 42. traffic through the Strait of Hormuz: the fuller count first, and a level to measure against (30 Dec 2026) --
+# The outside review's item 4 and idea 416. Counts written by a rule a hand can follow: IMF PortWatch saw 100 vessels,
+# 60 of them tankers, on every day of 2022, and 3 vessels, 1 of them a tanker, on every day since 2026-10-01; UKMTO
+# corroborated 175 transits, 105 of them tankers, in each week. So a week is 25 a day by UKMTO, 25% of the level of
+# 2022, and 21 vessels, 3 a day, 3% of it, by PortWatch; tankers 15 a day, 25%, and 7, 1 a day, 1.666667%.
+_raised_before42 = len(_raised27)
+_U42, _UT42, _A42, _T42 = _rd.HORMUZ_UKMTO_WEEK, _rd.HORMUZ_UKMTO_TANKERS_WEEK, _rd.HORMUZ_PORTWATCH_ALL, _rd.HORMUZ_PORTWATCH_TANKERS
+_day42 = lambda a, b: [a + _dt.timedelta(days=k) for k in range((b - a).days + 1)]  # noqa: E731
+
+
+class _Hz42:
+    """The two counts written by hand. `weeks`: the last days of UKMTO's weeks; `to`: PortWatch's last day."""
+    def __init__(self, weeks=(_dt.date(2026, 11, 11), _dt.date(2026, 11, 18)), to=_dt.date(2026, 11, 20), without=(), base=365, tankers=True,
+                 ukmto_tankers=True):
+        old = _day42(_dt.date(2022, 1, 1), _dt.date(2022, 12, 31))[:base]
+        new = [d for d in _day42(_dt.date(2026, 10, 1), to) if d not in without]
+        self.rows = {_A42: [(d, 100.0) for d in old] + [(d, 3.0) for d in new]}
+        if tankers:
+            self.rows[_T42] = [(d, 60.0) for d in old] + [(d, 1.0) for d in new]
+        if weeks:
+            self.rows[_U42] = [(d, 175.0) for d in weeks]
+            if ukmto_tankers:
+                self.rows[_UT42] = [(d, 105.0) for d in weeks]
+
+    def history(self, sid, start=None):
+        return [(d, v) for d, v in self.rows.get(sid, []) if start is None or d >= start]
+
+    def meta(self, sid):
+        return _Hit(series_id=sid, name=sid, units="transits" if sid.startswith("UKMTO.") else "vessels/day", frequency=sid[-1]) if sid in self.rows else None
+
+    def action(self, name, body):   # the server's stats of a year, as the sheet's ES.Stats rows ask for it; no calendar
+        if name != "stats":
+            return {}
+        year = [v for d, v in self.rows[body["series"]] if body["start"] <= str(d) <= body["end"]]
+        return {"mean": round(sum(year) / len(year), 6), "count": len(year)}
+
+
+_hz42 = _made27(lambda: _rd.hormuz_traffic(_Hz42()))
+_v42 = _hz42.values if _hz42 else {}
+_near42 = lambda got, want: set(got) == set(want) and all(abs(got[k] - want[k]) < 1e-5 for k in want)  # noqa: E731
+checks.append(("Hormuz traffic: UKMTO's week, PortWatch's count of the same seven days, the level of 2022 and each count in percent of it, "
+               "each figure with the unit a sentence may say it in",
+               _hz42 is not None and _hz42.key == "hormuz_traffic:week" and _hz42.period == _dt.date(2026, 11, 18) and _hz42.series_ids == [_U42, _UT42, _A42, _T42]
+               and _near42(_v42, {"ukmto_week": 175.0, "ukmto_a_day": 25.0, "ukmto_pct_of_2022": 25.0, "ukmto_tankers_week": 105.0, "ukmto_tankers_a_day": 15.0,
+                                  "ukmto_tankers_pct_of_2022": 25.0, "portwatch_week": 21.0, "portwatch_a_day": 3.0, "portwatch_pct_of_2022": 3.0,
+                                  "portwatch_tankers_week": 7.0, "portwatch_tankers_a_day": 1.0, "portwatch_tankers_pct_of_2022": 1.666667,
+                                  "portwatch_2022_a_day": 100.0, "portwatch_2022_tankers_a_day": 60.0})
+               and {k: u for k, u in _hz42.value_units.items()} == {k: ("percent" if k.endswith("_pct_of_2022") else ("transits" if k.startswith("ukmto") else "vessels")
+                                                                        + ("/day" if k.endswith("_a_day") else "")) for k in _v42},
+               str((_hz42 and _hz42.series_ids, _v42, _hz42 and _hz42.value_units))))
+_t42 = _hz42.context if _hz42 else ""
+checks.append(("its text opens with UKMTO's count and the week's last day, gives PortWatch's count after it, then the level of 2022 named as PortWatch's "
+               "and as another count, the percent as a rough measure, that both are minimums, and that a ship is not a cargo",
+               _t42.startswith("UKMTO corroborated 175 transits of the Strait of Hormuz in the seven days to 2026-11-18, 25.0 a day; 105 of them were tankers, 15.0 a day.")
+               and 0 < _t42.find("IMF PortWatch, which counts only the ships that broadcast their position, counted 21 vessels in the same seven days, 3.0 a day, 7 of them tankers.")
+               < _t42.find("IMF PortWatch's average of 2022 (another count than UKMTO's") < _t42.find("100.0 vessels a day, 60.0 of them tankers.")
+               < _t42.find("UKMTO's count of all vessels is 25.0% of that 2022 level, and its count of tankers 25.0%: two different counts, so a rough measure.")
+               < _t42.find("Both counts are minimums.") < _t42.find("A transit is one ship, not a cargo: neither count says how many barrels passed.")
+               and not re.search(r"disrupt|normal", _t42 + _hz42.note + _hz42.title), _t42))
+_no42 = {"no week by UKMTO": _Hz42(weeks=()), "a week 17 days old": _Hz42(weeks=(_dt.date(2026, 11, 4),), to=_dt.date(2026, 11, 21))}
+_alone42 = {k: _made27(lambda s=s: _rd.hormuz_traffic(s)) for k, s in _no42.items()}
+checks.append(("with no week by UKMTO of the last sixteen days it is PortWatch's last seven days alone, and its text says so first; a week sixteen days old is still read",
+               all(r is not None and r.key == "hormuz_traffic:week" and r.series_ids == [_A42, _T42] and not any(k.startswith("ukmto") for k in r.values)
+                   and r.context.startswith("No recent count by UKMTO is in the data, so this is IMF PortWatch's count alone")
+                   and "21 vessels passed the Strait of Hormuz in the seven days to" in r.context and "3.0% of that level for all vessels and 1.7% for tankers" in r.context
+                   and r.context.endswith("A transit is one ship, not a cargo: neither count says how many barrels passed.") for r in _alone42.values())
+               and _alone42["no week by UKMTO"].period == _dt.date(2026, 11, 20) and _alone42["a week 17 days old"].period == _dt.date(2026, 11, 21)
+               and "ukmto_week" in (_made27(lambda: _rd.hormuz_traffic(_Hz42(weeks=(_dt.date(2026, 11, 5),)))) or _hz42).values,
+               str({k: r and (r.period, r.series_ids, r.context[:120]) for k, r in _alone42.items()})))
+_late42 = _made27(lambda: _rd.hormuz_traffic(_Hz42(to=_dt.date(2026, 11, 16))))
+_fewer42 = _made27(lambda: _rd.hormuz_traffic(_Hz42(ukmto_tankers=False)))
+checks.append(("where PortWatch does not reach UKMTO's week yet the text says so and gives no PortWatch count of it; without UKMTO's tanker count the tanker figures are left out",
+               _late42 is not None and not any(k.startswith("portwatch_") and "2022" not in k for k in _late42.values)
+               and "does not reach those seven days yet (its last day is 2026-11-16)" in _late42.context and _late42.values["ukmto_pct_of_2022"] == 25.0
+               and _fewer42 is not None and not any("ukmto_tankers" in k for k in _fewer42.values) and "its count of tankers" not in _fewer42.context
+               and _fewer42.series_ids == [_U42, _A42, _T42] and _fewer42.values["portwatch_tankers_week"] == 7.0,
+               str((_late42 and _late42.context, _fewer42 and _fewer42.series_ids))))
+checks.append(("no reading: without one of PortWatch's two series, with fewer than 350 days of 2022, and, without UKMTO, with PortWatch older than sixteen days or a day of its seven missing",
+               _rd.hormuz_traffic(_Hz42(tankers=False)) is None and _rd.hormuz_traffic(_Hz42(base=349)) is None and _rd.hormuz_traffic(_Hz42(base=350)) is not None
+               and _rd.hormuz_traffic(_Hz42(weeks=(), to=_dt.date(2026, 11, 4))) is None and _rd.hormuz_traffic(_Hz42(weeks=(), to=_dt.date(2026, 11, 5))) is not None
+               and _rd.hormuz_traffic(_Hz42(weeks=(), without=(_dt.date(2026, 11, 17),))) is None and _rd.hormuz_traffic(_Editions({})) is None, ""))
+checks.append(("it rebuilds from its key and from no other; the tool gives it with its units and owes itself no look; with no reading the tool says why",
+               _rd.compute(_Hz42(), "hormuz_traffic:week") == _hz42 and _rd.compute(_Hz42(), "hormuz_traffic:day") is None
+               and _sl.key_of("get_hormuz_traffic", {}) == "hormuz_traffic:week" == _sl.HORMUZ_LOOK["key"], ""))
+_tool42 = _made27(lambda: _agent.get_hormuz_traffic(_ctx27(_Hz42())))
+_tool_alone42 = _made27(lambda: _agent.get_hormuz_traffic(_ctx27(_Hz42(weeks=()))))
+try:
+    _agent.get_hormuz_traffic(_ctx27(_Hz42(tankers=False)))
+    _none42 = "answered"
+except _Retry as e:
+    _none42 = str(e)
+checks.append(("the tool: the reading as it is, no look owed by either form, and a refusal that names what is missing",
+               _tool42 == _hz42 and _tool42.look_further == [] and _tool42.value_units == _hz42.value_units
+               and _tool_alone42 is not None and _tool_alone42.look_further == [] and "lack the year 2022" in _none42, str((_none42, _tool42 and _tool42.look_further))))
+_cav42 = lambda *rs: _agent.code_caveats(_Hz42(), DeskAnswer(summary="x", facts=[], readings=list(rs)))  # noqa: E731
+checks.append(("code adds, once, that a count of ships is not barrels, and the line on counts from broadcast positions, under an answer that cites the reading; "
+               "the first under no other answer",
+               _hz42 is not None and _cav42(_hz42).count(_rd.HORMUZ_NOT_BARRELS) == 1 and _cav42(_hz42, _hz42).count(_rd.HORMUZ_NOT_BARRELS) == 1
+               and any(c.startswith(_rd.POSITION_COUNT) and "UKMTO's corroborated transits" in c for c in _cav42(_hz42))
+               and _rd.HORMUZ_NOT_BARRELS not in _cav42(_pc) and _rd.HORMUZ_NOT_BARRELS not in _cav42(live)
+               and _rd.HORMUZ_NOT_BARRELS.startswith("Ships, not barrels: ") and not re.search(r"\d", _rd.HORMUZ_NOT_BARRELS), str(_cav42(_hz42))))
+# the sheet: every row's formula gives the reading's value, for both forms; a changed value is seen
+_sheets42 = {k: _made27(lambda r=r, s=s: (_xl40.for_reading(r, s), s)) for k, (r, s) in
+             {"with UKMTO": (_hz42, _Hz42()), "PortWatch alone": (_alone42["no week by UKMTO"], _no42["no week by UKMTO"]), "no tanker week": (_fewer42, _Hz42(ukmto_tankers=False)),
+              "PortWatch behind": (_late42, _Hz42(to=_dt.date(2026, 11, 16)))}.items()}
+_rows42 = {k: len(v[0][0].rows) if v and v[0] else 0 for k, v in _sheets42.items()}
+checks.append(("the sheet: one for each form of the reading, every formula gives the value beside it (UKMTO's week by ES.Value, PortWatch's seven days each "
+               "by ES.Value and added, the mean of 2022 by ES.Stats, the rest worked out), and the first row is the week's last day",
+               all(v is not None and len(v[0]) == 1 and _xl40.problems(v[0][0], v[1]) == [] for v in _sheets42.values())
+               and _rows42 == {"with UKMTO": 28, "PortWatch alone": 22, "no tanker week": 25, "PortWatch behind": 8}
+               and _sheets42["with UKMTO"][0][0].rows[0].formula == '=ES.Value("UKMTO.HORMUZ.TOTAL.W","2026-11-18")'
+               and '=ES.Stats("PORTWATCH.HORMUZ.TRANSITS.D","2022-01-01","2022-12-31","mean")' in [r.formula for r in _sheets42["with UKMTO"][0][0].rows]
+               and {r.value for r in _sheets42["with UKMTO"][0][0].rows} >= set(_v42.values()), str(_rows42)))
+_bent42 = _hz42.model_copy(update={"values": dict(_v42, ukmto_pct_of_2022=26.0)}) if _hz42 else None
+checks.append(("a reading whose percent is not its count over the level of 2022 is seen by its sheet; a day missing from the source gives no sheet",
+               _bent42 is not None and any("percent of the 2022 level" in p for p in _xl40.problems(_xl40.for_reading(_bent42, _Hz42())[0], _Hz42()))
+               and _xl40.for_reading(_hz42, _Hz42(without=(_dt.date(2026, 11, 14),))) == [], ""))
+
+
+def _opening42(summary, reading=None, more=()):
+    return _prose_b.hormuz_opening(DeskAnswer(summary=summary, facts=[], readings=[reading or _hz42, *more]))
+
+
+_lvl42 = " The level to measure against is PortWatch's average of 2022, 100.0 vessels a day."
+_first42 = "UKMTO corroborated 175 transits of the Strait of Hormuz in the seven days to 2026-11-18, 25.0 a day."
+checks.append(("the opening: UKMTO's count before PortWatch's; an answer about Hormuz alone also gives UKMTO's count in a sentence that names UKMTO and the level of 2022 with its year",
+               _opening42(_first42 + _lvl42) == "" and _opening42(_first42 + " That is 25.0% of the 2022 level by PortWatch's count.") == ""
+               and "Open with UKMTO's count" in _opening42("PortWatch counted 21 vessels in the seven days to 2026-11-18. " + _first42 + _lvl42)
+               and "Open with UKMTO's count" in _opening42("By AIS, 3.0 vessels a day passed. " + _first42 + _lvl42)
+               and "the level to measure it against" in _opening42(_first42) and "UKMTO's count of the week" not in _opening42(_first42)
+               and "UKMTO's count of the week" in _opening42("Traffic is at 25.0% of the 2022 level.") and "the level to measure" not in _opening42("Traffic is at 25.0% of the 2022 level.")
+               and "UKMTO's count of the week" in _opening42("UKMTO says traffic is low. PortWatch counted 21 vessels in the week, against 100.0 a day in 2022.")
+               and "UKMTO's count of the week" in _opening42("Traffic through Hormuz is far below normal.") and "with the year" in _opening42("Traffic through Hormuz is far below normal."),
+               _opening42(_first42)))
+checks.append(("beside a reading of another subject the summary still names UKMTO before PortWatch and owes no figure; the form without UKMTO owes nothing; "
+               "an answer without the reading owes nothing",
+               _opening42("WTI rose.", more=[live]) == "" and "Open with UKMTO's count" in _opening42("PortWatch saw 21 vessels; UKMTO corroborated 175.", more=[live])
+               and _opening42("PortWatch counted 21 vessels.", reading=_alone42["no week by UKMTO"]) == ""
+               and _prose_b.hormuz_opening(DeskAnswer(summary="PortWatch counted 21 vessels.", facts=[], readings=[_pc])) == "", ""))
+
+
+def _answer42(summary):
+    """What the output check says to an answer from the Hormuz reading with this summary."""
+    ctx = _ctx27(_Hz42())
+    r = _agent.get_hormuz_traffic(ctx)
+    try:
+        return "", _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary=summary, caveats=["A caveat of the model's."]))
+    except _Retry as e:
+        return str(e), None
+
+
+_ok42, _out42 = _made27(lambda: _answer42(_t42)) or ("raised", None)
+_lead42, _ = _made27(lambda: _answer42("PortWatch counted 21 vessels in the seven days to 2026-11-18. " + _first42 + _lvl42)) or ("raised", None)
+_bare42, _ = _made27(lambda: _answer42(_first42)) or ("raised", None)
+checks.append(("the output check: the reading's own text passes as a summary, with code's two lines under it; a summary that opens with PortWatch's count, "
+               "or gives no level of 2022, is sent back with what to say",
+               _ok42 == "" and _out42 is not None and _rd.HORMUZ_NOT_BARRELS in _out42.caveats and any(c.startswith(_rd.POSITION_COUNT) for c in _out42.caveats)
+               and "Open with UKMTO's count" in _lead42 and "PortWatch's average of 2022, 100.0 vessels a day" in _bare42,
+               " | ".join(x[:200] for x in (_ok42, _lead42, _bare42))))
+_inst42 = _agent.INSTRUCTIONS.split("- Strait of Hormuz:")[1].split("\n- ")[0]
+checks.append(("the model is told to call the reading first for a question about traffic through Hormuz, to open with UKMTO's count, to name the level of 2022 as "
+               "PortWatch's, not to speak of barrels, and not to rank a count over a window; the tool is in the list of tools",
+               all(s in " ".join(_inst42.split()) for s in ("make get_hormuz_traffic your FIRST call", "Open the summary with UKMTO's count", "PortWatch's count of 2022",
+                                                            "does not speak of barrels", "Do not rank a count with get_percentile"))
+               and "get_percentile with years 3 or more" not in _agent.INSTRUCTIONS and "get_hormuz_traffic (transits of the Strait of Hormuz" in _agent.INSTRUCTIONS
+               and "never open with PortWatch's count" in (_agent.get_hormuz_traffic.__doc__ or ""), _inst42[-500:]))
+_fx42 = _made27(lambda: _rd.hormuz_traffic(source))
+checks.append(("on the frozen data, which ends before UKMTO's record starts, it is the form without UKMTO, and its sheet's formulas give its values",
+               _fx42 is not None and _fx42.series_ids == [_A42, _T42] and _fx42.context.startswith("No recent count by UKMTO")
+               and abs(_fx42.values["portwatch_2022_a_day"] - 93.528767) < 1e-6 and abs(_fx42.values["portwatch_2022_tankers_a_day"] - 57.726027) < 1e-6
+               and [_xl40.problems(s, source) for s in _xl40.for_reading(_fx42, source)] == [[]], str(_fx42 and _fx42.context[:200])))
+checks.append(("nothing in section 42 raised an error where a reading, a tool's answer or a sheet was expected", not _raised27[_raised_before42:], str(_raised27[_raised_before42:])[:400]))
 
 wrong = 0
 for what, ok, detail in checks:
