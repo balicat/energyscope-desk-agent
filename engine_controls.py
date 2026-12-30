@@ -4555,6 +4555,48 @@ for _f40 in sorted((_path40.Path(__file__).resolve().parent / "es_agent").glob("
     _twice40.update({f"{_f40.name}:{k}": v for k, v in _n40.items() if v > 1})
 checks.append(("no file of es_agent binds a module-level name twice (the later one would replace the earlier for every function that reads it)",
                not _twice40, str(_twice40)))
+# 41. a line for THIS question, by code (idea 517, 30 Dec 2026): a question of what kind of move this is gets the line
+# that sends it to get_signals first, in the instructions the model is handed; no other question does, and an earlier
+# turn of a conversation does not make the new question one
+from pydantic_ai.models.function import FunctionModel as _FM41  # noqa: E402
+from es_agent import memory as _mem41  # noqa: E402
+
+
+class _Seen41(Exception):
+    pass
+
+
+def _handed41(prompt):
+    """The instructions the model is handed for a prompt (the run is stopped at its first request)."""
+    def model(messages, info):
+        raise _Seen41(info.instructions or "")
+    try:
+        _agent.agent.run_sync(prompt, model=_FM41(model), deps=_agent.Deps(source=source))
+    except _Seen41 as e:
+        return str(e)
+    except Exception as e:      # the library may wrap what a model raises
+        seen = e.__cause__ or e.__context__
+        return str(seen) if isinstance(seen, _Seen41) else f"RAISED {type(e).__name__}: {e}"
+    return "NOT STOPPED"
+
+
+_kind41 = ["Is the oil price moving with stocks drawing or building?", "Is oil rising with volatility?",
+           "Is this move in crude about supply or about demand?", "Is this a squeeze or a glut?"]
+_plain41 = ["What is the Brent-WTI spread right now?", "How full is EU gas storage right now?", "How volatile has WTI been lately?"]
+_after41 = _mem41.with_context(_plain41[0], [_mem41.Turn(question=_kind41[1], answer="Oil rose while volatility fell.")])
+checks.append(("a question of what kind of move this is gets the line that sends it to get_signals first, and no other question does; "
+               "after such a question, a new question of another kind does not",
+               all(_agent.first_call_line(q) == _agent.FIRST_CALL_SIGNALS for q in _kind41)
+               and not any(_agent.first_call_line(q) for q in _plain41) and _agent.first_call_line(_after41) == ""
+               and _agent.first_call_line(None) == "" and "get_signals your FIRST tool call" in _agent.FIRST_CALL_SIGNALS,
+               str([(q, _agent.first_call_line(q)[:30]) for q in _kind41 + _plain41 + [_after41]])))
+_h41 = {q: _handed41(q) for q in (_kind41[1], _plain41[1], _after41)}
+checks.append(("the model is handed that line with the standing instructions for such a question, and the standing instructions alone "
+               "for another one and for a new question after one",
+               _agent.FIRST_CALL_SIGNALS in _h41[_kind41[1]] and _agent.INSTRUCTIONS.strip()[:200] in _h41[_kind41[1]]
+               and _agent.FIRST_CALL_SIGNALS not in _h41[_plain41[1]] and _agent.INSTRUCTIONS.strip()[:200] in _h41[_plain41[1]]
+               and _agent.FIRST_CALL_SIGNALS not in _h41[_after41],
+               str({q[:40]: (len(v), v[-160:]) for q, v in _h41.items()})))
 checks.append(("nothing in the section raised an error where a reading was expected", not _raised27[_raised_before40:], str(_raised27[_raised_before40:])[:400]))
 
 wrong = 0

@@ -269,6 +269,24 @@ agent = Agent(
     model_settings={**CACHING, "max_tokens": MAX_TOKENS},
 )
 
+# A line for THIS question, by code, added to the instructions when the question is of a kind the standing text
+# sends somewhere first. The standing text names three such kinds in one long paragraph, and for "what kind of move
+# is this" the live model did not make the call in 4 answers of 4 (the paid check of 30 Dec 2026; five of five on
+# 28 Dec): each was sent back once by the output check and took 18 to 25 seconds (idea 517). The check stays.
+FIRST_CALL_SIGNALS = ("This question asks what kind of move this is. Make get_signals your FIRST tool call, with get_forming, "
+                      "before any series or price: the server's patterns were written for this question. Lead with what "
+                      "fires or is forming for the things asked about, in plain words, then the figures.")
+
+
+def first_call_line(prompt: str | None) -> str:
+    """The line for the question in `prompt` (the new question only, not the earlier turns of a conversation), or ""."""
+    return FIRST_CALL_SIGNALS if prose.kind_of_move(memory.new_question(str(prompt or ""))) else ""
+
+
+@agent.instructions
+def _first_call(ctx: RunContext[Deps]) -> str:
+    return first_call_line(ctx.prompt)
+
 
 def _emit(ctx: RunContext[Deps], tool: str, args: dict, hits=None) -> None:
     """Record one call for the trail and send its progress event, with only the values the tool validated
@@ -1355,7 +1373,7 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
     # instruction alone did not hold in five live answers of 28 Dec
     # called counts as read: when the server's signals fail, _server keeps no reading, and every draft would be sent
     # back until the run ran out (the tester's review of 29 Dec 2026)
-    if prose.kind_of_move(asked) and not any(c.get("tool") == "get_signals" for c in ctx.deps.calls.values()) \
+    if prose.kind_of_move(memory.new_question(asked)) and not any(c.get("tool") == "get_signals" for c in ctx.deps.calls.values()) \
             and not any(k.startswith("signals:") for k in ctx.deps.readings):
         problems.append("This question asks what kind of move this is, which the server's patterns were written for: call "
                         "get_signals (and get_forming) first, lead with what fires for the things asked about, then the figures.")
