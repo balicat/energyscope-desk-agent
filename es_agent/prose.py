@@ -2748,11 +2748,15 @@ def _correlation_problems(answer: DeskAnswer, text: str) -> list[str]:
 
 # ---- the arbitrage reading gives no verdict, and says its limit first (question 064; readings.ARB_LIMIT) -----------
 # A verdict: the arbitrage "is open", "is not open", "is closed", "would open", "stays shut", "an open arb". Not when
-# the verdict's words stand inside what the sentence says it cannot tell ("cannot say whether the arbitrage is open",
-# "whether the arbitrage is open cannot be told from this data"), nor in a question quoted back ("you asked whether
-# the arbitrage is open"). A "cannot" or a "whether" somewhere else in the sentence lifts nothing (the tester's
-# three, 30 Dec 2026: "The arbitrage is open, though the reading cannot see freight.", "The arbitrage is open,
-# whether or not freight agrees.", "I cannot stress this enough: the arbitrage is closed at a score of -0.59.").
+# the verdict's words stand inside a "whether" (or, after a verb of telling, an "if") that the sentence says it cannot
+# answer: "cannot say whether the arbitrage is open", "not a verdict on whether the arbitrage would open" (2 first
+# drafts of 3 in the paid check of 30 Dec 2026 on f3badda, which asked for a verb of telling and sent them back),
+# "whether the arbitrage is open cannot be told from this data"; nor in a question quoted back ("you asked whether
+# the arbitrage is open"). The denial stands BEFORE the "whether" in its own clause, the "whether" before the
+# verdict's last word, and no clause edge between any two of them. A "cannot" or a "whether" somewhere else lifts
+# nothing (the tester's three, 30 Dec 2026: "The arbitrage is open, though the reading cannot see freight.", "The
+# arbitrage is open, whether or not freight agrees.", "I cannot stress this enough: the arbitrage is closed at a
+# score of -0.59."), and "no matter whether" denies nothing.
 _ARB_VERDICT = re.compile(r"\barb(?:itrage)?s?\b[^.;:!?]{0,60}?\b(?:is|are|was|looks?|appears?|remains?|stays?|would|will|could|does)\b"
                           r"[^.;:!?]{0,30}?\b(?:open|opens|opened|closed|closes|shut)\b|\b(?:an?|the)\s+(?:wide[- ])?open\s+arb(?:itrage)?\b", re.I)
 # Where a clause of an arbitrage sentence ends. A name of its own: the comparison rule above has _CLAUSE_EDGE, with
@@ -2760,26 +2764,31 @@ _ARB_VERDICT = re.compile(r"\barb(?:itrage)?s?\b[^.;:!?]{0,60}?\b(?:is|are|was|l
 _ARB_EDGE = re.compile(r"[,;:]|\b(?:but|while|whereas|although|though|yet|despite|even)\b", re.I)
 _TELL = r"(?:say|tell|know|judge|determine|show|establish|settle|decide|conclude|confirm)"
 _UNABLE = r"(?:cannot|can't|can not|unable to|no way to|not possible to|impossible to|could not|couldn't)"
-_CANNOT_TELL = re.compile(rf"\b(?:(?:{_UNABLE}|(?:does|do|did)(?:\s+not|n't))\s+(?:\w+\s+){{0,3}}?{_TELL}\b[^.;:!?]{{0,60}}?\b(?:whether|if)"
-                          r"|(?:asked|asks?|asking|question(?:\s+(?:is|of|was))?)\s+(?:\w+\s+){0,2}?(?:whether|if))\b", re.I)
 _WHETHER = re.compile(r"\bwhether\b", re.I)
+_DENIES = re.compile(r"(?:\b(?:not|no|cannot|nothing|never|unable|impossible|without|neither|nor)\b|n't\b)(?!\s+matter\b)"
+                     r"|\b(?:asked|asks?|asking|question)\b", re.I)
+_CANNOT_TELL_IF = re.compile(rf"\b(?:{_UNABLE}|(?:does|do|did)(?:\s+not|n't))\s+(?:\w+\s+){{0,3}}?{_TELL}\s+(?:\w+\s+){{0,3}}?if\b", re.I)
 _CANNOT_BE_TOLD = re.compile(r"\b(?:cannot|can't|can not|not possible to|impossible to)\s+(?:be\s+)?"
                              r"(?:said|told|known|judged|determined|settled|decided|say|tell|know|judge|determine)\b", re.I)
-_ARB_LIMIT_SAID = re.compile(rf"\b{_UNABLE}\s+(?:\w+\s+){{0,3}}?{_TELL}\b", re.I)
+# The opening of an answer that is the arbitrage reading alone: what the reading cannot say, in one of its forms
+_ARB_LIMIT_SAID = re.compile(rf"\b{_UNABLE}\s+(?:\w+\s+){{0,3}}?{_TELL}\b|\b(?:no|not\s+an?|without\s+an?)\s+verdict\b", re.I)
 
 
 def _not_told(sentence: str, verdict: re.Match) -> bool:
-    """Do the verdict's words stand inside what the sentence says it cannot tell (or inside a question quoted back)?
-    The "cannot say whether" has to come before the verdict's last word with no clause edge between the two; or a
-    "whether" does, and the "cannot be told" follows the verdict."""
+    """Do the verdict's words stand inside what the sentence says it cannot tell (or inside a question quoted back)?"""
     upto = sentence[:verdict.end()]
-    for m in _CANNOT_TELL.finditer(upto):
-        if not _ARB_EDGE.search(upto[m.end():]):
-            return True
     for m in _WHETHER.finditer(upto):
-        if not _ARB_EDGE.search(upto[m.end():]) and _CANNOT_BE_TOLD.search(sentence[verdict.end():]):
+        if _ARB_EDGE.search(upto[m.end():]):
+            continue
+        before = _ARB_EDGE.split(upto[:m.start()])[-1]
+        if _DENIES.search(before) or _CANNOT_BE_TOLD.search(sentence[verdict.end():]):
             return True
-    return False
+    return any(not _ARB_EDGE.search(upto[m.end():]) for m in _CANNOT_TELL_IF.finditer(upto))
+
+
+def _says_limit(sentence: str) -> bool:
+    return bool(_ARB_LIMIT_SAID.search(sentence)
+                or any(_DENIES.search(_ARB_EDGE.split(sentence[:m.start()])[-1]) for m in _WHETHER.finditer(sentence)))
 
 
 def _arbitrage_problems(answer: DeskAnswer, text: str) -> list[str]:
@@ -2848,7 +2857,7 @@ def arbitrage_limit_first(answer: DeskAnswer) -> bool:
     if not only:
         return True
     first = re.split(r"(?<=[.!?])\s+", (answer.summary or "").strip(), maxsplit=1)[0]
-    return bool(_ARB_LIMIT_SAID.search(first))
+    return _says_limit(first)
 
 
 # ---- a direction given to a change of nought (question 081; idea 437) ----------------------------------------------

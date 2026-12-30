@@ -1793,6 +1793,12 @@ OUTLOOK_RIGHT += [
     dict(readings=[arb_limit], summary="The indicator cannot show whether the arbitrage is open: route freight rates, port costs and physical "
                                        "differentials are not in the data."),
     dict(readings=[arb_limit], summary=_ARB_L + " Whether the arbitrage is open cannot be told from three price signs."),
+    # first drafts of the paid check on f3badda, which that head sent back
+    dict(readings=[arb_limit], summary=_ARB_L + " This is a hypothetical what-if, and the score is an indicator, not a verdict on whether "
+                                                "the arbitrage would open."),
+    dict(readings=[arb_limit], summary="This is an indicator, not a verdict on whether the arbitrage would open, since route freight rates and "
+                                       "physical differentials are not included."),
+    dict(readings=[arb_limit], summary=_ARB_L + " I cannot tell if the arbitrage is open on three price signs."),
     dict(readings=[arb_limit], summary=_ARB_L + " You asked whether the arbitrage is open, and the score of -0.59 does not settle it."),
     dict(readings=[arb_limit], summary="The data does not by itself show whether the arbitrage is open or closed. The price signs score -0.59 on "
                                        "a scale from -2 to +2."),
@@ -1840,6 +1846,15 @@ OUTLOOK_WRONG += [
         summary=_ARB_L + " I cannot stress this enough: the arbitrage is closed at a score of -0.59."), "cannot say whether the arbitrage is open or closed"),
     ("the arbitrage: a bare 'whether' before the verdict", dict(readings=[arb_limit],
         summary=_ARB_L + " Whether freight agrees or not the arbitrage is open."), "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: 'no matter whether' before the verdict", dict(readings=[arb_limit],
+        summary=_ARB_L + " No matter whether freight agrees the arbitrage is open."), "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: 'it doesn't matter whether' before the verdict", dict(readings=[arb_limit],
+        summary=_ARB_L + " It doesn't matter whether freight agrees the arbitrage is closed."), "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: a denial in an earlier clause, then a bare 'whether'", dict(readings=[arb_limit],
+        summary=_ARB_L + " There is no route freight rate here, but whether or not that matters the arbitrage is open."),
+     "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: 'cannot tell if freight agrees, but the arb is shut'", dict(readings=[arb_limit],
+        summary=_ARB_L + " I cannot tell if freight agrees, but the arb is shut."), "cannot say whether the arbitrage is open or closed"),
     ("the arbitrage: 'cannot say whether freight agrees, but the arbitrage is open'", dict(readings=[arb_limit],
         summary=_ARB_L + " I cannot say whether freight agrees, but the arbitrage is open."), "cannot say whether the arbitrage is open or closed"),
     ("the arbitrage: a verdict, then 'cannot say whether' of another thing", dict(readings=[arb_limit],

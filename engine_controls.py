@@ -4499,11 +4499,18 @@ _arb_though40 = _made27(lambda: _arb_answer40("This reading cannot say whether t
                                                "The arbitrage is open, though the reading cannot see freight."))
 _arb_real40 = _made27(lambda: _arb_answer40("This is a price indicator, not an executable arbitrage, and it cannot say whether the route is open "
                                              f"because it holds no route freight rate. The price signs score {_sc40:.2f} on a scale from -2 to +2."))
+_arb_noverdict40 = _made27(lambda: _arb_answer40("This is an indicator, not a verdict on whether the arbitrage is open, since route freight "
+                                                  f"rates are not in the data. The price signs score {_sc40:.2f} on a scale from -2 to +2."))
+_arb_gives40 = _made27(lambda: _arb_answer40("This indicator gives no verdict on the route: it holds no route freight rate. "
+                                              f"The price signs score {_sc40:.2f} on a scale from -2 to +2."))
+_arb_matter40 = _made27(lambda: _arb_answer40(f"No matter whether freight agrees, the price signs score {_sc40:.2f} on a scale from -2 to +2."))
 checks.append(("'I cannot stress this enough: the arbitrage is closed' is sent back for the verdict AND for the opening; a verdict followed by "
-               "'though the reading cannot see freight' for the verdict; the paid checks' own opening passes",
+               "'though the reading cannot see freight' for the verdict; 'no matter whether' is no opening; the paid checks' own openings "
+               "('cannot say whether the route is open', 'not a verdict on whether the arbitrage is open', 'gives no verdict') pass",
                "cannot say whether the arbitrage is open or closed" in (_arb_stress40 or "") and "Open the summary" in (_arb_stress40 or "")
-               and "cannot say whether the arbitrage is open or closed" in (_arb_though40 or "") and _arb_real40 == "",
-               " | ".join(str(x)[:200] for x in (_arb_stress40, _arb_though40, _arb_real40))))
+               and "cannot say whether the arbitrage is open or closed" in (_arb_though40 or "") and _arb_real40 == "" and _arb_noverdict40 == "" and _arb_gives40 == ""
+               and "Open the summary" in (_arb_matter40 or ""),
+               " | ".join(str(x)[:200] for x in (_arb_stress40, _arb_though40, _arb_real40, _arb_noverdict40, _arb_gives40, _arb_matter40))))
 # L3: the reserve's barrels with "doesn't"
 checks.append(("a model's caveat 'The data doesn't show where the SPR barrels went.' is left out when code says it, and stays without code's line",
                bool(_prose35.said_by_code("The data doesn't show where the SPR barrels went.", _code40))
