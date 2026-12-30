@@ -1808,6 +1808,10 @@ OUTLOOK_RIGHT += [
                                                 "the 94.4 percentile, points against them; the Brent curve, in backwardation, points against them."),
     dict(readings=[arb_limit], summary=_ARB_L + " The spread is at the 100.0 percentile, and the score still tilts against exports."),
     dict(readings=[arb_limit], summary=_ARB_L + " Dear freight and a backwardated curve both point against the trade."),
+    # three signs named, then "both": the two named last (the true first draft of the paid check on f823472)
+    dict(readings=[arb_limit], summary=_ARB_L + " The Brent-WTI spread is at the 100.0 percentile, which pays for US exports, while the freight "
+                                                "proxy sits at the 94.4 percentile, and the Brent curve is in backwardation, both of which work "
+                                                "against them."),
     dict(readings=[ol_prod], summary=_E27 + "has US crude oil production at 14.30 million barrels per day, unchanged from the edition of 2026-11."),
     # nought written is no move: it owes no direction word
     dict(readings=[ol_prod], summary=_E27 + "has US crude oil production at 14.30 million barrels per day, a revision of 0.00 from the edition of 2026-11."),
@@ -1862,6 +1866,12 @@ OUTLOOK_WRONG += [
     ("an arbitrage sign: the spread and freight 'both pointing against' (the live answer of 30 Dec 2026)", dict(readings=[arb_limit],
         summary=_ARB_L + " Brent minus WTI was 9.87 dollars a barrel, at the 100.0 percentile of the last three years, and the freight proxy stood "
                          "at 770.1, at the 94.4 percentile, both pointing against US crude exports."), "the Brent-WTI spread points for US crude exports"),
+    ("an arbitrage sign: three signs named, 'all pointing against'", dict(readings=[arb_limit],
+        summary=_ARB_L + " The spread is at the 100.0 percentile, freight at the 94.4 percentile, and the curve is in backwardation, all pointing "
+                         "against exports."), "the Brent-WTI spread points for US crude exports"),
+    ("an arbitrage sign: the curve, then freight and the spread, 'both pointing against'", dict(readings=[arb_limit],
+        summary=_ARB_L + " The curve is in backwardation, freight is at the 94.4 percentile, and the spread is at the 100.0 percentile, both "
+                         "pointing against exports."), "the Brent-WTI spread points for US crude exports"),
     ("an arbitrage sign: 'both the spread and freight point against'", dict(readings=[arb_limit],
         summary=_ARB_L + " Both the spread and freight point against exports."), "the Brent-WTI spread points for US crude exports"),
     ("an arbitrage sign: the wide spread 'weighs against'", dict(readings=[arb_limit],

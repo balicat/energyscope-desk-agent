@@ -2809,7 +2809,10 @@ def _arbitrage_problems(answer: DeskAnswer, text: str) -> list[str]:
 # Each of the three price signs points its own way (readings.arb_signs): a wide spread for US crude exports, dear
 # freight against, a backwardated curve against. A clause that names a sign and says the other way is refused. A
 # clause that names none is held for the sign named last before it in the sentence ("the freight proxy, at the 94.4
-# percentile, supports the trade"), or, with "both", "all" or "each", for every sign named before it; unless it has
+# percentile, supports the trade"), or, with "all" or "each", for every sign named before it, and with "both" for
+# the two named last (a true first draft of the paid check of 30 Dec 2026 on f823472 was sent back: the spread "pays
+# for US exports, while the freight proxy ... and the Brent curve is in backwardation, both of which work against
+# them"); unless it has
 # a subject of its own that is not a sign (the score, the indicator, the balance). A clause that says both ways is
 # not judged. Clauses part at a comma, a semicolon, a colon and at "but", "while", "whereas", "although", "though",
 # "yet", "despite", "even".
@@ -2820,6 +2823,7 @@ _ARB_FOR = re.compile(r"\b(?:favou?rs?|favou?ring|supports?|supporting|in favou?
                       r"(?:for|towards|in favou?r)|helps?|helping)\b", re.I)
 _ARB_AGAINST = re.compile(r"\b(?:against|weighs?\s+on|weighing\s+on|hurts?|hurting|penalis\w+|penaliz\w+)\b", re.I)
 _ARB_ALL = re.compile(r"\b(?:both|all|each)\b", re.I)
+_ARB_BOTH = re.compile(r"\bboth\b", re.I)
 _ARB_OTHER_SUBJECT = re.compile(r"\b(?:scores?|indicators?|signals?|signs|balance|overall|net|composite|reading|together|result)\b", re.I)
 
 
@@ -2836,7 +2840,8 @@ def _arbitrage_sign_problems(answer: DeskAnswer, text: str) -> list[str]:
         for clause in _ARB_EDGE.split(sentence):
             here = [p for p, pat in _ARB_PARTS.items() if pat.search(clause)]
             said_for, said_against = bool(_ARB_FOR.search(clause)), bool(_ARB_AGAINST.search(clause))
-            judged = here or (seen if _ARB_ALL.search(clause) else [] if _ARB_OTHER_SUBJECT.search(clause) else seen[-1:])
+            judged = here or ((seen[-2:] if _ARB_BOTH.search(clause) else seen) if _ARB_ALL.search(clause)
+                              else [] if _ARB_OTHER_SUBJECT.search(clause) else seen[-1:])
             if said_for != said_against:
                 way = 1 if said_for else -1
                 wrong = [p for p in judged if signs[p] and signs[p] != way]
