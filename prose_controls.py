@@ -509,6 +509,10 @@ WRONG = [  # (what is wrong, the answer); every one must be rejected
     ("a value key's years after 'covers', of a build", dict(readings=[seas_years], summary="The build covers 2021 to 2025 for the week.")),
     ("a value key's years after 'were': the noun stands in the sentence before", dict(readings=[seas_years],
         summary="The comparison uses five years. Stocks were 2021 to 2025, so storage is tight.")),
+    # ... and with the noun there, the other two guards alone: the phrase must end with the range, and "over" is no range word
+    ("a value key's years after 'covers', of a comparison, with a unit", dict(readings=[seas_years],
+        summary="The comparison covers 2021 to 2025 TWh of demand.")),
+    ("a value key's years after 'over', of a comparison", dict(readings=[seas_years], summary="The comparison stood over 2021 to 2025.")),
     ("a value key's years after 'over': a quantity", dict(readings=[seas_years], summary="Stocks stood over 2021 to 2025.")),
     ("L1: a value key's year after 'reach'", dict(readings=[seas_years], summary="Brent could reach 2025 next year.")),
     ("L1: a value key's year after 'to'", dict(readings=[seas_years], summary="US crude stocks could fall to 2021.")),
