@@ -326,7 +326,11 @@ _RANGE_TO = r"\s*(?:to|through|and|\u2013|\u2014|-)\s*"
 # units is never whole ("covers 2021 to 2025 TWh of demand" passed a first form that named the units to refuse).
 _RANGE_WORDS = {"covers", "covering", "cover", "covered", "spans", "spanning", "span", "spanned", "across", "compares", "comparing",
                 "are", "were", "is"}
-_SPAN_ENDS = re.compile(r"\s*(?:$|[.,;:)]|(?:only|inclusive|alone|the|and|so|in|for|as|when|which|with|each)\b)", re.I)
+_SPAN_ENDS = re.compile(r"\s*(?:$|[.,;:()]|(?:only|inclusive|alone|the|and|so|in|for|as|when|which|with|each)\b)", re.I)
+# ... and, but for "across", only of a thing that has years: one of these nouns stands before the word in its own
+# sentence. Without it "Stocks were 2021 to 2025, so storage is tight." and "The build covers 2021 to 2025 for the
+# week." passed, quantities said as a span (the tester's L1 on 31a7f99, 30 Dec 2026).
+_HAS_YEARS = re.compile(r"\b(?:years?|comparison|range|period|window|span|seasons?|history)\b", re.I)
 
 
 def _a_span_of_years(text: str, end: int) -> bool:
@@ -354,7 +358,8 @@ def _year_place(text: str, start: int, end: int, range_after: bool = False) -> b
     if word in _YEAR_WORDS or re.search(r"\(\s*$", text[max(0, start - 3):start]):
         return True   # ... or in brackets: "424155.0 thousand barrels (2025)", "(2021 to 2025)"
     if range_after:   # "the 2021-2025 range", "424155.0 to 448054.0 thousand barrels, 2021 to 2025", "covers 2021 to 2025"
-        return (word == "the" or (word in _RANGE_WORDS and _a_span_of_years(text, end))
+        of_years = word == "across" or bool(_HAS_YEARS.search(re.split(r"[.!?;]", text[max(0, start - 70):start])[-1]))
+        return (word == "the" or (word in _RANGE_WORDS and of_years and _a_span_of_years(text, end))
                 or bool(re.search(r",\s*$", text[max(0, start - 3):start])))
     if re.match(r"\s*[(:]", text[end:end + 3]):
         return True   # "2025 (424,155)", "2025: 424,155"
