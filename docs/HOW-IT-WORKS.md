@@ -1879,17 +1879,19 @@ measures against, with each count in percent of that level. Its text is written 
 UKMTO's count first, then PortWatch's, then the level of 2022, named as PortWatch's count and as another count
 than UKMTO's, so that the percent is called a rough measure. On the lake of 30 Dec 2026: 176 transits in the seven
 days to 2026-12-23 by UKMTO, 25.1 a day, where PortWatch counted 25 vessels; PortWatch's 2022 average is 93.5
-vessels a day, so UKMTO's count is 26.9% of it. With no week by UKMTO of the last sixteen days the reading is
+vessels a day, so UKMTO's count is 26.9% of it. Where the data has it so, the text says that 2022 was the busiest
+full year of PortWatch's count (it is, from 2019 to 2025), so "against 2022" is not read as "against usual". With no week by UKMTO of the last sixteen days the reading is
 PortWatch's last seven days alone, and says so first.
 
 What the answer check holds, in an answer that cites the reading:
 
 - The summary names UKMTO before it names PortWatch, AIS or broadcast positions; an answer that is about Hormuz
   and nothing else gives one of UKMTO's counts in a sentence that names UKMTO, and the level of 2022 or a percent
-  of it with the year (`prose.hormuz_opening`, in the output check).
+  of it with the year (`prose.hormuz_opening`, in the output check). The level is not owed under a question about
+  one day's count, unless that question asks about normal.
 - A sentence that carries one of the reading's figures (`prose._hormuz_problems`): where it names one of the two
   counts, the figure is that count's; an average a day is said "a day", and a week's count is not; a count of all
-  vessels is not said of tankers; the level of 2022, and a percent of it, stand with the year, in the sentence or
+  vessels is not said of tankers, and a figure of tankers alone stands with the word; the level of 2022, and a percent of it, stand with the year, in the sentence or
   the one before; and the sentence does not speak of barrels, unless to say what the counts do not show.
 - Code adds under the answer that a transit is one ship, whatever it carries: neither count says how much oil
   passed (`readings.HORMUZ_NOT_BARRELS`), beside the line on counts from broadcast positions.

@@ -2576,10 +2576,10 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
     problems: list[str] = []
     clean = _blank_dates(text)
     cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?;])\s+", clean)] + [len(clean)]
-    year_before = False
+    year_before = tankers_before = False
     for a, b in zip(cuts, cuts[1:]):
         sentence = clean[a:b]
-        year_here = HORMUZ_YEAR in sentence
+        year_here, tankers_here = HORMUZ_YEAR in sentence, bool(re.search(r"\btankers?\b", sentence, re.I))
         ukmto, portwatch = bool(_HORMUZ_UKMTO.search(sentence)), bool(_HORMUZ_PORTWATCH.search(sentence))
         for m in (t for t in _TOKEN.finditer(sentence) if t.lastgroup == "num"):
             tok = m.group().rstrip(",")
@@ -2624,17 +2624,27 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
             if not any("tankers" in k for k in hit) and _HORMUZ_TANKERS_NEXT.match(after):
                 problems.append(f"'{tok}' is a count of all vessels; the sentence says it of tankers")
                 break
+            # a figure that is of tankers alone (a count, the level, a percent of it) stands with the word, in the
+            # sentence or the one before: "UKMTO's count is 27.5% of the 2022 level" and "In 2022 PortWatch counted
+            # 57.7 vessels a day" passed (the tester's L1, 30 Dec 2026)
+            if all("tankers" in k for k in hit) and not (tankers_here or tankers_before):
+                problems.append(f"'{tok}' is a figure of tankers; the sentence has to say so")
+                break
             if (as_pct or all(k.startswith("portwatch_2022") for k in hit)) and not (year_here or year_before):
                 problems.append(f"'{tok}' is {'a percent of ' if as_pct else ''}the level of {HORMUZ_YEAR} by PortWatch's count; the "
                                 f"sentence has to name the year {HORMUZ_YEAR}")
                 break
-        year_before = year_here
+        year_before, tankers_before = year_here, tankers_here
     return list(dict.fromkeys(problems))
 
 
 # A question about one day's count ("on the latest day of data", "on 2026-12-20") is not a question about the level.
 _HORMUZ_ONE_DAY = re.compile(r"\b(?:latest|last|most\s+recent|newest|single|one|given|that|previous)\s+day\b|\bon\s+\d{4}-\d{2}-\d{2}\b|"
                              r"\byesterday\b|\btoday\b", re.I)
+# ... unless it asks how that day stands against a level ("Is tanker traffic through Hormuz normal today?", "How does
+# traffic on the latest day compare with normal?": the tester's M1, 30 Dec 2026)
+_HORMUZ_LEVEL_ASKED = re.compile(r"\b(?:normal|normally|abnormal|usual|usually|unusual|typical|typically|compar\w*|recover\w*|average|level)\b|"
+                                 r"\bback\s+to\b", re.I)
 
 
 def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
@@ -2644,7 +2654,7 @@ def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
     tankers for the week came last"). And an answer that is about Hormuz and nothing else gives one of UKMTO's
     counts in a sentence that names UKMTO, and the level of 2022 or a percent of it with the year. The level is not
     owed under a question about one day's count (asked how many tankers passed "on the latest day of data", two
-    drafts of two were sent back to add it: the paid check of 30 Dec 2026). A rule about the whole answer, so it is
+    drafts of two were sent back to add it: the paid check of 30 Dec 2026), unless that question asks about normal. A rule about the whole answer, so it is
     the output check's (agent.grounded), not a sentence's."""
     cited = [r for r in _hormuz_cited(answer) if "ukmto_week" in r.values]
     if not cited:
@@ -2664,7 +2674,7 @@ def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
     said = any(_HORMUZ_UKMTO.search(s) and any(quotes_value(s, v) for v in counts) for s in sentences)
     level = [v for k, v in r.values.items() if k.startswith("portwatch_2022") or k.endswith("_pct_of_2022")]
     measured = HORMUZ_YEAR in summary and any(quotes_value(summary, v) for v in level)
-    measured = measured or bool(question and _HORMUZ_ONE_DAY.search(question))
+    measured = measured or bool(question and _HORMUZ_ONE_DAY.search(question) and not _HORMUZ_LEVEL_ASKED.search(question))
     if said and measured:
         return ""
     return ("Say in the summary " + " and ".join(

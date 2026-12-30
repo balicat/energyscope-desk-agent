@@ -3256,7 +3256,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "No recent count by UKMTO is in the data, so this is IMF PortWatch's count alone, taken from the positions ships broadcast: 16 vessels passed the Strait of Hormuz in the seven days to 2026-11-15, 2.3 a day, 3 of them tankers, 0.4 a day. The level to measure against is the same count's average of 2022: 93.5 vessels a day, 57.7 of them tankers. The seven days are 2.4% of that level for all vessels and 0.7% for tankers. A ship that does not broadcast is not counted, so the count is a minimum. A transit is one ship, not a cargo: neither count says how many barrels passed.",
+    "context": "No recent count by UKMTO is in the data, so this is IMF PortWatch's count alone, taken from the positions ships broadcast: 16 vessels passed the Strait of Hormuz in the seven days to 2026-11-15, 2.3 a day, 3 of them tankers, 0.4 a day. The level to measure against is the same count's average of 2022: 93.5 vessels a day, 57.7 of them tankers. 2022 was the busiest full year of PortWatch's count from 2019 to 2025, so it is a high level to measure against. The seven days are 2.4% of that level for all vessels and 0.7% for tankers. A ship that does not broadcast is not counted, so the count is a minimum. A transit is one ship, not a cargo: neither count says how many barrels passed.",
     "counter": "",
     "hypothetical": false,
     "key": "hormuz_traffic:week",
@@ -3294,7 +3294,7 @@
    }
   ],
   "spreads": [],
-  "summary": "No recent count by UKMTO is in the data, so this is IMF PortWatch's count alone, taken from the positions ships broadcast: 16 vessels passed the Strait of Hormuz in the seven days to 2026-11-15, 2.3 a day, 3 of them tankers, 0.4 a day. The level to measure against is the same count's average of 2022: 93.5 vessels a day, 57.7 of them tankers. The seven days are 2.4% of that level for all vessels and 0.7% for tankers. A ship that does not broadcast is not counted, so the count is a minimum. A transit is one ship, not a cargo: neither count says how many barrels passed."
+  "summary": "No recent count by UKMTO is in the data, so this is IMF PortWatch's count alone, taken from the positions ships broadcast: 16 vessels passed the Strait of Hormuz in the seven days to 2026-11-15, 2.3 a day, 3 of them tankers, 0.4 a day. The level to measure against is the same count's average of 2022: 93.5 vessels a day, 57.7 of them tankers. 2022 was the busiest full year of PortWatch's count from 2019 to 2025, so it is a high level to measure against. The seven days are 2.4% of that level for all vessels and 0.7% for tankers. A ship that does not broadcast is not counted, so the count is a minimum. A transit is one ship, not a cargo: neither count says how many barrels passed."
  },
  "mild_winter": {
   "caveats": [

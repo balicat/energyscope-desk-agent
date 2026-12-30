@@ -2177,6 +2177,7 @@ RESERVE_CAUSE = {True: "The data does not show where the barrels that left the r
 HORMUZ_UKMTO_WEEK, HORMUZ_UKMTO_TANKERS_WEEK = "UKMTO.HORMUZ.TOTAL.W", "UKMTO.HORMUZ.TANKERS.W"
 HORMUZ_PORTWATCH_ALL, HORMUZ_PORTWATCH_TANKERS = "PORTWATCH.HORMUZ.TRANSITS.D", "PORTWATCH.HORMUZ.TANKERS.D"
 HORMUZ_BASE_YEAR = 2022
+HORMUZ_FIRST_YEAR = 2019        # PortWatch's count starts here
 HORMUZ_MAX_AGE_DAYS = 16        # a week's count comes two days after its last day and stands until the next
 HORMUZ_BASE_DAYS_NEEDED = 350   # days of the base year a mean of it needs
 # what neither count says, by code under every answer that cites the reading (agent.code_caveats)
@@ -2205,6 +2206,15 @@ def hormuz_traffic(source: DataSource) -> Reading | None:
         base[name] = sum(year) / len(year)
         if base[name] <= 0:
             return None
+    # Is the base year the busiest full year the count holds? Then the level is a high one, and the text says so
+    # (2022 is the highest of 2019 to 2025 on the lake of 30 Dec 2026: the tester and the adviser, the same day).
+    years: dict[int, list[float]] = {}
+    for d, v in source.history(HORMUZ_PORTWATCH_ALL, start=dt.date(HORMUZ_FIRST_YEAR, 1, 1)):
+        if d.year < today.year:
+            years.setdefault(d.year, []).append(v)
+    means = {y: sum(vs) / len(vs) for y, vs in years.items() if len(vs) >= HORMUZ_BASE_DAYS_NEEDED}
+    busiest = (f" {HORMUZ_BASE_YEAR} was the busiest full year of PortWatch's count from {min(means)} to {max(means)}, so it is a "
+               "high level to measure against.") if len(means) >= 3 and max(means, key=means.get) == HORMUZ_BASE_YEAR else ""
 
     def newest(sid: str):
         if source.meta(sid) is None:
@@ -2230,7 +2240,7 @@ def hormuz_traffic(source: DataSource) -> Reading | None:
     put("portwatch_2022_tankers_a_day", base["tankers"], "vessels/day")
     before = (f"The level to measure against is IMF PortWatch's average of {HORMUZ_BASE_YEAR} (another count than UKMTO's: "
               f"PortWatch counts the ships that broadcast their position): {base['all']:.1f} vessels a day, {base['tankers']:.1f} "
-              "of them tankers.")
+              "of them tankers." + busiest)
     ids = [HORMUZ_PORTWATCH_ALL, HORMUZ_PORTWATCH_TANKERS]
     if week is not None:
         end, total = week
@@ -2281,7 +2291,7 @@ def hormuz_traffic(source: DataSource) -> Reading | None:
                 f"ships broadcast: {n(seen)} vessels passed the Strait of Hormuz in the seven days to {last}, {seen / 7:.1f} a day, "
                 f"{n(seen_tankers)} of them tankers, {seen_tankers / 7:.1f} a day. The level to measure against is the same count's "
                 f"average of {HORMUZ_BASE_YEAR}: {base['all']:.1f} vessels a day, {base['tankers']:.1f} of them "
-                f"tankers. The seven days are {values['portwatch_pct_of_2022']:.1f}% of that level for all vessels and "
+                f"tankers.{busiest} The seven days are {values['portwatch_pct_of_2022']:.1f}% of that level for all vessels and "
                 f"{values['portwatch_tankers_pct_of_2022']:.1f}% for tankers. A ship that does not broadcast is not counted, so "
                 "the count is a minimum.")
         period, title = last, "Strait of Hormuz transits: PortWatch's count of seven days, and the level of 2022"

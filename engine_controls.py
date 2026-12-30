@@ -4674,10 +4674,12 @@ _day42 = lambda a, b: [a + _dt.timedelta(days=k) for k in range((b - a).days + 1
 class _Hz42:
     """The two counts written by hand. `weeks`: the last days of UKMTO's weeks; `to`: PortWatch's last day."""
     def __init__(self, weeks=(_dt.date(2026, 11, 11), _dt.date(2026, 11, 18)), to=_dt.date(2026, 11, 20), without=(), base=365, tankers=True,
-                 ukmto_tankers=True):
+                 ukmto_tankers=True, years=None):
         old = _day42(_dt.date(2022, 1, 1), _dt.date(2022, 12, 31))[:base]
         new = [d for d in _day42(_dt.date(2026, 10, 1), to) if d not in without]
-        self.rows = {_A42: [(d, 100.0) for d in old] + [(d, 3.0) for d in new]}
+        # `years`: other whole years of the all-vessels count, each at one figure a day
+        more = sorted((d, v) for y, v in (years or {}).items() for d in _day42(_dt.date(y, 1, 1), _dt.date(y, 12, 31)))
+        self.rows = {_A42: [x for x in more if x[0].year < 2022] + [(d, 100.0) for d in old] + [x for x in more if x[0].year > 2022] + [(d, 3.0) for d in new]}
         if tankers:
             self.rows[_T42] = [(d, 60.0) for d in old] + [(d, 1.0) for d in new]
         if weeks:
@@ -4720,6 +4722,18 @@ checks.append(("its text opens with UKMTO's count and the week's last day, gives
                < _t42.find("UKMTO's count of all vessels is 25.0% of that 2022 level, and its count of tankers 25.0%: two different counts, so a rough measure.")
                < _t42.find("Both counts are minimums.") < _t42.find("A transit is one ship, not a cargo: neither count says how many barrels passed.")
                and not re.search(r"disrupt|normal", _t42 + _hz42.note + _hz42.title), _t42))
+_busy42 = "2022 was the busiest full year of PortWatch's count from 2019 to 2025, so it is a high level to measure against."
+_yr42 = {k: _made27(lambda y=y: _rd.hormuz_traffic(_Hz42(years=y))) for k, y in
+         {"the busiest": {2019: 70.0, 2021: 80.0, 2023: 99.0, 2025: 85.0}, "another year busier": {2019: 70.0, 2023: 101.0, 2025: 85.0},
+          "two years only": {2023: 90.0}}.items()}
+_yr_alone42 = _made27(lambda: _rd.hormuz_traffic(_Hz42(weeks=(), years={2019: 70.0, 2021: 80.0, 2023: 99.0, 2025: 85.0})))
+checks.append(("the text says that 2022 was the busiest full year of the count, right after the level, when the data has it so over three full years or more, "
+               "in both forms; not when another year was busier, not from two years; the figures are the same either way",
+               all(r is not None for r in _yr42.values()) and _yr_alone42 is not None
+               and "60.0 of them tankers. " + _busy42 + " UKMTO's count of all vessels is 25.0%" in _yr42["the busiest"].context
+               and "60.0 of them tankers. " + _busy42 + " The seven days are" in _yr_alone42.context
+               and "busiest" not in _yr42["another year busier"].context and "busiest" not in _yr42["two years only"].context and "busiest" not in _t42
+               and all(r.values == _v42 for r in _yr42.values()), str({k: r and r.context[300:520] for k, r in _yr42.items()})))
 _no42 = {"no week by UKMTO": _Hz42(weeks=()), "a week 17 days old": _Hz42(weeks=(_dt.date(2026, 11, 4),), to=_dt.date(2026, 11, 21))}
 _alone42 = {k: _made27(lambda s=s: _rd.hormuz_traffic(s)) for k, s in _no42.items()}
 checks.append(("with no week by UKMTO of the last sixteen days it is PortWatch's last seven days alone, and its text says so first; a week sixteen days old is still read",
@@ -4851,7 +4865,12 @@ checks.append(("under a question about one day's count the level of 2022 is not 
                and "UKMTO's count of the week" in _op42("Few ships passed.", _day42q) and "the level to measure" not in _op42("Few ships passed.", _day42q)
                and "Open with UKMTO's count" in _op42("PortWatch saw 3 vessels. " + _first42, _day42q)
                and "the level to measure" in _op42(_first42, "Is tanker traffic through Hormuz normal?") and "the level to measure" in _op42(_first42, None)
-               and "the level to measure" in _op42(_first42, "How many ships pass in a day these days?"), _op42(_first42, _day42q)))
+               and "the level to measure" in _op42(_first42, "How many ships pass in a day these days?")
+               # a question about normal that names a day is still a question about normal (the tester's M1)
+               and all("the level to measure" in _op42(_first42, q) for q in (
+                   "Is tanker traffic through Hormuz normal today?", "Is Hormuz traffic back to normal yet, as of the latest day?",
+                   "How does Hormuz traffic on the latest day compare with normal?", "Is the latest day's count typical?", "Has traffic recovered on the latest day?")),
+               _op42(_first42, _day42q)))
 _code42 = [_rd.HORMUZ_NOT_BARRELS, _rd.position_counts([_T42])]
 _out42c = ["Neither count says how many barrels passed; both are minimums and transits are ships, not cargoes.",
            "Both counts are minimums. A transit is one ship, not a cargo, and neither count shows how much oil passed.",

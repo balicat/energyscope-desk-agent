@@ -1675,7 +1675,8 @@ hormuz = Reading(key="hormuz_traffic:week", period=dt.date(2026, 12, 23), units=
                  context="UKMTO corroborated 176 transits of the Strait of Hormuz in the seven days to 2026-12-23, 25.1 a day; 111 of them were tankers, "
                          "15.9 a day. IMF PortWatch, which counts only the ships that broadcast their position, counted 25 vessels in the same seven days, "
                          "3.6 a day, 6 of them tankers. The level to measure against is IMF PortWatch's average of 2022 (another count than UKMTO's: "
-                         "PortWatch counts the ships that broadcast their position): 93.5 vessels a day, 57.7 of them tankers. UKMTO's count of all "
+                         "PortWatch counts the ships that broadcast their position): 93.5 vessels a day, 57.7 of them tankers. 2022 was the busiest full "
+                         "year of PortWatch's count from 2019 to 2025, so it is a high level to measure against. UKMTO's count of all "
                          "vessels is 26.9% of that 2022 level, and its count of tankers 27.5%: two different counts, so a rough measure. Both counts "
                          "are minimums. A transit is one ship, not a cargo: neither count says how many barrels passed.")
 OUTLOOK_RIGHT += [
@@ -1694,6 +1695,7 @@ OUTLOOK_RIGHT += [
     dict(readings=[hormuz], summary="IMF PortWatch, which counts only ships that broadcast, saw 25 vessels in the same seven days, 3.6 a day, 6 of them tankers."),
     dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the week to 2026-12-23, of which 111 were tankers."),
     dict(readings=[hormuz], summary="PortWatch's own count is 3.8% of its 2022 level."),
+    dict(readings=[hormuz], summary="UKMTO counted 176 transits in the week to 2026-12-23. The level is PortWatch's average of 2022, its busiest full year from 2019 to 2025."),
     # a percent beside the level's owner: PortWatch is named for the level, the percent is UKMTO's (four drafts of fourteen in the paid check of 30 Dec 2026)
     dict(readings=[hormuz], summary="UKMTO counted 176 transits in the seven days to 2026-12-23, 25.1 a day. That is about 26.9% of PortWatch's 2022 average of "
                                     "93.5 vessels a day, a rough comparison between two different counts."),
@@ -1717,6 +1719,11 @@ OUTLOOK_WRONG += [
     ("Hormuz: the week's count said as a day's", dict(readings=[hormuz], summary="UKMTO corroborated 111 transits a day in the week to 2026-12-23."),
      "is the count of seven days"),
     ("Hormuz: a percent of the level with no year", dict(readings=[hormuz], summary="UKMTO's count is 26.9% of the normal level."), "has to name the year 2022"),
+    # the tester's L1 (30 Dec 2026): a figure of tankers alone with no word of tankers
+    ("Hormuz: the tankers' percent said of the count", dict(readings=[hormuz], summary="UKMTO's count is 27.5% of the 2022 level."), "is a figure of tankers"),
+    ("Hormuz: the tankers' level said of all vessels", dict(readings=[hormuz], summary="In 2022 PortWatch counted 57.7 vessels a day."), "is a figure of tankers"),
+    ("Hormuz: the tankers' week said of all transits", dict(readings=[hormuz], summary="UKMTO corroborated 111 transits in the seven days to 2026-12-23."),
+     "is a figure of tankers"),
     ("Hormuz: PortWatch's percent of the level said of UKMTO", dict(readings=[hormuz], summary="UKMTO's count is 3.8% of the 2022 level."),
      "is IMF PortWatch's count; the sentence says it of UKMTO"),
     ("Hormuz: the level of 2022 with no year", dict(readings=[hormuz], summary="Normal traffic is 93.5 vessels a day."), "has to name the year 2022"),
