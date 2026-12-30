@@ -1760,7 +1760,9 @@ corr_levels = Reading(
 arb_limit = Reading(
     key="arb:us_crude_to_europe", period=dt.date(2026, 12, 24), units="Dollars per Barrel (prices)",
     title="US crude to Europe, price indicator: Brent-WTI on 2027-02 futures, tanker freight proxy, Brent curve",
-    series_ids=["ICE.BRENT.2027-02.D", "NYMEX.WTI.2027-02.D"], values={"score": -0.59, "brent_minus_wti": 9.87, "spread_percentile": 100.0},
+    series_ids=["ICE.BRENT.2027-02.D", "NYMEX.WTI.2027-02.D"],
+    values={"score": -0.59, "brent_minus_wti": 9.87, "spread_percentile": 100.0, "freight_proxy": 770.1, "freight_percentile": 94.4,
+            "curve_M1": 89.37, "curve_M12": 75.01, "curve_M12_minus_M1": -14.36},
     note=("score tilts against US crude exports: A price indicator, not an executable arbitrage. +2 = wide spread, cheap freight, "
           "contango; -2 = narrow spread, dear freight, backwardation."),
     context=("This reading cannot say whether the arbitrage is open: the data holds no route freight rate, no port costs and no "
@@ -1784,6 +1786,12 @@ OUTLOOK_RIGHT += [
     dict(readings=[arb_limit], summary=_ARB_L + " The price signs score -0.59 on a scale from -2 to +2."),
     dict(readings=[arb_limit], summary="I can't tell you whether the arb is open: I hold no route freight or physical differentials. What I can "
                                        "see is a score of -0.59 on a scale from -2 to +2."),
+    # each price sign its own way (the adviser's sentences, 30 Dec 2026): a wide spread for, dear freight and a backwardated curve against
+    dict(readings=[arb_limit], summary=_ARB_L + " The wide spread favours exports, but dear freight and the backwardated curve outweigh it."),
+    dict(readings=[arb_limit], summary=_ARB_L + " The Brent-WTI spread, at the 100.0 percentile, points for US crude exports; the freight proxy, at "
+                                                "the 94.4 percentile, points against them; the Brent curve, in backwardation, points against them."),
+    dict(readings=[arb_limit], summary=_ARB_L + " The spread is at the 100.0 percentile, and the score still tilts against exports."),
+    dict(readings=[arb_limit], summary=_ARB_L + " Dear freight and a backwardated curve both point against the trade."),
     dict(readings=[ol_prod], summary=_E27 + "has US crude oil production at 14.30 million barrels per day, unchanged from the edition of 2026-11."),
     # nought written is no move: it owes no direction word
     dict(readings=[ol_prod], summary=_E27 + "has US crude oil production at 14.30 million barrels per day, a revision of 0.00 from the edition of 2026-11."),
@@ -1813,6 +1821,19 @@ OUTLOOK_WRONG += [
      "cannot say whether the arbitrage is open or closed"),
     ("the arbitrage: 'would open'", dict(readings=[arb_limit], summary=_ARB_L + " The arbitrage would open if freight fell."),
      "cannot say whether the arbitrage is open or closed"),
+    ("an arbitrage sign: the spread and freight 'both pointing against' (the live answer of 30 Dec 2026)", dict(readings=[arb_limit],
+        summary=_ARB_L + " Brent minus WTI was 9.87 dollars a barrel, at the 100.0 percentile of the last three years, and the freight proxy stood "
+                         "at 770.1, at the 94.4 percentile, both pointing against US crude exports."), "the Brent-WTI spread points for US crude exports"),
+    ("an arbitrage sign: 'both the spread and freight point against'", dict(readings=[arb_limit],
+        summary=_ARB_L + " Both the spread and freight point against exports."), "the Brent-WTI spread points for US crude exports"),
+    ("an arbitrage sign: the wide spread 'weighs against'", dict(readings=[arb_limit],
+        summary=_ARB_L + " The wide Brent-WTI spread weighs against exports."), "the Brent-WTI spread points for US crude exports"),
+    ("an arbitrage sign: dear freight 'supports the trade'", dict(readings=[arb_limit],
+        summary=_ARB_L + " Freight at the 94.4 percentile supports the trade."), "the freight proxy points against US crude exports"),
+    ("an arbitrage sign: the same with the percentile between commas", dict(readings=[arb_limit],
+        summary=_ARB_L + " The freight proxy, at the 94.4 percentile, supports the trade."), "the freight proxy points against US crude exports"),
+    ("an arbitrage sign: the backwardated curve 'favours shipping'", dict(readings=[arb_limit],
+        summary=_ARB_L + " The backwardated curve favours shipping."), "the Brent curve points against US crude exports"),
     ("a change of nought: 'a fall of 0.00'", dict(readings=[ol_prod],
         summary=_E27 + "has US crude oil production at 14.30 million barrels per day, a fall of 0.00 against the edition of 2026-11."),
      "gives a direction to a change of nought"),

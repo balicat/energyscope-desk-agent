@@ -4329,12 +4329,15 @@ _code40 = [_rd.RESERVE_CAUSE[True]]
 _said40 = {c: _prose35.said_by_code(c, _code40) for c in (
     "Commercial and reserve barrels are reported separately; the data does not show where the reserve barrels went.",
     "The reserve's fall does not establish where its barrels went.",
+    "These series do not show whether the barrels released from the reserve reached commercial tanks, refiners or exporters.",
+    "The reserve's barrels reached refiners, exporters or commercial tanks, but the series do not show which.",
     "The reserve's fall is larger than the commercial build, but that alone does not establish that releases caused the build.",
     "The data does not show where 14,018 thousand barrels of the reserve went.",
     "The data does not show where the gasoline went.")}
-checks.append(("a model's caveat that only says the data does not show where the reserve's barrels went is left out when code says it; one with a "
-               "figure, one that says another thing of the reserve, one about another product, and any of them without code's line, stay",
-               [bool(v) for v in _said40.values()] == [True, True, False, False, False]
+checks.append(("a model's caveat that only says the data does not show where the reserve's barrels went (or whether they reached one place or "
+               "another, or which) is left out when code says it; one with a figure, one that says another thing of the reserve, one about "
+               "another product, and any of them without code's line, stay",
+               [bool(v) for v in _said40.values()] == [True, True, True, True, False, False, False]
                and not any(_prose35.said_by_code(c, []) for c in _said40), str(_said40)))
 checks.append(("a value is found in a text as it is and, given in thousands, in millions too; a name of the reserve is 'reserve' or 'SPR' as a word",
                _prose35.quotes_value("together they fell 9,615 thousand barrels", -9615.0) and _prose35.quotes_value("total crude fell 9.6 million barrels", -9615.0)
@@ -4414,6 +4417,31 @@ _arb40 = _made27(lambda: _rd.arbitrage(source, "us_crude_to_europe"))
 checks.append(("the arbitrage reading opens with what it cannot say, and its title gives no verdict",
                _arb40 is not None and _arb40.context.startswith(_rd.ARB_LIMIT) and "cannot say whether the arbitrage is open" in _rd.ARB_LIMIT
                and not _re.search(r"\b(?:open|closed|shut)\b", _arb40.title), (_arb40.context[:120] if _arb40 else "none")))
+_signs40 = _rd.arb_signs(_arb40.values["spread_percentile"], _arb40.values["freight_percentile"], _arb40.values["curve_M12_minus_M1"]) if _arb40 else {}
+_way40b = {1: "for", -1: "against", 0: "neither way"}
+checks.append(("each price sign points its own way: a spread above the middle of its window for US crude exports and below it against, freight "
+               "the other way round, a backwardated curve against and a curve in contango for; the middle and a flat curve neither way",
+               _rd.arb_signs(100.0, 94.4, -14.36) == {"spread": 1, "freight": -1, "curve": -1}
+               and _rd.arb_signs(12.0, 8.0, 2.5) == {"spread": -1, "freight": 1, "curve": 1}
+               and _rd.arb_signs(50.0, 50.0, 0.0) == {"spread": 0, "freight": 0, "curve": 0}, ""))
+checks.append(("its text says each of the three signs with the way it points, as the score's own parts have them",
+               _arb40 is not None and "Each sign by itself: the Brent-WTI spread" in _arb40.context
+               and f"the Brent-WTI spread, at the {_arb40.values['spread_percentile']:.1f} percentile of its window, points "
+                   + ("neither way" if not _signs40["spread"] else f"{_way40b[_signs40['spread']]} US crude exports") in _arb40.context
+               and f"the freight proxy, at the {_arb40.values['freight_percentile']:.1f} percentile, points "
+                   + ("neither way" if not _signs40["freight"] else f"{_way40b[_signs40['freight']]} them") in _arb40.context
+               and ("in backwardation" if _arb40.values["curve_M12_minus_M1"] < 0 else "in contango") in _arb40.context,
+               (_arb40.context[150:520] if _arb40 else "none")))
+_ssn40 = _made27(lambda: engine.seasonal(source, _gas40, 5))
+checks.append(("a seasonal comparison says how far the latest value is from the lowest and the highest of those years, positive above the "
+               "lowest and below the highest, and that the years are the comparison asked for",
+               _ssn40 is not None and abs(_ssn40.values["above_seasonal_min"] - (_ssn40.values["current_value"] - _ssn40.values["seasonal_min"])) < 1e-6
+               and abs(_ssn40.values["below_seasonal_max"] - (_ssn40.values["seasonal_max"] - _ssn40.values["current_value"])) < 1e-6
+               and (_ssn40.values["above_seasonal_min"] < 0) == (_ssn40.note == "below the range")
+               and "above their lowest" in _ssn40.context and "below their highest" in _ssn40.context
+               and "are the comparison asked for, not the length of the data" in _ssn40.context
+               and _ssn40.value_units.get("above_seasonal_min") == _ssn40.value_units.get("current_value"),
+               str({k: v for k, v in (_ssn40.values if _ssn40 else {}).items() if "seasonal_m" in k or k == "current_value"}) + " | " + (_ssn40.context[-260:] if _ssn40 else "")))
 # a caveat of the model's that says the correlation is of daily moves is not shown (a caveat with a problem is left
 # out, not sent back); one that says what it is stays
 _cav40 = _made27(lambda: _prose35.clean_caveats(DeskAnswer(facts=[], readings=[_corr40], summary="The correlation of the two price levels was 0.96.",

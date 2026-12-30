@@ -710,7 +710,7 @@ def get_correlation(ctx: RunContext[Deps], series_ids: list[str], years: int = 3
     """Pairwise correlation of 2 to 8 series over their common dates in the last `years` years. Prefer series
     of one frequency. The server's ES.Corr. It correlates the LEVELS, the prices as they are, not the day-to-day
     changes: say "the correlation of the two price levels"; never say it measures daily moves, returns or how the
-    two move day to day."""
+    two move day to day. Give a correlation to two decimals (0.96), never six."""
     return _server(ctx, "get_correlation", {"series_ids": series_ids, "years": years},
                    lambda: engine.correlation(ctx.deps.source, series_ids, years))
 
@@ -720,7 +720,8 @@ def get_rolling_correlation(ctx: RunContext[Deps], series_a: str, series_b: str,
     """How the correlation of two series has moved: over the whole window, now (the last `window`
     observations), and its low and high. Use for 'has the link between A and B broken down'. ES.RollingCorr.
     It correlates the LEVELS, the prices as they are, not the day-to-day changes: say "the correlation of the two
-    price levels"; never say it measures daily moves, returns or how the two move day to day."""
+    price levels"; never say it measures daily moves, returns or how the two move day to day. Give a correlation
+    to two decimals (0.83), never six."""
     return _server(ctx, "get_rolling_correlation", {"series_a": series_a, "series_b": series_b, "window": window, "years": years},
                    lambda: engine.rolling_correlation(ctx.deps.source, series_a, series_b, years, window=window))
 
@@ -946,8 +947,10 @@ def get_arbitrage(ctx: RunContext[Deps], route: Literal["us_crude_to_europe", "d
     distillate_us_to_europe: ICE gasoil against New York Harbor diesel in dollars per gallon, with its percentile.
     Neither includes route freight rates or physical differentials; say so.
     This reading cannot say whether an arbitrage is open. Open your answer with that limit (the reading's first
-    sentence, in your own words), then say which way each price sign points. Never say the arbitrage is open,
-    closed, shut or not open, "on this indicator" or otherwise: give no verdict."""
+    sentence, in your own words), then say which way each price sign points, as the reading's text has it: a wide
+    spread points FOR US crude exports, dear freight and a backwardated curve AGAINST; never put two signs that
+    point opposite ways under one word. Never say the arbitrage is open, closed, shut or not open, "on this
+    indicator" or otherwise: give no verdict."""
     _emit(ctx, "get_arbitrage", {"route": route})
     return _keep(ctx, readings.arbitrage(ctx.deps.source, route), f"Not enough recent data for {route}.")
 

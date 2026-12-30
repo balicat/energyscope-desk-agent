@@ -62,7 +62,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "This reading cannot say whether the arbitrage is open: the data holds no route freight rate, no port costs and no physical differentials. It shows which way three price signs point. The futures spread has been above the 90th percentile line (6.73) since 2026-09-08, 73 days, allowing for brief dips back. The previous spell was from 2026-04-23 to 2026-05-19 (26 days), reaching 8.30. The freight proxy has been above the 90th percentile line (268.00) since 2026-07-31, 112 days, allowing for brief dips back. There is no earlier spell beyond that line in the window. Spot prices are published days later than futures. On 2026-11-17, the latest date with both, spot Brent minus spot WTI was 3.41 (percentile 33.9 of its last three years) while the 2027-01 futures spread was 8.49. The 5.08 difference is the gap between spot and futures in each market: spot Brent stood 0.20 below its 2027-01 future and spot WTI 4.88 above its own.",
+    "context": "This reading cannot say whether the arbitrage is open: the data holds no route freight rate, no port costs and no physical differentials. It shows which way three price signs point. Each sign by itself: the Brent-WTI spread, at the 96.7 percentile of its window, points for US crude exports (a wide spread pays to ship); the freight proxy, at the 96.0 percentile, points against them (dear freight costs the trade); the Brent curve, in backwardation, points against them. The futures spread has been above the 90th percentile line (6.73) since 2026-09-08, 73 days, allowing for brief dips back. The previous spell was from 2026-04-23 to 2026-05-19 (26 days), reaching 8.30. The freight proxy has been above the 90th percentile line (268.00) since 2026-07-31, 112 days, allowing for brief dips back. There is no earlier spell beyond that line in the window. Spot prices are published days later than futures. On 2026-11-17, the latest date with both, spot Brent minus spot WTI was 3.41 (percentile 33.9 of its last three years) while the 2027-01 futures spread was 8.49. The 5.08 difference is the gap between spot and futures in each market: spot Brent stood 0.20 below its 2027-01 future and spot WTI 4.88 above its own.",
     "counter": "",
     "hypothetical": false,
     "key": "arb:us_crude_to_europe",
@@ -994,7 +994,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "Same week (week=46) in each of 5 earlier years: 2021 434,020, 2022 431,665, 2023 448,054, 2024 430,292, 2025 424,155. The latest value is below the range of those years. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
+    "context": "Same week (week=46) in each of 5 earlier years: 2021 434,020, 2022 431,665, 2023 448,054, 2024 430,292, 2025 424,155. The latest value is below the range of those years: -6,358 above their lowest (424,155) and 30,257 below their highest (448,054) (above_seasonal_min, below_seasonal_max; a negative figure is the other side of that end). The 5 years are the comparison asked for, not the length of the data. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
     "counter": "",
     "hypothetical": false,
     "key": "seasonal:PET.WCESTUS1.W:5",
@@ -1034,6 +1034,8 @@
     "title": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly: latest against the same time of year, previous 5 years",
     "units": "Thousand Barrels",
     "value_units": {
+     "above_seasonal_min": "Thousand Barrels",
+     "below_seasonal_max": "Thousand Barrels",
      "current_value": "Thousand Barrels",
      "delta_vs_avg": "Thousand Barrels",
      "range_position": "1",
@@ -1049,6 +1051,8 @@
      "zscore": "1"
     },
     "values": {
+     "above_seasonal_min": -6358.0,
+     "below_seasonal_max": 30257.0,
      "current_value": 417797.0,
      "delta_vs_avg": -15840.2,
      "lookback_years": 5.0,
@@ -1334,7 +1338,7 @@
    }
   ],
   "spreads": [],
-  "summary": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 417797.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 433637.20, seasonal_min 424155.00, seasonal_max 448054.00, seasonal_std 8845.66, delta_vs_avg -15840.20, pct_vs_avg -3.65, zscore -1.79, percentile 0.00, range_position -0.27, value_in_2021 434020.00, value_in_2022 431665.00, value_in_2023 448054.00, value_in_2024 430292.00, value_in_2025 424155.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00. US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together on 2026-11-13: commercial 417797.00, commercial_before 412517.00, commercial_change up 5280.00, reserve 276361.00, reserve_before 282683.00, reserve_change down 6322.00, together 694158.00, together_before 695200.00, together_change down 1042.00, reserve_turns_it 1.00, lookback_days 28.00."
+  "summary": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 417797.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 433637.20, seasonal_min 424155.00, seasonal_max 448054.00, seasonal_std 8845.66, delta_vs_avg -15840.20, pct_vs_avg -3.65, zscore -1.79, percentile 0.00, range_position -0.27, value_in_2021 434020.00, value_in_2022 431665.00, value_in_2023 448054.00, value_in_2024 430292.00, value_in_2025 424155.00, above_seasonal_min -6358.00, below_seasonal_max 30257.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00. US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together on 2026-11-13: commercial 417797.00, commercial_before 412517.00, commercial_change up 5280.00, reserve 276361.00, reserve_before 282683.00, reserve_change down 6322.00, together 694158.00, together_before 695200.00, together_change down 1042.00, reserve_turns_it 1.00, lookback_days 28.00."
  },
  "cushing_4w": {
   "caveats": [],
@@ -1454,7 +1458,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "Same week (week=46) in each of 5 earlier years: 2021 121,717, 2022 109,101, 2023 105,561, 2024 114,301, 2025 111,080. The latest value is below the range of those years. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
+    "context": "Same week (week=46) in each of 5 earlier years: 2021 121,717, 2022 109,101, 2023 105,561, 2024 114,301, 2025 111,080. The latest value is below the range of those years: -660 above their lowest (105,561) and 16,816 below their highest (121,717) (above_seasonal_min, below_seasonal_max; a negative figure is the other side of that end). The 5 years are the comparison asked for, not the length of the data. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
     "counter": "",
     "hypothetical": false,
     "key": "seasonal:PET.WDISTUS1.W:5",
@@ -1494,6 +1498,8 @@
     "title": "U.S. Ending Stocks of Distillate Fuel Oil, Weekly: latest against the same time of year, previous 5 years",
     "units": "Thousand Barrels",
     "value_units": {
+     "above_seasonal_min": "Thousand Barrels",
+     "below_seasonal_max": "Thousand Barrels",
      "current_value": "Thousand Barrels",
      "delta_vs_avg": "Thousand Barrels",
      "range_position": "1",
@@ -1509,6 +1515,8 @@
      "zscore": "1"
     },
     "values": {
+     "above_seasonal_min": -660.0,
+     "below_seasonal_max": 16816.0,
      "current_value": 104901.0,
      "delta_vs_avg": -7451.0,
      "lookback_years": 5.0,
@@ -1733,7 +1741,7 @@
    }
   ],
   "spreads": [],
-  "summary": "U.S. Ending Stocks of Distillate Fuel Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 104901.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 112352.00, seasonal_min 105561.00, seasonal_max 121717.00, seasonal_std 6119.77, delta_vs_avg -7451.00, pct_vs_avg -6.63, zscore -1.22, percentile 0.00, range_position -0.04, value_in_2021 121717.00, value_in_2022 109101.00, value_in_2023 105561.00, value_in_2024 114301.00, value_in_2025 111080.00. What followed the earlier times: US distillate stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 25.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct up 1.03, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 64.00, after_1w.episode_count 25.00, after_1w.separate_count 25.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.36, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 60.00, after_2w.episode_count 25.00, after_2w.separate_count 25.00, after_1m.trading_days 21.00, after_1m.median_change_pct down 1.82, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 40.00, after_1m.episode_count 25.00, after_1m.separate_count 25.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 2.90, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 52.00, after_3m.episode_count 25.00, after_3m.separate_count 20.00. Where the barrels went: US distillate fuel oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 615.00, usual_stock_change_4w down 2207.00, swing_vs_usual 2822.00, window_weeks 4.00, usual_years 5.00, production_4w 5159.00, production_usual 4887.00, production_vs_usual 272.00, imports_4w 126.00, imports_usual 163.00, imports_vs_usual -37.00, demand_4w 3960.00, demand_usual 3969.00, demand_vs_usual -9.00, exports_4w 1303.00, exports_usual 1159.00, exports_vs_usual 144.00."
+  "summary": "U.S. Ending Stocks of Distillate Fuel Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 104901.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 112352.00, seasonal_min 105561.00, seasonal_max 121717.00, seasonal_std 6119.77, delta_vs_avg -7451.00, pct_vs_avg -6.63, zscore -1.22, percentile 0.00, range_position -0.04, value_in_2021 121717.00, value_in_2022 109101.00, value_in_2023 105561.00, value_in_2024 114301.00, value_in_2025 111080.00, above_seasonal_min -660.00, below_seasonal_max 16816.00. What followed the earlier times: US distillate stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 25.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct up 1.03, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 64.00, after_1w.episode_count 25.00, after_1w.separate_count 25.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.36, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 60.00, after_2w.episode_count 25.00, after_2w.separate_count 25.00, after_1m.trading_days 21.00, after_1m.median_change_pct down 1.82, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 40.00, after_1m.episode_count 25.00, after_1m.separate_count 25.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 2.90, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 52.00, after_3m.episode_count 25.00, after_3m.separate_count 20.00. Where the barrels went: US distillate fuel oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 615.00, usual_stock_change_4w down 2207.00, swing_vs_usual 2822.00, window_weeks 4.00, usual_years 5.00, production_4w 5159.00, production_usual 4887.00, production_vs_usual 272.00, imports_4w 126.00, imports_usual 163.00, imports_vs_usual -37.00, demand_4w 3960.00, demand_usual 3969.00, demand_vs_usual -9.00, exports_4w 1303.00, exports_usual 1159.00, exports_vs_usual 144.00."
  },
  "dubai_price": {
   "caveats": [
@@ -2300,7 +2308,7 @@
   ],
   "readings": [
    {
-    "context": "Same week (week=47) in each of 5 earlier years: 2021 70.3457, 2022 94.31, 2023 98.0371, 2024 88.9014, 2025 80.1229. The latest value is below the range of those years. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
+    "context": "Same week (week=47) in each of 5 earlier years: 2021 70.3457, 2022 94.31, 2023 98.0371, 2024 88.9014, 2025 80.1229. The latest value is below the range of those years: -0.735714 above their lowest (70.3457) and 28.4271 below their highest (98.0371) (above_seasonal_min, below_seasonal_max; a negative figure is the other side of that end). The 5 years are the comparison asked for, not the length of the data. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
     "counter": "",
     "hypothetical": false,
     "key": "seasonal:AGSI.EU.FULL_PCT.D:5",
@@ -2323,6 +2331,8 @@
     "title": "European Union gas storage \u2014 storage fullness (gas in storage / working gas volume): latest against the same time of year, previous 5 years",
     "units": "%",
     "value_units": {
+     "above_seasonal_min": "%",
+     "below_seasonal_max": "%",
      "current_value": "%",
      "delta_vs_avg": "%",
      "range_position": "1",
@@ -2338,6 +2348,8 @@
      "zscore": "1"
     },
     "values": {
+     "above_seasonal_min": -0.735714,
+     "below_seasonal_max": 28.427143,
      "current_value": 69.61,
      "delta_vs_avg": -16.733429,
      "lookback_years": 5.0,
@@ -2359,7 +2371,7 @@
    }
   ],
   "spreads": [],
-  "summary": "European Union gas storage \u2014 storage fullness (gas in storage / working gas volume) was 69.59 % on 2026-11-19. European Union gas storage \u2014 storage fullness (gas in storage / working gas volume): latest against the same time of year, previous 5 years on 2026-11-19: current_value 69.61, lookback_years 5.00, years_of_history 5.00, seasonal_avg 86.34, seasonal_min 70.35, seasonal_max 98.04, seasonal_std 11.20, delta_vs_avg -16.73, pct_vs_avg -19.38, zscore -1.49, percentile 0.00, range_position -0.03, value_in_2021 70.35, value_in_2022 94.31, value_in_2023 98.04, value_in_2024 88.90, value_in_2025 80.12."
+  "summary": "European Union gas storage \u2014 storage fullness (gas in storage / working gas volume) was 69.59 % on 2026-11-19. European Union gas storage \u2014 storage fullness (gas in storage / working gas volume): latest against the same time of year, previous 5 years on 2026-11-19: current_value 69.61, lookback_years 5.00, years_of_history 5.00, seasonal_avg 86.34, seasonal_min 70.35, seasonal_max 98.04, seasonal_std 11.20, delta_vs_avg -16.73, pct_vs_avg -19.38, zscore -1.49, percentile 0.00, range_position -0.03, value_in_2021 70.35, value_in_2022 94.31, value_in_2023 98.04, value_in_2024 88.90, value_in_2025 80.12, above_seasonal_min -0.74, below_seasonal_max 28.43."
  },
  "executives_wti": {
   "caveats": [],
@@ -3544,7 +3556,7 @@
   ],
   "readings": [
    {
-    "context": "Same week (week=47) in each of 5 earlier years: 2021 5.73571, 2022 7.56714, 2023 6.92714, 2024 10.2029, 2025 10.5714. The latest value is above the range of those years. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
+    "context": "Same week (week=47) in each of 5 earlier years: 2021 5.73571, 2022 7.56714, 2023 6.92714, 2024 10.2029, 2025 10.5714. The latest value is above the range of those years: 5.15429 above their lowest (5.73571) and -0.318571 below their highest (10.5714) (above_seasonal_min, below_seasonal_max; a negative figure is the other side of that end). The 5 years are the comparison asked for, not the length of the data. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
     "counter": "",
     "hypothetical": false,
     "key": "seasonal:NUC_STATUS.OUT_PCT.US.D:5",
@@ -3567,6 +3579,8 @@
     "title": "U.S. nuclear capacity percent outage, daily: latest against the same time of year, previous 5 years",
     "units": "percent",
     "value_units": {
+     "above_seasonal_min": "percent",
+     "below_seasonal_max": "percent",
      "current_value": "percent",
      "delta_vs_avg": "percent",
      "range_position": "1",
@@ -3582,6 +3596,8 @@
      "zscore": "1"
     },
     "values": {
+     "above_seasonal_min": 5.154286,
+     "below_seasonal_max": -0.318571,
      "current_value": 10.89,
      "delta_vs_avg": 2.689143,
      "lookback_years": 5.0,
@@ -3603,7 +3619,7 @@
    }
   ],
   "spreads": [],
-  "summary": "U.S. nuclear capacity outage, daily was 10893.57 Megawatts on 2026-11-21. U.S. nuclear capacity percent outage, daily was 10.89 percent on 2026-11-21. U.S. nuclear capacity percent outage, daily: latest against the same time of year, previous 5 years on 2026-11-21: current_value 10.89, lookback_years 5.00, years_of_history 5.00, seasonal_avg 8.20, seasonal_min 5.74, seasonal_max 10.57, seasonal_std 2.11, delta_vs_avg 2.69, pct_vs_avg 32.79, zscore 1.28, percentile 100.00, range_position 1.07, value_in_2021 5.74, value_in_2022 7.57, value_in_2023 6.93, value_in_2024 10.20, value_in_2025 10.57."
+  "summary": "U.S. nuclear capacity outage, daily was 10893.57 Megawatts on 2026-11-21. U.S. nuclear capacity percent outage, daily was 10.89 percent on 2026-11-21. U.S. nuclear capacity percent outage, daily: latest against the same time of year, previous 5 years on 2026-11-21: current_value 10.89, lookback_years 5.00, years_of_history 5.00, seasonal_avg 8.20, seasonal_min 5.74, seasonal_max 10.57, seasonal_std 2.11, delta_vs_avg 2.69, pct_vs_avg 32.79, zscore 1.28, percentile 100.00, range_position 1.07, value_in_2021 5.74, value_in_2022 7.57, value_in_2023 6.93, value_in_2024 10.20, value_in_2025 10.57, above_seasonal_min 5.15, below_seasonal_max -0.32."
  },
  "oman_curve": {
   "caveats": [

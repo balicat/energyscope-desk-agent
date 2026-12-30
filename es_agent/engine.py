@@ -346,11 +346,20 @@ def _seasonal(source, body):
     cur, lo, hi = values.get("current_value"), values.get("seasonal_min"), values.get("seasonal_max")
     note = ("above the range" if cur is not None and hi is not None and cur > hi else
             "below the range" if cur is not None and lo is not None and cur < lo else "inside the range")
+    # How far the latest value is from the lowest and the highest of those years, by code: "inside the range" said
+    # nothing of a storage level 1.08 points above the lowest of five years (the adviser's read of question 076,
+    # 30 Dec 2026). Positive: above the lowest, below the highest.
+    if cur is not None and lo is not None and hi is not None:
+        values["above_seasonal_min"], values["below_seasonal_max"] = round(cur - lo, 6), round(hi - cur, 6)
     ctx = (f"Same {doc.get('seasonal_key', '').split('=')[0] or 'time of year'} ({doc.get('seasonal_key', '')}) in each of "
            f"{int(values.get('years_of_history', 0))} earlier years: "
            + ", ".join(f"{y} {v:,.6g}" for y, v in hist.items() if _num(v) is not None)
-           + f". The latest value is {note} of those years. delta_vs_avg = latest minus the average; "
-           "pct_vs_avg = that difference in percent of the average.")
+           + f". The latest value is {note} of those years"
+           + (f": {values['above_seasonal_min']:,.6g} above their lowest ({lo:,.6g}) and {values['below_seasonal_max']:,.6g} below their "
+              f"highest ({hi:,.6g}) (above_seasonal_min, below_seasonal_max; a negative figure is the other side of that end)"
+              if "above_seasonal_min" in values else "")
+           + f". The {int(values.get('years_of_history', 0))} years are the comparison asked for, not the length of the data. "
+           "delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.")
     years = int(body["lookback_years"])
     return _reading("seasonal", "seasonal", body, f"seasonal:{body['series']}:{years}",
                     f"{name}: latest against the same time of year, previous {years} years",

@@ -242,7 +242,8 @@ def season_look(series_id: str) -> dict | None:
         return None
     return {"tool": "get_seasonal", "args": {"series_id": series_id, "years": SEASON_YEARS}, "key": f"seasonal:{series_id}:{SEASON_YEARS}",
             "why": ("how full gas storage is tells little without the time of year: where the level stands against the same week "
-                    "of the last five years, their low, high and average")}
+                    "of the last five years, their low, high and average. Say how far it is above the lowest of those years "
+                    "(above_seasonal_min); five years is the comparison asked for, not a short history")}
 
 
 def _copy(look: dict) -> dict:

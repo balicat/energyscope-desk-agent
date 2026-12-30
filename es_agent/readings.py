@@ -818,6 +818,26 @@ def _crude_arb_inputs(source: DataSource):
 # no verdict, and the answer check holds both (prose._arbitrage_problems).
 ARB_LIMIT = ("This reading cannot say whether the arbitrage is open: the data holds no route freight rate, no port costs and "
              "no physical differentials. It shows which way three price signs point.")
+def arb_signs(spread_percentile: float, freight_percentile: float, curve_m12_minus_m1: float) -> dict[str, int]:
+    """Which way each of the three price signs points for US crude exports: +1 for, -1 against, 0 neither. The
+    score's own parts (`_arb_score`): a WIDE spread is for, DEAR freight against, a backwardated curve against."""
+    way = lambda x: (x > 0) - (x < 0)   # noqa: E731
+    return {"spread": way(spread_percentile - 50), "freight": way(50 - freight_percentile), "curve": way(curve_m12_minus_m1)}
+
+
+def _arb_signs_sentence(spread_percentile: float, freight_percentile: float, curve_m12_minus_m1: float) -> str:
+    """The three signs one by one, by code. A live answer put the spread at its 100.0 percentile and freight at its
+    94.4 and called them "both pointing against US crude exports" (the adviser's read of a paid check, 30 Dec 2026):
+    the wide spread points for them, and nothing in the reading said which way each sign points."""
+    signs = arb_signs(spread_percentile, freight_percentile, curve_m12_minus_m1)
+    first = {1: "points for US crude exports", -1: "points against US crude exports", 0: "points neither way"}
+    then = {1: "points for them", -1: "points against them", 0: "points neither way"}
+    curve = "in backwardation" if curve_m12_minus_m1 < 0 else "in contango" if curve_m12_minus_m1 > 0 else "flat"
+    return (f"Each sign by itself: the Brent-WTI spread, at the {spread_percentile:.1f} percentile of its window, {first[signs['spread']]} "
+            f"(a wide spread pays to ship); the freight proxy, at the {freight_percentile:.1f} percentile, {then[signs['freight']]} "
+            f"(dear freight costs the trade); the Brent curve, {curve}, {then[signs['curve']]}.")
+
+
 ARB_NOTE = ("A price indicator, not an executable arbitrage. +2 = wide spread, cheap freight, contango; -2 = narrow "
             "spread, dear freight, backwardation. The spread is Brent minus WTI on futures of one delivery month, ranked "
             "against that contract pair's own history (up to three years). Freight is the Breakwave tanker ETF, a proxy, "
@@ -854,7 +874,8 @@ def arbitrage(source: DataSource, route: str) -> Reading | None:
             period=d, units="Dollars per Barrel (prices); USD, the ETF's closing price (freight proxy); percent (percentiles)",
             series_ids=[f"ICE.BRENT.{ym}.D", f"NYMEX.WTI.{ym}.D", FREIGHT, "ICE.BRENT.M1.D", "ICE.BRENT.M12.D"] + spot_ids,
             values=values, note=f"score {verdict} US crude exports: " + ARB_NOTE,
-            context=" ".join(x for x in (ARB_LIMIT, s_context, f_context, spot_sentence) if x))
+            context=" ".join(x for x in (ARB_LIMIT, _arb_signs_sentence(spread_pct, freight_pct, m12 - m1), s_context, f_context,
+                                         spot_sentence) if x))
     if route == "distillate_us_to_europe":
         rows = aligned(source, [GASOIL, NYH_DIESEL], 366 * HISTORY_YEARS)
         if len(rows) < 60 or rows[-1][0] < _since(60):

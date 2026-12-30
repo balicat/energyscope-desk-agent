@@ -1572,8 +1572,15 @@ _MAY_BE_OUT = re.compile(rf"\b{_LATER}\s+(?:[\w'-]+\s+){{0,2}}?(?:reports?|relea
 
 _OBSERVATIONS = re.compile(r"(?<![\w.])(\d+)\s+(?:(?:daily|weekly|trading)\s+)?(?:observations?|values|data\s+points)\b", re.I)
 #   - the reserve's barrels: the statement that the data does not show (say, establish) where they went or came from
-_WHERE_THEY_WENT = re.compile(r"\b(?:not|nothing|cannot|can't)\b[^.;]*\b(?:shows?|says?|establish(?:es)?|tells?)\b[^.;]*\bwhere\b[^.;]*"
-                              r"\b(?:went|go|goes|came|come)\b", re.I)
+#     ("do not show whether the released barrels reached commercial tanks, refiners or exporters", "the series do not
+#     show which": the adviser's read of a paid check, 30 Dec 2026, found the point said twice in five answers)
+_NOT_SHOWN = re.compile(r"\b(?:not|nothing|cannot|can't)\b[^.;]*?\b(?:shows?|shown|says?|establish(?:es)?|tells?)\b", re.I)
+_WHERE_OR_WHICH = re.compile(r"\b(?:where|whether|which)\b", re.I)
+_BARRELS_MOVED = re.compile(r"\b(?:went|go|goes|gone|came|come|reach(?:ed|es)?|ended)\b", re.I)
+
+
+def _where_they_went(text: str) -> bool:
+    return bool(_NOT_SHOWN.search(text) and _WHERE_OR_WHICH.search(text) and _BARRELS_MOVED.search(text))
 
 
 def said_by_code(caveat: str, code: list[str]) -> str:
@@ -1599,7 +1606,7 @@ def said_by_code(caveat: str, code: list[str]) -> str:
     # check of 30 Dec 2026 the model wrote the same point above it in four answers of six. A caveat with a figure
     # of its own, or one that says something else of the reserve, stays.
     if (any(c.startswith("The data does not show where the barrels") for c in code) and RESERVE_NAMED.search(text)
-            and _WHERE_THEY_WENT.search(text) and not re.search(r"\d", plain)):
+            and _where_they_went(text) and not re.search(r"\d", plain)):
         return "code's caveat on the reserve's barrels says it"
     return ""
 
@@ -2763,6 +2770,49 @@ def _arbitrage_problems(answer: DeskAnswer, text: str) -> list[str]:
     return out
 
 
+# Each of the three price signs points its own way (readings.arb_signs): a wide spread for US crude exports, dear
+# freight against, a backwardated curve against. A clause that names a sign and says the other way is refused. A
+# clause that names none is held for the sign named last before it in the sentence ("the freight proxy, at the 94.4
+# percentile, supports the trade"), or, with "both", "all" or "each", for every sign named before it; unless it has
+# a subject of its own that is not a sign (the score, the indicator, the balance). A clause that says both ways is
+# not judged. Clauses part at a comma, a semicolon, a colon and at "but", "while", "whereas", "although", "though",
+# "yet", "despite", "even".
+_ARB_PARTS = {"spread": re.compile(r"\bspreads?\b|\bbrent[- ](?:minus[- ])?wti\b", re.I),
+              "freight": re.compile(r"\bfreight\b", re.I),
+              "curve": re.compile(r"\bcurve\b|\bbackwardat\w+|\bcontango\b", re.I)}
+_ARB_FOR = re.compile(r"\b(?:favou?rs?|favou?ring|supports?|supporting|in favou?r of|(?:points?|pointing|leans?|leaning|tilts?|tilting)\s+"
+                      r"(?:for|towards|in favou?r)|helps?|helping)\b", re.I)
+_ARB_AGAINST = re.compile(r"\b(?:against|weighs?\s+on|weighing\s+on|hurts?|hurting|penalis\w+|penaliz\w+)\b", re.I)
+_ARB_ALL = re.compile(r"\b(?:both|all|each)\b", re.I)
+_ARB_OTHER_SUBJECT = re.compile(r"\b(?:scores?|indicators?|signals?|signs|balance|overall|net|composite|reading|together|result)\b", re.I)
+_CLAUSE_EDGE = re.compile(r"[,;:]|\b(?:but|while|whereas|although|though|yet|despite|even)\b", re.I)
+
+
+def _arbitrage_sign_problems(answer: DeskAnswer, text: str) -> list[str]:
+    arb = next((r for r in answer.readings if r.key == "arb:us_crude_to_europe"), None)
+    v = arb.values if arb else {}
+    if not all(k in v for k in ("spread_percentile", "freight_percentile", "curve_M12_minus_M1")):
+        return []
+    from .readings import arb_signs
+    signs = arb_signs(v["spread_percentile"], v["freight_percentile"], v["curve_M12_minus_M1"])
+    words = {"spread": "the Brent-WTI spread", "freight": "the freight proxy", "curve": "the Brent curve"}
+    for sentence in re.split(r"(?<=[.!?])\s+", text or ""):
+        seen: list[str] = []
+        for clause in _CLAUSE_EDGE.split(sentence):
+            here = [p for p, pat in _ARB_PARTS.items() if pat.search(clause)]
+            said_for, said_against = bool(_ARB_FOR.search(clause)), bool(_ARB_AGAINST.search(clause))
+            judged = here or (seen if _ARB_ALL.search(clause) else [] if _ARB_OTHER_SUBJECT.search(clause) else seen[-1:])
+            if said_for != said_against:
+                way = 1 if said_for else -1
+                wrong = [p for p in judged if signs[p] and signs[p] != way]
+                if wrong:
+                    return [f"{words[wrong[0]]} points {'for' if signs[wrong[0]] > 0 else 'against'} US crude exports in this reading "
+                            f"(a wide spread is for them, dear freight and a backwardated curve against), and the sentence says "
+                            f"{'for' if way > 0 else 'against'}: say which way each sign points, as the reading's text does"]
+            seen += [p for p in here if p not in seen]
+    return []
+
+
 def arbitrage_limit_first(answer: DeskAnswer) -> bool:
     """Does an answer that is the crude arbitrage reading and nothing else open with what the reading cannot say?
     True for any other answer. A rule about the whole answer, so it is the output check's (agent.grounded), not a
@@ -2952,7 +3002,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text)
                 + _record_count_problems(answer, text) + _season_line_problems(answer, text)
                 + _comparison_problems(answer, text) + _correlation_problems(answer, text)
-                + _arbitrage_problems(answer, text) + _zero_change_problems(text))
+                + _arbitrage_problems(answer, text) + _arbitrage_sign_problems(answer, text) + _zero_change_problems(text))
     changes =[c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     short_moves = _short_moves(answer)
