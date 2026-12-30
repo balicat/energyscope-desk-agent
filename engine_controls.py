@@ -4734,6 +4734,20 @@ checks.append(("the text says that 2022 was the busiest full year of the count, 
                and "60.0 of them tankers. " + _busy42 + " The seven days are" in _yr_alone42.context
                and "busiest" not in _yr42["another year busier"].context and "busiest" not in _yr42["two years only"].context and "busiest" not in _t42
                and all(r.values == _v42 for r in _yr42.values()), str({k: r and r.context[300:520] for k, r in _yr42.items()})))
+def _hz_at42(day, **k):
+    """The reading as it would be made on `day`: the clock is set there and put back."""
+    was = _os2.environ.get("LIBRARIAN_TODAY")
+    _os2.environ["LIBRARIAN_TODAY"] = str(day)
+    try:
+        return _made27(lambda: _rd.hormuz_traffic(_Hz42(**k)))
+    finally:
+        _os2.environ["LIBRARIAN_TODAY"] = was
+
+
+# late in a year that has 350 days already and is the busiest so far: it is not a full year, and is not counted
+_dec42 = _hz_at42(_dt.date(2026, 12, 28), weeks=(_dt.date(2026, 12, 23),), to=_dt.date(2026, 12, 27), years={2019: 70.0, 2021: 80.0, 2026: 200.0})
+checks.append(("the year still running is not a full year, however many of its days the count holds",
+               _dec42 is not None and "2022 was the busiest full year of PortWatch's count from 2019 to 2022" in _dec42.context, str(_dec42 and _dec42.context[300:560])))
 _no42 = {"no week by UKMTO": _Hz42(weeks=()), "a week 17 days old": _Hz42(weeks=(_dt.date(2026, 11, 4),), to=_dt.date(2026, 11, 21))}
 _alone42 = {k: _made27(lambda s=s: _rd.hormuz_traffic(s)) for k, s in _no42.items()}
 checks.append(("with no week by UKMTO of the last sixteen days it is PortWatch's last seven days alone, and its text says so first; a week sixteen days old is still read",
