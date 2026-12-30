@@ -4875,7 +4875,8 @@ checks.append(("the output check: the reading's own text passes as a summary, wi
 _day42q = "How many tankers went through the Strait of Hormuz on the latest day of data?"
 _op42 = lambda s, q: _prose_b.hormuz_opening(DeskAnswer(summary=s, facts=[], readings=[_hz42]), q)  # noqa: E731
 checks.append(("under a question about one day's count the level of 2022 is not owed, UKMTO's count still is and so is the order; under any other question, or none, the level is owed",
-               _op42(_first42, _day42q) == "" and _op42(_first42, "How many ships passed on 2026-11-18?") == "" and _op42(_first42, "What passed yesterday?") == ""
+               _op42(_first42, _day42q) == "" and _op42(_first42, "How many ships passed on 2026-11-18?") == "" and _op42(_first42, "How many vessels crossed Hormuz yesterday?") == ""
+               and _op42(_first42, "What was the tanker count through Hormuz on 2026-11-18?") == ""
                and "UKMTO's count of the week" in _op42("Few ships passed.", _day42q) and "the level to measure" not in _op42("Few ships passed.", _day42q)
                and "Open with UKMTO's count" in _op42("PortWatch saw 3 vessels. " + _first42, _day42q)
                and "the level to measure" in _op42(_first42, "Is tanker traffic through Hormuz normal?") and "the level to measure" in _op42(_first42, None)
@@ -4883,7 +4884,12 @@ checks.append(("under a question about one day's count the level of 2022 is not 
                # a question about normal that names a day is still a question about normal (the tester's M1)
                and all("the level to measure" in _op42(_first42, q) for q in (
                    "Is tanker traffic through Hormuz normal today?", "Is Hormuz traffic back to normal yet, as of the latest day?",
-                   "How does Hormuz traffic on the latest day compare with normal?", "Is the latest day's count typical?", "Has traffic recovered on the latest day?")),
+                   "How does Hormuz traffic on the latest day compare with normal?", "Is the latest day's count typical?", "Has traffic recovered on the latest day?",
+                   # the tester's M1b: a one-day question is let off only when it asks for a count and has no word of a level
+                   "Is traffic through Hormuz still disrupted today?", "Is Hormuz traffic still down today?", "Is traffic through Hormuz low today?",
+                   "Is the latest day's Hormuz traffic below pre-war levels?", "How does today's Hormuz count stand against 2022?",
+                   "Is Hormuz traffic higher or lower than before the war, on the latest day?", "Is traffic through Hormuz still below baseline today?",
+                   "Has Hormuz traffic picked up today?", "What passed yesterday?", "How many ships passed today, and is that low?")),
                _op42(_first42, _day42q)))
 _code42 = [_rd.HORMUZ_NOT_BARRELS, _rd.position_counts([_T42])]
 _out42c = ["Neither count says how many barrels passed; both are minimums and transits are ships, not cargoes.",

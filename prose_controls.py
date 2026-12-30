@@ -1738,6 +1738,10 @@ OUTLOOK_WRONG += [
      "does not speak of barrels"),
 ]
 HORMUZ_LIMIT = [
+    # the word tankers in the sentence or the one before lets a tankers' figure through, whatever it is said of (the tester's L2, 30 Dec 2026)
+    ("Hormuz: the tankers' percent said of the count, after a sentence about tankers", dict(readings=[hormuz],
+        summary="PortWatch counted 6 tankers in the same week. UKMTO's count is 27.5% of the 2022 level.")),
+    ("Hormuz: the tankers' week said of vessels other than tankers", dict(readings=[hormuz], summary="UKMTO counted 111 vessels other than tankers in the week to 2026-12-23.")),
     # a percent in a sentence that names PortWatch alone is read as measured against PortWatch's level, whoever's count it is
     ("Hormuz: UKMTO's percent of the level said of PortWatch's own count", dict(readings=[hormuz], summary="PortWatch's own count is 26.9% of its 2022 level.")),
     # the percent of all vessels under the tankers' name: the rule reads the words right after a count, not a percent's subject

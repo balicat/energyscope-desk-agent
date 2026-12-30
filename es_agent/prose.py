@@ -2643,8 +2643,14 @@ _HORMUZ_ONE_DAY = re.compile(r"\b(?:latest|last|most\s+recent|newest|single|one|
                              r"\byesterday\b|\btoday\b", re.I)
 # ... unless it asks how that day stands against a level ("Is tanker traffic through Hormuz normal today?", "How does
 # traffic on the latest day compare with normal?": the tester's M1, 30 Dec 2026)
-_HORMUZ_LEVEL_ASKED = re.compile(r"\b(?:normal|normally|abnormal|usual|usually|unusual|typical|typically|compar\w*|recover\w*|average|level)\b|"
-                                 r"\bback\s+to\b", re.I)
+# Turned round after the tester's M1b: of twelve more one-day questions that ask about a level, eight were still let
+# off ("Is Hormuz traffic still down today?", "... below pre-war levels?"). A list of how a COUNT is asked for is
+# shorter than a list of every way to ask about a level: only a one-day question that asks for a count, and has no
+# word of a level, is let off.
+_HORMUZ_COUNT_ASKED = re.compile(r"\bhow\s+many\b|\bcounts?\b|\bnumber\s+of\b", re.I)
+_HORMUZ_LEVEL_ASKED = re.compile(r"\b(?:normal|normally|abnormal|usual|usually|unusual|typical|typically|compar\w*|recover\w*|average|levels?|"
+                                 r"disrupt\w*|down|low|lower|high|higher|below|above|baseline|before|against|than|still|more|fewer|less)\b|"
+                                 r"\bback\s+to\b|\bpicked\s+up\b|\bpre-?\s?war\b|\b(?:19|20)\d\d\b(?!-)", re.I)
 
 
 def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
@@ -2674,7 +2680,8 @@ def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
     said = any(_HORMUZ_UKMTO.search(s) and any(quotes_value(s, v) for v in counts) for s in sentences)
     level = [v for k, v in r.values.items() if k.startswith("portwatch_2022") or k.endswith("_pct_of_2022")]
     measured = HORMUZ_YEAR in summary and any(quotes_value(summary, v) for v in level)
-    measured = measured or bool(question and _HORMUZ_ONE_DAY.search(question) and not _HORMUZ_LEVEL_ASKED.search(question))
+    measured = measured or bool(question and _HORMUZ_ONE_DAY.search(question) and _HORMUZ_COUNT_ASKED.search(question)
+                                and not _HORMUZ_LEVEL_ASKED.search(question))
     if said and measured:
         return ""
     return ("Say in the summary " + " and ".join(
