@@ -466,7 +466,9 @@ else:
               and "get_record(signal='distillate_undersupplied')" in lazy.rejections[0] and "get_balance(product='distillate')" in lazy.rejections[0],
               "a model that answers from low distillate stocks without looking is sent back once, with the two calls to make",
               str(lazy.rejections)[:300])
-        check(lazy.looked == {"record:distillate_undersupplied", "balance:distillate"}
+        # the seasonal call is noted too since 30 Dec 2026: a storage level can owe one (second_look.season_look), so
+        # the seasonal tool is among the tools a look can call, and every call to such a tool is noted by its key
+        check(lazy.looked == {"seasonal:PET.WDISTUS1.W:5", "record:distillate_undersupplied", "balance:distillate"}
               and out.cites == ["seasonal:PET.WDISTUS1.W:5", "record:distillate_undersupplied", "balance:distillate"],
               "it then takes both looks, and its answer cites them", str(out.cites))
         keen = Deps(source=src)
