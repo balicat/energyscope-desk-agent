@@ -1604,6 +1604,12 @@ def _where_they_went(text: str) -> bool:
     return bool(_NOT_SHOWN.search(text) and _WHERE_OR_WHICH.search(text) and _BARRELS_MOVED.search(text))
 
 
+_VERDICT_WORD = re.compile(r"\b(?:loose|tight)\b", re.I)
+_JOINING = {"a", "an", "the", "is", "are", "was", "were", "it", "this", "that", "but", "and", "so", "in", "of", "on", "to", "at", "as",
+            "with", "also", "though", "although", "however", "which", "while", "read", "still", "here", "by", "for"}
+_MEASURE_NAME = {"managed", "money", "net"}       # "WTI managed-money net": the measure behind "fund positioning in WTI"
+
+
 def said_by_code(caveat: str, code: list[str]) -> str:
     """Why a caveat of the model's adds nothing to the caveats code writes ("" when it does add something)."""
     text = normal(caveat)
@@ -1629,6 +1635,18 @@ def said_by_code(caveat: str, code: list[str]) -> str:
     if (any(c.startswith("The data does not show where the barrels") for c in code) and RESERVE_NAMED.search(text)
             and _where_they_went(text) and not re.search(r"\d", plain)):
         return "code's caveat on the reserve's barrels says it"
+    # the lines against the balance: code's own caveat under the evidence scorecard (readings.counter_line). The live
+    # model wrote one of its lines again above it ("Fund positioning in WTI reads loose, but it is sentiment and is
+    # not counted in the balance.", the live answer of 30 Dec 2026; "Fund positioning reads loose (WTI managed-money
+    # net at the 4.6 percentile), but ...", 29 Dec; idea 509). Left out only when it says a verdict and every word and
+    # every number of it stands in code's line (but for joining words and the measure's own name): a caveat that
+    # adds a word of its own, a figure of its own or another line stays.
+    for c in code:
+        if c.startswith("Against the balance of the evidence: ") and _VERDICT_WORD.search(text):
+            line = normal(c).replace(",", "")
+            if (_stems(plain) - _stems(line) <= _JOINING | _MEASURE_NAME
+                    and set(re.findall(r"(?<![\w.])\d+(?:\.\d+)?", plain)) <= set(re.findall(r"(?<![\w.])\d+(?:\.\d+)?", line))):
+                return "code's line against the balance says it"
     return ""
 
 

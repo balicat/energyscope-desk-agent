@@ -4555,6 +4555,24 @@ for _f40 in sorted((_path40.Path(__file__).resolve().parent / "es_agent").glob("
     _twice40.update({f"{_f40.name}:{k}": v for k, v in _n40.items() if v > 1})
 checks.append(("no file of es_agent binds a module-level name twice (the later one would replace the earlier for every function that reads it)",
                not _twice40, str(_twice40)))
+# the lines against the balance said again by the model (idea 509; the live answers of 29 and 30 Dec 2026)
+_against41 = ("Against the balance of the evidence: US crude stocks over four weeks reads loose (a build of 4,403 thousand barrels against a "
+              "usual draw of 8,024); fund positioning in WTI (sentiment, not counted) reads loose (percentile 4.6).")
+_bal41 = {c: bool(_prose35.said_by_code(c, [_against41])) for c in (
+    "Fund positioning in WTI reads loose, but it is sentiment and is not counted in the balance.",
+    "Fund positioning reads loose (WTI managed-money net at the 4.6 percentile), but it is sentiment and is not counted.",
+    "US crude stocks over four weeks read loose: a build of 4,403 thousand barrels against a usual draw of 8,024.",
+    "Fund positioning reads loose, which often comes before a short-covering rally.",
+    "Fund positioning in WTI reads loose at the 12.0 percentile.",
+    "Cushing stocks read tight, against the balance.",
+    "Fund positioning in WTI is sentiment and is not counted in the balance.",
+    "Commercial crude stocks sit inside their five-year seasonal range, so the stock data alone does not show a squeeze.")}
+checks.append(("a model's caveat that only says one of code's lines against the balance again is left out (two live forms, and the stocks "
+               "line); one that adds a claim, a figure of its own, another line, or no verdict stays, and so does any of them without code's line",
+               list(_bal41.values()) == [True, True, True, False, False, False, False, False]
+               and not any(_prose35.said_by_code(c, []) for c in _bal41)
+               and not any(_prose35.said_by_code(c, ["Not current as of 2026-12-30: 4 EIA petroleum daily series end on 2026-12-22."]) for c in _bal41),
+               str(_bal41)))
 # 41. a line for THIS question, by code (idea 517, 30 Dec 2026): a question of what kind of move this is gets the line
 # that sends it to get_signals first, in the instructions the model is handed; no other question does, and an earlier
 # turn of a conversation does not make the new question one
