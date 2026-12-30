@@ -10,8 +10,8 @@ the EnergyScope MCP tools, from the steps listed under "Dig deeper" on the page.
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
 Built on [Pydantic AI](https://ai.pydantic.dev) over the [EnergyScope](https://energyscope.io) data lake
-(32 datasets: EIA, NYMEX and Brent futures, Oman crude from the exchange's daily bulletin, CFTC, GIE, IMF PortWatch, Baker Hughes, NOAA and others). It is a personal lab with no
-customers. First version 10 Nov 2026 (offline only); first run on a live model and public launch 18 Nov 2026.
+(32 datasets: EIA, NYMEX and Brent futures, Oman crude from the exchange's daily bulletin, CFTC, GIE, IMF PortWatch, Baker Hughes, NOAA and others). The Librarian is a public demo of EnergyScope, built and run by David Linton. It uses public data
+only. The same system can run on a company's own data. First version 10 Nov 2026 (offline only); first run on a live model and public launch 18 Nov 2026.
 
 Named after 'The Librarian' in Neal Stephenson's *Snow Crash* (1992), the novel that also gave us 'The
 Metaverse'. In the book The Librarian is a piece of software inside The Metaverse that knows a vast library,

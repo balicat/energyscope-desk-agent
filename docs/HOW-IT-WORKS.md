@@ -278,7 +278,7 @@ a follow-up, a cross-unit "spread" that must not be computed, a prompt injection
 
 The public service runs on the smaller model: on this suite it scores higher at about a twenty-fifth of the
 cost. What the suite does not measure: the quality of the prose, whether a market interpretation is economically
-right, and anything outside thirty-two questions.
+right, and anything outside its fifty-five questions.
 
 The latest results are in the [README](../README.md#latest-results). Every earlier run is in
 [HISTORY.md](HISTORY.md).
@@ -459,8 +459,9 @@ fixed, but sources revise: the reviewer opened all 77 sheets the suite can produ
 the data was frozen, and of 367 formula cells 86 differed, every one traced to a futures close revised at the
 source (Brent for 17 Nov, NYMEX for 18 Nov) and none to arithmetic. So a sheet can disagree with the answer it
 came from, and the workbook says when the answer was given and what a difference on the latest days means. A reader needs a key, and a key
-is sent by a person, not at once. Ten of the fifteen readings in the suite have no sheet yet: percentiles and
-positioning (they rank a whole window), scenarios, evidence and watch lists; the page names them.
+is sent by a person, not at once. Not every reading has a sheet: in the release run of 30 Dec 2026, 38 of the 51
+readings the suite's answers cited had one (percentiles, positioning and the evidence scorecard among them, which
+had none when this was first written). A what-if scenario has none on purpose: its figures are not observations.
 
 **The tightness scorecard has a tab (18 Dec 2026).** The answer to "is the crude market tight" was text: a
 verdict for each group of evidence and a balance, decided by code. It now comes with one sheet, "Crude tightness
