@@ -269,6 +269,7 @@ READ_BY_ID_ONLY = {   # dataset: (the one tool that reads it, what its series ar
 # stocks", and "US" found Russia, Austria and Cyprus by their letters before "United States (US)". A search that
 # names the dataset gets its series alone, in the usual order. Nothing changes among the hits of other datasets.
 SEARCHED_LAST = ("JODI_PRODUCTS",)
+SEARCHED_LAST_AREAS = 3     # their hits are left out of a search that names no dataset when they span more countries than this
 
 FREQUENCY_ORDER = {"D": 0, "W": 1, "4": 2, "M": 3, "Q": 4, "S": 5, "A": 6}
 
@@ -357,7 +358,14 @@ class ParquetLakeSource:
         if dataset is not None:
             rows = self._ranked(meta.filter(pl.col("dataset") == dataset.upper()), tokens, dataset.upper() in SEARCHED_LAST)
         else:
-            rows = pl.concat([self._ranked(meta.filter(~late), tokens, False), self._ranked(meta.filter(late), tokens, True)])
+            last = self._ranked(meta.filter(late), tokens, True)
+            # ... and only when the words name a country or two. "gasoline demand" matches the same series of 116
+            # countries: where the other datasets had no hit the model was handed eight of them, Cuba first, and a
+            # US question in plain words could be answered with another country's figure (the tester, 30 Dec 2026).
+            # Without them the search comes back empty, as it did, and the model asks again in the publisher's words.
+            if last["series_id"].str.split(".").list.get(1, null_on_oob=True).n_unique() > SEARCHED_LAST_AREAS:
+                last = last.head(0)
+            rows = pl.concat([self._ranked(meta.filter(~late), tokens, False), last])
         rows = rows.head(limit)
         return [self._hit(r) for r in rows.iter_rows(named=True)]
 

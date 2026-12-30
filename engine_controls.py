@@ -2993,7 +2993,8 @@ with _tmp.TemporaryDirectory() as _root27:
     _last27 = _src.SEARCHED_LAST[0]
     _lake27(_last27, [(f"{_last27}.RU.GAS.STK", "Russia, gasoline: stocks", "M"), (f"{_last27}.AT.GAS.STK", "Austria, gasoline: stocks", "M"),
                       (f"{_last27}.US.GAS.STK", "United States (US), gasoline: stocks", "M"), (f"{_last27}.DE.GAS.STK", "Germany, gasoline: stocks", "M"),
-                      (f"{_last27}.DE.CRU.STK", "Germany: stocks of crude oil", "M")])
+                      (f"{_last27}.DE.CRU.STK", "Germany: stocks of crude oil", "M")]
+            + [(f"{_last27}.{c}.DSL.DEM", f"{n}, diesel: demand", "M") for c, n in (("RU", "Russia"), ("AT", "Austria"), ("US", "United States (US)"), ("DE", "Germany"))])
     _lake27("LONG", [("LONG.USGAS.W", "U.S. Ending Stocks of Total Gasoline, Weekly", "W"), ("LONG.USGAS.M", "U.S. Ending Stocks of Total Gasoline, Monthly", "M")])
     _s3 = _src.ParquetLakeSource(root=_root27, datasets=("ONE", "LONG", _last27))
     _s3b = _src.ParquetLakeSource(root=_root27, datasets=("ONE", "LONG"))
@@ -3002,14 +3003,21 @@ with _tmp.TemporaryDirectory() as _root27:
     _de3, _cr3 = _ids(_s3, "Germany gasoline stocks"), _ids(_s3, "stocks crude oil")
     # every word in a name of the late set, most of the words in the names of the others: the others still come first
     _near3, _near3b = _ids(_s3, "United States gasoline stocks"), _ids(_s3b, "United States gasoline stocks")
-checks.append(("a dataset that is searched last: its short names come after every other hit, so the hits that were there keep their places; "
+    # words that name no country match the same series of every country (four here): left out unless the set is
+    # named, so a search only the set could answer comes back empty, as it did before the set was on the list
+    _dem3, _dem3n = _ids(_s3, "diesel demand"), [h.series_id for h in _s3.search("diesel demand", limit=200, dataset=_last27)]
+    _dem3de, _g3n = _ids(_s3, "Germany diesel demand"), [h.series_id for h in _s3.search("gasoline stocks", limit=200, dataset=_last27)]
+checks.append(("a dataset that is searched last: its series come after every other hit, and only when the words name three countries at most "
+               "(the same series of every country is left out), so the hits that were there keep their places; "
                "a search that names it gets its series alone; inside it a word of two letters is a whole word (US is not Russia or Austria); "
                "what only it holds is found, after the nearest names of the others",
-               _g3[:len(_g3b)] == _g3b == ["LONG.USGAS.W", "LONG.USGAS.M"] and set(_g3[2:]) == {f"{_last27}.{c}.GAS.STK" for c in ("RU", "AT", "US", "DE")}
+               _g3 == _g3b == ["LONG.USGAS.W", "LONG.USGAS.M"] and set(_g3n) == {f"{_last27}.{c}.GAS.STK" for c in ("RU", "AT", "US", "DE")}
+               and _dem3 == [] and set(_dem3n) == {f"{_last27}.{c}.DSL.DEM" for c in ("RU", "AT", "US", "DE")} and _dem3de == [f"{_last27}.DE.DSL.DEM"]
+               and _src.SEARCHED_LAST_AREAS == 3
                and _us3 == ["LONG.USGAS.W", "LONG.USGAS.M", f"{_last27}.US.GAS.STK"] and _in3 == [f"{_last27}.US.GAS.STK"]
                and _de3 == ["LONG.USGAS.W", "LONG.USGAS.M", f"{_last27}.DE.GAS.STK"] and _cr3[:len(_one)] == _one and _cr3[len(_one):] == [f"{_last27}.DE.CRU.STK"]
                and _near3b == ["LONG.USGAS.W", "LONG.USGAS.M"] and _near3 == _near3b + [f"{_last27}.US.GAS.STK"],
-               str((_g3, _us3, _in3, _de3, _cr3[-2:], _near3, _near3b))))
+               str((_g3, _g3n, _dem3, _dem3n, _dem3de, _us3, _in3, _de3, _cr3[-2:], _near3, _near3b))))
 checks.append(("a search puts the shortest name first, and among names of one length the series reported most often: daily, weekly, four-week, monthly, quarterly, yearly, then any other",
                _one == ["ONE.SHORT.A", "ONE.DSTK.D", "ONE.WSTK.W", "ONE.4STK.4", "ONE.QSTK.Q", "ONE.MSTK.A", "ONE.XSTK.X"], str(_one)))
 checks.append(("what is left equal keeps the catalogue's own order, and a dataset added to the list changes nothing among the hits that were there",
