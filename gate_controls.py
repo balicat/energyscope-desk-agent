@@ -70,7 +70,7 @@ for what, bad in (("an error answer", {"errors": [{"message": "boom"}]}),
     checks.append((f"{what} is refused as an answer of another form", "another form" in got, got))
 
 
-def run_main(answer, need="12", wait="0.02") -> tuple[int, str]:
+def run_main(answer, need="12", wait="0.02", *more) -> tuple[int, str]:
     """main() with Dagster's answer made up: (exit code, what it printed)."""
     import contextlib
     import io
@@ -80,7 +80,7 @@ def run_main(answer, need="12", wait="0.02") -> tuple[int, str]:
         if isinstance(answer, Exception):
             raise answer
         return answer
-    pq.ask, sys.argv = fake, ["pipeline_quiet.py", "--need", need, "--wait", wait]
+    pq.ask, sys.argv = fake, ["pipeline_quiet.py", "--need", need, "--wait", wait, *more]
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
@@ -105,17 +105,40 @@ code, said = run_main({"data": {"runsOrError": {"results": [{"jobName": "ice_pip
                                 "repositoriesOrError": {"nodes": []}}})
 checks.append(("main: a run that does not end within the wait ends 1 and names it", code == 1 and "ice_pipeline" in said and "not quiet" in said, said))
 
+code, said = run_main(OSError("connection refused"), "12", "0.02", "--strict")
+checks.append(("main --strict: a pipeline that cannot be asked ends 2, for a check of this check", code == 2 and "pipeline not asked" in said, said))
+code, said = run_main({"data": {"runsOrError": {"results": []}, "repositoriesOrError": {"nodes": []}}}, "12", "0.02", "--strict")
+checks.append(("main --strict: a pipeline that answers is judged as without it", code == 0 and said.startswith("pipeline quiet:"), said))
+# the words of the question itself: only the real Dagster can answer them, so a status left out would go unseen
+checks.append(("the question asks for runs started, starting and queued, and for each schedule's state and next tick",
+               all(w in pq.QUERY for w in ("statuses: [STARTED, STARTING, QUEUED]", "jobName", "scheduleState { status }", "futureTicks(limit: 1)", "timestamp")),
+               pq.QUERY))
+checks.append(("the one schedule left out by default is the retry of a failed EIA pull", pq.IGNORE.split() == ["eia_api_again_schedule"]
+               or "GATE_IGNORE_SCHEDULES" in os.environ, pq.IGNORE))
+
 # 3. the gate's report keeps every refused draft
 here = os.path.dirname(os.path.abspath(__file__))
 with tempfile.TemporaryDirectory() as tmp:
     path = os.path.join(tmp, "report.json")
     run = subprocess.run([sys.executable, "run_evals.py", "--source", "fixture", "--only", "wti_30d,brent_curve,brent_vs_wti", "--report", path],
-                         cwd=here, capture_output=True, text=True, timeout=600)
+                         cwd=here, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     try:
         cases = json.load(open(path, encoding="utf-8"))["cases"]
     except Exception as e:
         cases = {}
         checks.append(("the suite wrote a report", False, f"{type(e).__name__}: {e} | {run.stdout[-300:]} {run.stderr[-300:]}"))
+    # a case that runs out of send-backs: the one whose drafts matter most (the tester's L1, 30 Dec 2026). With no
+    # send-back allowed the scripted model's sloppy first answer is its last.
+    out_path = os.path.join(tmp, "ran_out.json")
+    subprocess.run([sys.executable, "run_evals.py", "--source", "fixture", "--only", "wti_30d", "--retries", "0", "--report", out_path],
+                   cwd=here, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+    try:
+        ran_out = json.load(open(out_path, encoding="utf-8"))["cases"].get("wti_30d", {})
+    except Exception as e:
+        ran_out = {"error": f"{type(e).__name__}: {e}"}
+checks.append(("a case that runs out of send-backs keeps its refused draft too, with the problems and the summary",
+               bool(ran_out.get("ran_out")) and len(ran_out.get("drafts") or []) == 1
+               and bool(ran_out["drafts"][0].get("problems")) and bool(ran_out["drafts"][0].get("summary")), str(ran_out)[:300]))
 sent = {k: c for k, c in cases.items() if c.get("retries")}
 checks.append(("the scripted model's two sloppy first answers are sent back, and the plain case is not",
                set(sent) == {"wti_30d", "brent_curve"} and cases.get("brent_vs_wti", {}).get("retries") == 0, str({k: c.get("retries") for k, c in cases.items()})))

@@ -12,8 +12,12 @@ schedule's next tick. Quiet: no run started, starting or queued, and no schedule
 it waits and asks again, up to --wait minutes.
 
 Exit 0: quiet. Also exit 0 when Dagster cannot be asked or answers in a form this does not know: the line says so and
-the gate goes on as it did before this check existed (with the pipeline down nothing reloads either).
+the gate goes on as it did before this check existed (with the pipeline down nothing reloads either). A reload under
+the gate makes false blocks and wasted runs, never a false pass, so this check saves runs and guards nothing that
+goes live.
 Exit 1: still not quiet after --wait minutes.
+Exit 2: with --strict, when Dagster could not be asked. For a free check on the lab server: after an upgrade that
+renames a field every gate would say "pipeline not asked" and go on, and nobody would see it (the tester, 30 Dec 2026).
 
 Standard library only. It reads; it starts and stops nothing.
 """
@@ -77,6 +81,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--need", type=float, default=12, help="minutes of quiet needed from now (12)")
     ap.add_argument("--wait", type=float, default=45, help="minutes to wait for it at most (45)")
+    ap.add_argument("--strict", action="store_true", help="exit 2 when the pipeline cannot be asked (a check of this check)")
     args = ap.parse_args()
     ignore = frozenset(n for n in IGNORE.replace(",", " ").split() if n)
     deadline = time.time() + args.wait * 60
@@ -86,7 +91,7 @@ def main() -> int:
             runs, ticks = state(ask())
         except Exception as e:   # the pipeline's own trouble is not a reason to hold a release: say it and go on
             print(f"pipeline not asked ({type(e).__name__}: {str(e)[:120]}): going on without the check")
-            return 0
+            return 2 if args.strict else 0
         now = time.time()
         quiet, sentence, pause = verdict(runs, ticks, now, args.need, ignore)
         if quiet:
