@@ -496,6 +496,13 @@ short_funds = Reading(key="positioning:wti", title="WTI crude (NYMEX): managed-m
 
 WRONG = [  # (what is wrong, the answer); every one must be rejected
     ("L1: a value key's years written as a quantity", dict(readings=[seas_years], summary="WTI will hit 2021 to 2025 by spring.")),
+    ("a value key's years after 'covers' with a unit: a quantity", dict(readings=[seas_years],
+        summary="The build covers 2021 to 2025 thousand barrels of the gap.")),
+    ("a value key's years after 'spans' with a unit: a quantity", dict(readings=[seas_years], summary="WTI spans 2021 to 2025 dollars a barrel.")),
+    ("a value key's years after 'covers' with a unit no list names", dict(readings=[seas_years], summary="Storage covers 2021 to 2025 TWh of demand.")),
+    ("a value key's years after 'are' with a unit", dict(readings=[seas_years], summary="Stocks are 2021 to 2025 thousand barrels.")),
+    ("a value key's ONE year after 'covers': only a range is freed there", dict(readings=[seas_years], summary="The build covers 2025 of the gap.")),
+    ("a value key's years after 'over': a quantity", dict(readings=[seas_years], summary="Stocks stood over 2021 to 2025 at the last count.")),
     ("L1: a value key's year after 'reach'", dict(readings=[seas_years], summary="Brent could reach 2025 next year.")),
     ("L1: a value key's year after 'to'", dict(readings=[seas_years], summary="US crude stocks could fall to 2021.")),
     ("L1: p95's 95 with a currency word", dict(readings=[hh_pct], summary="Henry Hub could hit 95 dollars.")),
@@ -751,6 +758,11 @@ RIGHT = [  # correct prose that the rules must not reject
     dict(facts=[power_eur], summary="German day-ahead power was 95.40 euros per MWh."),
     dict(readings=[seas_years], summary="The comparison uses five earlier years (2021 to 2025)."),
     dict(readings=[seas_years], summary="The comparison uses the same week in 2021 to 2025."),
+    # a range of years after a word that says what a comparison takes in (the gate of 30 Dec 2026, EU gas storage)
+    dict(readings=[seas_years], summary="The 5-year comparison covers 2021 to 2025 only."),
+    dict(readings=[seas_years], summary="The comparison spans 2021-2025."),
+    dict(readings=[seas_years], summary="Across 2021 to 2025 the same week was higher each time."),
+    dict(readings=[seas_years], summary="The five earlier years compared are 2021 to 2025."),
     dict(readings=[seas_years], summary="Stocks are below the 2021-2025 range, at 417,797 thousand barrels."),
     dict(readings=[seas_years], summary="Stocks were 424,155 thousand barrels in 2025 and 434,020 in 2021."),
     # the adversary's P11 (23 Nov 2026): both were refused until 24 Nov

@@ -318,6 +318,21 @@ _WINDOW_AFTER = re.compile(r"[\s-]+(?:trading\s+)?(?:days?|weeks?|months?|years?
 _YEAR_WORDS = {"in", "since", "during", "of", "for", "from", "between", "until", "each", "year", "years", "and", "with",
                "where", "when", "only"}
 _RANGE_TO = r"\s*(?:to|through|and|\u2013|\u2014|-)\s*"
+# A RANGE of years, and only a range, may also follow a word that says what a comparison takes in: "the five-year
+# comparison covers 2021 to 2025 only" (a true first draft on EU gas storage, sent back in the release gate of
+# 30 Dec 2026: the season look was new that day), or "are" ("the five years compared are 2021 to 2025"). Not "over"
+# or "above": "over 2021 to 2025" reads as a quantity. And only where the range ends its phrase: at the end of the
+# text, before punctuation or before a plain joining word. Anything else after it may be a unit, and a list of
+# units is never whole ("covers 2021 to 2025 TWh of demand" passed a first form that named the units to refuse).
+_RANGE_WORDS = {"covers", "covering", "cover", "covered", "spans", "spanning", "span", "spanned", "across", "compares", "comparing",
+                "are", "were", "is"}
+_SPAN_ENDS = re.compile(r"\s*(?:$|[.,;:)]|(?:only|inclusive|alone|the|and|so|in|for|as|when|which|with|each)\b)", re.I)
+
+
+def _a_span_of_years(text: str, end: int) -> bool:
+    """Does the range of years that starts with the year ending at `end` end its phrase (no unit can follow)?"""
+    m = re.match(_RANGE_TO + r"(?:19|20)\d\d", text[end:end + 14])
+    return bool(_SPAN_ENDS.match(text[end + (m.end() if m else 0):]))
 
 
 def _year_position(text: str, start: int, end: int) -> bool:
@@ -338,8 +353,9 @@ def _year_place(text: str, start: int, end: int, range_after: bool = False) -> b
     word = before[1].lower() if before else ""
     if word in _YEAR_WORDS or re.search(r"\(\s*$", text[max(0, start - 3):start]):
         return True   # ... or in brackets: "424155.0 thousand barrels (2025)", "(2021 to 2025)"
-    if range_after:   # "the 2021-2025 range", "424155.0 to 448054.0 thousand barrels, 2021 to 2025"
-        return word == "the" or bool(re.search(r",\s*$", text[max(0, start - 3):start]))
+    if range_after:   # "the 2021-2025 range", "424155.0 to 448054.0 thousand barrels, 2021 to 2025", "covers 2021 to 2025"
+        return (word == "the" or (word in _RANGE_WORDS and _a_span_of_years(text, end))
+                or bool(re.search(r",\s*$", text[max(0, start - 3):start])))
     if re.match(r"\s*[(:]", text[end:end + 3]):
         return True   # "2025 (424,155)", "2025: 424,155"
     if re.match(r" (?:at )?\d[\d,]*(?:\.\d+)?(?![\d.]|\s*(?:%|percent))", text[end:end + 20]):
