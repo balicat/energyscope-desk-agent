@@ -1267,7 +1267,8 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
                             f"{r.values['together_change']:+,.0f} thousand barrels), in words that say which way each went.")
     # An answer that cites the reading of Hormuz traffic names UKMTO's count before PortWatch's, and one that is
     # about Hormuz alone gives UKMTO's count and the level of 2022 in its summary (the outside review's item 4)
-    opening = prose.hormuz_opening(answer)
+    opening = prose.hormuz_opening(answer, memory.new_question(
+        "\n".join(line for line in str(ctx.prompt or "").splitlines() if not line.startswith("A: "))))
     if opening:
         problems.append(opening)
     # An answer that is the arbitrage reading and nothing else opens with what that reading cannot say (question 064

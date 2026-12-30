@@ -1606,6 +1606,13 @@ def _where_they_went(text: str) -> bool:
     return bool(_NOT_SHOWN.search(text) and _WHERE_OR_WHICH.search(text) and _BARRELS_MOVED.search(text))
 
 
+_HORMUZ_NOT_OIL = re.compile(r"\bbarrels?\b|\bcargo(?:es)?\b|\boil\b", re.I)
+_HORMUZ_DENIES = re.compile(r"\b(?:not|no|neither|nor|nothing|cannot|never|without)\b|n't\b", re.I)
+# words of the point itself that code's two lines do not hold ("neither count shows how many barrels moved through the strait")
+_HORMUZ_POINT = {"show", "shown", "tell", "measure", "many", "moved", "move", "through", "strait", "hormuz", "cargoe", "both", "minimum",
+                 "transited", "these", "they", "them", "do", "doe", "can", "cannot", "nor", "only", "each", "one", "two", "ukmto", "tanker",
+                 "missing", "missed", "misse", "omit", "omitted", "switch", "switched", "switche", "dark", "there", "volume", "crude", "amount",
+                 "cargo", "their", "go", "went"}
 _VERDICT_WORD = re.compile(r"\b(?:loose|tight)\b", re.I)
 _JOINING = {"a", "an", "the", "is", "are", "was", "were", "it", "this", "that", "but", "and", "so", "in", "of", "on", "to", "at", "as",
             "with", "also", "though", "although", "however", "which", "while", "read", "still", "here", "by", "for"}
@@ -1637,6 +1644,16 @@ def said_by_code(caveat: str, code: list[str]) -> str:
     if (any(c.startswith("The data does not show where the barrels") for c in code) and RESERVE_NAMED.search(text)
             and _where_they_went(text) and not re.search(r"\d", plain)):
         return "code's caveat on the reserve's barrels says it"
+    # ships are not barrels: code's line under the reading of Hormuz traffic (readings.HORMUZ_NOT_BARRELS). The model
+    # wrote the point above it in thirteen answers of fourteen (the paid check of 30 Dec 2026: "Neither count says how
+    # many barrels passed; a transit is one ship, not a cargo."). Left out only when it denies, speaks of barrels, a
+    # cargo or oil, holds no figure, and every word of it is one of the point's own or of code's two lines there
+    # (that one and the line on counts from broadcast positions): a caveat with a word of its own stays.
+    if any(c.startswith("Ships, not barrels: ") for c in code) and _HORMUZ_NOT_OIL.search(text) and _HORMUZ_DENIES.search(text) \
+            and not re.search(r"\d", plain):
+        lines = " ".join(normal(c) for c in code if c.startswith(("Ships, not barrels: ", "Counted from broadcast positions: ")))
+        if _stems(plain) - _stems(lines) <= _JOINING | _HORMUZ_POINT:
+            return "code's caveat that ships are not barrels says it"
     # the lines against the balance: code's own caveat under the evidence scorecard (readings.counter_line). The live
     # model wrote one of its lines again above it ("Fund positioning in WTI reads loose, but it is sentiment and is
     # not counted in the balance.", the live answer of 30 Dec 2026; "Fund positioning reads loose (WTI managed-money
@@ -2539,7 +2556,6 @@ def _air_travel_problems(answer: DeskAnswer, text: str) -> list[str]:
 _HORMUZ_UKMTO = re.compile(r"\bUKMTO\b")
 _HORMUZ_PORTWATCH = re.compile(r"\bPortWatch\b|\bAIS\b|\bbroadcast", re.I)
 _HORMUZ_BARRELS = re.compile(r"\bbarrels?\b|\bbbls?\b|\b[mk]?b/d\b|\bbpd\b", re.I)
-_HORMUZ_DENIES = re.compile(r"\b(?:not|no|neither|nor|nothing|cannot|never|without)\b|n't\b", re.I)
 _HORMUZ_TANKERS_NEXT = re.compile(r"\s*(?:(?:crude|oil|laden)\s+)*tankers?\b", re.I)
 _HORMUZ_PCT_NEXT = re.compile(r"\s*(?:%|percent\b|per\s+cent\b)", re.I)
 # "111 transits a day", "176 a day": the unit check reads a rate only right after the number or its unit's noun
@@ -2587,11 +2603,17 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
                 break
             if ukmto != portwatch:      # the sentence names one of the two counts: the figure is that count's
                 named = "ukmto" if ukmto else "portwatch"
-                if not any(k.startswith(named) for k in hit):
+                # A percent of the level in a sentence that names PortWatch alone names the level's owner, not the
+                # count measured: "That is 26.9% of PortWatch's 2022 average" was sent back in four answers of
+                # fourteen (the paid check of 30 Dec 2026). PortWatch's percent under UKMTO's name is still refused.
+                if as_pct and portwatch:
+                    pass
+                elif not any(k.startswith(named) for k in hit):
                     problems.append(f"'{tok}' is {'IMF PortWatch' if ukmto else 'UKMTO'}'s count; the sentence says it of "
                                     f"{'UKMTO' if ukmto else 'PortWatch'}")
                     break
-                hit = {k for k in hit if k.startswith(named)}
+                else:
+                    hit = {k for k in hit if k.startswith(named)}
             if all(k.endswith("_a_day") for k in hit) and not all(k.startswith("portwatch_2022") for k in hit) \
                     and not _AIR_RATE.search(sentence):
                 problems.append(f"'{tok}' is an average a day, a week's count divided by seven; the sentence has to say \"a day\"")
@@ -2610,13 +2632,20 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
     return list(dict.fromkeys(problems))
 
 
-def hormuz_opening(answer: DeskAnswer) -> str:
+# A question about one day's count ("on the latest day of data", "on 2026-12-20") is not a question about the level.
+_HORMUZ_ONE_DAY = re.compile(r"\b(?:latest|last|most\s+recent|newest|single|one|given|that|previous)\s+day\b|\bon\s+\d{4}-\d{2}-\d{2}\b|"
+                             r"\byesterday\b|\btoday\b", re.I)
+
+
+def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
     """What the summary of an answer that cites the reading of Hormuz traffic still owes, "" when nothing. Where the
     reading holds UKMTO's count: the summary names UKMTO before it names PortWatch (or AIS, or broadcast positions),
     the outside review's finding of 27 Dec 2026 ("it opened with PortWatch's zero tankers a day ... UKMTO's 111
     tankers for the week came last"). And an answer that is about Hormuz and nothing else gives one of UKMTO's
-    counts in a sentence that names UKMTO, and the level of 2022 or a percent of it with the year. A rule about the
-    whole answer, so it is the output check's (agent.grounded), not a sentence's."""
+    counts in a sentence that names UKMTO, and the level of 2022 or a percent of it with the year. The level is not
+    owed under a question about one day's count (asked how many tankers passed "on the latest day of data", two
+    drafts of two were sent back to add it: the paid check of 30 Dec 2026). A rule about the whole answer, so it is
+    the output check's (agent.grounded), not a sentence's."""
     cited = [r for r in _hormuz_cited(answer) if "ukmto_week" in r.values]
     if not cited:
         return ""
@@ -2635,6 +2664,7 @@ def hormuz_opening(answer: DeskAnswer) -> str:
     said = any(_HORMUZ_UKMTO.search(s) and any(quotes_value(s, v) for v in counts) for s in sentences)
     level = [v for k, v in r.values.items() if k.startswith("portwatch_2022") or k.endswith("_pct_of_2022")]
     measured = HORMUZ_YEAR in summary and any(quotes_value(summary, v) for v in level)
+    measured = measured or bool(question and _HORMUZ_ONE_DAY.search(question))
     if said and measured:
         return ""
     return ("Say in the summary " + " and ".join(

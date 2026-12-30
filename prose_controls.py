@@ -1694,6 +1694,10 @@ OUTLOOK_RIGHT += [
     dict(readings=[hormuz], summary="IMF PortWatch, which counts only ships that broadcast, saw 25 vessels in the same seven days, 3.6 a day, 6 of them tankers."),
     dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the week to 2026-12-23, of which 111 were tankers."),
     dict(readings=[hormuz], summary="PortWatch's own count is 3.8% of its 2022 level."),
+    # a percent beside the level's owner: PortWatch is named for the level, the percent is UKMTO's (four drafts of fourteen in the paid check of 30 Dec 2026)
+    dict(readings=[hormuz], summary="UKMTO counted 176 transits in the seven days to 2026-12-23, 25.1 a day. That is about 26.9% of PortWatch's 2022 average of "
+                                    "93.5 vessels a day, a rough comparison between two different counts."),
+    dict(readings=[hormuz], summary="Against PortWatch's average of 2022, which was 57.7 tankers a day, that weekly tanker figure is 27.5%."),
     dict(readings=[hormuz], summary="UKMTO corroborated 176 transits in the week to 2026-12-23, 26.9% of PortWatch's 2022 level of 93.5 vessels a day."),
 ]
 OUTLOOK_WRONG += [
@@ -1713,6 +1717,8 @@ OUTLOOK_WRONG += [
     ("Hormuz: the week's count said as a day's", dict(readings=[hormuz], summary="UKMTO corroborated 111 transits a day in the week to 2026-12-23."),
      "is the count of seven days"),
     ("Hormuz: a percent of the level with no year", dict(readings=[hormuz], summary="UKMTO's count is 26.9% of the normal level."), "has to name the year 2022"),
+    ("Hormuz: PortWatch's percent of the level said of UKMTO", dict(readings=[hormuz], summary="UKMTO's count is 3.8% of the 2022 level."),
+     "is IMF PortWatch's count; the sentence says it of UKMTO"),
     ("Hormuz: the level of 2022 with no year", dict(readings=[hormuz], summary="Normal traffic is 93.5 vessels a day."), "has to name the year 2022"),
     ("Hormuz: the level of 2022 said as this week's count", dict(readings=[hormuz], summary="PortWatch counted 93.5 vessels a day in the seven days to 2026-12-23."),
      "has to name the year 2022"),
@@ -1725,6 +1731,8 @@ OUTLOOK_WRONG += [
      "does not speak of barrels"),
 ]
 HORMUZ_LIMIT = [
+    # a percent in a sentence that names PortWatch alone is read as measured against PortWatch's level, whoever's count it is
+    ("Hormuz: UKMTO's percent of the level said of PortWatch's own count", dict(readings=[hormuz], summary="PortWatch's own count is 26.9% of its 2022 level.")),
     # the percent of all vessels under the tankers' name: the rule reads the words right after a count, not a percent's subject
     ("Hormuz: the all-vessels percent said of tankers", dict(readings=[hormuz], summary="UKMTO's tanker count is 26.9% of the 2022 level.")),
     # a verdict the figures do not bear: the check holds the figures, not the word

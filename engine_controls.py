@@ -4820,6 +4820,21 @@ def _answer42(summary):
         return str(e), None
 
 
+def _asked42(question, summary):
+    """The output check's word on this summary under this question."""
+    ctx = _NS24(deps=_agent.Deps(source=_Hz42()), tool_call_id="t", prompt=question)
+    r = _agent.get_hormuz_traffic(ctx)
+    try:
+        _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary=summary, caveats=[]))
+        return ""
+    except _Retry as e:
+        return str(e)
+
+
+_q42 = {q: _made27(lambda q=q: _asked42(q, _first42)) for q in ("How many tankers went through the Strait of Hormuz on the latest day of data?",
+                                                              "Is tanker traffic through Hormuz normal?")}
+checks.append(("the output check reads the question: UKMTO's count alone passes under a question about the latest day and is sent back for the level under a question about normal",
+               list(_q42.values())[0] == "" and "PortWatch's average of 2022" in (list(_q42.values())[1] or ""), str(_q42)[:300]))
 _ok42, _out42 = _made27(lambda: _answer42(_t42)) or ("raised", None)
 _lead42, _ = _made27(lambda: _answer42("PortWatch counted 21 vessels in the seven days to 2026-11-18. " + _first42 + _lvl42)) or ("raised", None)
 _bare42, _ = _made27(lambda: _answer42(_first42)) or ("raised", None)
@@ -4828,6 +4843,32 @@ checks.append(("the output check: the reading's own text passes as a summary, wi
                _ok42 == "" and _out42 is not None and _rd.HORMUZ_NOT_BARRELS in _out42.caveats and any(c.startswith(_rd.POSITION_COUNT) for c in _out42.caveats)
                and "Open with UKMTO's count" in _lead42 and "PortWatch's average of 2022, 100.0 vessels a day" in _bare42,
                " | ".join(x[:200] for x in (_ok42, _lead42, _bare42))))
+# what the first paid check showed (30 Dec 2026): a percent beside PortWatch's level, a question about one day, the model's repeat of code's line
+_day42q = "How many tankers went through the Strait of Hormuz on the latest day of data?"
+_op42 = lambda s, q: _prose_b.hormuz_opening(DeskAnswer(summary=s, facts=[], readings=[_hz42]), q)  # noqa: E731
+checks.append(("under a question about one day's count the level of 2022 is not owed, UKMTO's count still is and so is the order; under any other question, or none, the level is owed",
+               _op42(_first42, _day42q) == "" and _op42(_first42, "How many ships passed on 2026-11-18?") == "" and _op42(_first42, "What passed yesterday?") == ""
+               and "UKMTO's count of the week" in _op42("Few ships passed.", _day42q) and "the level to measure" not in _op42("Few ships passed.", _day42q)
+               and "Open with UKMTO's count" in _op42("PortWatch saw 3 vessels. " + _first42, _day42q)
+               and "the level to measure" in _op42(_first42, "Is tanker traffic through Hormuz normal?") and "the level to measure" in _op42(_first42, None)
+               and "the level to measure" in _op42(_first42, "How many ships pass in a day these days?"), _op42(_first42, _day42q)))
+_code42 = [_rd.HORMUZ_NOT_BARRELS, _rd.position_counts([_T42])]
+_out42c = ["Neither count says how many barrels passed; both are minimums and transits are ships, not cargoes.",
+           "Both counts are minimums. A transit is one ship, not a cargo, and neither count shows how much oil passed.",
+           "A transit is one ship, not a cargo; neither count shows how many barrels passed through the strait.",
+           "The counts show how many ships transited, not how many barrels; neither count says how much oil passed through the strait.",
+           "Both counts are minimums: PortWatch counts only ships that broadcast their position, so tankers that switch AIS off are missed, and neither count says how many barrels passed."]
+_stay42c = ["Neither count says how many barrels passed: at 2 million barrels a tanker that would be a guess.",           # a figure of its own
+            "The counts do not say how much oil passed, and in a conflict many tankers sail dark.",                       # a point of its own
+            "UKMTO's record starts in 2026-11, so the 2022 level is PortWatch's count, not UKMTO's.",
+            "Neither count says how many barrels passed, and Iran's own exports are not shown separately.",
+            "The UKMTO figure is a weekly total divided by seven for the daily average, not a count for one day alone."]
+checks.append(("a caveat of the model's that only says again that ships are not barrels is left out under code's line, five as the live model wrote them; "
+               "one with a figure or a point of its own stays, and without code's line every one stays",
+               all(_prose_b.said_by_code(c, _code42) == "code's caveat that ships are not barrels says it" for c in _out42c)
+               and not any(_prose_b.said_by_code(c, _code42) for c in _stay42c)
+               and not any(_prose_b.said_by_code(c, _code42[1:]) == "code's caveat that ships are not barrels says it" for c in _out42c),
+               str([c for c in _out42c if not _prose_b.said_by_code(c, _code42)] + [c for c in _stay42c if _prose_b.said_by_code(c, _code42)])))
 _inst42 = _agent.INSTRUCTIONS.split("- Strait of Hormuz:")[1].split("\n- ")[0]
 checks.append(("the model is told to call the reading first for a question about traffic through Hormuz, to open with UKMTO's count, to name the level of 2022 as "
                "PortWatch's, not to speak of barrels, and not to rank a count over a window; the tool is in the list of tools",
