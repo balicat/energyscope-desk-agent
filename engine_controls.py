@@ -4265,6 +4265,24 @@ checks.append(("its sheet fetches the four values with ES.Value and reproduces t
                len(_sheet40) == 1 and len(_sheet40[0].rows) == 9 and _xl40.problems(_sheet40[0], source) == []
                and [r.formula for r in _sheet40[0].rows[4:]] == ["=B1-B2", "=B3-B4", "=B1+B3", "=B2+B4", "=B7-B8"],
                str(_made27(lambda: _xl40.problems(_sheet40[0], source)) if _sheet40 else "no sheet")))
+# the gate of 30 Dec 2026 (a9f835f): asked over a year, the sheet looked for a value 365 days back, a day no report has.
+# At every lookback the sheet's earlier report is the reading's own, and the sheet reproduces (the tester: 30 and 365
+# failed on the frozen data, 7, 28 and 91 passed, the last by luck)
+_span40 = {}
+for _d40 in (7, 28, 30, 91, 365):
+    _r40 = _made27(lambda: _rd.crude_with_reserve(source, _d40))
+    _f40 = _made27(lambda: _read39(source, _COM40, _d40))
+    _s40 = (_made27(lambda: _xl40.for_reading(_r40, source)) or []) if _r40 is not None else []
+    _span40[_d40] = (_r40 is not None and _f40 is not None and len(_s40) == 1
+                     and _r40.values["days_between"] == (_f40.latest_period - _f40.base_period).days
+                     and f"on {_f40.base_period}" in _s40[0].rows[1].label and f"on {_f40.base_period}" in _s40[0].rows[3].label
+                     and str(_f40.base_period) in _r40.context and _made27(lambda: _xl40.problems(_s40[0], source)) == [],
+                     None if _r40 is None else (_r40.values["days_between"], _s40[0].rows[1].label if _s40 else None,
+                                                _made27(lambda: _xl40.problems(_s40[0], source)) if _s40 else None))
+checks.append(("at lookbacks of 7, 28, 30, 91 and 365 days the reading holds the days between its own two reports, its sheet asks for the "
+               "earlier of them (not the day the lookback counts back to) and reproduces; over a year that is 364 days",
+               all(ok for ok, _ in _span40.values()) and _span40[365][1][0] == 364.0 and _span40[30][1][0] in (28.0, 35.0),
+               str({d: v for d, v in _span40.items()})[:600]))
 _turns40 = bool(_cr40 and _cr40.values["reserve_turns_it"])
 _ctx40 = _ctx27(source)
 _ch40 = _made27(lambda: _agent.get_change(_ctx40, _COM40, 28))

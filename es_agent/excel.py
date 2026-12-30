@@ -330,9 +330,12 @@ def _crude_with_reserve(r: Reading) -> Sheet:
 
 
 def _days_between(r: Reading) -> int:
-    """The days between the two reports of a crude-with-reserve reading: said in its text, "from D0 to D1"."""
-    m = re.search(r"from (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})", r.context or "")
-    return (dt.date.fromisoformat(m[2]) - dt.date.fromisoformat(m[1])).days if m else int(r.values.get("lookback_days", 28))
+    """The days between the two reports of a crude-with-reserve reading, as the reading itself holds them. Never
+    the lookback asked for: a year back on a weekly series is the report nearest that day, 364 days back, and 30 days
+    back is the report 28 or 35 days back. The release gate of 30 Dec 2026 (a9f835f) was blocked by a sheet that asked
+    for a value exactly 365 days back, a day no report has: this read the two dates out of the reading's text with a
+    pattern that knew "from" in small letters only, and fell back on the lookback."""
+    return int(r.values["days_between"])
 
 
 def survey_sheets_owed(r: Reading) -> int:

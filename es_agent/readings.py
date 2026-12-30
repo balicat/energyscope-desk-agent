@@ -2143,13 +2143,13 @@ def crude_with_reserve(source: DataSource, lookback_days: int = RESERVE_DEFAULT_
         text += (" " + RESERVE_CAUSE[r < 0])
     values = {"commercial": c1, "commercial_before": c0, "commercial_change": c, "reserve": r1, "reserve_before": r0,
               "reserve_change": r, "together": t1, "together_before": t0, "together_change": t, "reserve_turns_it": float(turns),
-              "lookback_days": float(lookback_days)}
+              "lookback_days": float(lookback_days), "days_between": float((crude.latest_period - crude.base_period).days)}
     units = crude.units or "Thousand Barrels"
     return Reading(
         key=f"crude_with_reserve:{int(lookback_days)}", period=crude.latest_period, units=units,
         title="US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together",
         series_ids=[CRUDE_COMMERCIAL, CRUDE_RESERVE], values=values,
-        value_units={k: ("1" if k == "reserve_turns_it" else "days" if k == "lookback_days" else units) for k in values},
+        value_units={k: ("1" if k == "reserve_turns_it" else "days" if k in ("lookback_days", "days_between") else units) for k in values},
         context=text,
         note=("Commercial crude stocks are EIA's ending stocks excluding the Strategic Petroleum Reserve; the reserve is the "
               "government's own stock. The third line is the sum of the two, worked out here. A release from the reserve "
