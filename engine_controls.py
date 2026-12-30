@@ -4867,7 +4867,9 @@ checks.append(("a caveat of the model's that only says again that ships are not 
                "one with a figure or a point of its own stays, and without code's line every one stays",
                all(_prose_b.said_by_code(c, _code42) == "code's caveat that ships are not barrels says it" for c in _out42c)
                and not any(_prose_b.said_by_code(c, _code42) for c in _stay42c)
-               and not any(_prose_b.said_by_code(c, _code42[1:]) == "code's caveat that ships are not barrels says it" for c in _out42c),
+               and not any(_prose_b.said_by_code(c, _code42[1:]) == "code's caveat that ships are not barrels says it" for c in _out42c)
+               # a caveat made of the point's own words alone: left out under code's line, kept under an answer that has no such line
+               and _prose_b.said_by_code("These cannot show the cargo.", _code42) and _prose_b.said_by_code("These cannot show the cargo.", []) == "",
                str([c for c in _out42c if not _prose_b.said_by_code(c, _code42)] + [c for c in _stay42c if _prose_b.said_by_code(c, _code42)])))
 _inst42 = _agent.INSTRUCTIONS.split("- Strait of Hormuz:")[1].split("\n- ")[0]
 checks.append(("the model is told to call the reading first for a question about traffic through Hormuz, to open with UKMTO's count, to name the level of 2022 as "
