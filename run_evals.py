@@ -406,6 +406,7 @@ def make_task(model_name: str, enforce: bool = True, run_opts: dict | None = Non
                 # The validator's own record is used too: inside the evaluation harness the captured messages can be empty.
                 RUNS[question] = {"retries": max(len(said(seen)), len(deps.rejections)), "ran_out": f"{type(e).__name__}: {e}"[:300],
                                   "validator": said(seen) or [r[:600] for r in deps.rejections], "usd": round(spent(seen), 5),
+                                  "drafts": list(deps.sent_back),
                                   "repeats": list(deps.repeats), "requests": requests_in(seen), "tool_calls": calls_in(seen),
                                   "seconds": round(time.perf_counter() - began, 2)}
                 raise
@@ -413,7 +414,12 @@ def make_task(model_name: str, enforce: bool = True, run_opts: dict | None = Non
         # The validator's own record is the count. Until 18 Nov 2026 only the messages were counted, and a live
         # model's rejections arrive as a part type that count did not know: live runs were reported with no retries.
         retried = max(len(deps.rejections), sum(is_rejection(p) for p in parts))
+        # `drafts`: every draft the check refused, with its problems, its summary and its own caveats, as the service
+        # keeps them in its question log. Until 30 Dec 2026 a report had the validator's messages only: on 29 Dec a
+        # head was blocked twice at the gate, and which sentence had drawn each message could be learnt only by four
+        # paid probes on a copy patched to keep this list. They are drafts for the suite's own questions.
         RUNS[question] = {"retries": retried, "ran_out": None, "validator": [r[:600] for r in deps.rejections] or said(result.all_messages()),
+                          "drafts": list(deps.sent_back),
                           "usd": round(spent(result.all_messages()), 5), "repeats": list(deps.repeats),
                           "requests": requests_in(result.all_messages()), "tool_calls": calls_in(result.all_messages()),
                           "seconds": round(time.perf_counter() - began, 2)}
@@ -448,7 +454,7 @@ def main() -> int:
     ap.add_argument("--allow-soft", type=int, default=0,
                     help="with --gate: behaviour failures (series choice, tool budget) tolerated; number failures never are")
     ap.add_argument("--max-retries", type=int, help="with --gate: block when the suite needed more validator retries than this in total")
-    ap.add_argument("--report", help="write the score, the retries per case and the validator's messages to this JSON file")
+    ap.add_argument("--report", help="write the score, the retries per case, the validator's messages and every refused draft to this JSON file")
     ap.add_argument("--expect-failures", type=int, help="exit 1 unless exactly this many assertions fail (control run)")
     ap.add_argument("--golden", choices=["write", "check"], help="write or compare the answers in results/golden.json")
     ap.add_argument("--record-fixture", action="store_true", help="save every series this run reads to --fixture")

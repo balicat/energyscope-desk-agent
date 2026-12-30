@@ -5,6 +5,8 @@
 #      and the prose control: sentences that are wrong over true tables must be rejected  (free)
 #   2. the control run: validator off, exactly four assertions fail   (free)
 #   3. the suite on today's lake with the scripted model               (free)
+#      Before 3 and before 4 the data pipeline is asked whether it is quiet (ops/pipeline_quiet.py): a dataset
+#      reloaded under the suite fails number checks that have nothing to do with the candidate (29 Dec 2026).
 #   4. the suite on today's lake with the live model                   (a few cents; LIVE=0 skips it)
 #      A live model does not make the same choices twice, so this step is split: every number check
 #      must pass, and at most two behaviour checks (series choice, tool budget) may miss. No case may
@@ -23,6 +25,7 @@
 #   LIBRARIAN_MODEL=anthropic:claude-sonnet-5-5 ./deploy.sh   # try a different model through the same gate
 set -euo pipefail
 cd "$(dirname "$0")"
+HERE=$PWD
 UNIT=$HOME/.config/systemd/user/librarian.service
 CURRENT=$(sed -n 's/^Environment=LIBRARIAN_MODEL=//p' "$UNIT")
 MODEL=${LIBRARIAN_MODEL:-$CURRENT}
@@ -41,8 +44,12 @@ LIBRARIAN_TODAY=$($PY -c "import json;print(json.load(open('fixtures/series.json
 LIBRARIAN_TODAY=$($PY -c "import json;print(json.load(open('fixtures/series.json'))['as_of'])") $PY excel_controls.py | tail -1
 # Four since the Excel sheets (19 Nov 2026): the planted wrong price also makes its sheet fail to reproduce.
 echo "2/4 control run";                       $PY run_evals.py --source fixture --no-guard --expect-failures 4 | grep -E "^assertions"
+# The running checkout's copy of the check, not the candidate's: an older candidate (a way back) does not have it.
+quiet() { if [ -f "$HERE/ops/pipeline_quiet.py" ]; then $PY "$HERE/ops/pipeline_quiet.py" --need "$1"; fi; }
+if [ "${LIVE:-1}" = "1" ]; then quiet 12; else quiet 3; fi   # 3 and 4 together take about ten minutes
 echo "3/4 today's lake, scripted model";      $PY run_evals.py --gate | grep -E "^assertions|^gate"
 if [ "${LIVE:-1}" = "1" ]; then
+  quiet 10
   export ANTHROPIC_API_KEY=$(tr -d '\r\n' < /opt/energyscope/.anthropic_api_key)
   # A live model does not answer the same way twice, so a second run of a blocked commit is allowed once and
   # no more: both runs are written to $GATE with what the validator objected to, and the README reports them.
