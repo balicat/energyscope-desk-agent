@@ -1699,6 +1699,9 @@ OUTLOOK_RIGHT += [
 OUTLOOK_WRONG += [
     ("Hormuz: the average a day said as the week's count", dict(readings=[hormuz], summary="UKMTO corroborated 25.1 transits in the seven days to 2026-12-23."),
      "is an average a day"),
+    # 25 is PortWatch's count of the week and, rounded, UKMTO's average a day: of UKMTO it is the second, and owes "a day"
+    ("Hormuz: the average a day, rounded, said as the week's count", dict(readings=[hormuz], summary="UKMTO corroborated 25 transits in the seven days to 2026-12-23."),
+     "is an average a day"),
     ("Hormuz: PortWatch's count of the week said of UKMTO", dict(readings=[hormuz], summary="UKMTO corroborated 3.6 transits a day in the seven days to 2026-12-23."),
      "is IMF PortWatch's count; the sentence says it of UKMTO"),
     ("Hormuz: UKMTO's count said of PortWatch", dict(readings=[hormuz], summary="PortWatch counted 176 vessels in the seven days to 2026-12-23."),

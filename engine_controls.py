@@ -4742,6 +4742,11 @@ checks.append(("no reading: without one of PortWatch's two series, with fewer th
                _rd.hormuz_traffic(_Hz42(tankers=False)) is None and _rd.hormuz_traffic(_Hz42(base=349)) is None and _rd.hormuz_traffic(_Hz42(base=350)) is not None
                and _rd.hormuz_traffic(_Hz42(weeks=(), to=_dt.date(2026, 11, 4))) is None and _rd.hormuz_traffic(_Hz42(weeks=(), to=_dt.date(2026, 11, 5))) is not None
                and _rd.hormuz_traffic(_Hz42(weeks=(), without=(_dt.date(2026, 11, 17),))) is None and _rd.hormuz_traffic(_Editions({})) is None, ""))
+_ahead42 = _made27(lambda: _rd.hormuz_traffic(_Hz42(weeks=(_dt.date(2026, 11, 18), _dt.date(2026, 11, 25)), to=_dt.date(2026, 11, 28))))
+_ahead_alone42 = _made27(lambda: _rd.hormuz_traffic(_Hz42(weeks=(), to=_dt.date(2026, 11, 28))))
+checks.append(("a week or a day dated after today is not read: the reading is of the newest week that has ended, and of PortWatch's days to today",
+               _ahead42 is not None and _ahead42.period == _dt.date(2026, 11, 18) and _ahead42 == _hz42.model_copy(update={}) and _ahead42.values == _v42
+               and _ahead_alone42 is not None and _ahead_alone42.period == _dt.date(2026, 11, 21), str((_ahead42 and _ahead42.period, _ahead_alone42 and _ahead_alone42.period))))
 checks.append(("it rebuilds from its key and from no other; the tool gives it with its units and owes itself no look; with no reading the tool says why",
                _rd.compute(_Hz42(), "hormuz_traffic:week") == _hz42 and _rd.compute(_Hz42(), "hormuz_traffic:day") is None
                and _sl.key_of("get_hormuz_traffic", {}) == "hormuz_traffic:week" == _sl.HORMUZ_LOOK["key"], ""))
@@ -4793,7 +4798,10 @@ checks.append(("the opening: UKMTO's count before PortWatch's; an answer about H
                and "the level to measure it against" in _opening42(_first42) and "UKMTO's count of the week" not in _opening42(_first42)
                and "UKMTO's count of the week" in _opening42("Traffic is at 25.0% of the 2022 level.") and "the level to measure" not in _opening42("Traffic is at 25.0% of the 2022 level.")
                and "UKMTO's count of the week" in _opening42("UKMTO says traffic is low. PortWatch counted 21 vessels in the week, against 100.0 a day in 2022.")
-               and "UKMTO's count of the week" in _opening42("Traffic through Hormuz is far below normal.") and "with the year" in _opening42("Traffic through Hormuz is far below normal."),
+               and "UKMTO's count of the week" in _opening42("Traffic through Hormuz is far below normal.") and "with the year" in _opening42("Traffic through Hormuz is far below normal.")
+               # the level's figure without its year is no labelled level; UKMTO's count in a sentence that does not name UKMTO is not UKMTO's count said
+               and "with the year" in _opening42(_first42 + " The usual level is 100.0 vessels a day.")
+               and "UKMTO's count of the week" in _opening42("UKMTO says traffic is low. There were 175 transits in the week, 25.0% of the 2022 level."),
                _opening42(_first42)))
 checks.append(("beside a reading of another subject the summary still names UKMTO before PortWatch and owes no figure; the form without UKMTO owes nothing; "
                "an answer without the reading owes nothing",
