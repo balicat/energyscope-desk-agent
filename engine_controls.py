@@ -4446,6 +4446,24 @@ checks.append(("an answer from the arbitrage reading alone passes when it opens 
                and "cannot say whether the arbitrage is open or closed" not in (_arb_second40 or "")
                and "cannot say whether the arbitrage is open or closed" in (_arb_verdict40 or "") and "Open the summary" in (_arb_verdict40 or ""),
                " | ".join(str(x)[:200] for x in (_arb_first40, _arb_second40, _arb_verdict40))))
+# the outlook reading as the model is handed it: a change that rounds to nought at two decimals is nought
+_tiny40 = _Reading(key="eia_outlook:us_crude_production:2027", title="t", period=_dt.date(2026, 12, 1), units="million barrels per day", series_ids=["X"],
+                   values={"latest_edition": 14.2963, "edition_before": 14.3, "change_from_edition_before": -0.0037, "change_on_year_before": 0.4263,
+                           "change_over_three_editions": 0.0049, "change_since_first_edition": -0.0051})
+_seen40 = _rd.outlook_for_model(_tiny40).values
+checks.append(("the model is handed a change of the outlook that rounds to nought at two decimals as nought, every other value as it is, and the "
+               "reading itself keeps the exact figure",
+               _seen40["change_from_edition_before"] == 0.0 and _seen40["change_over_three_editions"] == 0.0 and _seen40["change_since_first_edition"] == -0.0051
+               and _seen40["change_on_year_before"] == 0.4263 and _seen40["latest_edition"] == 14.2963 and _seen40["edition_before"] == 14.3
+               and _tiny40.values["change_from_edition_before"] == -0.0037, str(_seen40)))
+_octx40 = _ctx27(_Editions({_b27: [(_ed(1), 54.0), (_ed(10), 62.25), (_ed(11), 62.253)], _b26: [(_ed(10), 70.0), (_ed(11), 70.0)]}))
+_ohand40 = _made27(lambda: _agent.get_eia_outlook(_octx40, "brent", None))
+_okept40 = _octx40.deps.readings.get(_ohand40.key) if _ohand40 is not None else None
+checks.append(("the outlook tool hands the model that view (a revision of 0.003 as nought) and keeps the exact reading for the page",
+               _ohand40 is not None and _okept40 is not None and _ohand40.values["change_from_edition_before"] == 0.0
+               and abs(_okept40.values["change_from_edition_before"] - 0.003) < 1e-9 and "unchanged in one edition" in _okept40.context
+               and _ohand40.values["change_since_first_edition"] == _okept40.values["change_since_first_edition"] != 0.0,
+               str((getattr(_ohand40, "values", None), getattr(_okept40, "values", None)))[:400]))
 checks.append(("nothing in the section raised an error where a reading was expected", not _raised27[_raised_before40:], str(_raised27[_raised_before40:])[:400]))
 
 wrong = 0

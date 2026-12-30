@@ -509,9 +509,10 @@ def get_eia_outlook(ctx: RunContext[Deps],
     never "growth of a rise of". Where the text says a figure is unchanged, say unchanged: never "a fall of 0.00"
     or "revised down by 0.00"."""
     _emit(ctx, "get_eia_outlook", {"what": what, "year": year})
-    return _keep(ctx, readings.eia_outlook(ctx.deps.source, what, year),
-                 f"EIA's newest outlook has no figure for {what} in {year or 'the year it looks to'}, or its newest edition "
-                 "is more than two months old.")
+    return readings.outlook_for_model(_keep(   # the page gets the exact reading (readings.outlook_for_model)
+        ctx, readings.eia_outlook(ctx.deps.source, what, year),
+        f"EIA's newest outlook has no figure for {what} in {year or 'the year it looks to'}, or its newest edition "
+        "is more than two months old."))
 
 
 @agent.tool

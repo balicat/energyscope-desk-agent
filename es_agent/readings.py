@@ -2144,6 +2144,15 @@ RESERVE_CAUSE = {True: "The data does not show where the barrels that left the r
                  False: "The data does not show where the barrels the reserve took in came from."}
 
 
+def outlook_for_model(reading: Reading) -> Reading:
+    """The outlook reading as the model is handed it: a change that rounds to nought at the two decimals its text
+    uses is given as 0, as the text says "unchanged". Handed the exact figure (a revision of -0.0037), the live model
+    wrote "revised down by 0.00" in four answers of five to the same question (question 081 of the adviser's review
+    and two paid checks of 30 Dec 2026). The reading the page shows, the sheet and the check keep the exact figure."""
+    values = {k: (0.0 if k.startswith("change_") and round(v, 2) == 0 else v) for k, v in reading.values.items()}
+    return reading.model_copy(update={"values": values})
+
+
 def default_units(r: Reading) -> dict[str, str]:
     """The unit of each value of the readings whose values are of one unit (or of two, named): a curve, a crack, a
     futures spread or crack, a positioning. The rest (evidence, watch, surprises, arbitrage, scenarios) mix units

@@ -1785,6 +1785,8 @@ OUTLOOK_RIGHT += [
     dict(readings=[arb_limit], summary="I can't tell you whether the arb is open: I hold no route freight or physical differentials. What I can "
                                        "see is a score of -0.59 on a scale from -2 to +2."),
     dict(readings=[ol_prod], summary=_E27 + "has US crude oil production at 14.30 million barrels per day, unchanged from the edition of 2026-11."),
+    # nought written is no move: it owes no direction word
+    dict(readings=[ol_prod], summary=_E27 + "has US crude oil production at 14.30 million barrels per day, a revision of 0.00 from the edition of 2026-11."),
     dict(readings=[ol_prod], summary=_E27 + "has US crude oil production at 14.30 million barrels per day, a rise of 0.43 from 2026 to 2027."),
 ]
 OUTLOOK_WRONG += [

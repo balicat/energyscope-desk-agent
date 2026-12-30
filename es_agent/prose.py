@@ -2989,6 +2989,10 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
             if kind != "num":
                 continue
             n, dp = _parse(tok)
+            if n == 0:
+                # "unchanged at 0.00": nought written is no move, whatever tiny change rounds to it, and owes no
+                # direction word (one given to it is refused: _zero_change_problems)
+                continue
             loud = {v > 0 for v in moves if _quotes(v, n, dp)}
             move_signs = loud | {v > 0 for v in quiet if _quotes(v, n, dp)}
             if len(move_signs) == 1:
