@@ -200,6 +200,51 @@ def asked_about(signal: str, question: str) -> bool:
     return signal in STOCK_SIGNALS and bool(words & _STOCKS) and not names_a_market
 
 
+# ---- a change of US commercial crude stocks, and the strategic reserve over the same weeks ---------------------
+# Not a signal: a figure that is right and misleads alone. When commercial crude and the Strategic Petroleum Reserve
+# together moved the other way from commercial crude alone (readings.reserve_turns), whatever says commercial
+# crude's change over those weeks owes the reading of the three (readings.crude_with_reserve): a fact of the series
+# over a lookback (agent.get_change), and the readings that say its four-week change.
+def reserve_look(lookback_days: int) -> dict:
+    days = int(lookback_days)
+    return {"tool": "get_crude_with_reserve", "args": {"lookback_days": days}, "key": f"crude_with_reserve:{days}",
+            "why": ("over these weeks commercial crude and the Strategic Petroleum Reserve together moved the other way from "
+                    "commercial crude alone: give the change of commercial crude, of the reserve and of the two together, "
+                    "never the first alone")}
+
+
+def crude_change_days(reading) -> int | None:
+    """The lookback over which this reading says a change of US commercial crude stocks: four weeks for the crude
+    balance and for the tightness scorecard (whose stocks line is the four-week change), its own for a changes
+    reading that holds the series; None for any other reading."""
+    key = _get(reading, "key", "") or ""
+    if key in ("balance:crude", "evidence:crude_tightness"):
+        return 28
+    parts = key.split(":")
+    if parts[0] == "changes" and len(parts) == 3 and "PET.WCESTUS1.W" in parts[1].split(",") and parts[2].isdigit():
+        return int(parts[2])
+    return None
+
+
+# ---- a storage level, and its season -------------------------------------------------------------------------
+# "EU gas storage was 54.84% full on 2026-12-26", and nothing else, with a caveat that no seasonal comparison was
+# computed (the adviser's review, question 076, 28 Dec 2026): the level was just above the lowest of that week in
+# five years. How full gas storage is means little without the time of year, so the latest value of such a series
+# owes the comparison with the same week of the last five years. A short list on purpose: the series whose level
+# is asked for by itself and read against the season by everybody who quotes it.
+_LEVEL_WITH_SEASON = re.compile(r"^AGSI\.[A-Z]{2,3}\.FULL_PCT\.D$")
+SEASON_YEARS = 5
+
+
+def season_look(series_id: str) -> dict | None:
+    """The seasonal comparison a latest value of this series owes, or None for any other series."""
+    if not _LEVEL_WITH_SEASON.match(series_id or ""):
+        return None
+    return {"tool": "get_seasonal", "args": {"series_id": series_id, "years": SEASON_YEARS}, "key": f"seasonal:{series_id}:{SEASON_YEARS}",
+            "why": ("how full gas storage is tells little without the time of year: where the level stands against the same week "
+                    "of the last five years, their low, high and average")}
+
+
 def _copy(look: dict) -> dict:
     return dict(look, args={k: list(v) if isinstance(v, list) else v for k, v in look["args"].items()})
 
@@ -214,6 +259,8 @@ _KEY_OF = {
     "get_crack_spread": lambda a: f"crack:{a['kind']}",
     "get_positioning": lambda a: f"positioning:{a['market']}",
     "get_maintenance": lambda a: "maintenance:PET.WPULEUS3.W",
+    "get_crude_with_reserve": lambda a: f"crude_with_reserve:{int(a.get('lookback_days', 28))}",
+    "get_seasonal": lambda a: f"seasonal:{a['series_id']}:{int(a.get('years', 5))}",
 }
 
 

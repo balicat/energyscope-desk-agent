@@ -33,9 +33,10 @@ cites it, and does not speculate.
   described only with falling words, is rejected like a wrong number.
 - **Code says when a number is old.** After the answer is written, code compares each series it used with how
   often that series is published. It adds a caveat naming any that are behind. The model cannot leave it out.
-- **The check does not trust the run.** `verify()` rebuilds every fact, spread and reading from the data
-  source, independently of the agent's ledger. The public service runs it on every answer before showing the
-  tick.
+- **The check does not trust the run.** `verify()` rebuilds every fact, every spread and every reading the
+  Librarian computes itself from the data source, independently of the agent's ledger. A reading the data server
+  computed is asked of the server again and must come back the same; it is not computed a second way. The
+  public service runs the check on every answer before showing the tick.
 - **A strict rule should degrade, not fail.** When no summary passes the checks, the page shows the tools'
   numbers with a line saying so, and no sentence from the model.
 - **A what-if is labelled as one.** A scenario reading is marked hypothetical. An evaluator fails any answer

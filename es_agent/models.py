@@ -23,6 +23,8 @@ class Observation(BaseModel):
     period_label: str = Field("", description="Written by code for a quarterly series: the period as a quarter. "
                               "Write the period this way, never as a date and never in words.")
     also: dict[str, float] = Field(default_factory=dict, description="Written by code: the same value in the unit people ask for, e.g. million_barrels. Quote it with that unit.")
+    look_further: list[dict] = Field(default_factory=list, description="Written by code when this level said alone "
+                                     "tells little: the call to make BEFORE you answer, as a reading's look_further.")
 
 
 class Change(BaseModel):
@@ -40,6 +42,8 @@ class Change(BaseModel):
                               "Write the period this way, never as a date and never in words.")
     base_label: str = Field("", description="Written by code for a quarterly series: the base period as a quarter.")
     also: dict[str, float] = Field(default_factory=dict, description="Written by code: the latest value in the unit people ask for.")
+    look_further: list[dict] = Field(default_factory=list, description="Written by code when this change said alone "
+                                     "would mislead: the call to make BEFORE you answer, as a reading's look_further.")
 
 
 class Spread(BaseModel):

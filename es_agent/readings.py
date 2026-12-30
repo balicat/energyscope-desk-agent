@@ -812,6 +812,12 @@ def _crude_arb_inputs(source: DataSource):
     return d, ym, brent, wti, dict(freight)[d], m1[d], m12[d], spread_hist, freight_hist
 
 
+# What the arbitrage reading cannot say, by code, as the first sentence of its text. The live answer opened "The US
+# crude to Europe arbitrage is not open on this indicator" and gave the limits after (the adviser's review, question
+# 064; an outside reader, 27 Dec 2026: a verdict it cannot support). The model is told to open with this and to give
+# no verdict, and the answer check holds both (prose._arbitrage_problems).
+ARB_LIMIT = ("This reading cannot say whether the arbitrage is open: the data holds no route freight rate, no port costs and "
+             "no physical differentials. It shows which way three price signs point.")
 ARB_NOTE = ("A price indicator, not an executable arbitrage. +2 = wide spread, cheap freight, contango; -2 = narrow "
             "spread, dear freight, backwardation. The spread is Brent minus WTI on futures of one delivery month, ranked "
             "against that contract pair's own history (up to three years). Freight is the Breakwave tanker ETF, a proxy, "
@@ -848,7 +854,7 @@ def arbitrage(source: DataSource, route: str) -> Reading | None:
             period=d, units="Dollars per Barrel (prices); USD, the ETF's closing price (freight proxy); percent (percentiles)",
             series_ids=[f"ICE.BRENT.{ym}.D", f"NYMEX.WTI.{ym}.D", FREIGHT, "ICE.BRENT.M1.D", "ICE.BRENT.M12.D"] + spot_ids,
             values=values, note=f"score {verdict} US crude exports: " + ARB_NOTE,
-            context=" ".join(x for x in (s_context, f_context, spot_sentence) if x))
+            context=" ".join(x for x in (ARB_LIMIT, s_context, f_context, spot_sentence) if x))
     if route == "distillate_us_to_europe":
         rows = aligned(source, [GASOIL, NYH_DIESEL], 366 * HISTORY_YEARS)
         if len(rows) < 60 or rows[-1][0] < _since(60):
@@ -2044,6 +2050,100 @@ def air_travel(source: DataSource) -> Reading | None:
               "counts people screened, not flights and not jet fuel burned."))
 
 
+# ---- US crude stocks with the strategic reserve ----------------------------------------------------------------
+# Two answers of the adviser's review (005 on 27 Dec 2026, 052 on 28 Dec) and an outside reader's first finding:
+# "commercial crude built 4,403 thousand barrels over four weeks", so stocks "look normal" and price and stocks moved
+# "in the same direction", while the Strategic Petroleum Reserve fell 14,018 over the same weeks and the two together
+# fell 9,615. Every figure was right and the answer left out the one that turns it round. Asked for the total, the
+# Librarian said no combined figure was available: the model does no sums, so the sum is made here.
+CRUDE_COMMERCIAL, CRUDE_RESERVE = "PET.WCESTUS1.W", "PET.WCSSTUS1.W"
+RESERVE_DEFAULT_DAYS = 28
+
+
+def _crude_and_reserve(source: DataSource, lookback_days: int):
+    """(commercial crude's change over the lookback, the reserve's on the same two reports), or None when either
+    series lacks one of the two dates. The base is commercial crude's own (metrics.change_over), so the figures are
+    those a fact of commercial crude over the same lookback shows."""
+    from . import metrics   # here, not at the top: metrics reads prose, and prose reads this module
+    hit, other = source.meta(CRUDE_COMMERCIAL), source.meta(CRUDE_RESERVE)
+    if hit is None or other is None or lookback_days < 7:
+        return None
+    start = clock.today() - dt.timedelta(days=lookback_days + 400)
+    crude = metrics.change_over(hit, [(d, v) for d, v in source.history(CRUDE_COMMERCIAL, start=start) if d <= clock.today()], lookback_days)
+    if crude is None:
+        return None
+    reserve = dict(source.history(CRUDE_RESERVE, start=start))
+    if crude.latest_period not in reserve or crude.base_period not in reserve:
+        return None
+    return crude, reserve[crude.latest_period], reserve[crude.base_period]
+
+
+def reserve_turns(source: DataSource, lookback_days: int = RESERVE_DEFAULT_DAYS) -> bool:
+    """Did commercial crude and the reserve together move the OTHER way from commercial crude alone over the
+    lookback (or move where commercial crude did not)? Then a change of commercial crude said alone misleads."""
+    got = _crude_and_reserve(source, lookback_days)
+    if got is None:
+        return False
+    crude, now, before = got
+    alone, together = round(crude.change_abs, 6), round(crude.change_abs + (now - before), 6)
+    return together != 0 and alone * together <= 0
+
+
+def crude_with_reserve(source: DataSource, lookback_days: int = RESERVE_DEFAULT_DAYS) -> Reading | None:
+    """US commercial crude stocks, the Strategic Petroleum Reserve and the two together: each level on the latest
+    report and its change over the lookback, with a sentence by code on whether the reserve turns the change round
+    and one on what the data does not show. None when a series lacks one of the two reports."""
+    got = _crude_and_reserve(source, lookback_days)
+    if got is None:
+        return None
+    crude, r1, r0 = got
+    c1, c0 = crude.latest_value, crude.base_value
+    c, r = round(c1 - c0, 6), round(r1 - r0, 6)
+    t1, t0, t = round(c1 + r1, 6), round(c0 + r0, 6), round(c + r, 6)
+
+    def moved(change: float) -> str:
+        return "did not change" if change == 0 else f"{'rose' if change > 0 else 'fell'} by {abs(change):,.0f}"
+
+    # no count of days or weeks but the usual four: the base is commercial crude's own report, 364 days back for a year
+    span = "Over the four weeks from" if (crude.latest_period - crude.base_period).days == 28 else "From"
+    text = (f"{span} {crude.base_period} to {crude.latest_period} US commercial crude stocks {moved(c)} thousand "
+            f"barrels, to {c1:,.0f}. The Strategic Petroleum Reserve {moved(r)}, to {r1:,.0f}. Commercial crude and the reserve "
+            f"together {moved(t)}, to {t1:,.0f}.")
+    turns = t != 0 and c * t <= 0
+    if turns:
+        text += (f" Counted with the reserve, US crude stocks {'fell' if t < 0 else 'rose'} over that stretch, where commercial "
+                 f"stocks alone {'rose' if c > 0 else 'fell' if c < 0 else 'did not change'}: say all three changes.")
+    elif r == 0:
+        text += " The reserve did not change, so counting it changes nothing."
+    else:
+        text += (f" The reserve moved {'the same way as' if c * r > 0 else 'by less than'} commercial stocks: counting it does "
+                 "not change the direction.")
+    if r:
+        text += (" " + RESERVE_CAUSE[r < 0])
+    values = {"commercial": c1, "commercial_before": c0, "commercial_change": c, "reserve": r1, "reserve_before": r0,
+              "reserve_change": r, "together": t1, "together_before": t0, "together_change": t, "reserve_turns_it": float(turns),
+              "lookback_days": float(lookback_days)}
+    units = crude.units or "Thousand Barrels"
+    return Reading(
+        key=f"crude_with_reserve:{int(lookback_days)}", period=crude.latest_period, units=units,
+        title="US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together",
+        series_ids=[CRUDE_COMMERCIAL, CRUDE_RESERVE], values=values,
+        value_units={k: ("1" if k == "reserve_turns_it" else "days" if k == "lookback_days" else units) for k in values},
+        context=text,
+        note=("Commercial crude stocks are EIA's ending stocks excluding the Strategic Petroleum Reserve; the reserve is the "
+              "government's own stock. The third line is the sum of the two, worked out here. A release from the reserve "
+              "reaches refiners, exporters or commercial tanks, and nothing in these two series says which."))
+
+
+# What the data does not show about the reserve's barrels, by code (True: the reserve fell). An answer that cites the
+# reading carries this sentence as a caveat whatever the model writes (agent.code_caveats): asked how much of a
+# commercial build "came from" a release, the live model said the release "supplied the whole of" it, where the
+# balance of the same weeks left 8,759 thousand barrels unexplained (the outside review of 27 Dec 2026). A word list
+# for sentences on cause was tried for other readings and did not generalise; code writing the sentence did.
+RESERVE_CAUSE = {True: "The data does not show where the barrels that left the reserve went.",
+                 False: "The data does not show where the barrels the reserve took in came from."}
+
+
 def default_units(r: Reading) -> dict[str, str]:
     """The unit of each value of the readings whose values are of one unit (or of two, named): a curve, a crack, a
     futures spread or crack, a positioning. The rest (evidence, watch, surprises, arbitrage, scenarios) mix units
@@ -2071,6 +2171,8 @@ def compute(source: DataSource, key: str) -> Reading | None:
             return curve(source, rest)
         if kind == "air_travel":
             return air_travel(source) if rest == "us" else None
+        if kind == "crude_with_reserve":
+            return crude_with_reserve(source, int(rest))
         if kind == "eia_outlook":
             what, _, year = rest.partition(":")
             return eia_outlook(source, what, int(year))

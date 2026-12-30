@@ -559,12 +559,13 @@ LOOKS: dict[str, dict] = {
     # outlook (forecast_surplus_stocks_drawing) have a reading of their own since 27 Dec 2026 (get_eia_outlook) and
     # no look: a look is owed under a key known from its arguments (second_look.key_of), and that reading's key
     # names the year the newest edition looks to, which only the data gives.
+    # Since 30 Dec 2026 the reading of the three (readings.crude_with_reserve), which adds the two together by code:
+    # the changes tool gave the two changes and the model, which does no sums, said no combined figure was available.
     "reserve_masks_crude_draw": _look(
-        "get_changes", {"series_ids": ["PET.WCESTUS1.W", "PET.WCSSTUS1.W"], "lookback_days": 28},
-        "changes:PET.WCESTUS1.W,PET.WCSSTUS1.W:28",
+        "get_crude_with_reserve", {"lookback_days": 28}, "crude_with_reserve:28",
         "the contradiction reserve_masks_crude_draw fires (commercial crude is not lower than four weeks ago while "
         "commercial crude and the strategic reserve together are): the reserve's own change over the four weeks, "
-        "beside commercial crude's, says how much of that fall is the reserve's"),
+        "beside commercial crude's and the change of the two together, says how much of that fall is the reserve's"),
 }
 
 

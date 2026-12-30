@@ -90,6 +90,9 @@ How to work
   get_changes (which of several series moved most, by how unusual the move is), get_maintenance (refinery
   maintenance weeks), get_events (scheduled releases), describe_series (what a series is, its coverage and
   where it is used).
+  get_crude_with_reserve (US commercial crude stocks, the Strategic Petroleum Reserve and the two together over
+  the same weeks): a change of US commercial crude stocks is never the whole of US crude; when a tool result
+  lists this call under look_further, make it before you answer.
   Each returns a reading with a key. List every key you used in cites; quote the reading's values in the summary.
 - Three kinds of question are the ones the server's patterns were written for. For them read get_signals (what
   fires now) and get_forming (what is one condition short, and how far off) first, with the series you need,
@@ -334,6 +337,9 @@ def get_latest(ctx: RunContext[Deps], series_ids: list[str]) -> list[Observation
             raise ModelRetry(f"Unknown series_id {sid!r}. Use search_series to find a valid ID.")
         obs = read_fact(ctx.deps.source, sid, None)
         if obs:
+            season = second_look.season_look(sid)   # a storage level owes its season (second_look.season_look)
+            if season:
+                obs = obs.model_copy(update={"look_further": [season]})
             ctx.deps.ledger[(sid, None)] = obs
             ctx.deps.filled.discard((sid, None))   # a tool returned it now: a fact typed for it is held to this
             out.append(obs)
@@ -353,6 +359,9 @@ def get_change(ctx: RunContext[Deps], series_id: str, lookback_days: int) -> Cha
     ch = read_fact(ctx.deps.source, series_id, lookback_days)
     if ch is None:
         raise ModelRetry(f"Not enough history in {series_id} for a {lookback_days}-day change.")
+    # US commercial crude over weeks in which the strategic reserve turned its change round (second_look.reserve_look)
+    if series_id == readings.CRUDE_COMMERCIAL and readings.reserve_turns(ctx.deps.source, lookback_days):
+        ch = ch.model_copy(update={"look_further": [second_look.reserve_look(lookback_days)]})
     ctx.deps.ledger[(series_id, lookback_days)] = ch
     ctx.deps.filled.discard((series_id, lookback_days))
     return ch
@@ -399,6 +408,12 @@ def _keep(ctx: RunContext[Deps], reading: Reading | None, why: str) -> Reading:
     # question is about (second_look.looks): the question is the run's own prompt, never a tool argument
     reading.look_further = second_look.looks(
         reading, question=memory.new_question(ctx.prompt) if isinstance(ctx.prompt, str) else None)
+    # a reading that says commercial crude's change, while the reserve turns that change round: the three together
+    days = second_look.crude_change_days(reading)
+    if days and readings.reserve_turns(ctx.deps.source, days):
+        look = second_look.reserve_look(days)
+        if all(look["key"] != seen["key"] for seen in reading.look_further):
+            reading.look_further.append(look)
     ctx.deps.readings[reading.key] = reading
     return reading
 
@@ -490,11 +505,30 @@ def get_eia_outlook(ctx: RunContext[Deps],
     month as the title writes it ("the edition of 2026-12"): that month is when EIA published, not when anything
     happened in the market. Do not compare it with the IEA's or OPEC's figures unless you read those too.
     Say which way every difference goes, in words the reading uses: "revised up by", "revised down by", "raised",
-    "cut", "a rise of", "a fall of". Write "a rise of 1.91", never "growth of 1.91"."""
+    "cut", "a rise of", "a fall of". Write "a rise of 1.91 from one year to the next", never "growth of 1.91" and
+    never "growth of a rise of". Where the text says a figure is unchanged, say unchanged: never "a fall of 0.00"
+    or "revised down by 0.00"."""
     _emit(ctx, "get_eia_outlook", {"what": what, "year": year})
     return _keep(ctx, readings.eia_outlook(ctx.deps.source, what, year),
                  f"EIA's newest outlook has no figure for {what} in {year or 'the year it looks to'}, or its newest edition "
                  "is more than two months old.")
+
+
+@agent.tool
+def get_crude_with_reserve(ctx: RunContext[Deps], lookback_days: int = 28) -> Reading:
+    """US commercial crude stocks, the Strategic Petroleum Reserve and the two together: each level on the latest
+    weekly report and its change over `lookback_days` (28 = four weeks; 7, 91 or 365 for another stretch), with a
+    sentence on whether counting the reserve turns the change round. Use for 'what does total crude including the
+    SPR show', 'how much did the reserve fall', 'did the SPR release end up in commercial stocks', and beside any
+    change of US commercial crude stocks you are about to say. When its text says the reserve turns the change
+    round, give all three changes in the summary and never the commercial one alone. The data does not show where
+    the reserve's barrels went: never say that a release supplied, caused or explains a commercial build; code adds
+    that sentence itself. Its figures are in thousand barrels."""
+    _emit(ctx, "get_crude_with_reserve", {"lookback_days": lookback_days})
+    if not 7 <= lookback_days <= 1830:
+        raise ModelRetry("lookback_days is between 7 and 1830 (28 = four weeks).")
+    return _keep(ctx, readings.crude_with_reserve(ctx.deps.source, lookback_days),
+                 "EIA's weekly commercial crude stocks or the Strategic Petroleum Reserve lack a report on one of the two dates.")
 
 
 @agent.tool
@@ -652,7 +686,11 @@ def get_stats(ctx: RunContext[Deps], series_id: str, years: int = 3) -> Reading:
 @agent.tool
 def get_volatility(ctx: RunContext[Deps], series_id: str, window: int = 20, years: int = 3) -> Reading:
     """Annualised volatility of a price: rolling over `window` observations and from a GARCH(1,1) model, latest
-    value. Use for 'how volatile is', 'has volatility picked up'. The server's ES.Volatility."""
+    value. Use for 'how volatile is', 'has volatility picked up'. The server's ES.Volatility.
+    It also says where the latest rolling value stands among the rolling values of its own window:
+    history.percentile (0 = the lowest of the window, 100 = the highest) with the window's low, median and high in
+    percent. Give that rank whenever you call the volatility high, low or usual, and say it is of the last `years`
+    years; it ranks the level, it does not say whether volatility rose."""
     return engine.volatility_for_model(_server(   # the page gets the whole reading (engine.volatility_for_model)
         ctx, "get_volatility", {"series_id": series_id, "window": window, "years": years},
         lambda: engine.volatility(ctx.deps.source, series_id, years, window=window)))
@@ -669,7 +707,9 @@ def get_returns(ctx: RunContext[Deps], series_id: str, years: int = 3) -> Readin
 @agent.tool
 def get_correlation(ctx: RunContext[Deps], series_ids: list[str], years: int = 3) -> Reading:
     """Pairwise correlation of 2 to 8 series over their common dates in the last `years` years. Prefer series
-    of one frequency. The server's ES.Corr."""
+    of one frequency. The server's ES.Corr. It correlates the LEVELS, the prices as they are, not the day-to-day
+    changes: say "the correlation of the two price levels"; never say it measures daily moves, returns or how the
+    two move day to day."""
     return _server(ctx, "get_correlation", {"series_ids": series_ids, "years": years},
                    lambda: engine.correlation(ctx.deps.source, series_ids, years))
 
@@ -677,7 +717,9 @@ def get_correlation(ctx: RunContext[Deps], series_ids: list[str], years: int = 3
 @agent.tool
 def get_rolling_correlation(ctx: RunContext[Deps], series_a: str, series_b: str, window: int = 90, years: int = 3) -> Reading:
     """How the correlation of two series has moved: over the whole window, now (the last `window`
-    observations), and its low and high. Use for 'has the link between A and B broken down'. ES.RollingCorr."""
+    observations), and its low and high. Use for 'has the link between A and B broken down'. ES.RollingCorr.
+    It correlates the LEVELS, the prices as they are, not the day-to-day changes: say "the correlation of the two
+    price levels"; never say it measures daily moves, returns or how the two move day to day."""
     return _server(ctx, "get_rolling_correlation", {"series_a": series_a, "series_b": series_b, "window": window, "years": years},
                    lambda: engine.rolling_correlation(ctx.deps.source, series_a, series_b, years, window=window))
 
@@ -823,7 +865,9 @@ def get_arbitrage_scenario(ctx: RunContext[Deps], brent_change: float = 0, wti_c
                            freight_change_pct: float = 0) -> Reading:
     """What if, for the US crude to Europe arbitrage: Brent and WTI change in dollars per barrel (plus or minus,
     up to 50), freight in percent (up to 90). Returns the observed score and the score under the change, both
-    computed in code. Hypothetical: say so. Use for 'what if freight fell 20%', 'would it open if Brent rose 5'."""
+    computed in code. Hypothetical: say so. Use for 'what if freight fell 20%', 'would it open if Brent rose 5'.
+    It moves a score of price signs: it cannot say that an arbitrage would open or stay closed, so give no such
+    verdict; say how the score would move and which side of zero it would be on."""
     args = {"brent_change": brent_change, "wti_change": wti_change, "freight_change_pct": freight_change_pct}
     _emit(ctx, "get_arbitrage_scenario", args)
     return _keep(ctx, readings.arbitrage_scenario(ctx.deps.source, "us_crude_to_europe", **args),
@@ -899,7 +943,10 @@ def get_arbitrage(ctx: RunContext[Deps], route: Literal["us_crude_to_europe", "d
     WTI on futures of one delivery month and its percentile, a tanker freight proxy and its percentile, the
     Brent curve slope, a score from -2 to +2, and the spot spread beside the futures spread.
     distillate_us_to_europe: ICE gasoil against New York Harbor diesel in dollars per gallon, with its percentile.
-    Neither includes route freight rates or physical differentials; say so."""
+    Neither includes route freight rates or physical differentials; say so.
+    This reading cannot say whether an arbitrage is open. Open your answer with that limit (the reading's first
+    sentence, in your own words), then say which way each price sign points. Never say the arbitrage is open,
+    closed, shut or not open, "on this indicator" or otherwise: give no verdict."""
     _emit(ctx, "get_arbitrage", {"route": route})
     return _keep(ctx, readings.arbitrage(ctx.deps.source, route), f"Not enough recent data for {route}.")
 
@@ -923,6 +970,9 @@ def code_caveats(source: DataSource, answer: DeskAnswer, asked: str | None = Non
         if limit and (today - s.period).days > limit and str(s.period) not in stale:
             out.append(f"Not current as of {today}: the spread {s.series_a} minus {s.series_b} is for {s.period} "
                        f"({(today - s.period).days} days ago), the latest date both series have.")
+    # what the data does not show about the reserve's barrels, under every answer that cites that reading
+    out += list(dict.fromkeys(readings.RESERVE_CAUSE[r.values["reserve_change"] < 0] for r in answer.readings
+                              if r.key.startswith("crude_with_reserve:") and r.values.get("reserve_change")))
     coming = releases.line(source, list(dict.fromkeys(used)))
     estimate = readings.estimates(source, shown_series(answer))
     positions = readings.position_counts(position_series(answer))
@@ -1143,7 +1193,10 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
     answer.cites = [r.key for r in answer.readings]
     # The second look. A cited reading that shows a signal firing names the looks it calls for (second_look.py); an
     # answer written without them is sent back to take them, and one that took them must report them.
-    not_made, not_told = second_look.owed(answer.readings, ctx.deps.looked, ctx.deps.readings, answer.cites)
+    # ... and a fact whose tool result named a look (a change of commercial crude that the reserve turns round)
+    fact_looks = [src for f in answer.facts if (src := ctx.deps.ledger.get((f.series_id, f.lookback_days))) is not None
+                  and getattr(src, "look_further", None)]
+    not_made, not_told = second_look.owed([*answer.readings, *fact_looks], ctx.deps.looked, ctx.deps.readings, answer.cites)
     if not_made:
         problems.append("A signal or a contradiction fired in a reading you cite. That is a reason to look again before answering, not a "
                         "conclusion. Make these calls first, then answer and say what they showed: "
@@ -1152,6 +1205,22 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
     elif not_told:
         problems.append(f"You took a second look and left it out: add {not_told} to cites and say in a sentence what each "
                         "showed.")
+    # The reading of crude with the reserve says the reserve turns the change round: the summary says so. A look that
+    # is cited and not spoken of was the gap in two reviewed answers (the outside review, 27 Dec 2026: "the validator
+    # checks that looks were taken and cited, not that the answer speaks of them").
+    for r in answer.readings:
+        if r.key.startswith("crude_with_reserve:") and r.values.get("reserve_turns_it") \
+                and not (prose.RESERVE_NAMED.search(answer.summary or "")
+                         and prose.quotes_value(answer.summary or "", r.values["together_change"])):
+            problems.append("The reading of crude stocks with the reserve says the reserve turns the change round. Say in the "
+                            "summary the change of commercial crude, of the Strategic Petroleum Reserve and of the two together "
+                            f"({r.values['commercial_change']:+,.0f}, {r.values['reserve_change']:+,.0f} and "
+                            f"{r.values['together_change']:+,.0f} thousand barrels), in words that say which way each went.")
+    # An answer that is the arbitrage reading and nothing else opens with what that reading cannot say (question 064
+    # of the adviser's review opened with a verdict and gave the limits after; readings.ARB_LIMIT)
+    if not prose.arbitrage_limit_first(answer):
+        problems.append("Open the summary with what this reading cannot say (whether the arbitrage is open: the data holds no "
+                        "route freight rate, no port costs and no physical differentials), then say which way each price sign points.")
     # A spread the tool returned is copied in whole, so its code-written history and note come with it.
     answer.spreads = [
         src if (src := ctx.deps.spreads.get((s.series_a, s.series_b))) and s.period == src.period

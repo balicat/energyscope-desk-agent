@@ -62,7 +62,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "The futures spread has been above the 90th percentile line (6.73) since 2026-09-08, 73 days, allowing for brief dips back. The previous spell was from 2026-04-23 to 2026-05-19 (26 days), reaching 8.30. The freight proxy has been above the 90th percentile line (268.00) since 2026-07-31, 112 days, allowing for brief dips back. There is no earlier spell beyond that line in the window. Spot prices are published days later than futures. On 2026-11-17, the latest date with both, spot Brent minus spot WTI was 3.41 (percentile 33.9 of its last three years) while the 2027-01 futures spread was 8.49. The 5.08 difference is the gap between spot and futures in each market: spot Brent stood 0.20 below its 2027-01 future and spot WTI 4.88 above its own.",
+    "context": "This reading cannot say whether the arbitrage is open: the data holds no route freight rate, no port costs and no physical differentials. It shows which way three price signs point. The futures spread has been above the 90th percentile line (6.73) since 2026-09-08, 73 days, allowing for brief dips back. The previous spell was from 2026-04-23 to 2026-05-19 (26 days), reaching 8.30. The freight proxy has been above the 90th percentile line (268.00) since 2026-07-31, 112 days, allowing for brief dips back. There is no earlier spell beyond that line in the window. Spot prices are published days later than futures. On 2026-11-17, the latest date with both, spot Brent minus spot WTI was 3.41 (percentile 33.9 of its last three years) while the 2027-01 futures spread was 8.49. The 5.08 difference is the gap between spot and futures in each market: spot Brent stood 0.20 below its 2027-01 future and spot WTI 4.88 above its own.",
     "counter": "",
     "hypothetical": false,
     "key": "arb:us_crude_to_europe",
@@ -117,12 +117,15 @@
    }
   ],
   "spreads": [],
-  "summary": "US crude to Europe, price indicator: Brent-WTI on 2027-01 futures, tanker freight proxy, Brent curve on 2026-11-20: brent 92.56, wti 83.62, brent_minus_wti 8.94, spread_percentile 96.70, spread_observations 755.00, freight_proxy 745.77, freight_percentile 96.00, curve_M1 92.56, curve_M12 77.30, curve_M12_minus_M1 -15.26, score -0.66, percentile_years 3.00, spread_p10 3.61, spread_p90 6.73, spread_spell_days 73.00, spread_previous_spell_days 26.00, spread_previous_spell_extreme 8.30, spread_days_since_previous_spell 185.00, freight_p10 10.81, freight_p90 268.00, freight_spell_days 112.00, spot_brent 92.94, spot_wti 89.53, spot_brent_minus_wti 3.41, spot_spread_percentile 33.90, futures_spread_on_spot_date 8.49, spot_minus_futures_spread -5.08, spot_brent_minus_its_future -0.20, spot_wti_minus_its_future 4.88."
+  "summary": "This reading cannot say whether the arbitrage is open: the data holds no route freight rate, no port costs and no physical differentials. US crude to Europe, price indicator: Brent-WTI on 2027-01 futures, tanker freight proxy, Brent curve on 2026-11-20: brent 92.56, wti 83.62, brent_minus_wti 8.94, spread_percentile 96.70, spread_observations 755.00, freight_proxy 745.77, freight_percentile 96.00, curve_M1 92.56, curve_M12 77.30, curve_M12_minus_M1 -15.26, score -0.66, percentile_years 3.00, spread_p10 3.61, spread_p90 6.73, spread_spell_days 73.00, spread_previous_spell_days 26.00, spread_previous_spell_extreme 8.30, spread_days_since_previous_spell 185.00, freight_p10 10.81, freight_p90 268.00, freight_spell_days 112.00, spot_brent 92.94, spot_wti 89.53, spot_brent_minus_wti 3.41, spot_spread_percentile 33.90, futures_spread_on_spot_date 8.49, spot_minus_futures_spread -5.08, spot_brent_minus_its_future -0.20, spot_wti_minus_its_future 4.88."
  },
  "balance_crude": {
-  "caveats": [],
+  "caveats": [
+   "The data does not show where the barrels that left the reserve went."
+  ],
   "cites": [
-   "balance:crude"
+   "balance:crude",
+   "crude_with_reserve:28"
   ],
   "facts": [],
   "readings": [
@@ -131,7 +134,16 @@
     "counter": "",
     "hypothetical": false,
     "key": "balance:crude",
-    "look_further": [],
+    "look_further": [
+     {
+      "args": {
+       "lookback_days": 28
+      },
+      "key": "crude_with_reserve:28",
+      "tool": "get_crude_with_reserve",
+      "why": "over these weeks commercial crude and the Strategic Petroleum Reserve together moved the other way from commercial crude alone: give the change of commercial crude, of the reserve and of the two together, never the first alone"
+     }
+    ],
     "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks. A flow that trends reads above or below usual for that reason alone: see the column against last year.",
     "period": "2026-11-13",
     "request": null,
@@ -247,10 +259,53 @@
      "usual_years": 5.0,
      "window_weeks": 4.0
     }
+   },
+   {
+    "context": "Over the four weeks from 2026-10-16 to 2026-11-13 US commercial crude stocks rose by 5,280 thousand barrels, to 417,797. The Strategic Petroleum Reserve fell by 6,322, to 276,361. Commercial crude and the reserve together fell by 1,042, to 694,158. Counted with the reserve, US crude stocks fell over that stretch, where commercial stocks alone rose: say all three changes. The data does not show where the barrels that left the reserve went.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "crude_with_reserve:28",
+    "look_further": [],
+    "note": "Commercial crude stocks are EIA's ending stocks excluding the Strategic Petroleum Reserve; the reserve is the government's own stock. The third line is the sum of the two, worked out here. A release from the reserve reaches refiners, exporters or commercial tanks, and nothing in these two series says which.",
+    "period": "2026-11-13",
+    "request": null,
+    "series_ids": [
+     "PET.WCESTUS1.W",
+     "PET.WCSSTUS1.W"
+    ],
+    "table": [],
+    "title": "US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together",
+    "units": "Thousand Barrels",
+    "value_units": {
+     "commercial": "Thousand Barrels",
+     "commercial_before": "Thousand Barrels",
+     "commercial_change": "Thousand Barrels",
+     "lookback_days": "days",
+     "reserve": "Thousand Barrels",
+     "reserve_before": "Thousand Barrels",
+     "reserve_change": "Thousand Barrels",
+     "reserve_turns_it": "1",
+     "together": "Thousand Barrels",
+     "together_before": "Thousand Barrels",
+     "together_change": "Thousand Barrels"
+    },
+    "values": {
+     "commercial": 417797.0,
+     "commercial_before": 412517.0,
+     "commercial_change": 5280.0,
+     "lookback_days": 28.0,
+     "reserve": 276361.0,
+     "reserve_before": 282683.0,
+     "reserve_change": -6322.0,
+     "reserve_turns_it": 1.0,
+     "together": 694158.0,
+     "together_before": 695200.0,
+     "together_change": -1042.0
+    }
    }
   ],
   "spreads": [],
-  "summary": "Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00."
+  "summary": "Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00. US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together on 2026-11-13: commercial 417797.00, commercial_before 412517.00, commercial_change up 5280.00, reserve 276361.00, reserve_before 282683.00, reserve_change down 6322.00, together 694158.00, together_before 695200.00, together_change down 1042.00, reserve_turns_it 1.00, lookback_days 28.00."
  },
  "brent_curve": {
   "caveats": [],
@@ -371,7 +426,7 @@
   "facts": [],
   "readings": [
    {
-    "context": "Window 2023-11-21 to 2026-11-17. Latest row: period 2026-11-17, correlation 0.850021.",
+    "context": "Window 2023-11-21 to 2026-11-17. Latest row: period 2026-11-17, correlation 0.850021. This is the correlation of the two series' LEVELS over the window, the values as they are, not of their day-to-day changes: two prices that trend together score high on it whether or not their daily moves line up.",
     "counter": "",
     "hypothetical": false,
     "key": "rolling_correlation:PET.RWTC.D,PET.RBRTE.D:3:90",
@@ -394,7 +449,7 @@
      "PET.RBRTE.D"
     ],
     "table": [],
-    "title": "Cushing, OK WTI Spot Price FOB, Daily and Europe Brent Spot Price FOB, Daily: rolling correlation, last 3 years",
+    "title": "Cushing, OK WTI Spot Price FOB, Daily and Europe Brent Spot Price FOB, Daily: rolling correlation of the levels, last 3 years",
     "units": "correlation coefficient",
     "value_units": {
      "current_correlation": "1",
@@ -417,7 +472,7 @@
    }
   ],
   "spreads": [],
-  "summary": "Cushing, OK WTI Spot Price FOB, Daily and Europe Brent Spot Price FOB, Daily: rolling correlation, last 3 years on 2026-11-17: observations 736.00, window 90.00, overall_correlation 0.96, current_correlation 0.85, min_correlation 0.83, max_correlation 0.99, mean_correlation 0.95, years 3.00."
+  "summary": "Cushing, OK WTI Spot Price FOB, Daily and Europe Brent Spot Price FOB, Daily: rolling correlation of the levels, last 3 years on 2026-11-17: observations 736.00, window 90.00, overall_correlation 0.96, current_correlation 0.85, min_correlation 0.83, max_correlation 0.99, mean_correlation 0.95, years 3.00."
  },
  "brent_wti_spread": {
   "caveats": [],
@@ -502,12 +557,14 @@
  },
  "crude_tight": {
   "caveats": [
-   "Against the balance of the evidence: fund positioning in WTI (sentiment, not counted) reads loose (percentile 6.78)."
+   "Against the balance of the evidence: fund positioning in WTI (sentiment, not counted) reads loose (percentile 6.78).",
+   "The data does not show where the barrels that left the reserve went."
   ],
   "cites": [
    "evidence:crude_tightness",
    "record:crude_undersupplied",
-   "balance:crude"
+   "balance:crude",
+   "crude_with_reserve:28"
   ],
   "facts": [],
   "readings": [
@@ -532,6 +589,14 @@
       "key": "balance:crude",
       "tool": "get_balance",
       "why": "US crude stocks are low for the season: which flows (production, imports, runs or demand, exports) put the barrels there"
+     },
+     {
+      "args": {
+       "lookback_days": 28
+      },
+      "key": "crude_with_reserve:28",
+      "tool": "get_crude_with_reserve",
+      "why": "over these weeks commercial crude and the Strategic Petroleum Reserve together moved the other way from commercial crude alone: give the change of commercial crude, of the reserve and of the two together, never the first alone"
      }
     ],
     "note": "The evidence points to a tight market: all three groups of physical evidence read tight. Each group's verdict is decided by code, and the table gives the reason: a server signal that fires inside a group decides it, two that disagree leave it neutral, and with none firing the group reads tight or loose only when more than half of its lines do (the lines inside a group measure nearly the same thing, so groups are counted, not lines). Fund positioning is sentiment: it reads loose and is shown but not counted. Each line states its threshold. The lines scored by the server's signals use the server's metric and its signals' verdict, the same as the server's signal reading, and mark extremes; the others have no server signal and, where eight years of history exist, say how often they have read tight and loose, so a line that usually fires can be discounted. It covers the futures curves and US data, not the world balance, and it is not a forecast. Whether a high crack spread is evidence of crude tightness is a judgement, not a threshold. Without that line, refining demand reads tight and the evidence points to a tight market, so today's verdict does not depend on it.",
@@ -743,7 +808,16 @@
     "counter": "",
     "hypothetical": false,
     "key": "balance:crude",
-    "look_further": [],
+    "look_further": [
+     {
+      "args": {
+       "lookback_days": 28
+      },
+      "key": "crude_with_reserve:28",
+      "tool": "get_crude_with_reserve",
+      "why": "over these weeks commercial crude and the Strategic Petroleum Reserve together moved the other way from commercial crude alone: give the change of commercial crude, of the reserve and of the two together, never the first alone"
+     }
+    ],
     "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks. A flow that trends reads above or below usual for that reason alone: see the column against last year.",
     "period": "2026-11-13",
     "request": null,
@@ -859,17 +933,63 @@
      "usual_years": 5.0,
      "window_weeks": 4.0
     }
+   },
+   {
+    "context": "Over the four weeks from 2026-10-16 to 2026-11-13 US commercial crude stocks rose by 5,280 thousand barrels, to 417,797. The Strategic Petroleum Reserve fell by 6,322, to 276,361. Commercial crude and the reserve together fell by 1,042, to 694,158. Counted with the reserve, US crude stocks fell over that stretch, where commercial stocks alone rose: say all three changes. The data does not show where the barrels that left the reserve went.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "crude_with_reserve:28",
+    "look_further": [],
+    "note": "Commercial crude stocks are EIA's ending stocks excluding the Strategic Petroleum Reserve; the reserve is the government's own stock. The third line is the sum of the two, worked out here. A release from the reserve reaches refiners, exporters or commercial tanks, and nothing in these two series says which.",
+    "period": "2026-11-13",
+    "request": null,
+    "series_ids": [
+     "PET.WCESTUS1.W",
+     "PET.WCSSTUS1.W"
+    ],
+    "table": [],
+    "title": "US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together",
+    "units": "Thousand Barrels",
+    "value_units": {
+     "commercial": "Thousand Barrels",
+     "commercial_before": "Thousand Barrels",
+     "commercial_change": "Thousand Barrels",
+     "lookback_days": "days",
+     "reserve": "Thousand Barrels",
+     "reserve_before": "Thousand Barrels",
+     "reserve_change": "Thousand Barrels",
+     "reserve_turns_it": "1",
+     "together": "Thousand Barrels",
+     "together_before": "Thousand Barrels",
+     "together_change": "Thousand Barrels"
+    },
+    "values": {
+     "commercial": 417797.0,
+     "commercial_before": 412517.0,
+     "commercial_change": 5280.0,
+     "lookback_days": 28.0,
+     "reserve": 276361.0,
+     "reserve_before": 282683.0,
+     "reserve_change": -6322.0,
+     "reserve_turns_it": 1.0,
+     "together": 694158.0,
+     "together_before": 695200.0,
+     "together_change": -1042.0
+    }
    }
   ],
   "spreads": [],
-  "summary": "Is the crude market tight? Evidence for and against, in groups on 2026-11-20: groups_counted 3.00, groups_tight 3.00, groups_loose 0.00, groups_neutral 0.00, groups_needed_for_a_balance 2.00, lines 10.00, structure_group_verdict 1.00, stocks_group_verdict 1.00, refining_group_verdict 1.00, sentiment_group_verdict -1.00, wti_M1_minus_M12 11.01, wti_slope_pct 13.09, wti_front_above_fourth_month_share_pct 62.40, wti_curve_verdict 1.00, wti_spot_minus_its_future 4.88, wti_spot_premium_verdict 1.00, brent_spot_minus_its_future -0.20, brent_spot_premium_verdict 0.00, us_stocks_4w_change up 5280.00, us_stocks_4w_usual_change up 5492.20, us_stocks_4w_gap_pct -0.05, us_stocks_4w_tight_share_pct 24.50, us_stocks_4w_loose_share_pct 21.80, us_stocks_4w_verdict 0.00, metric.m1_m12 -15.26, steep_backwardation.threshold -10.00, steep_contango.threshold 5.00, brent_curve_verdict 1.00, metric.crude_seasonal_pctl 0.00, crude_undersupplied.threshold 20.00, crude_oversupplied.threshold 80.00, us_stocks_verdict 1.00, cushing_tight.threshold -2.00, cushing_full.threshold 2.00, cushing_stocks_verdict 0.00, metric.refinery_util 95.70, refinery_strong.threshold 92.00, refinery_weak.threshold 85.00, refinery_utilisation_verdict 1.00, metric.crack_321_z 0.07, crack_extreme.threshold 3.00, crack_verdict 0.00, metric.wti_mm_pctl 6.78, wti_specs_extended.threshold 90.00, wti_specs_short.threshold 10.00, fund_positioning_verdict -1.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00."
+  "summary": "Is the crude market tight? Evidence for and against, in groups on 2026-11-20: groups_counted 3.00, groups_tight 3.00, groups_loose 0.00, groups_neutral 0.00, groups_needed_for_a_balance 2.00, lines 10.00, structure_group_verdict 1.00, stocks_group_verdict 1.00, refining_group_verdict 1.00, sentiment_group_verdict -1.00, wti_M1_minus_M12 11.01, wti_slope_pct 13.09, wti_front_above_fourth_month_share_pct 62.40, wti_curve_verdict 1.00, wti_spot_minus_its_future 4.88, wti_spot_premium_verdict 1.00, brent_spot_minus_its_future -0.20, brent_spot_premium_verdict 0.00, us_stocks_4w_change up 5280.00, us_stocks_4w_usual_change up 5492.20, us_stocks_4w_gap_pct -0.05, us_stocks_4w_tight_share_pct 24.50, us_stocks_4w_loose_share_pct 21.80, us_stocks_4w_verdict 0.00, metric.m1_m12 -15.26, steep_backwardation.threshold -10.00, steep_contango.threshold 5.00, brent_curve_verdict 1.00, metric.crude_seasonal_pctl 0.00, crude_undersupplied.threshold 20.00, crude_oversupplied.threshold 80.00, us_stocks_verdict 1.00, cushing_tight.threshold -2.00, cushing_full.threshold 2.00, cushing_stocks_verdict 0.00, metric.refinery_util 95.70, refinery_strong.threshold 92.00, refinery_weak.threshold 85.00, refinery_utilisation_verdict 1.00, metric.crack_321_z 0.07, crack_extreme.threshold 3.00, crack_verdict 0.00, metric.wti_mm_pctl 6.78, wti_specs_extended.threshold 90.00, wti_specs_short.threshold 10.00, fund_positioning_verdict -1.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00. US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together on 2026-11-13: commercial 417797.00, commercial_before 412517.00, commercial_change up 5280.00, reserve 276361.00, reserve_before 282683.00, reserve_change down 6322.00, together 694158.00, together_before 695200.00, together_change down 1042.00, reserve_turns_it 1.00, lookback_days 28.00."
  },
  "crude_vs_5y": {
-  "caveats": [],
+  "caveats": [
+   "The data does not show where the barrels that left the reserve went."
+  ],
   "cites": [
    "seasonal:PET.WCESTUS1.W:5",
    "record:crude_undersupplied",
-   "balance:crude"
+   "balance:crude",
+   "crude_with_reserve:28"
   ],
   "facts": [],
   "readings": [
@@ -1043,7 +1163,16 @@
     "counter": "",
     "hypothetical": false,
     "key": "balance:crude",
-    "look_further": [],
+    "look_further": [
+     {
+      "args": {
+       "lookback_days": 28
+      },
+      "key": "crude_with_reserve:28",
+      "tool": "get_crude_with_reserve",
+      "why": "over these weeks commercial crude and the Strategic Petroleum Reserve together moved the other way from commercial crude alone: give the change of commercial crude, of the reserve and of the two together, never the first alone"
+     }
+    ],
     "note": "Flows are averages over four weekly reports; usual is the same four weeks of the previous five years. An effect is a flow's difference from usual, times the days of the window, signed as it acts on stocks. A flow that trends reads above or below usual for that reason alone: see the column against last year.",
     "period": "2026-11-13",
     "request": null,
@@ -1159,10 +1288,53 @@
      "usual_years": 5.0,
      "window_weeks": 4.0
     }
+   },
+   {
+    "context": "Over the four weeks from 2026-10-16 to 2026-11-13 US commercial crude stocks rose by 5,280 thousand barrels, to 417,797. The Strategic Petroleum Reserve fell by 6,322, to 276,361. Commercial crude and the reserve together fell by 1,042, to 694,158. Counted with the reserve, US crude stocks fell over that stretch, where commercial stocks alone rose: say all three changes. The data does not show where the barrels that left the reserve went.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "crude_with_reserve:28",
+    "look_further": [],
+    "note": "Commercial crude stocks are EIA's ending stocks excluding the Strategic Petroleum Reserve; the reserve is the government's own stock. The third line is the sum of the two, worked out here. A release from the reserve reaches refiners, exporters or commercial tanks, and nothing in these two series says which.",
+    "period": "2026-11-13",
+    "request": null,
+    "series_ids": [
+     "PET.WCESTUS1.W",
+     "PET.WCSSTUS1.W"
+    ],
+    "table": [],
+    "title": "US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together",
+    "units": "Thousand Barrels",
+    "value_units": {
+     "commercial": "Thousand Barrels",
+     "commercial_before": "Thousand Barrels",
+     "commercial_change": "Thousand Barrels",
+     "lookback_days": "days",
+     "reserve": "Thousand Barrels",
+     "reserve_before": "Thousand Barrels",
+     "reserve_change": "Thousand Barrels",
+     "reserve_turns_it": "1",
+     "together": "Thousand Barrels",
+     "together_before": "Thousand Barrels",
+     "together_change": "Thousand Barrels"
+    },
+    "values": {
+     "commercial": 417797.0,
+     "commercial_before": 412517.0,
+     "commercial_change": 5280.0,
+     "lookback_days": 28.0,
+     "reserve": 276361.0,
+     "reserve_before": 282683.0,
+     "reserve_change": -6322.0,
+     "reserve_turns_it": 1.0,
+     "together": 694158.0,
+     "together_before": 695200.0,
+     "together_change": -1042.0
+    }
    }
   ],
   "spreads": [],
-  "summary": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 417797.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 433637.20, seasonal_min 424155.00, seasonal_max 448054.00, seasonal_std 8845.66, delta_vs_avg -15840.20, pct_vs_avg -3.65, zscore -1.79, percentile 0.00, range_position -0.27, value_in_2021 434020.00, value_in_2022 431665.00, value_in_2023 448054.00, value_in_2024 430292.00, value_in_2025 424155.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00."
+  "summary": "U.S. Ending Stocks excluding SPR of Crude Oil, Weekly: latest against the same time of year, previous 5 years on 2026-11-13: current_value 417797.00, lookback_years 5.00, years_of_history 5.00, seasonal_avg 433637.20, seasonal_min 424155.00, seasonal_max 448054.00, seasonal_std 8845.66, delta_vs_avg -15840.20, pct_vs_avg -3.65, zscore -1.79, percentile 0.00, range_position -0.27, value_in_2021 434020.00, value_in_2022 431665.00, value_in_2023 448054.00, value_in_2024 430292.00, value_in_2025 424155.00. What followed the earlier times: US commercial crude stocks below every level of the same week in the previous five years on 2026-11-13: episode_count 17.00, holds_now 1.00, episode_gap_days 35.00, after_1w.trading_days 5.00, after_1w.median_change_pct down 0.42, after_1w.usual_median_change_pct up 0.34, after_1w.higher_share_pct 47.00, after_1w.episode_count 17.00, after_1w.separate_count 17.00, after_2w.trading_days 10.00, after_2w.median_change_pct up 0.49, after_2w.usual_median_change_pct up 0.49, after_2w.higher_share_pct 53.00, after_2w.episode_count 17.00, after_2w.separate_count 17.00, after_1m.trading_days 21.00, after_1m.median_change_pct up 0.11, after_1m.usual_median_change_pct up 0.86, after_1m.higher_share_pct 53.00, after_1m.episode_count 17.00, after_1m.separate_count 17.00, after_3m.trading_days 63.00, after_3m.median_change_pct up 3.10, after_3m.usual_median_change_pct up 2.04, after_3m.higher_share_pct 69.00, after_3m.episode_count 16.00, after_3m.separate_count 14.00. Where the barrels went: US commercial crude oil, the last four weekly reports against the usual on 2026-11-13: stock_change_4w up 5280.00, usual_stock_change_4w up 5492.00, swing_vs_usual -212.00, window_weeks 4.00, usual_years 5.00, production_4w 14010.00, production_usual 12775.00, production_vs_usual 1235.00, imports_4w 6256.00, imports_usual 6223.00, imports_vs_usual 33.00, refinery_runs_4w 16804.00, refinery_runs_usual 15756.00, refinery_runs_vs_usual 1048.00, exports_4w 4118.00, exports_usual 3874.00, exports_vs_usual 244.00. US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together on 2026-11-13: commercial 417797.00, commercial_before 412517.00, commercial_change up 5280.00, reserve 276361.00, reserve_before 282683.00, reserve_change down 6322.00, together 694158.00, together_before 695200.00, together_change down 1042.00, reserve_turns_it 1.00, lookback_days 28.00."
  },
  "cushing_4w": {
   "caveats": [],
@@ -2108,7 +2280,9 @@
  },
  "eu_gas_storage": {
   "caveats": [],
-  "cites": [],
+  "cites": [
+   "seasonal:AGSI.EU.FULL_PCT.D:5"
+  ],
   "facts": [
    {
     "also": {},
@@ -2124,9 +2298,68 @@
     "units": "%"
    }
   ],
-  "readings": [],
+  "readings": [
+   {
+    "context": "Same week (week=47) in each of 5 earlier years: 2021 70.3457, 2022 94.31, 2023 98.0371, 2024 88.9014, 2025 80.1229. The latest value is below the range of those years. delta_vs_avg = latest minus the average; pct_vs_avg = that difference in percent of the average.",
+    "counter": "",
+    "hypothetical": false,
+    "key": "seasonal:AGSI.EU.FULL_PCT.D:5",
+    "look_further": [],
+    "note": "below the range",
+    "period": "2026-11-19",
+    "request": {
+     "action": "seasonal",
+     "body": {
+      "end": "2026-11-19",
+      "lookback_years": 5,
+      "series": "AGSI.EU.FULL_PCT.D"
+     },
+     "tool": "seasonal"
+    },
+    "series_ids": [
+     "AGSI.EU.FULL_PCT.D"
+    ],
+    "table": [],
+    "title": "European Union gas storage \u2014 storage fullness (gas in storage / working gas volume): latest against the same time of year, previous 5 years",
+    "units": "%",
+    "value_units": {
+     "current_value": "%",
+     "delta_vs_avg": "%",
+     "range_position": "1",
+     "seasonal_avg": "%",
+     "seasonal_max": "%",
+     "seasonal_min": "%",
+     "seasonal_std": "%",
+     "value_in_2021": "%",
+     "value_in_2022": "%",
+     "value_in_2023": "%",
+     "value_in_2024": "%",
+     "value_in_2025": "%",
+     "zscore": "1"
+    },
+    "values": {
+     "current_value": 69.61,
+     "delta_vs_avg": -16.733429,
+     "lookback_years": 5.0,
+     "pct_vs_avg": -19.380084,
+     "percentile": 0.0,
+     "range_position": -0.026568,
+     "seasonal_avg": 86.343429,
+     "seasonal_max": 98.037143,
+     "seasonal_min": 70.345714,
+     "seasonal_std": 11.195702,
+     "value_in_2021": 70.345714,
+     "value_in_2022": 94.31,
+     "value_in_2023": 98.037143,
+     "value_in_2024": 88.901429,
+     "value_in_2025": 80.122857,
+     "years_of_history": 5.0,
+     "zscore": -1.49463
+    }
+   }
+  ],
   "spreads": [],
-  "summary": "European Union gas storage \u2014 storage fullness (gas in storage / working gas volume) was 69.59 % on 2026-11-19."
+  "summary": "European Union gas storage \u2014 storage fullness (gas in storage / working gas volume) was 69.59 % on 2026-11-19. European Union gas storage \u2014 storage fullness (gas in storage / working gas volume): latest against the same time of year, previous 5 years on 2026-11-19: current_value 69.61, lookback_years 5.00, years_of_history 5.00, seasonal_avg 86.34, seasonal_min 70.35, seasonal_max 98.04, seasonal_std 11.20, delta_vs_avg -16.73, pct_vs_avg -19.38, zscore -1.49, percentile 0.00, range_position -0.03, value_in_2021 70.35, value_in_2022 94.31, value_in_2023 98.04, value_in_2024 88.90, value_in_2025 80.12."
  },
  "executives_wti": {
   "caveats": [],
@@ -4849,7 +5082,7 @@
     "hypothetical": false,
     "key": "volatility:PET.RWTC.D:3:20",
     "look_further": [],
-    "note": "",
+    "note": "Against its own window: the latest rolling volatility is higher than 82.0% of the other rolling values of the window (history.percentile; 0 = the lowest, 100 = the highest; 728 observations with it: history.observations), which run from 16.98% to 107.16% with a median of 31.85% (history.low_pct, history.high_pct, history.median_pct).",
     "period": "2026-11-17",
     "request": {
      "action": "volatility",
@@ -4883,6 +5116,11 @@
      "current.rolling_vol": 0.539113,
      "current.rolling_vol_pct": 53.9113,
      "current.window": 20.0,
+     "history.high_pct": 107.1623,
+     "history.low_pct": 16.9825,
+     "history.median_pct": 31.8485,
+     "history.observations": 728.0,
+     "history.percentile": 81.980743,
      "latest.garch_vol": 0.523382,
      "latest.garch_vol_pct": 52.3382,
      "latest.return": 0.003244,
@@ -4893,6 +5131,6 @@
    }
   ],
   "spreads": [],
-  "summary": "Cushing, OK WTI Spot Price FOB, Daily: volatility (annualised, rolling and GARCH(1,1)), last 3 years on 2026-11-17: current.rolling_vol 0.54, current.annualised_factor 252.00, current.window 20.00, current.garch_vol 0.52, latest.rolling_vol 0.54, latest.garch_vol 0.52, current.rolling_vol_pct 53.91, current.garch_vol_pct 52.34, latest.rolling_vol_pct 53.91, latest.garch_vol_pct 52.34, years 3.00."
+  "summary": "Cushing, OK WTI Spot Price FOB, Daily: volatility (annualised, rolling and GARCH(1,1)), last 3 years on 2026-11-17: current.rolling_vol 0.54, current.annualised_factor 252.00, current.window 20.00, current.garch_vol 0.52, latest.rolling_vol 0.54, latest.garch_vol 0.52, current.rolling_vol_pct 53.91, current.garch_vol_pct 52.34, latest.rolling_vol_pct 53.91, latest.garch_vol_pct 52.34, years 3.00, history.percentile 81.98, history.low_pct 16.98, history.median_pct 31.85, history.high_pct 107.16, history.observations 728.00."
  }
 }

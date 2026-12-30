@@ -1729,6 +1729,99 @@ OUTLOOK_WRONG += [
     ("a count's start: the year of a reading whose text names no start", dict(readings=[rec_crude], summary=_STOCKS + ", and that has held in 17 episodes since 1994."), "1994"),
 ]
 
+# ---- the rest of the adviser's answer review, day 2 (30 Dec 2026) ----------------------------------------------------
+# Readings as the tools give them, with the figures of the lake of 30 Dec 2026. What the checks hold of them: the
+# three changes of crude with the reserve, each with its own direction; a correlation said as what it is, of levels;
+# no open-or-closed verdict from the arbitrage reading, and its limit first; no direction on a change of nought.
+crude_reserve = Reading(
+    key="crude_with_reserve:28", period=dt.date(2026, 12, 18), units="Thousand Barrels",
+    title="US crude stocks with the Strategic Petroleum Reserve: commercial stocks, the reserve and the two together",
+    series_ids=["PET.WCESTUS1.W", "PET.WCSSTUS1.W"],
+    values={"commercial": 423309.0, "commercial_before": 418906.0, "commercial_change": 4403.0, "reserve": 259447.0,
+            "reserve_before": 273465.0, "reserve_change": -14018.0, "together": 682756.0, "together_before": 692371.0,
+            "together_change": -9615.0, "reserve_turns_it": 1.0, "lookback_days": 28.0},
+    value_units={**{k: "Thousand Barrels" for k in ("commercial", "commercial_before", "commercial_change", "reserve", "reserve_before",
+                                                    "reserve_change", "together", "together_before", "together_change")},
+                 "reserve_turns_it": "1", "lookback_days": "days"},
+    context=("Over the four weeks from 2026-11-20 to 2026-12-18 US commercial crude stocks rose by 4,403 thousand barrels, to 423,309. "
+             "The Strategic Petroleum Reserve fell by 14,018, to 259,447. Commercial crude and the reserve together fell by 9,615, to "
+             "682,756. Counted with the reserve, US crude stocks fell over that stretch, where commercial stocks alone rose: say all "
+             "three changes. The data does not show where the barrels that left the reserve went."))
+corr_levels = Reading(
+    key="correlation:PET.RWTC.D,PET.RBRTE.D:3", period=dt.date(2026, 12, 22), units="correlation coefficient",
+    title="Cushing, OK WTI Spot Price FOB, Daily, Europe Brent Spot Price FOB, Daily: correlation of the levels, last 3 years",
+    series_ids=["PET.RWTC.D", "PET.RBRTE.D"], values={"observations": 736.0, "PET.RWTC.D with PET.RBRTE.D": 0.96, "years": 3.0},
+    value_units={"PET.RWTC.D with PET.RBRTE.D": "1"},
+    context=("Window 2023-12-30 to 2026-12-22. 1 = the levels rise and fall together over the window, 0 = unrelated, -1 = opposite. "
+             "This is the correlation of the two series' LEVELS over the window, the values as they are, not of their day-to-day "
+             "changes: two prices that trend together score high on it whether or not their daily moves line up."),
+    request={"tool": "correlation", "action": "correlation",
+             "body": {"series": ["PET.RWTC.D", "PET.RBRTE.D"], "start": "2023-12-30", "end": "2026-12-22"}})
+arb_limit = Reading(
+    key="arb:us_crude_to_europe", period=dt.date(2026, 12, 24), units="Dollars per Barrel (prices)",
+    title="US crude to Europe, price indicator: Brent-WTI on 2027-02 futures, tanker freight proxy, Brent curve",
+    series_ids=["ICE.BRENT.2027-02.D", "NYMEX.WTI.2027-02.D"], values={"score": -0.59, "brent_minus_wti": 9.87, "spread_percentile": 100.0},
+    note=("score tilts against US crude exports: A price indicator, not an executable arbitrage. +2 = wide spread, cheap freight, "
+          "contango; -2 = narrow spread, dear freight, backwardation."),
+    context=("This reading cannot say whether the arbitrage is open: the data holds no route freight rate, no port costs and no "
+             "physical differentials. It shows which way three price signs point."))
+ol_prod = _outlook("us_crude_production", "U.S. crude oil production", "million barrels per day",
+                   {"latest_edition": 14.2963, "edition_before": 14.3, "change_from_edition_before": -0.0037,
+                    "year_before": 13.87, "change_on_year_before": 0.4263},
+                   "The edition of 2026-11 had 14.30: unchanged in one edition. For 2026 the same edition has 13.87: a rise of 0.43 "
+                   "from 2026 to 2027.")
+_ARB_L = ("This reading cannot say whether the arbitrage is open: there is no route freight rate, no port costs and no physical "
+          "differentials in the data.")
+OUTLOOK_RIGHT += [
+    dict(readings=[crude_reserve], summary="Over the four weeks to 2026-12-18 US commercial crude stocks rose 4,403 thousand barrels, the "
+                                           "Strategic Petroleum Reserve fell 14,018 thousand barrels, and the two together fell 9,615 thousand barrels."),
+    dict(readings=[crude_reserve], summary="Commercial crude stocks rose 4.4 million barrels over four weeks, but with the reserve's fall of "
+                                           "14.0 million barrels, total crude fell 9.6 million barrels."),
+    dict(readings=[corr_levels], summary="The correlation of the two price levels over the last 3 years was 0.96."),
+    # the rule on a correlation's words is for an answer that cites such a reading, and for no other
+    dict(facts=[wti_up], summary="WTI rose 1.20 USD/bbl on the week, which says nothing about the correlation of its daily moves with Brent."),
+    dict(readings=[corr_levels], summary="The correlation of 0.96 is of the price levels, not of daily changes, so it mostly shows that the two share a trend."),
+    dict(readings=[arb_limit], summary=_ARB_L + " The price signs score -0.59 on a scale from -2 to +2."),
+    dict(readings=[arb_limit], summary="I can't tell you whether the arb is open: I hold no route freight or physical differentials. What I can "
+                                       "see is a score of -0.59 on a scale from -2 to +2."),
+    dict(readings=[ol_prod], summary=_E27 + "has US crude oil production at 14.30 million barrels per day, unchanged from the edition of 2026-11."),
+    dict(readings=[ol_prod], summary=_E27 + "has US crude oil production at 14.30 million barrels per day, a rise of 0.43 from 2026 to 2027."),
+]
+OUTLOOK_WRONG += [
+    ("crude with the reserve: the reserve said to have risen", dict(readings=[crude_reserve],
+        summary="US commercial crude stocks rose 4,403 thousand barrels and the reserve rose 14,018 thousand barrels, so together they fell 9,615."),
+     "'14,018' is described as a rise"),
+    ("crude with the reserve: the two together said to have risen", dict(readings=[crude_reserve],
+        summary="US commercial crude stocks rose 4,403 thousand barrels, the reserve fell 14,018, and together they rose 9,615 thousand barrels."),
+     "'9,615' is described as a rise"),
+    ("crude with the reserve: the sizes added, a figure no reading holds", dict(readings=[crude_reserve],
+        summary="US commercial crude stocks rose 4,403 thousand barrels and the reserve fell 14,018, so together they fell 18,421 thousand barrels."), "18,421"),
+    ("a correlation of levels said of daily moves", dict(readings=[corr_levels],
+        summary="The correlation of 0.96 measures how closely daily moves line up."), "is of the price LEVELS"),
+    ("a correlation of levels said of daily returns", dict(readings=[corr_levels],
+        summary="Daily returns of WTI and Brent have a correlation of 0.96."), "is of the price LEVELS"),
+    ("a correlation of levels said of day-to-day changes", dict(readings=[corr_levels],
+        summary="The correlation between day-to-day changes in the two prices is 0.96."), "is of the price LEVELS"),
+    ("the arbitrage: 'not open on this indicator'", dict(readings=[arb_limit],
+        summary="The US crude to Europe arbitrage is not open on this indicator: the score is -0.59 on a scale from -2 to +2."),
+     "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: the limit first, then a verdict all the same", dict(readings=[arb_limit],
+        summary=_ARB_L + " Even so, with a score of -0.59 the arbitrage is closed."), "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: 'looks shut'", dict(readings=[arb_limit], summary=_ARB_L + " On a score of -0.59 the arb looks shut."),
+     "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: 'would open'", dict(readings=[arb_limit], summary=_ARB_L + " The arbitrage would open if freight fell."),
+     "cannot say whether the arbitrage is open or closed"),
+    ("a change of nought: 'a fall of 0.00'", dict(readings=[ol_prod],
+        summary=_E27 + "has US crude oil production at 14.30 million barrels per day, a fall of 0.00 against the edition of 2026-11."),
+     "gives a direction to a change of nought"),
+    ("a change of nought: a sign on it, 'a change of -0.00'", dict(readings=[ol_prod],
+        summary=_E27 + "has US crude oil production at 14.30 million barrels per day, a change of -0.00 from the edition of 2026-11."),
+     "gives a direction to a change of nought"),
+    ("a change of nought: 'revised down by 0.00'", dict(readings=[ol_prod],
+        summary=_E27 + "has US crude oil production at 14.30 million barrels per day, revised down by 0.00 from the edition of 2026-11."),
+     "gives a direction to a change of nought"),
+]
+
 
 def problems(kw: dict) -> list[str]:
     a = DeskAnswer(**{"facts": [], **kw})

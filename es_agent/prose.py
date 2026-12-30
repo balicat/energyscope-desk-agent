@@ -1571,6 +1571,9 @@ _MAY_BE_OUT = re.compile(rf"\b{_LATER}\s+(?:[\w'-]+\s+){{0,2}}?(?:reports?|relea
 
 
 _OBSERVATIONS = re.compile(r"(?<![\w.])(\d+)\s+(?:(?:daily|weekly|trading)\s+)?(?:observations?|values|data\s+points)\b", re.I)
+#   - the reserve's barrels: the statement that the data does not show (say, establish) where they went or came from
+_WHERE_THEY_WENT = re.compile(r"\b(?:not|nothing|cannot|can't)\b[^.;]*\b(?:shows?|says?|establish(?:es)?|tells?)\b[^.;]*\bwhere\b[^.;]*"
+                              r"\b(?:went|go|goes|came|come)\b", re.I)
 
 
 def said_by_code(caveat: str, code: list[str]) -> str:
@@ -1592,6 +1595,12 @@ def said_by_code(caveat: str, code: list[str]) -> str:
             return "code's caveat on the shorter history says it"
     if any(c.startswith(("Next scheduled release: ", "Not current as of ")) for c in code) and _MAY_BE_OUT.search(text):
         return "code's own lines say what is current and when the next release is due"
+    # the reserve's barrels: code's line under a reading of crude with the reserve (readings.RESERVE_CAUSE). In a paid
+    # check of 30 Dec 2026 the model wrote the same point above it in four answers of six. A caveat with a figure
+    # of its own, or one that says something else of the reserve, stays.
+    if (any(c.startswith("The data does not show where the barrels") for c in code) and RESERVE_NAMED.search(text)
+            and _WHERE_THEY_WENT.search(text) and not re.search(r"\d", plain)):
+        return "code's caveat on the reserve's barrels says it"
     return ""
 
 
@@ -2692,6 +2701,94 @@ def kind_of_move(asked: str | None) -> bool:
     return bool(asked and _KIND_OF_MOVE.search(asked))
 
 
+# ---- the strategic reserve named, and a value quoted, in a summary (agent.grounded; readings.crude_with_reserve) --
+RESERVE_NAMED = re.compile(r"\breserve\b|\bSPR\b", re.I)
+
+
+def quotes_value(text: str, value: float) -> bool:
+    """Does the text write this value, or the same in millions where it is given in thousands (9,615 thousand
+    barrels as "9.6 million" or "9.62 million")? By number alone: the unit and the direction are other checks'."""
+    for tok, *_ in _numbers(_blank_dates(text or "")):
+        try:
+            n, dp = _parse(tok)
+        except ValueError:
+            continue
+        if _quotes(value, n, dp) or (abs(value) >= 1000 and dp >= 1 and _rounds_to(value / 1000, n, dp)):
+            return True
+    return False
+
+
+# ---- a correlation of levels said as one of daily moves (the adviser's review, question 055; idea 478) -------------
+# The server's correlation and rolling correlation are of the series' levels. A sentence that speaks of a correlation
+# and of daily moves, changes or returns says another measure, unless it says levels too ("of the levels, not of the
+# daily changes"). Only in an answer that cites such a reading.
+_CORR_WORD = re.compile(r"\bcorrelat\w*", re.I)
+_MOVES_WORD = re.compile(r"\b(?:(?:daily|day[- ]to[- ]day|weekly|week[- ]to[- ]week)\s+(?:price\s+)?(?:moves?|movements?|changes?|returns?|swings?)"
+                         r"|returns)\b", re.I)
+_LEVEL_WORD = re.compile(r"\blevels?\b", re.I)
+
+
+def _correlation_problems(answer: DeskAnswer, text: str) -> list[str]:
+    if not any(r.key.split(":", 1)[0] in ("correlation", "rolling_correlation") for r in answer.readings):
+        return []
+    for sentence in re.split(r"(?<=[.!?;])\s+", text or ""):
+        if _CORR_WORD.search(sentence) and _MOVES_WORD.search(sentence) and not _LEVEL_WORD.search(sentence):
+            return [f"the correlation in this reading is of the price LEVELS over the window, not of daily moves or returns "
+                    f"('{_MOVES_WORD.search(sentence).group(0)}'): say \"the correlation of the two price levels\", or leave the "
+                    "sentence out"]
+    return []
+
+
+# ---- the arbitrage reading gives no verdict, and says its limit first (question 064; readings.ARB_LIMIT) -----------
+# A verdict: the arbitrage "is open", "is not open", "is closed", "would open", "stays shut", "an open arb". Not a
+# sentence that says it cannot tell ("cannot say whether the arbitrage is open"), nor a question quoted back.
+_ARB_VERDICT = re.compile(r"\barb(?:itrage)?s?\b[^.;:!?]{0,60}?\b(?:is|are|was|looks?|appears?|remains?|stays?|would|will|could|does)\b"
+                          r"[^.;:!?]{0,30}?\b(?:open|opens|opened|closed|closes|shut)\b|\b(?:an?|the)\s+(?:wide[- ])?open\s+arb(?:itrage)?\b", re.I)
+_CANNOT_TELL = re.compile(r"\b(?:cannot|can't|can not|unable to|no way to|not possible to|does not (?:say|show) whether|whether)\b", re.I)
+_ARB_LIMIT_SAID = re.compile(r"\b(?:cannot|can't|can not|unable to|not possible to)\b", re.I)
+
+
+def _arbitrage_problems(answer: DeskAnswer, text: str) -> list[str]:
+    arbs = [r for r in answer.readings if r.key.startswith(("arb:us_crude_to_europe", "scenario:arb:"))]
+    if not arbs:
+        return []
+    out = []
+    for sentence in re.split(r"(?<=[.!?;])\s+", text or ""):
+        m = _ARB_VERDICT.search(sentence)
+        if m and not _CANNOT_TELL.search(sentence):
+            out.append(f"the arbitrage reading cannot say whether the arbitrage is open or closed ('{m.group(0)[:60]}'): it holds no "
+                       "route freight rate, port costs or physical differentials. Give no verdict: say which way each price sign "
+                       "points")
+            break
+    return out
+
+
+def arbitrage_limit_first(answer: DeskAnswer) -> bool:
+    """Does an answer that is the crude arbitrage reading and nothing else open with what the reading cannot say?
+    True for any other answer. A rule about the whole answer, so it is the output check's (agent.grounded), not a
+    sentence's."""
+    only = (len(answer.readings) == 1 and not answer.facts and not answer.spreads
+            and answer.readings[0].key.startswith("arb:us_crude_to_europe"))
+    if not only:
+        return True
+    first = re.split(r"(?<=[.!?])\s+", (answer.summary or "").strip(), maxsplit=1)[0]
+    return bool(_ARB_LIMIT_SAID.search(first))
+
+
+# ---- a direction given to a change of nought (question 081; idea 437) ----------------------------------------------
+# "A fall of 0.00 (revised down by 0.00)": a revision that rounds to nought at the decimals shown, with the direction
+# of a figure too small to show. The reading's own text says "unchanged".
+# Also a sign on it: "a change of -0.00" (a paid check of the branch, 30 Dec 2026).
+_ZERO_WITH_A_WAY = re.compile(r"\b(?:rise|fall|rose|fell|up|down|increase|decrease|gain|drop|higher|lower|raised|cut)\b"
+                              r"(?:\s+(?:of|by))?\s+[+-]?0(?:\.0+)?(?![\d.,]*\d)|(?<![\w.])[+\-\u2212]0(?:\.0+)?(?![\d.,]*\d)", re.I)
+
+
+def _zero_change_problems(text: str) -> list[str]:
+    m = _ZERO_WITH_A_WAY.search(_blank_dates(text or ""))
+    return [f"'{m.group(0)}' gives a direction to a change of nought: say it is unchanged (to the decimals shown), without the "
+            "figure"] if m else []
+
+
 def missing_data_claims(text: str) -> list[str]:
     out = []
     for sentence in re.split(r"(?<=[.!?;])\s+", text or ""):
@@ -2854,7 +2951,8 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text)
                 + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text)
                 + _record_count_problems(answer, text) + _season_line_problems(answer, text)
-                + _comparison_problems(answer, text))
+                + _comparison_problems(answer, text) + _correlation_problems(answer, text)
+                + _arbitrage_problems(answer, text) + _zero_change_problems(text))
     changes =[c for f in answer.facts if (c := f.change_abs) is not None and c != 0]
     signs = {c > 0 for c in changes}
     short_moves = _short_moves(answer)

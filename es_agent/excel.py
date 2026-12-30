@@ -309,6 +309,32 @@ def _air_travel(r: Reading, source: DataSource) -> Sheet | None:
     return Sheet(title=r.title, rows=rows)
 
 
+def _crude_with_reserve(r: Reading) -> Sheet:
+    """A reading of US crude stocks with the strategic reserve (readings.crude_with_reserve): the two series on the
+    reading's two reports fetched with ES.Value, each change and the two together as plain arithmetic. The latest
+    report of commercial crude is the first row, so it is the tab's date and the earlier report a number of days
+    before it: move the date and the sheet shows the same stretch to that report."""
+    v, last = r.values, r.period
+    before = last - dt.timedelta(days=_days_between(r))
+    crude, reserve = readings.CRUDE_COMMERCIAL, readings.CRUDE_RESERVE
+    rows = [Row(label=f"US commercial crude stocks on {last} ({r.units})", formula=_get(crude, last), value=v["commercial"]),
+            Row(label=f"US commercial crude stocks on {before}", formula=_get(crude, before), value=v["commercial_before"]),
+            Row(label=f"Strategic Petroleum Reserve on {last}", formula=_get(reserve, last), value=v["reserve"]),
+            Row(label=f"Strategic Petroleum Reserve on {before}", formula=_get(reserve, before), value=v["reserve_before"]),
+            Row(label="Change of commercial crude stocks", formula="=B1-B2", value=v["commercial_change"]),
+            Row(label="Change of the reserve", formula="=B3-B4", value=v["reserve_change"]),
+            Row(label=f"Commercial crude and the reserve together on {last}", formula="=B1+B3", value=v["together"]),
+            Row(label=f"Commercial crude and the reserve together on {before}", formula="=B2+B4", value=v["together_before"]),
+            Row(label="Change of the two together", formula="=B7-B8", value=v["together_change"])]
+    return Sheet(title=r.title, rows=rows)
+
+
+def _days_between(r: Reading) -> int:
+    """The days between the two reports of a crude-with-reserve reading: said in its text, "from D0 to D1"."""
+    m = re.search(r"from (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})", r.context or "")
+    return (dt.date.fromisoformat(m[2]) - dt.date.fromisoformat(m[1])).days if m else int(r.values.get("lookback_days", 28))
+
+
 def survey_sheets_owed(r: Reading) -> int:
     """How many sheets a survey reading owes (the eval counts them): one for a breakeven, two for a forecast."""
     return 2 if r.key.startswith("survey:forecast:") else 1
@@ -1077,6 +1103,8 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
     if kind == "air_travel":
         sheet = _air_travel(r, source)
         return [sheet] if sheet is not None else []
+    if kind == "crude_with_reserve":
+        return [_crude_with_reserve(r)]
     if kind == "forming":
         sheet = _forming(r)
         return [sheet] if sheet is not None else []

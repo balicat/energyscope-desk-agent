@@ -85,6 +85,9 @@ def _answer(returns: list[ToolReturnPart], question: str) -> dict:
                               for k, v in body["values"].items() if ("change" in k and v) or f"{abs(v):.2f}" not in moved)
             lead = "If the stated changes happened, hypothetically: " if body.get("hypothetical") else ""
             shape = f" The curve is in {body['note'].split(' ')[0].rstrip(':')}." if r.tool_name == "get_curve" else ""
+            # the arbitrage reading opens with what it cannot say, and so does an answer from it (prose._arbitrage_problems)
+            if r.tool_name == "get_arbitrage" and str(body.get("context", "")).startswith("This reading cannot say"):
+                lead = body["context"].split(". ")[0] + ". "
             when = (f"in {quarter_label(dt.date.fromisoformat(str(body['period'])))}" if all_quarterly(body.get("series_ids"))
                     else f"on {body['period']}")
             lines.append(f"{lead}{_said(body['title'])} {when}: {shown}.{shape}")
@@ -124,7 +127,9 @@ def scripted(plan: list[tuple[str, dict]], sloppy: bool = False, looks: bool = T
                 for p in m.parts if isinstance(p, ToolCallPart)]
         for r in returns if looks or rejected else []:
             body = _plain(r.content)
-            for look in (body.get("look_further") or []) if isinstance(body, dict) else []:
+            # a reading or a change names its looks itself; get_latest returns a list, each value with its own
+            named = [body] if isinstance(body, dict) else [b for b in body if isinstance(b, dict)] if isinstance(body, list) else []
+            for look in [lk for b in named for lk in (b.get("look_further") or [])]:
                 if (look["tool"], json.dumps(look["args"], sort_keys=True)) not in made:
                     return ModelResponse(parts=[ToolCallPart(look["tool"], look["args"])])
         answer = _answer(returns, str(question))

@@ -2003,7 +2003,8 @@ checks.append(("a word shared with another market owes no look for an oil contra
                and _looks_for("Which signals fire for gas?")[:1] == [_ck],
                str([(q, _looks_for(q)) for q in ("Is the yield curve inverted?", "Is the gas forward curve in contango?", "Which signals fire for gas?")])))
 _prefix = {"get_curve_move": "curve_move:", "get_balance": "balance:", "get_crack_spread": "crack:", "get_curve": "curve:",
-           "get_positioning": "positioning:", "get_maintenance": "maintenance:", "get_changes": "changes:"}
+           "get_positioning": "positioning:", "get_maintenance": "maintenance:", "get_changes": "changes:",
+           "get_crude_with_reserve": "crude_with_reserve:"}
 checks.append(("each look's call is a tool of the agent with those arguments, and its key is the key that tool's reading has, as key_of computes it from the call",
                all(callable(getattr(_agent, lk["tool"], None)) and set(lk["args"]) <= set(_inspect.signature(getattr(_agent, lk["tool"])).parameters)
                    and lk["key"].startswith(_prefix[lk["tool"]]) and len(lk["why"]) > 80 and _sl.key_of(lk["tool"], lk["args"]) == lk["key"]
@@ -2791,7 +2792,7 @@ checks.append(("a contradiction of ONE signal fires in the reading, and its tabl
                and [r[0] for r in _res27.table[1:]] == ["reserve_masks_crude_draw", "Explanation (a)", "Explanation (b)", "What separates them", "It would end when",
                                                         "How often it has fired", "Status of this table"]
                and _res27.table[-2][1] == _rec27["reserve_masks_crude_draw"], str([r[0] for r in _res27.table])))
-_rk27 = "changes:PET.WCESTUS1.W,PET.WCSSTUS1.W:28"
+_rk27 = "crude_with_reserve:28"
 
 
 def _refused27(ids):
@@ -2802,11 +2803,14 @@ def _refused27(ids):
     return False
 
 
-checks.append(("its look is the four-week change of commercial crude and of the reserve, a call the changes tool takes (two series or more, of one frequency), under the key that call gives",
-               _look27[0]["tool"] == "get_changes" and _look27[0]["args"] == {"series_ids": ["PET.WCESTUS1.W", "PET.WCSSTUS1.W"], "lookback_days": 28}
-               and _look27[0]["key"] == _rk27 == _sl.key_of("get_changes", _look27[0]["args"])
-               and {"series_ids", "lookback_days"} <= set(_inspect.signature(_agent.get_changes).parameters)
-               and _refused27(["PET.WCSSTUS1.W"]) and not _refused27(_look27[0]["args"]["series_ids"])
+# Since 30 Dec 2026 the look is the reading of commercial crude, the reserve and the two together (section 40): the
+# changes tool gave the two changes and no sum. What stays held: a look that does call the changes tool gives it two
+# series or more of one frequency (the first form of this look asked for the reserve alone, which the tool refuses).
+checks.append(("its look is the reading of commercial crude, the reserve and the two together over four weeks, under the key that call gives; a look that calls the changes tool gives it two series or more, of one frequency",
+               _look27[0]["tool"] == "get_crude_with_reserve" and _look27[0]["args"] == {"lookback_days": 28}
+               and _look27[0]["key"] == _rk27 == _sl.key_of("get_crude_with_reserve", _look27[0]["args"])
+               and {"lookback_days"} <= set(_inspect.signature(_agent.get_crude_with_reserve).parameters)
+               and _refused27(["PET.WCSSTUS1.W"]) and not _refused27(["PET.WCESTUS1.W", "PET.WCSSTUS1.W"])
                and all(2 <= len(lk["args"]["series_ids"]) <= 20 and len({s.rsplit(".", 1)[-1] for s in lk["args"]["series_ids"]}) == 1
                        for lk in _con.LOOKS.values() if lk["tool"] == "get_changes")
                and _look27[0]["args"] is not _con.LOOKS["reserve_masks_crude_draw"]["args"], str(_look27[:1])))
@@ -3150,7 +3154,7 @@ _took27 = {n: v for n, v in _took27.items() if v is not None}
 checks.append(("every tool that takes a series refuses an ID of the outlook's editions and points to the outlook's own tool, in small letters too; a series of another dataset is read as before",
                len(_took27) == 23 and set(_took27.values()) == {"sent on"} and {"get_latest", "get_change", "get_history", "get_changes", "describe_series"} <= set(_took27)
                and _taken27("get_latest", "steo_editions.brepuus.2027.m") == "sent on" and _taken27("get_latest", "PET.RBRTE.D") == "ran"
-               and _taken27("get_latest", "STEO.BREPUUS.M") != "sent on" and len(_tools27) == 46,
+               and _taken27("get_latest", "STEO.BREPUUS.M") != "sent on" and len(_tools27) == 47,
                str((len(_tools27), {n: v for n, v in _took27.items() if v != "sent on"}))))
 # no search finds one: the frozen source (which holds six of these series) and a small lake
 _fx_ids27 = [i for i in source._meta if i.startswith("STEO_EDITIONS.")]
@@ -3291,7 +3295,7 @@ checks.append(("the tool gives that reading and says in plain words when there i
                and all(_sent_to(n, "TSA.PASSENGERS.D", "get_air_travel") and _sent_to(n, "tsa.passengers.d", "get_air_travel")
                        and _sent_to(n, "STEO_EDITIONS.BREPUUS.2027.M", "get_eia_outlook") and not _sent_to(n, "PET.RWTC.D", "get_air_travel") for n in _took27)
                and list(_src.READ_BY_ID_ONLY) == ["STEO_EDITIONS", "TSA"] and [v[0] for v in _src.READ_BY_ID_ONLY.values()] == ["get_eia_outlook", "get_air_travel"]
-               and all(v[0] in _tools27 for v in _src.READ_BY_ID_ONLY.values()) and "TSA" not in _src.DATASETS and len(_tools27) == 46,
+               and all(v[0] in _tools27 for v in _src.READ_BY_ID_ONLY.values()) and "TSA" not in _src.DATASETS and len(_tools27) == 47,
                str((_none_air, len(_tools27), [n for n in _took27 if not _sent_to(n, "TSA.PASSENGERS.D", "get_air_travel")]))))
 # A problem that stands in a CAVEAT: the send-back says so, and the kept draft holds its caveats (the paid check of
 # 27 Dec 2026: "the two years compared" in a caveat, the model rewrote its summary four times, the question ran out,
@@ -4189,6 +4193,260 @@ from es_agent import memory as _mem39  # noqa: E402
 _head39 = _mem39.with_context("And Brent?", [_mem39.Turn("Where is WTI spot now?", "WTI spot was 86.64 Dollars per Barrel on 2026-12-22.")]).splitlines()[0]
 checks.append(("the words over a conversation's earlier turns say that none of their figures or dates is to be repeated",
                "repeat none of them" in _head39 and "fetch both again" in _head39, _head39))
+
+_raised_before40 = len(_raised27)
+# 40. the rest of the adviser's answer review, day 2 (David's "Yes" to the adviser, relayed 30 Dec 2026)
+# (a) US crude stocks with the strategic reserve; (b) a storage level owes its season, a volatility its own window;
+# (c) what a correlation measures and what the arbitrage reading cannot say, in the readings' own text
+from es_agent import contradictions as _con40, excel as _xl40, second_look as _sl40  # noqa: E402
+from es_agent.models import Change as _Change40  # noqa: E402
+
+_COM40, _RES40 = _rd.CRUDE_COMMERCIAL, _rd.CRUDE_RESERVE
+
+
+class _Two40:
+    """Commercial crude and the reserve written by hand, weekly, the last two reports four weeks apart."""
+    def __init__(self, crude, reserve, last=_dt.date(2026, 11, 13)):
+        days = [last - _dt.timedelta(days=28), last]
+        self.rows = {_COM40: list(zip(days, crude)), _RES40: list(zip(days, reserve))} if reserve is not None else {_COM40: list(zip(days, crude))}
+
+    def history(self, sid, start=None):
+        return [(d, v) for d, v in self.rows.get(sid, []) if start is None or d >= start]
+
+    def meta(self, sid):
+        return _Hit(series_id=sid, name=sid, units="Thousand Barrels", frequency="W") if sid in self.rows else None
+
+
+def _three40(crude, reserve):
+    r = _rd.crude_with_reserve(_Two40(crude, reserve), 28)
+    return None if r is None else (r.values["commercial_change"], r.values["reserve_change"], r.values["together_change"],
+                                   r.values["reserve_turns_it"], r.context)
+
+
+_cases40 = {"up, reserve down by more": _three40((400.0, 410.0), (300.0, 270.0)), "down, reserve up by more": _three40((400.0, 390.0), (300.0, 330.0)),
+            "up, reserve down by less": _three40((400.0, 410.0), (300.0, 295.0)), "both up": _three40((400.0, 410.0), (300.0, 305.0)),
+            "both down": _three40((400.0, 390.0), (300.0, 295.0)), "flat, reserve down": _three40((400.0, 400.0), (300.0, 295.0)),
+            "up, reserve down by as much": _three40((400.0, 410.0), (300.0, 290.0)), "reserve flat": _three40((400.0, 410.0), (300.0, 300.0))}
+checks.append(("crude with the reserve: the three changes add up in every case, and the reserve turns the change round exactly when the two "
+               "together moved and moved the other way from commercial crude alone (or commercial crude did not move)",
+               all(c is not None and c[2] == c[0] + c[1] for c in _cases40.values())
+               and [n for n, c in _cases40.items() if c[3]] == ["up, reserve down by more", "down, reserve up by more", "flat, reserve down"]
+               and all(_rd.reserve_turns(_Two40(*args), 28) == bool(_three40(*args)[3])
+                       for args in (((400.0, 410.0), (300.0, 270.0)), ((400.0, 390.0), (300.0, 330.0)), ((400.0, 410.0), (300.0, 295.0)),
+                                    ((400.0, 410.0), (300.0, 305.0)), ((400.0, 400.0), (300.0, 295.0)), ((400.0, 410.0), (300.0, 290.0)))),
+               str({n: (c[:4] if c else None) for n, c in _cases40.items()})))
+checks.append(("its text says each of the three with its direction, says so when the reserve turns the change round, and says what the data "
+               "does not show about the reserve's barrels: where they went for a fall, where they came from for a rise, nothing for no change",
+               "rose by 10 thousand barrels, to 410" in _cases40["up, reserve down by more"][4] and "Reserve fell by 30, to 270" in _cases40["up, reserve down by more"][4]
+               and "together fell by 20, to 680" in _cases40["up, reserve down by more"][4]
+               and "Counted with the reserve, US crude stocks fell over that stretch, where commercial stocks alone rose: say all three changes." in _cases40["up, reserve down by more"][4]
+               and "US crude stocks rose over that stretch, where commercial stocks alone fell" in _cases40["down, reserve up by more"][4]
+               and "where commercial stocks alone did not change" in _cases40["flat, reserve down"][4]
+               and "by less than commercial stocks: counting it does not change the direction" in _cases40["up, reserve down by less"][4]
+               and "the same way as commercial stocks" in _cases40["both up"][4] and "say all three" not in _cases40["both up"][4]
+               and _cases40["up, reserve down by more"][4].endswith(_rd.RESERVE_CAUSE[True]) and _cases40["down, reserve up by more"][4].endswith(_rd.RESERVE_CAUSE[False])
+               and "The reserve did not change, so counting it changes nothing." in _cases40["reserve flat"][4] and "does not show" not in _cases40["reserve flat"][4],
+               str({n: c[4][-170:] for n, c in _cases40.items() if c})[:900]))
+checks.append(("no reading when the reserve lacks one of the two reports or is not in the data",
+               _rd.crude_with_reserve(_Two40((400.0, 410.0), None), 28) is None and not _rd.reserve_turns(_Two40((400.0, 410.0), None), 28)
+               and _rd.crude_with_reserve(_Two40((400.0, 410.0), (300.0, 270.0), last=_dt.date(2026, 11, 13)), 7) is not None, ""))
+
+# on the frozen data: the reading, its sheet, and who owes it
+_cr40 = _made27(lambda: _rd.crude_with_reserve(source, 28))
+_c40 = _made27(lambda: _read39(source, _COM40, 28))
+checks.append(("on the frozen data the reading's commercial change is the change a fact of commercial crude over four weeks shows, the reserve is "
+               "taken on the same two reports, and its key and series are its own",
+               _cr40 is not None and _c40 is not None and _cr40.values["commercial_change"] == _c40.change_abs and _cr40.period == _c40.latest_period
+               and f"from {_c40.base_period} to {_c40.latest_period}" in _cr40.context and _cr40.key == "crude_with_reserve:28"
+               and _cr40.series_ids == [_COM40, _RES40] and _cr40.values["together"] == _cr40.values["commercial"] + _cr40.values["reserve"],
+               str(_cr40.values if _cr40 else None)))
+_sheet40 = _made27(lambda: _xl40.for_reading(_cr40, source)) or []
+checks.append(("its sheet fetches the four values with ES.Value and reproduces the three changes by plain arithmetic",
+               len(_sheet40) == 1 and len(_sheet40[0].rows) == 9 and _xl40.problems(_sheet40[0], source) == []
+               and [r.formula for r in _sheet40[0].rows[4:]] == ["=B1-B2", "=B3-B4", "=B1+B3", "=B2+B4", "=B7-B8"],
+               str(_made27(lambda: _xl40.problems(_sheet40[0], source)) if _sheet40 else "no sheet")))
+_turns40 = bool(_cr40 and _cr40.values["reserve_turns_it"])
+_ctx40 = _ctx27(source)
+_ch40 = _made27(lambda: _agent.get_change(_ctx40, _COM40, 28))
+_wti40 = _made27(lambda: _agent.get_change(_ctx27(source), "PET.RWTC.D", 28))
+_flat40 = _made27(lambda: _agent.get_change(_ctx27(_Two40((400.0, 410.0), (300.0, 300.0))), _COM40, 28))
+_look40 = _sl40.reserve_look(28)
+checks.append(("on the frozen data the reserve turns commercial crude's four-week change round, so a change of commercial crude over those weeks "
+               "names the look; a change of another series does not, and neither does commercial crude while the reserve stands still",
+               _turns40 and isinstance(_ch40, _Change40) and _ch40.look_further == [_look40] and _wti40 is not None and _wti40.look_further == []
+               and _flat40 is not None and _flat40.look_further == [], str((_turns40, getattr(_ch40, "look_further", None)))))
+_bal40 = _made27(lambda: _agent.get_balance(_ctx27(source), "crude"))
+_ev40 = _made27(lambda: _agent.get_evidence(_ctx27(source), "crude_tightness"))
+_sea40 = _made27(lambda: _agent.get_seasonal(_ctx27(source), _COM40, 5))
+checks.append(("the crude balance and the tightness scorecard, which say commercial crude's four-week change, name the look; a seasonal "
+               "comparison of its level does not",
+               all(r is not None and _look40["key"] in [lk["key"] for lk in r.look_further] for r in (_bal40, _ev40))
+               and _sea40 is not None and _look40["key"] not in [lk["key"] for lk in _sea40.look_further]
+               and _sl40.crude_change_days({"key": f"changes:{_COM40},PET.RWTC.D:91"}) == 91
+               and _sl40.crude_change_days({"key": "changes:PET.RWTC.D,PET.RBRTE.D:28"}) is None
+               and _sl40.crude_change_days({"key": f"seasonal:{_COM40}:5"}) is None, ""))
+checks.append(("the reserve contradiction's look is the reading of the three, and a call to it is noted under its key, four weeks when none is given",
+               _con40.LOOKS["reserve_masks_crude_draw"]["tool"] == "get_crude_with_reserve" and _con40.LOOKS["reserve_masks_crude_draw"]["key"] == "crude_with_reserve:28"
+               and _sl40.key_of("get_crude_with_reserve", {}) == "crude_with_reserve:28" and _sl40.key_of("get_crude_with_reserve", {"lookback_days": 91}) == "crude_with_reserve:91", ""))
+
+
+def _answer40(summary, look=True, cite=True):
+    """What the output check says to an answer that shows commercial crude's four-week change as a fact."""
+    ctx = _ctx27(source)
+    ch = _agent.get_change(ctx, _COM40, 28)
+    if look:
+        _agent.get_crude_with_reserve(ctx, 28)
+    fact = _Fact(series_id=_COM40, name=ch.name, units=ch.units, latest_period=ch.latest_period, latest_value=ch.latest_value, lookback_days=28,
+                 base_period=ch.base_period, base_value=ch.base_value, change_abs=ch.change_abs, change_pct=ch.change_pct)
+    try:
+        out = _agent.grounded(ctx, DeskAnswer(facts=[fact], cites=["crude_with_reserve:28"] if look and cite else [], summary=summary,
+                                              caveats=["A caveat of the model's."]))
+        return "", out
+    except _Retry as e:
+        return str(e), None
+
+
+_v40 = _cr40.values if _cr40 else {}
+_way40 = lambda x: "rose" if x > 0 else "fell"  # noqa: E731
+_alone40 = (f"US commercial crude stocks {_way40(_v40.get('commercial_change', 1))} {abs(_v40.get('commercial_change', 0)):,.0f} thousand barrels "
+            f"over the four weeks to {_cr40.period if _cr40 else ''}.")
+_all40 = (_alone40[:-1] + f", the Strategic Petroleum Reserve {_way40(_v40.get('reserve_change', 1))} {abs(_v40.get('reserve_change', 0)):,.0f} thousand barrels "
+          f"and the two together {_way40(_v40.get('together_change', 1))} {abs(_v40.get('together_change', 0)):,.0f} thousand barrels.")
+_no40, _ = _made27(lambda: _answer40(_alone40, look=False)) or ("raised", None)
+_uncited40, _ = _made27(lambda: _answer40(_alone40, cite=False)) or ("raised", None)
+_unsaid40, _ = _made27(lambda: _answer40(_alone40)) or ("raised", None)
+_part40, _ = _made27(lambda: _answer40(_alone40[:-1] + ", while the Strategic Petroleum Reserve was drawn down.")) or ("raised", None)
+_ok40, _out40 = _made27(lambda: _answer40(_all40)) or ("raised", None)
+checks.append(("an answer that gives commercial crude's change as a fact is sent back to make the look; with the look made and not cited, to "
+               "cite it; cited and the reserve unsaid, or named without the change of the two together, to say the three",
+               "get_crude_with_reserve(lookback_days=28)" in _no40 and "left it out" in _uncited40 and "crude_with_reserve:28" in _uncited40
+               and "says the reserve turns the change round" in _unsaid40 and "says the reserve turns the change round" in _part40,
+               " | ".join(x[:160] for x in (_no40, _uncited40, _unsaid40, _part40))))
+checks.append(("with the three changes said it passes, and code adds what the data does not show about the reserve's barrels",
+               _ok40 == "" and _out40 is not None and any(c in (_rd.RESERVE_CAUSE[True], _rd.RESERVE_CAUSE[False]) for c in _out40.caveats),
+               _ok40[:300] or str(getattr(_out40, "caveats", None))[:300]))
+_code40 = [_rd.RESERVE_CAUSE[True]]
+_said40 = {c: _prose35.said_by_code(c, _code40) for c in (
+    "Commercial and reserve barrels are reported separately; the data does not show where the reserve barrels went.",
+    "The reserve's fall does not establish where its barrels went.",
+    "The reserve's fall is larger than the commercial build, but that alone does not establish that releases caused the build.",
+    "The data does not show where 14,018 thousand barrels of the reserve went.",
+    "The data does not show where the gasoline went.")}
+checks.append(("a model's caveat that only says the data does not show where the reserve's barrels went is left out when code says it; one with a "
+               "figure, one that says another thing of the reserve, one about another product, and any of them without code's line, stay",
+               [bool(v) for v in _said40.values()] == [True, True, False, False, False]
+               and not any(_prose35.said_by_code(c, []) for c in _said40), str(_said40)))
+checks.append(("a value is found in a text as it is and, given in thousands, in millions too; a name of the reserve is 'reserve' or 'SPR' as a word",
+               _prose35.quotes_value("together they fell 9,615 thousand barrels", -9615.0) and _prose35.quotes_value("total crude fell 9.6 million barrels", -9615.0)
+               and _prose35.quotes_value("fell 9.62 million", -9615.0) and not _prose35.quotes_value("fell 9.5 million barrels", -9615.0)
+               and not _prose35.quotes_value("rose 4,403 thousand barrels", -9615.0) and not _prose35.quotes_value("on 2026-12-18", -18.0)
+               and bool(_prose35.RESERVE_NAMED.search("the SPR fell")) and bool(_prose35.RESERVE_NAMED.search("the Strategic Petroleum Reserve"))
+               and not _prose35.RESERVE_NAMED.search("proved reserves") and not _prose35.RESERVE_NAMED.search("reserved"), ""))
+
+# (b) a storage level and its season; a volatility and its own window
+_gas40 = "AGSI.EU.FULL_PCT.D"
+_ctxg40 = _ctx27(source)
+_obs40 = _made27(lambda: _agent.get_latest(_ctxg40, [_gas40, "PET.RWTC.D"])) or []
+checks.append(("the latest value of how full EU gas storage is names its seasonal comparison; a price does not, nor does another gas storage series",
+               len(_obs40) == 2 and [lk["key"] for lk in _obs40[0].look_further] == [f"seasonal:{_gas40}:5"] and _obs40[1].look_further == []
+               and _sl40.season_look("AGSI.DE.FULL_PCT.D") is not None and _sl40.season_look("AGSI.EU.STORAGE_TWH.D") is None
+               and _sl40.season_look(_COM40) is None and _sl40.key_of("get_seasonal", {"series_id": _gas40}) == f"seasonal:{_gas40}:5", str(_obs40)[:300]))
+
+
+def _gas_answer40(look):
+    ctx = _ctx27(source)
+    o = _agent.get_latest(ctx, [_gas40])[0]
+    season = _agent.get_seasonal(ctx, _gas40, 5) if look else None
+    fact = _Fact(series_id=_gas40, name=o.name, units=o.units, latest_period=o.period, latest_value=o.value)
+    said = f"EU gas storage was {o.value:.2f}% full on {o.period}." + (f" That is {season.note} of the same week in the last five years." if season else "")
+    try:
+        _agent.grounded(ctx, DeskAnswer(facts=[fact], cites=[season.key] if season else [], summary=said, caveats=["A caveat."]))
+        return ""
+    except _Retry as e:
+        return str(e)
+
+
+_gas_no40, _gas_yes40 = _made27(lambda: _gas_answer40(False)), _made27(lambda: _gas_answer40(True))
+checks.append(("an answer that gives the storage level alone is sent back to compare it with the season; with the comparison made and cited it passes",
+               _gas_no40 is not None and f"get_seasonal(series_id='{_gas40}', years=5)" in _gas_no40 and _gas_yes40 == "", str((_gas_no40, _gas_yes40))[:400]))
+
+_vol40 = _made27(lambda: engine.volatility(source, "PET.RWTC.D", 3, window=20))
+_vdoc40 = _made27(lambda: source.action("volatility", _vol40.request["body"])) or {}
+_rolled40 = [r["rolling_vol"] for r in _vdoc40.get("rows", []) if r.get("rolling_vol") is not None]
+_below40 = len([x for x in _rolled40[:-1] if x < _rolled40[-1]]) + 0 if _rolled40 else 0
+checks.append(("the volatility reading ranks its latest rolling value among the rolling values of its own window: the share of the others that "
+               "are lower, with the window's lowest, median and highest in percent and how many values there are",
+               _vol40 is not None and len(_rolled40) >= 60 and _vol40.values["history.observations"] == len(_rolled40)
+               and abs(_vol40.values["history.percentile"] - _below40 / (len(_rolled40) - 1) * 100) < 1e-4
+               and _vol40.values["history.low_pct"] == round(min(_rolled40) * 100, 6) and _vol40.values["history.high_pct"] == round(max(_rolled40) * 100, 6)
+               and _vol40.values["history.low_pct"] <= _vol40.values["history.median_pct"] <= _vol40.values["history.high_pct"]
+               and "history.percentile" in _vol40.note and f"{_vol40.values['history.percentile']:.1f}%" in _vol40.note,
+               str({k: v for k, v in (_vol40.values if _vol40 else {}).items() if k.startswith("history.")})))
+_rows40 = lambda vals: {"rows": [{"period": "20260101", "rolling_vol": v} for v in vals]}  # noqa: E731
+checks.append(("the lowest of a window ranks 0 and the highest 100; rows with no rolling value are not counted; a window with fewer than sixty "
+               "rolling values is not ranked",
+               engine._more_volatility(None, {}, _rows40([0.5] + [0.2 + i / 1000 for i in range(70)] + [0.1]), {})[0]["history.percentile"] == 0.0
+               and engine._more_volatility(None, {}, _rows40([0.2 + i / 1000 for i in range(70)] + [0.9]), {})[0]["history.percentile"] == 100.0
+               and engine._more_volatility(None, {}, _rows40([None] * 19 + [0.2 + i / 1000 for i in range(70)]), {})[0]["history.observations"] == 70.0
+               and engine._more_volatility(None, {}, _rows40([0.2 + i / 1000 for i in range(59)]), {}) == ({}, ""), ""))
+checks.append(("the model is handed the rank with the reading (the day's return alone is kept from it)",
+               _vol40 is not None and "history.percentile" in engine.volatility_for_model(_vol40).values
+               and "latest.return" not in engine.volatility_for_model(_vol40).values, ""))
+
+# (c) what the two correlation readings measure, and what the arbitrage reading cannot say, in their own text
+class _Corr40:
+    """The frozen data, with a correlation answer written by hand: it holds the rolling one only."""
+    def __getattr__(self, name):
+        return getattr(source, name)
+
+    def action(self, name, body):
+        if name == "correlation":
+            return {"labels": list(body["series"]), "matrix": [[1.0, 0.96], [0.96, 1.0]], "observations": 736}
+        return source.action(name, body)
+
+
+_corr40 = _made27(lambda: engine.correlation(_Corr40(), ["PET.RWTC.D", "PET.RBRTE.D"], 3))
+_roll40 = _made27(lambda: engine.rolling_correlation(source, "PET.RWTC.D", "PET.RBRTE.D", 3, window=90))
+checks.append(("the correlation and the rolling correlation say in their title and their text that they are of the levels, not of day-to-day changes",
+               all(r is not None and "of the levels" in r.title and engine.CORRELATION_OF_LEVELS in r.context and "daily values" not in r.title
+                   for r in (_corr40, _roll40)) and "move together" not in _corr40.context, str([(r.title[-60:], r.context[-80:]) for r in (_corr40, _roll40) if r])))
+_arb40 = _made27(lambda: _rd.arbitrage(source, "us_crude_to_europe"))
+checks.append(("the arbitrage reading opens with what it cannot say, and its title gives no verdict",
+               _arb40 is not None and _arb40.context.startswith(_rd.ARB_LIMIT) and "cannot say whether the arbitrage is open" in _rd.ARB_LIMIT
+               and not _re.search(r"\b(?:open|closed|shut)\b", _arb40.title), (_arb40.context[:120] if _arb40 else "none")))
+# a caveat of the model's that says the correlation is of daily moves is not shown (a caveat with a problem is left
+# out, not sent back); one that says what it is stays
+_cav40 = _made27(lambda: _prose35.clean_caveats(DeskAnswer(facts=[], readings=[_corr40], summary="The correlation of the two price levels was 0.96.",
+                                                           caveats=["Correlation measures how closely daily moves line up, not the size of the price gap.",
+                                                                    "The correlation is of price levels over three years, so a shared trend lifts it."]))) or []
+checks.append(("a model's caveat that calls a correlation of levels one of daily moves is left out, and one that says levels stays",
+               len(_cav40) == 1 and "price levels" in _cav40[0], str(_cav40)))
+
+
+def _arb_answer40(summary):
+    ctx = _ctx27(source)
+    r = _agent.get_arbitrage(ctx, "us_crude_to_europe")
+    try:
+        _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary=summary, caveats=["A caveat."]))
+        return ""
+    except _Retry as e:
+        return str(e)
+
+
+_sc40 = _arb40.values["score"] if _arb40 else 0.0
+_arb_first40 = _made27(lambda: _arb_answer40("This reading cannot say whether the arbitrage is open: there is no route freight rate in the data. "
+                                              f"The price signs score {_sc40:.2f} on a scale from -2 to +2."))
+_arb_second40 = _made27(lambda: _arb_answer40(f"The price signs score {_sc40:.2f} on a scale from -2 to +2. This reading cannot say whether "
+                                               "the arbitrage is open."))
+_arb_verdict40 = _made27(lambda: _arb_answer40(f"The US crude to Europe arbitrage is not open on this indicator: the score is {_sc40:.2f} on a "
+                                                "scale from -2 to +2."))
+checks.append(("an answer from the arbitrage reading alone passes when it opens with what the reading cannot say; with the limit second it is "
+               "sent back to open with it, and with a verdict it is sent back for the verdict and for the opening",
+               _arb_first40 == "" and "Open the summary with what this reading cannot say" in (_arb_second40 or "")
+               and "cannot say whether the arbitrage is open or closed" not in (_arb_second40 or "")
+               and "cannot say whether the arbitrage is open or closed" in (_arb_verdict40 or "") and "Open the summary" in (_arb_verdict40 or ""),
+               " | ".join(str(x)[:200] for x in (_arb_first40, _arb_second40, _arb_verdict40))))
+checks.append(("nothing in the section raised an error where a reading was expected", not _raised27[_raised_before40:], str(_raised27[_raised_before40:])[:400]))
 
 wrong = 0
 for what, ok, detail in checks:

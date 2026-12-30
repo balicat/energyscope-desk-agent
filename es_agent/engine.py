@@ -489,10 +489,36 @@ def _ctx_latest_row(doc):
     return ("Latest row: " + _item(rows[-1]) + ".") if rows else ""
 
 
+def _more_volatility(source: DataSource, body: dict, doc: dict, values: dict) -> tuple[dict[str, float], str]:
+    """Where the latest rolling volatility stands among the rolling volatilities of its own window, by code from
+    the rows the server sends. A volatility reading had the latest level and nothing beside it: "38.93% annualised"
+    with a caveat that its own history "was not run", in two of the adviser's reviewed answers (054 and 051, 28 Dec
+    2026). The rank counts the window's other values that are lower: 0 for the lowest of the window, 100 for the
+    highest."""
+    rolled = [float(r["rolling_vol"]) for r in (doc.get("rows") or [])
+              if isinstance(r, dict) and isinstance(r.get("rolling_vol"), (int, float))]
+    if len(rolled) < VOLATILITY_HISTORY_MIN:
+        return {}, ""
+    latest, rest = rolled[-1], sorted(rolled)
+    rank = round(sum(v < latest for v in rolled) / (len(rolled) - 1) * 100, 6)
+    mid = len(rest) // 2
+    median = rest[mid] if len(rest) % 2 else (rest[mid - 1] + rest[mid]) / 2
+    out = {"history.percentile": rank, "history.low_pct": round(rest[0] * 100, 6), "history.median_pct": round(median * 100, 6),
+           "history.high_pct": round(rest[-1] * 100, 6), "history.observations": float(len(rolled))}
+    note = (f"Against its own window: the latest rolling volatility is higher than {rank:.1f}% of the other rolling "
+            f"values of the window (history.percentile; 0 = the lowest, 100 = the highest; {len(rolled):,} observations with "
+            f"it: history.observations), which run from {out['history.low_pct']:.2f}% to {out['history.high_pct']:.2f}% with a median of "
+            f"{out['history.median_pct']:.2f}% (history.low_pct, history.high_pct, history.median_pct).")
+    return out, note
+
+
+VOLATILITY_HISTORY_MIN = 60   # rolling values a window must hold before the latest is ranked among them
+
 stats = _series_window("stats", "stats", "descriptive statistics", period=("last_date",))
 volatility = _series_window("volatility", "volatility", "volatility (annualised, rolling and GARCH(1,1))",
                             units=lambda u: "annualised, as a fraction (the _pct values: the same in percent)",
-                            context=_ctx_latest_row, last_row=True, percent_of=("rolling_vol", "garch_vol"), unitless=True)
+                            context=_ctx_latest_row, last_row=True, percent_of=("rolling_vol", "garch_vol"), unitless=True,
+                            more=_more_volatility)
 
 
 def volatility_for_model(reading: Reading) -> Reading:
@@ -576,8 +602,15 @@ def _pair(tool: str, action: str, title: str, units: str | None = None, context=
 spread_stats = _pair("spread_stats", "spread", "the spread (first minus second) against its own history", like_for_like=True,
                      context=lambda d: "current_spread = first minus second on the latest common date; half_life is in "
                                        "observations: how fast the spread has returned toward its mean.")
-rolling_correlation = _pair("rolling_correlation", "rolling_correlation", "rolling correlation",
-                            units="correlation coefficient", context=_ctx_latest_row)
+# What the server's two correlation actions measure, in the reading's own text: the LEVELS of the series as they are
+# (Flight analytics: no transform before the correlation). "Correlation measures how closely daily moves line up",
+# the live model wrote under a WTI and Brent answer (the adviser's review, question 055, 28 Dec 2026): two prices
+# that share a trend score high on levels whether or not their daily changes line up.
+CORRELATION_OF_LEVELS = ("This is the correlation of the two series' LEVELS over the window, the values as they are, not of "
+                         "their day-to-day changes: two prices that trend together score high on it whether or not their "
+                         "daily moves line up.")
+rolling_correlation = _pair("rolling_correlation", "rolling_correlation", "rolling correlation of the levels",
+                            units="correlation coefficient", context=lambda d: (_ctx_latest_row(d) + " " + CORRELATION_OF_LEVELS).strip())
 
 
 def _many(tool: str, action: str, title: str, units: str, flatten_doc=None, context=None, extra: dict | None = None):
@@ -618,8 +651,10 @@ def _corr_values(doc):
     return out
 
 
-correlation = _many("correlation", "correlation", "correlation of daily values", "correlation coefficient",
-                    flatten_doc=_corr_values, context=lambda d: "1 = move together, 0 = unrelated, -1 = opposite.")
+correlation = _many("correlation", "correlation", "correlation of the levels", "correlation coefficient",
+                    flatten_doc=_corr_values,
+                    context=lambda d: ("1 = the levels rise and fall together over the window, 0 = unrelated, -1 = opposite. "
+                                       + CORRELATION_OF_LEVELS))
 cointegration = _many("cointegration", "cointegration", "cointegration test", "test statistics",
                       extra={"method": "engle-granger"},
                       context=lambda d: f"Cointegrated at 5 percent: {'yes' if d.get('cointegrated') else 'no'}.")

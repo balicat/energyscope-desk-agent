@@ -192,9 +192,10 @@ Sections:
   answer that states a scenario number without its condition.
 - **Charts come from the data, never from the model.** After the answer is written, `charts.py` builds the series
   behind it (with the percentile lines where they apply) and the page draws them.
-- **The check does not trust the run.** `verify()` rebuilds every fact, spread and reading from the data source,
-  independently of the agent's ledger. The eval suite uses it, and the public service runs it on every answer
-  before showing the tick.
+- **The check does not trust the run.** `verify()` rebuilds every fact, every spread and every reading the
+  Librarian computes itself from the data source, independently of the agent's ledger. A reading the data server
+  computed is asked of the server again and must come back the same; it is not computed a second way (see the
+  tools below). The eval suite uses it, and the public service runs it on every answer before showing the tick.
 - **Budgets live in the tools, not the prompt.** `search_series` stops after four calls in a run and says so.
   An instruction to "stop after two failed searches" did not hold: one model searched 18 times on a question
   it should decline ($0.21 for one answer). The service also caps model requests per question, questions per
@@ -1829,10 +1830,44 @@ up to six, beside the ones code writes.
   the answer, the rest left to the tables under it. A draft sent back for its length would cost a second model
   call, and the summaries were already within four sentences in 156 of the 157.
 
+## A figure that is right and misleads alone
+
+From the second day of an answer review (52 more of the page's questions, asked of the live site and read whole) and
+an outside reader's notes. No number in those answers was wrong by the check's measure. The faults were in what an
+answer left beside its number.
+
+- **US crude stocks with the strategic reserve.** "Commercial crude built 4,403 thousand barrels over four weeks",
+  so stocks "look normal", while the Strategic Petroleum Reserve fell 14,018 over the same weeks and the two
+  together fell 9,615. `get_crude_with_reserve(lookback_days)` (`readings.crude_with_reserve`, the 47th tool) gives
+  the three: each level on the latest weekly report and its change over the lookback, the sum made by code, and a
+  sentence that says when counting the reserve turns the change round. When it does (`readings.reserve_turns`: the
+  two together moved, and moved the other way from commercial crude alone), whatever says commercial crude's
+  change over those weeks owes the reading: a fact of the series over that lookback, the crude balance, the
+  tightness scorecard, a changes reading that holds it. The summary must then name the reserve and give the change
+  of the two together. Under every answer that cites the reading, code adds what the data does not show: where
+  the reserve's barrels went. The model is told not to say that a release supplied or explains a build; no word
+  list tries to catch such a sentence, because code writing the sentence is what has worked.
+- **A storage level and its season.** "EU gas storage was 54.84% full" tells little without the time of year. The
+  latest value of how full gas storage is (`AGSI.*.FULL_PCT.D`) owes the comparison with the same week of the last
+  five years (`second_look.season_look`), the way a signal that fires owes its second look.
+- **A volatility and its own window.** The volatility reading ranks its latest rolling value among the rolling
+  values of the window it was asked over: the share of the others that are lower, with the window's lowest, median
+  and highest (`engine._more_volatility`, from the rows the server sends).
+- **What a correlation measures.** The data server's correlation and rolling correlation are of the series' levels,
+  not of their day-to-day changes: two prices that share a trend score high whether or not their daily moves line
+  up. The two readings say so in their title and text, and a sentence that speaks of such a correlation and of daily
+  moves or returns, without saying levels, is sent back; in a caveat of the model's it is left out.
+- **What the arbitrage reading cannot say.** It holds no route freight rate, no port costs and no physical
+  differentials, so it cannot say that an arbitrage is open or closed. The reading opens with that sentence, a
+  sentence that gives such a verdict is sent back, and an answer that is this reading and nothing else has to open
+  with the limit.
+- **A change of nought has no direction.** "A fall of 0.00", for a revision too small to show at the decimals
+  given, is sent back: the answer says unchanged.
+
 ## Files
 
 ```
-es_agent/agent.py     the agent: instructions, 46 tools, the output validator
+es_agent/agent.py     the agent: instructions, 47 tools, the output validator
 es_agent/tracing.py   optional OpenTelemetry traces of a question; off unless a collector is named
 why.py                the reader of the question log and the traces: what happened to a question and at each step, in fixed words
 want_controls.py      the control of the votes ("I want this") and of how a question came, over HTTP against the service's own handler
@@ -1859,6 +1894,8 @@ second_look_controls.py  the balance with a hand-worked answer; which readings c
 positioning_controls.py  a market reported twice a week, on stand-in report dates worked by hand
 probes_livefixes2b.py the reviewers' sentences for the 25 Nov rules on the frozen data; --against compares with d029c9c
 ops/watch_public.sh   is the public address answering? run every two minutes
+ops/pipeline_quiet.py is the data pipeline quiet? the release gate asks before each read of today's lake
+gate_controls.py      controls for the gate's own tools: the pipeline check and the report's refused drafts
 es_agent/sources.py   DataSource protocol: Parquet lake, Arrow Flight, frozen fixture, recorder; the server's actions
 es_agent/scripted.py  offline stand-in for the model (Pydantic AI FunctionModel)
 es_agent/clock.py     today's date, pinnable for the frozen data
