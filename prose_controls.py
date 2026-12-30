@@ -502,7 +502,7 @@ WRONG = [  # (what is wrong, the answer); every one must be rejected
     ("a value key's years after 'covers' with a unit no list names", dict(readings=[seas_years], summary="Storage covers 2021 to 2025 TWh of demand.")),
     ("a value key's years after 'are' with a unit", dict(readings=[seas_years], summary="Stocks are 2021 to 2025 thousand barrels.")),
     ("a value key's ONE year after 'covers': only a range is freed there", dict(readings=[seas_years], summary="The build covers 2025 of the gap.")),
-    ("a value key's years after 'over': a quantity", dict(readings=[seas_years], summary="Stocks stood over 2021 to 2025 at the last count.")),
+    ("a value key's years after 'over': a quantity", dict(readings=[seas_years], summary="Stocks stood over 2021 to 2025.")),
     ("L1: a value key's year after 'reach'", dict(readings=[seas_years], summary="Brent could reach 2025 next year.")),
     ("L1: a value key's year after 'to'", dict(readings=[seas_years], summary="US crude stocks could fall to 2021.")),
     ("L1: p95's 95 with a currency word", dict(readings=[hh_pct], summary="Henry Hub could hit 95 dollars.")),
