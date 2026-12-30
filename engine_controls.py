@@ -4492,6 +4492,44 @@ checks.append(("the outlook tool hands the model that view (a revision of 0.003 
                and abs(_okept40.values["change_from_edition_before"] - 0.003) < 1e-9 and "unchanged in one edition" in _okept40.context
                and _ohand40.values["change_since_first_edition"] == _okept40.values["change_since_first_edition"] != 0.0,
                str((getattr(_ohand40, "values", None), getattr(_okept40, "values", None)))[:400]))
+# the tester's review of 267ee29 (30 Dec 2026). M1: a "cannot" or a "whether" that is not about the verdict lifts nothing,
+# in a sentence and in the opening
+_arb_stress40 = _made27(lambda: _arb_answer40(f"I cannot stress this enough: the arbitrage is closed at a score of {_sc40:.2f}."))
+_arb_though40 = _made27(lambda: _arb_answer40("This reading cannot say whether the arbitrage is open: there is no route freight rate in the data. "
+                                               "The arbitrage is open, though the reading cannot see freight."))
+_arb_real40 = _made27(lambda: _arb_answer40("This is a price indicator, not an executable arbitrage, and it cannot say whether the route is open "
+                                             f"because it holds no route freight rate. The price signs score {_sc40:.2f} on a scale from -2 to +2."))
+checks.append(("'I cannot stress this enough: the arbitrage is closed' is sent back for the verdict AND for the opening; a verdict followed by "
+               "'though the reading cannot see freight' for the verdict; the paid checks' own opening passes",
+               "cannot say whether the arbitrage is open or closed" in (_arb_stress40 or "") and "Open the summary" in (_arb_stress40 or "")
+               and "cannot say whether the arbitrage is open or closed" in (_arb_though40 or "") and _arb_real40 == "",
+               " | ".join(str(x)[:200] for x in (_arb_stress40, _arb_though40, _arb_real40))))
+# L3: the reserve's barrels with "doesn't"
+checks.append(("a model's caveat 'The data doesn't show where the SPR barrels went.' is left out when code says it, and stays without code's line",
+               bool(_prose35.said_by_code("The data doesn't show where the SPR barrels went.", _code40))
+               and not _prose35.said_by_code("The data doesn't show where the SPR barrels went.", []), ""))
+# 267ee29 gave the arbitrage rule a second module-level _CLAUSE_EDGE, which replaced the comparison rule's own (a
+# function reads a module's name when it runs): "and", "so", "than" and brackets stopped parting its clauses, and no
+# control saw it. Held twice: by a false sentence only the "and" parts, and by the names themselves
+_and40 = "Longs rose and shorts did more of the work: 9,888 contracts against 7,467."     # no comma before the "and": a figure's own comma parts a clause too
+checks.append(("the comparison rule parts its clauses at 'and': a false 'shorts did more of the work' after it is refused",
+               bool(_cmp37(_and40, [_long37, _short37])), str(_cmp37(_and40, [_long37, _short37]))))
+import ast as _ast40
+import collections as _coll40
+import pathlib as _path40
+_twice40 = {}
+for _f40 in sorted((_path40.Path(__file__).resolve().parent / "es_agent").glob("*.py")):
+    _n40 = _coll40.Counter()
+    for _node40 in _ast40.parse(_f40.read_text(encoding="utf-8")).body:
+        if isinstance(_node40, _ast40.Assign):
+            _n40.update(t.id for t in _node40.targets if isinstance(t, _ast40.Name))
+        elif isinstance(_node40, _ast40.AnnAssign) and isinstance(_node40.target, _ast40.Name):
+            _n40[_node40.target.id] += 1
+        elif isinstance(_node40, (_ast40.FunctionDef, _ast40.AsyncFunctionDef, _ast40.ClassDef)):
+            _n40[_node40.name] += 1
+    _twice40.update({f"{_f40.name}:{k}": v for k, v in _n40.items() if v > 1})
+checks.append(("no file of es_agent binds a module-level name twice (the later one would replace the earlier for every function that reads it)",
+               not _twice40, str(_twice40)))
 checks.append(("nothing in the section raised an error where a reading was expected", not _raised27[_raised_before40:], str(_raised27[_raised_before40:])[:400]))
 
 wrong = 0

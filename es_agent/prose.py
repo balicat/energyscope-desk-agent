@@ -1574,7 +1574,7 @@ _OBSERVATIONS = re.compile(r"(?<![\w.])(\d+)\s+(?:(?:daily|weekly|trading)\s+)?(
 #   - the reserve's barrels: the statement that the data does not show (say, establish) where they went or came from
 #     ("do not show whether the released barrels reached commercial tanks, refiners or exporters", "the series do not
 #     show which": the adviser's read of a paid check, 30 Dec 2026, found the point said twice in five answers)
-_NOT_SHOWN = re.compile(r"\b(?:not|nothing|cannot|can't)\b[^.;]*?\b(?:shows?|shown|says?|establish(?:es)?|tells?)\b", re.I)
+_NOT_SHOWN = re.compile(r"(?:\b(?:not|nothing|cannot)\b|n't\b)[^.;]*?\b(?:shows?|shown|says?|establish(?:es)?|tells?)\b", re.I)
 _WHERE_OR_WHICH = re.compile(r"\b(?:where|whether|which)\b", re.I)
 _BARRELS_MOVED = re.compile(r"\b(?:went|go|goes|gone|came|come|reach(?:ed|es)?|ended)\b", re.I)
 
@@ -2747,12 +2747,39 @@ def _correlation_problems(answer: DeskAnswer, text: str) -> list[str]:
 
 
 # ---- the arbitrage reading gives no verdict, and says its limit first (question 064; readings.ARB_LIMIT) -----------
-# A verdict: the arbitrage "is open", "is not open", "is closed", "would open", "stays shut", "an open arb". Not a
-# sentence that says it cannot tell ("cannot say whether the arbitrage is open"), nor a question quoted back.
+# A verdict: the arbitrage "is open", "is not open", "is closed", "would open", "stays shut", "an open arb". Not when
+# the verdict's words stand inside what the sentence says it cannot tell ("cannot say whether the arbitrage is open",
+# "whether the arbitrage is open cannot be told from this data"), nor in a question quoted back ("you asked whether
+# the arbitrage is open"). A "cannot" or a "whether" somewhere else in the sentence lifts nothing (the tester's
+# three, 30 Dec 2026: "The arbitrage is open, though the reading cannot see freight.", "The arbitrage is open,
+# whether or not freight agrees.", "I cannot stress this enough: the arbitrage is closed at a score of -0.59.").
 _ARB_VERDICT = re.compile(r"\barb(?:itrage)?s?\b[^.;:!?]{0,60}?\b(?:is|are|was|looks?|appears?|remains?|stays?|would|will|could|does)\b"
                           r"[^.;:!?]{0,30}?\b(?:open|opens|opened|closed|closes|shut)\b|\b(?:an?|the)\s+(?:wide[- ])?open\s+arb(?:itrage)?\b", re.I)
-_CANNOT_TELL = re.compile(r"\b(?:cannot|can't|can not|unable to|no way to|not possible to|does not (?:say|show) whether|whether)\b", re.I)
-_ARB_LIMIT_SAID = re.compile(r"\b(?:cannot|can't|can not|unable to|not possible to)\b", re.I)
+# Where a clause of an arbitrage sentence ends. A name of its own: the comparison rule above has _CLAUSE_EDGE, with
+# other words, and a second module-level _CLAUSE_EDGE here replaced it for that rule too (267ee29, never released).
+_ARB_EDGE = re.compile(r"[,;:]|\b(?:but|while|whereas|although|though|yet|despite|even)\b", re.I)
+_TELL = r"(?:say|tell|know|judge|determine|show|establish|settle|decide|conclude|confirm)"
+_UNABLE = r"(?:cannot|can't|can not|unable to|no way to|not possible to|impossible to|could not|couldn't)"
+_CANNOT_TELL = re.compile(rf"\b(?:(?:{_UNABLE}|(?:does|do|did)(?:\s+not|n't))\s+(?:\w+\s+){{0,3}}?{_TELL}\b[^.;:!?]{{0,60}}?\b(?:whether|if)"
+                          r"|(?:asked|asks?|asking|question(?:\s+(?:is|of|was))?)\s+(?:\w+\s+){0,2}?(?:whether|if))\b", re.I)
+_WHETHER = re.compile(r"\bwhether\b", re.I)
+_CANNOT_BE_TOLD = re.compile(r"\b(?:cannot|can't|can not|not possible to|impossible to)\s+(?:be\s+)?"
+                             r"(?:said|told|known|judged|determined|settled|decided|say|tell|know|judge|determine)\b", re.I)
+_ARB_LIMIT_SAID = re.compile(rf"\b{_UNABLE}\s+(?:\w+\s+){{0,3}}?{_TELL}\b", re.I)
+
+
+def _not_told(sentence: str, verdict: re.Match) -> bool:
+    """Do the verdict's words stand inside what the sentence says it cannot tell (or inside a question quoted back)?
+    The "cannot say whether" has to come before the verdict's last word with no clause edge between the two; or a
+    "whether" does, and the "cannot be told" follows the verdict."""
+    upto = sentence[:verdict.end()]
+    for m in _CANNOT_TELL.finditer(upto):
+        if not _ARB_EDGE.search(upto[m.end():]):
+            return True
+    for m in _WHETHER.finditer(upto):
+        if not _ARB_EDGE.search(upto[m.end():]) and _CANNOT_BE_TOLD.search(sentence[verdict.end():]):
+            return True
+    return False
 
 
 def _arbitrage_problems(answer: DeskAnswer, text: str) -> list[str]:
@@ -2762,7 +2789,7 @@ def _arbitrage_problems(answer: DeskAnswer, text: str) -> list[str]:
     out = []
     for sentence in re.split(r"(?<=[.!?;])\s+", text or ""):
         m = _ARB_VERDICT.search(sentence)
-        if m and not _CANNOT_TELL.search(sentence):
+        if m and not _not_told(sentence, m):
             out.append(f"the arbitrage reading cannot say whether the arbitrage is open or closed ('{m.group(0)[:60]}'): it holds no "
                        "route freight rate, port costs or physical differentials. Give no verdict: say which way each price sign "
                        "points")
@@ -2785,7 +2812,6 @@ _ARB_FOR = re.compile(r"\b(?:favou?rs?|favou?ring|supports?|supporting|in favou?
 _ARB_AGAINST = re.compile(r"\b(?:against|weighs?\s+on|weighing\s+on|hurts?|hurting|penalis\w+|penaliz\w+)\b", re.I)
 _ARB_ALL = re.compile(r"\b(?:both|all|each)\b", re.I)
 _ARB_OTHER_SUBJECT = re.compile(r"\b(?:scores?|indicators?|signals?|signs|balance|overall|net|composite|reading|together|result)\b", re.I)
-_CLAUSE_EDGE = re.compile(r"[,;:]|\b(?:but|while|whereas|although|though|yet|despite|even)\b", re.I)
 
 
 def _arbitrage_sign_problems(answer: DeskAnswer, text: str) -> list[str]:
@@ -2798,7 +2824,7 @@ def _arbitrage_sign_problems(answer: DeskAnswer, text: str) -> list[str]:
     words = {"spread": "the Brent-WTI spread", "freight": "the freight proxy", "curve": "the Brent curve"}
     for sentence in re.split(r"(?<=[.!?])\s+", text or ""):
         seen: list[str] = []
-        for clause in _CLAUSE_EDGE.split(sentence):
+        for clause in _ARB_EDGE.split(sentence):
             here = [p for p, pat in _ARB_PARTS.items() if pat.search(clause)]
             said_for, said_against = bool(_ARB_FOR.search(clause)), bool(_ARB_AGAINST.search(clause))
             judged = here or (seen if _ARB_ALL.search(clause) else [] if _ARB_OTHER_SUBJECT.search(clause) else seen[-1:])

@@ -1786,6 +1786,16 @@ OUTLOOK_RIGHT += [
     dict(readings=[arb_limit], summary=_ARB_L + " The price signs score -0.59 on a scale from -2 to +2."),
     dict(readings=[arb_limit], summary="I can't tell you whether the arb is open: I hold no route freight or physical differentials. What I can "
                                        "see is a score of -0.59 on a scale from -2 to +2."),
+    # the verdict's words inside what the sentence says it cannot tell: the forms of the paid checks of 30 Dec 2026, an
+    # inversion, and the question quoted back
+    dict(readings=[arb_limit], summary="This is a price indicator, not an executable arbitrage, and it cannot say whether the route is open "
+                                       "because it holds no route freight rate, port costs or physical differentials."),
+    dict(readings=[arb_limit], summary="The indicator cannot show whether the arbitrage is open: route freight rates, port costs and physical "
+                                       "differentials are not in the data."),
+    dict(readings=[arb_limit], summary=_ARB_L + " Whether the arbitrage is open cannot be told from three price signs."),
+    dict(readings=[arb_limit], summary=_ARB_L + " You asked whether the arbitrage is open, and the score of -0.59 does not settle it."),
+    dict(readings=[arb_limit], summary="The data does not by itself show whether the arbitrage is open or closed. The price signs score -0.59 on "
+                                       "a scale from -2 to +2."),
     # each price sign its own way (the adviser's sentences, 30 Dec 2026): a wide spread for, dear freight and a backwardated curve against
     dict(readings=[arb_limit], summary=_ARB_L + " The wide spread favours exports, but dear freight and the backwardated curve outweigh it."),
     dict(readings=[arb_limit], summary=_ARB_L + " The Brent-WTI spread, at the 100.0 percentile, points for US crude exports; the freight proxy, at "
@@ -1821,6 +1831,19 @@ OUTLOOK_WRONG += [
      "cannot say whether the arbitrage is open or closed"),
     ("the arbitrage: 'would open'", dict(readings=[arb_limit], summary=_ARB_L + " The arbitrage would open if freight fell."),
      "cannot say whether the arbitrage is open or closed"),
+    # a "cannot" or a "whether" that is not about the verdict lifts nothing (the tester's M1, 30 Dec 2026)
+    ("the arbitrage: a verdict, then 'cannot see freight'", dict(readings=[arb_limit],
+        summary=_ARB_L + " The arbitrage is open, though the reading cannot see freight."), "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: a verdict, 'whether or not freight agrees'", dict(readings=[arb_limit],
+        summary=_ARB_L + " The arbitrage is open, whether or not freight agrees."), "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: 'I cannot stress this enough' before a verdict", dict(readings=[arb_limit],
+        summary=_ARB_L + " I cannot stress this enough: the arbitrage is closed at a score of -0.59."), "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: a bare 'whether' before the verdict", dict(readings=[arb_limit],
+        summary=_ARB_L + " Whether freight agrees or not the arbitrage is open."), "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: 'cannot say whether freight agrees, but the arbitrage is open'", dict(readings=[arb_limit],
+        summary=_ARB_L + " I cannot say whether freight agrees, but the arbitrage is open."), "cannot say whether the arbitrage is open or closed"),
+    ("the arbitrage: a verdict, then 'cannot say whether' of another thing", dict(readings=[arb_limit],
+        summary=_ARB_L + " The arbitrage is closed, and the reading cannot say whether that lasts."), "cannot say whether the arbitrage is open or closed"),
     ("an arbitrage sign: the spread and freight 'both pointing against' (the live answer of 30 Dec 2026)", dict(readings=[arb_limit],
         summary=_ARB_L + " Brent minus WTI was 9.87 dollars a barrel, at the 100.0 percentile of the last three years, and the freight proxy stood "
                          "at 770.1, at the 94.4 percentile, both pointing against US crude exports."), "the Brent-WTI spread points for US crude exports"),
