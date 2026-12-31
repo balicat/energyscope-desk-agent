@@ -345,13 +345,17 @@ def _year_position(text: str, start: int, end: int) -> bool:
     """A year where a year goes: after in, since, during, of, for, from, between, until, each, year(s), and, with,
     where, when, only; in brackets; before a colon; before its own value in a list ("2021 434,020", "2022 at
     431665.0"); after "the" and before a word ("the 2025 level"); or as either end of a range of years whose first
-    end is itself in such a place ("in 2021 to 2025", "(2021 to 2025)", "the 2021-2025 range"). Not after "to" or
+    end is itself in such a place ("in 2021 to 2025", "(2021 to 2025)", "the 2021-2025 range"); after "its", "their"
+    or a name's 's and before a word ("its 2022 level", "PortWatch's 2022 mean"). Not after "to" or
     "reach": "rise to 2027" is a quantity, and so is "hit 2021 to 2025"."""
     m = re.search(r"((?:19|20)\d\d)" + _RANGE_TO + r"$", text[max(0, start - 14):start])
     if m:   # the second end of a range: it stands where the first end stands
         first = max(0, start - 14) + m.start(1)
         return _year_place(text, first, first + 4, range_after=True)
     return _year_place(text, start, end, range_after=bool(re.match(_RANGE_TO + r"(?:19|20)\d\d\b", text[end:end + 14])))
+
+
+_IS_SHORTENED = {"it", "that", "there", "here", "what", "who", "he", "she", "this", "where", "how", "let"}
 
 
 def _year_place(text: str, start: int, end: int, range_after: bool = False) -> bool:
@@ -367,7 +371,12 @@ def _year_place(text: str, start: int, end: int, range_after: bool = False) -> b
         return True   # "2025 (424,155)", "2025: 424,155"
     if re.match(r" (?:at )?\d[\d,]*(?:\.\d+)?(?![\d.]|\s*(?:%|percent))", text[end:end + 20]):
         return True   # a year before its own value in a list: "2021 434,020", "2022 at 431665.0"
-    return word == "the" and bool(re.match(r" [A-Za-z]", text[end:end + 2]))
+    # ... or after a possessive, which stands where "the" stands: "its 2022 level", "PortWatch's 2022 mean". The second
+    # is the data server's own wording in the signals reading, and the release gate's case week_watch was sent back
+    # for it (30 Dec 2026; the tester found the cause). Not after a shortened "is": "it's 2022 barrels" names no owner.
+    owner = re.search(r"([A-Za-z]+)['\u2019]s\s+$", text[max(0, start - 20):start])
+    owned = word in ("the", "its", "their") or bool(owner and owner[1].lower() not in _IS_SHORTENED)
+    return owned and bool(re.match(r" [A-Za-z]", text[end:end + 2]))
 
 
 def _signed_at(text: str, start: int) -> bool:
@@ -2639,8 +2648,12 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
 
 
 # A question about one day's count ("on the latest day of data", "on 2026-12-20") is not a question about the level.
+_HORMUZ_MONTH = r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
 _HORMUZ_ONE_DAY = re.compile(r"\b(?:latest|last|most\s+recent|newest|single|one|given|that|previous)\s+day\b|\bon\s+\d{4}-\d{2}-\d{2}\b|"
-                             r"\byesterday\b|\btoday\b", re.I)
+                             r"\byesterday\b|\btoday\b|"
+                             # a day in words, with its year: "on 20 December 2026", "on December 20" (the tester's note, 30 Dec 2026)
+                             r"\bon\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?" + _HORMUZ_MONTH + r"\b(?:,?\s+(?:19|20)\d\d\b)?|"
+                             r"\bon\s+" + _HORMUZ_MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?\b(?:,?\s+(?:19|20)\d\d\b)?", re.I)
 # ... unless it asks how that day stands against a level ("Is tanker traffic through Hormuz normal today?", "How does
 # traffic on the latest day compare with normal?": the tester's M1, 30 Dec 2026)
 # Turned round after the tester's M1b: of twelve more one-day questions that ask about a level, eight were still let
@@ -2649,7 +2662,9 @@ _HORMUZ_ONE_DAY = re.compile(r"\b(?:latest|last|most\s+recent|newest|single|one|
 # word of a level, is let off.
 _HORMUZ_COUNT_ASKED = re.compile(r"\bhow\s+many\b|\bcounts?\b|\bnumber\s+of\b", re.I)
 _HORMUZ_LEVEL_ASKED = re.compile(r"\b(?:normal|normally|abnormal|usual|usually|unusual|typical|typically|compar\w*|recover\w*|average|levels?|"
-                                 r"disrupt\w*|down|low|lower|high|higher|below|above|baseline|before|against|than|still|more|fewer|less)\b|"
+                                 r"disrupt\w*|down|low|lower|high|higher|below|above|baseline|before|against|than|still|more|fewer|less|"
+                                 # the tester's L3 (30 Dec 2026): "..., and is that a lot?", "relative to pre-crisis", "vs. the norm"
+                                 r"relative\w*|vs|versus|norms?)\b|\ba\s+lot\b|\bpre-?\s?crisis\b|"
                                  r"\bback\s+to\b|\bpicked\s+up\b|\bpre-?\s?war\b|\b(?:19|20)\d\d\b(?!-)", re.I)
 
 
@@ -2675,13 +2690,19 @@ def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
     if not only:
         return ""
     r = cited[0]
-    sentences = re.split(r"(?<=[.!?;])\s+", summary)
+    # Sentences end at a full stop here, not at a semicolon: "UKMTO gives no daily tanker count in this data; its
+    # latest figure is 111 tankers in the seven days to 2026-12-23, or 15.9 a day." is UKMTO's count in a sentence
+    # that names UKMTO, and was sent back once by the release gate (the case hormuz_tankers, 30 Dec 2026). Whose
+    # count a figure is said to be is still read part by part, in _hormuz_problems.
+    sentences = re.split(r"(?<=[.!?])\s+", summary)
     counts = [r.values[k] for k in ("ukmto_week", "ukmto_a_day", "ukmto_tankers_week", "ukmto_tankers_a_day") if k in r.values]
     said = any(_HORMUZ_UKMTO.search(s) and any(quotes_value(s, v) for v in counts) for s in sentences)
     level = [v for k, v in r.values.items() if k.startswith("portwatch_2022") or k.endswith("_pct_of_2022")]
     measured = HORMUZ_YEAR in summary and any(quotes_value(summary, v) for v in level)
+    # the day asked about is taken out before the level's words are looked for: the year of "on 20 December 2026" is
+    # the day's own, not a year to measure against
     measured = measured or bool(question and _HORMUZ_ONE_DAY.search(question) and _HORMUZ_COUNT_ASKED.search(question)
-                                and not _HORMUZ_LEVEL_ASKED.search(question))
+                                and not _HORMUZ_LEVEL_ASKED.search(_HORMUZ_ONE_DAY.sub(" ", question)))
     if said and measured:
         return ""
     return ("Say in the summary " + " and ".join(

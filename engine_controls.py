@@ -4891,6 +4891,33 @@ checks.append(("under a question about one day's count the level of 2022 is not 
                    "Is Hormuz traffic higher or lower than before the war, on the latest day?", "Is traffic through Hormuz still below baseline today?",
                    "Has Hormuz traffic picked up today?", "What passed yesterday?", "How many ships passed today, and is that low?")),
                _op42(_first42, _day42q)))
+# idea 532 (31 Dec 2026): what the release gate of 590352c and the tester's confirm of it found
+_semi42 = "UKMTO gives no count for a single day in this data; its latest figure is 175 transits in the seven days to 2026-11-18, or 25.0 a day."
+_given42 = _made27(lambda: _asked42(_day42q, "UKMTO says traffic is low; PortWatch counted 175 vessels in the seven days to 2026-11-18.")) or ""
+checks.append(("UKMTO's count after a semicolon, in the sentence that names UKMTO, is UKMTO's count said (a true summary was sent back by the release gate); "
+               "after a full stop it is not, and UKMTO's count given to PortWatch after a semicolon is still refused by the sentence's own rule",
+               _op42(_semi42, _day42q) == "" and "the level to measure" in _op42(_semi42, None) and "UKMTO's count of the week" not in _op42(_semi42, None)
+               and _op42(_semi42 + _lvl42, None) == ""
+               and "UKMTO's count of the week" in _op42("UKMTO says traffic is low. There were 175 transits in the seven days to 2026-11-18.", _day42q)
+               and "UKMTO's count of the week" in _op42("Few ships passed; UKMTO says so.", _day42q)
+               and "is UKMTO's count; the sentence says it of PortWatch" in _given42, _given42[:200] + " | " + _op42(_semi42, _day42q)[:200]))
+checks.append(("a one-day question that asks for a count and for a level in other words still owes the level (the tester's L3: a lot, relative, pre-crisis, vs, "
+               "the norm; the year and pre-war); a day written in words is a day, and its own year is no level",
+               all("the level to measure" in _op42(_first42, q) for q in (
+                   "How many ships passed Hormuz today, and is that a lot?", "How many tankers passed on the latest day relative to pre-crisis?",
+                   "How many ships passed yesterday vs. the norm?", "How many ships passed today versus a usual day?",
+                   "How many ships passed Hormuz today vs 2022?", "How many ships passed on the latest day, against pre-war?",
+                   "How many ships passed on 18 November 2026 vs 2022?", "How many ships passed on 18 November 2026, and how does that sit beside November 2022?",
+                   "How many ships passed in November 2026?", "Was traffic on 18 November 2026 normal?",
+                   # each word by itself, with no other word of a level beside it
+                   "How many ships passed Hormuz today vs a week ago?", "How many ships passed today versus last month?",
+                   "How many ships passed yesterday relative to a month ago?", "How many ships passed yesterday, and how many pre-war?",
+                   "How many ships passed today, and how many pre-crisis?", "How many ships passed today, and what is the norm?",
+                   "How many ships passed yesterday, and how many in 2022?"))
+               and all(_op42(_first42, q) == "" for q in (
+                   "How many ships passed Hormuz on 18 November 2026?", "How many tankers crossed on November 18?",
+                   "How many tankers crossed on the 18th of November, 2026?", "What was the count of vessels through Hormuz on November 18th, 2026?")),
+               str([q for q in ("How many ships passed Hormuz on 18 November 2026?", "How many tankers crossed on November 18?") if _op42(_first42, q)])))
 _code42 = [_rd.HORMUZ_NOT_BARRELS, _rd.position_counts([_T42])]
 _out42c = ["Neither count says how many barrels passed; both are minimums and transits are ships, not cargoes.",
            "Both counts are minimums. A transit is one ship, not a cargo, and neither count shows how much oil passed.",

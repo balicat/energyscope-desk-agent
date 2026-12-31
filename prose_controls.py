@@ -1750,6 +1750,31 @@ HORMUZ_LIMIT = [
     ("Hormuz: 'traffic is normal' beside a count at a quarter of the 2022 level", dict(readings=[hormuz],
         summary="UKMTO corroborated 176 transits in the week to 2026-12-23, so traffic through Hormuz is normal.")),
 ]
+# Idea 532 (31 Dec 2026): a key's year after a possessive. "its 2022 mean" and "PortWatch's 2022 mean of all vessels" are
+# the data server's own words in the signals reading, and the release gate's case week_watch was sent back for the
+# year (the tester found the cause: the year's place was "the 2022 level" and never "its 2022 level").
+signals_2022 = Reading(key="signals:live", title="The server's signals and contradictions, live", period=D, units="as each metric", series_ids=[],
+                       values={"metric.cape_share_vs_2022": 14.2, "metric.hormuz_ukmto_ratio": 0.27, "metric.hormuz_transits_ratio": 0.01,
+                               "hormuz_transits_low.threshold": 0.5},
+                       context=("Signal firing: hormuz_transits_low (elevated, theme flows): Hormuz transits against 2022, the higher of two counts' "
+                                "ratios 0.27 is below the 0.5 threshold (PortWatch's tanker count at 0.01 of its 2022 mean, UKMTO's corroborated "
+                                "count 0.27 of PortWatch's 2022 mean of all vessels)."),
+                       request={"tool": "signals", "action": "derived_signals", "body": {}})
+OUTLOOK_RIGHT += [
+    dict(readings=[signals_2022], summary="Hormuz transits are low: UKMTO's corroborated count is 0.27 of PortWatch's 2022 level."),
+    dict(readings=[signals_2022], summary="PortWatch's tanker count is at 0.01 of its 2022 mean."),
+    dict(readings=[signals_2022], summary="UKMTO's count stands far below PortWatch's 2022 mean of all vessels."),
+    dict(readings=[signals_2022], summary="Transits by both counts are far below their 2022 level."),
+    dict(readings=[signals_2022], summary="Transits are far below the 2022 level."),
+]
+OUTLOOK_WRONG += [
+    ("year after a possessive: a year no key holds", dict(readings=[signals_2022], summary="PortWatch's tanker count is at 0.01 of its 2021 level."), "2021"),
+    ("year after a possessive: a year no key holds, after a name", dict(readings=[signals_2022], summary="Transits are far below PortWatch's 2021 mean."), "2021"),
+    ("year after a possessive: a shortened 'is' owns nothing", dict(readings=[signals_2022], summary="It's 2022 barrels below the mean."), "2022"),
+    ("year after a possessive: a shortened 'is', of a rate", dict(readings=[signals_2022], summary="That's 2022 vessels a day."), "2022"),
+    ("year after a possessive: no word after the year", dict(readings=[signals_2022], summary="Transits could reach its 2022."), "2022"),
+    ("year after a possessive: the year as a quantity after it", dict(readings=[signals_2022], summary="UKMTO's count rose to 2022."), "2022"),
+]
 OUTLOOK_LIMIT = [
     # a reading that has its three years makes "three-year" sayable in the answer, also of the reading that has not
     ("span: 'three-year norm' of a short reading beside a reading that has three years", dict(readings=[short_gap, freight],
