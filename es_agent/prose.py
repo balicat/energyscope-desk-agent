@@ -374,8 +374,11 @@ def _year_place(text: str, start: int, end: int, range_after: bool = False) -> b
     # ... or after a possessive, which stands where "the" stands: "its 2022 level", "PortWatch's 2022 mean". The second
     # is the data server's own wording in the signals reading, and the release gate's case week_watch was sent back
     # for it (30 Dec 2026; the tester found the cause). Not after a shortened "is": "it's 2022 barrels" names no owner.
-    owner = re.search(r"([A-Za-z]+)['\u2019]s\s+$", text[max(0, start - 20):start])
-    owned = word in ("the", "its", "their") or bool(owner and owner[1].lower() not in _IS_SHORTENED)
+    lead = text[max(0, start - 20):start]
+    owner = re.search(r"([A-Za-z]+)\+?['\u2019]s\s+$", lead)      # "PortWatch's", "OPEC+'s"
+    owned = (word in ("the", "its", "their") or bool(owner and owner[1].lower() not in _IS_SHORTENED)
+             or bool(re.search(r"[A-Za-z]s['\u2019]\s+$", lead))                # "the countries' 2022 level"
+             or bool(re.search(r"\b(?:its|their)\s+own\s+$", lead, re.I)))       # "its own 2022 level"
     return owned and bool(re.match(r" [A-Za-z]", text[end:end + 2]))
 
 
@@ -2580,7 +2583,13 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
     cited = _hormuz_cited(answer)
     if not cited:
         return []
-    elsewhere = [x for f in answer.facts for x in (f.latest_value, f.base_value, f.change_abs, f.change_pct) if x is not None]
+    # A figure that also stands elsewhere in the answer may be that other thing's. Not a fact of one of the reading's
+    # own series that holds the reading's own value: with the fact UKMTO.HORMUZ.TANKERS.W beside the reading (17 of
+    # 21 paid answers had such a fact) "PortWatch counted 111 tankers" and "111 tankers a day" passed, each refused
+    # without the fact (the tester's M1, 31 Dec 2026, live since 590352c).
+    own, held = {str(i) for r in cited for i in r.series_ids}, [v for r in cited for v in r.values.values()]
+    elsewhere = [x for f in answer.facts for x in (f.latest_value, f.base_value, f.change_abs, f.change_pct)
+                 if x is not None and not (f.series_id in own and any(abs(x - v) < 1e-9 for v in held))]
     elsewhere += [s.spread for s in answer.spreads] + [v for r in answer.readings if r not in cited for v in r.values.values()]
     problems: list[str] = []
     clean = _blank_dates(text)
@@ -2648,12 +2657,15 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
 
 
 # A question about one day's count ("on the latest day of data", "on 2026-12-20") is not a question about the level.
-_HORMUZ_MONTH = r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+_HORMUZ_MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|"
+                 r"Nov(?:ember)?|Dec(?:ember)?)\.?")
+_HORMUZ_WEEKDAY = r"(?:(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs)?|Fri|Sat(?:ur)?|Sun)(?:day)?,?\s+)?"
 _HORMUZ_ONE_DAY = re.compile(r"\b(?:latest|last|most\s+recent|newest|single|one|given|that|previous)\s+day\b|\bon\s+\d{4}-\d{2}-\d{2}\b|"
                              r"\byesterday\b|\btoday\b|"
                              # a day in words, with its year: "on 20 December 2026", "on December 20" (the tester's note, 30 Dec 2026)
-                             r"\bon\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?" + _HORMUZ_MONTH + r"\b(?:,?\s+(?:19|20)\d\d\b)?|"
-                             r"\bon\s+" + _HORMUZ_MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?\b(?:,?\s+(?:19|20)\d\d\b)?", re.I)
+                             r"\bon\s+" + _HORMUZ_WEEKDAY + r"(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?" + _HORMUZ_MONTH
+                             + r"(?![A-Za-z])(?:,?\s+(?:19|20)\d\d\b)?|"
+                             r"\bon\s+" + _HORMUZ_WEEKDAY + _HORMUZ_MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?\b(?:,?\s+(?:19|20)\d\d\b)?", re.I)
 # ... unless it asks how that day stands against a level ("Is tanker traffic through Hormuz normal today?", "How does
 # traffic on the latest day compare with normal?": the tester's M1, 30 Dec 2026)
 # Turned round after the tester's M1b: of twelve more one-day questions that ask about a level, eight were still let
@@ -2664,8 +2676,31 @@ _HORMUZ_COUNT_ASKED = re.compile(r"\bhow\s+many\b|\bcounts?\b|\bnumber\s+of\b", 
 _HORMUZ_LEVEL_ASKED = re.compile(r"\b(?:normal|normally|abnormal|usual|usually|unusual|typical|typically|compar\w*|recover\w*|average|levels?|"
                                  r"disrupt\w*|down|low|lower|high|higher|below|above|baseline|before|against|than|still|more|fewer|less|"
                                  # the tester's L3 (30 Dec 2026): "..., and is that a lot?", "relative to pre-crisis", "vs. the norm"
-                                 r"relative\w*|vs|versus|norms?)\b|\ba\s+lot\b|\bpre-?\s?crisis\b|"
+                                 r"relative\w*|vs|versus|norms?|small|large|big|little|ago)\b|\ba\s+lot\b|\bpre-?\s?crisis\b|(?<!how\s)\bmany\b|"
                                  r"\bback\s+to\b|\bpicked\s+up\b|\bpre-?\s?war\b|\b(?:19|20)\d\d\b(?!-)", re.I)
+
+
+HORMUZ_UKMTO_DAY = "UKMTO.HORMUZ.TOTAL.D"
+
+
+def _said_of_ukmto(sentence: str, values: list[float]) -> bool:
+    """Does the sentence give one of these values as UKMTO's: of the two counts' names, the one that stands last
+    before the figure is UKMTO's, or, with none before it, the first after it. "UKMTO gives no count for that day,
+    but PortWatch counted 33 vessels" names UKMTO and gives UKMTO's 33 to PortWatch (the tester's L2, 31 Dec 2026)."""
+    names = sorted([(m.start(), True) for m in _HORMUZ_UKMTO.finditer(sentence)]
+                   + [(m.start(), False) for m in _HORMUZ_PORTWATCH.finditer(sentence)])
+    for tok, start, *_ in _numbers(sentence):
+        try:
+            n, dp = _parse(tok)
+        except ValueError:
+            continue
+        if not any(_quotes(v, n, dp) or (abs(v) >= 1000 and dp >= 1 and _rounds_to(v / 1000, n, dp)) for v in values):
+            continue
+        before = [ukmto for at, ukmto in names if at < start]
+        after = [ukmto for at, ukmto in names if at > start]
+        if before[-1] if before else (after[0] if after else False):
+            return True
+    return False
 
 
 def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
@@ -2697,12 +2732,14 @@ def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
     # count a figure is said to be is still read part by part, in _hormuz_problems.
     sentences = re.split(r"(?<=[.!?])\s+", summary)
     counts = [r.values[k] for k in ("ukmto_week", "ukmto_a_day", "ukmto_tankers_week", "ukmto_tankers_a_day") if k in r.values]
-    said = any(_HORMUZ_UKMTO.search(s) and any(quotes_value(s, v) for v in counts) for s in sentences)
+    said = any(_said_of_ukmto(s, counts) for s in sentences)
     level = [v for k, v in r.values.items() if k.startswith("portwatch_2022") or k.endswith("_pct_of_2022")]
     measured = HORMUZ_YEAR in summary and any(quotes_value(summary, v) for v in level)
     # the day asked about is taken out before the level's words are looked for: the year of "on 20 December 2026" is
     # the day's own, not a year to measure against
-    one_day = bool(question and _HORMUZ_ONE_DAY.search(question) and _HORMUZ_COUNT_ASKED.search(question)
+    # ... and two dated days are one day set against another ("on 20 December 2026 and on 20 December 2022": the tester's L4)
+    dated = {re.sub(r"\s+", " ", m.group().lower()) for m in _HORMUZ_ONE_DAY.finditer(question or "") if re.search(r"\d", m.group())}
+    one_day = bool(question and _HORMUZ_ONE_DAY.search(question) and _HORMUZ_COUNT_ASKED.search(question) and len(dated) < 2
                    and not _HORMUZ_LEVEL_ASKED.search(_HORMUZ_ONE_DAY.sub(" ", question)))
     measured = measured or one_day
     if one_day and not said:
@@ -2710,8 +2747,10 @@ def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
         # passed "on 20 December 2026", the model fetched UKMTO's daily series and wrote "UKMTO corroborated 33
         # transits of the Strait of Hormuz on 2026-12-20", and was sent back for the week's count (the paid check of
         # 31 Dec 2026). Still a figure of UKMTO's own series, in a sentence that names UKMTO.
-        days = [x for f in answer.facts if f.series_id.startswith("UKMTO.HORMUZ.") for x in (f.latest_value, f.base_value) if x is not None]
-        said = any(_HORMUZ_UKMTO.search(s) and any(quotes_value(s, v) for v in days) for s in sentences)
+        # Of UKMTO's count of all vessels by day alone: a share, the inbound transits or an older week are other
+        # things than the count asked for (the tester's L1).
+        days = [x for f in answer.facts if f.series_id == HORMUZ_UKMTO_DAY for x in (f.latest_value, f.base_value) if x is not None]
+        said = any(_said_of_ukmto(s, days) for s in sentences)
     if said and measured:
         return ""
     return ("Say in the summary " + " and ".join(

@@ -4919,6 +4919,37 @@ checks.append(("under a question about one day's count, UKMTO's count of a day f
                and "UKMTO's count of the week" in _opf42("UKMTO corroborated 34 transits on 2026-11-15.", "How many ships passed Hormuz on 15 November 2026?")
                and "Open with UKMTO's count" in _opf42("PortWatch saw 3 vessels. " + _d42, "How many ships passed Hormuz on 15 November 2026?"),
                _opf42(_d42, "How many ships passed Hormuz on 15 November 2026?")))
+# the tester's review of 944fa84 (31 Dec 2026): L1 the series, L2 whose figure, the sentence ends, L4 two days
+_q15 = "How many ships passed Hormuz on 15 November 2026?"
+_other42 = [_dayf42[0].model_copy(update={"series_id": s}) for s in ("UKMTO.HORMUZ.TOTAL.W", "UKMTO.HORMUZ.INBOUND.W", "UKMTO.HORMUZ.US_CORROBORATED_PCT.W",
+                                                                     "UKMTO.HORMUZ.TANKERS.W", "UKMTO.HORMUZ.TOTAL.DX")]
+checks.append(("UKMTO's count of a day is a value of UKMTO's daily count of all vessels and of no other UKMTO series; the figure is said of UKMTO, not only "
+               "beside its name; a sentence ends at ? and ! too",
+               all("UKMTO's count of the week" in _opf42(_d42, _q15, [f]) for f in _other42)
+               and "UKMTO's count of the week" in _opf42("UKMTO gives no count for that day, but PortWatch counted 33 vessels on 2026-11-15.", _q15)
+               and "UKMTO's count of the week" in _opf42("UKMTO gives no count for that day; PortWatch counted 33 vessels on 2026-11-15.", _q15)
+               and _opf42("PortWatch has no figure for that day, but UKMTO corroborated 33 transits on 2026-11-15.", _q15) != ""    # the order is still owed
+               and "Open with" in _opf42("PortWatch has no figure for that day, but UKMTO corroborated 33 transits on 2026-11-15.", _q15)
+               and _opf42("There were 33 transits on 2026-11-15, by UKMTO's corroborated count.", _q15) == ""
+               # with no name before the figure, the first after it decides
+               and "UKMTO's count of the week" in _opf42("UKMTO publishes a count. There were 33 transits on 2026-11-15 by PortWatch's count, not UKMTO's.", _q15)
+               and "UKMTO's count of the week" in _op42("UKMTO says traffic is low; PortWatch counted 175 vessels in the seven days to 2026-11-18.", _day42q)
+               and _op42("By UKMTO's count, which is not PortWatch's, 175 transits passed in the seven days to 2026-11-18.", _day42q) != ""
+               and all("UKMTO's count of the week" in _op42(f"UKMTO says traffic is low{e} There were 175 transits in the seven days to 2026-11-18.", _day42q)
+                       for e in ".!?"),
+               str([f.series_id for f in _other42 if "UKMTO's count of the week" not in _opf42(_d42, _q15, [f])])))
+checks.append(("two dated days are one day set against another, and small, large, many and ago are words of a level: the level is owed; a day written short, "
+               "or with its weekday, is a day",
+               all("the level to measure" in _op42(_first42, q) for q in (
+                   "How many ships passed on 18 November 2026 and on 18 November 2025?", "How many ships passed on 2026-11-18 and on 2026-11-11?",
+                   "How many ships passed yesterday, and is that a small number?", "How many ships passed yesterday, and how many a year ago?",
+                   "How many ships passed yesterday, and is it many?", "How many ships passed yesterday, and is that a large count?"))
+               and all(_op42(_first42, q) == "" for q in (
+                   "How many ships passed Hormuz on Nov 18?", "How many ships passed Hormuz on 18 Nov 2026?", "How many ships passed Hormuz on Nov. 18, 2026?",
+                   "How many ships passed Hormuz on Wednesday 18 November 2026?", "How many ships passed Hormuz on Wed, Nov 18?",
+                   "How many ships passed on the latest day, 2026-11-18?")),
+               str([q for q in ("How many ships passed Hormuz on Nov 18?", "How many ships passed Hormuz on 18 Nov 2026?",
+                                "How many ships passed Hormuz on Wednesday 18 November 2026?") if _op42(_first42, q)])))
 checks.append(("a one-day question that asks for a count and for a level in other words still owes the level (the tester's L3: a lot, relative, pre-crisis, vs, "
                "the norm; the year and pre-war); a day written in words is a day, and its own year is no level",
                all("the level to measure" in _op42(_first42, q) for q in (
@@ -4928,8 +4959,8 @@ checks.append(("a one-day question that asks for a count and for a level in othe
                    "How many ships passed on 18 November 2026 vs 2022?", "How many ships passed on 18 November 2026, and how does that sit beside November 2022?",
                    "How many ships passed in November 2026?", "Was traffic on 18 November 2026 normal?",
                    # each word by itself, with no other word of a level beside it
-                   "How many ships passed Hormuz today vs a week ago?", "How many ships passed today versus last month?",
-                   "How many ships passed yesterday relative to a month ago?", "How many ships passed yesterday, and how many pre-war?",
+                   "How many ships passed Hormuz today vs Suez?", "How many ships passed today versus last month?",
+                   "How many ships passed yesterday relative to Suez?", "How many ships passed yesterday, and how many pre-war?",
                    "How many ships passed today, and how many pre-crisis?", "How many ships passed today, and what is the norm?",
                    "How many ships passed yesterday, and how many in 2022?"))
                and all(_op42(_first42, q) == "" for q in (

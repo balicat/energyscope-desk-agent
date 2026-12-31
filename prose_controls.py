@@ -1767,7 +1767,39 @@ OUTLOOK_RIGHT += [
     dict(readings=[signals_2022], summary="Transits by both counts are far below their 2022 level."),
     dict(readings=[signals_2022], summary="Transits are far below the 2022 level."),
 ]
+OUTLOOK_RIGHT += [
+    # the tester's forms (31 Dec 2026): "its own", a plural's apostrophe, a name that ends in a sign, a curly apostrophe
+    dict(readings=[signals_2022], summary="PortWatch's tanker count is at 0.01 of its own 2022 mean."),
+    dict(readings=[signals_2022], summary="Transits are far below the two counts' 2022 level."),
+    dict(readings=[signals_2022], summary="Transits are far below PortWatch\u2019s 2022 mean."),
+    dict(readings=[signals_2022], summary="That is another matter than OPEC+'s 2022 level."),
+]
+# The tester's M1 (31 Dec 2026): a fact of the reading's own series, holding the reading's own value, does not make that
+# value "a figure of something else". 17 of 21 paid answers carried such a fact, so the rules were off in the usual answer.
+hz_tankers = SeriesFact(series_id="UKMTO.HORMUZ.TANKERS.W", name="UKMTO tanker transits of the Strait of Hormuz", units="transits",
+                        latest_period=dt.date(2026, 12, 23), latest_value=111.0)
+hz_total = SeriesFact(series_id="UKMTO.HORMUZ.TOTAL.W", name="UKMTO transits of the Strait of Hormuz", units="transits",
+                      latest_period=dt.date(2026, 12, 23), latest_value=176.0)
+OUTLOOK_RIGHT += [
+    dict(readings=[hormuz], facts=[hz_tankers, hz_total],
+         summary="UKMTO corroborated 176 transits of the Strait of Hormuz in the seven days to 2026-12-23, 25.1 a day; 111 of them were tankers, 15.9 a day."),
+    dict(readings=[hormuz], facts=[hz_tankers, hz_total], summary="UKMTO gives no daily tanker count in this data; its latest figure is 111 tankers in the "
+                                                                  "seven days to 2026-12-23, or 15.9 a day."),
+    # a fact of ANOTHER series that holds the same number still explains it
+    dict(readings=[hormuz], facts=[imports.model_copy(update={"latest_value": 176.0, "also": {}})],
+         summary="PortWatch aside, US crude imports were 176 thousand barrels a day on 2026-11-13."),
+]
 OUTLOOK_WRONG += [
+    ("Hormuz, with the fact of UKMTO's tanker week: UKMTO's tanker count said of PortWatch", dict(readings=[hormuz], facts=[hz_tankers, hz_total],
+        summary="PortWatch counted 111 tankers in the same seven days."), "is UKMTO's count; the sentence says it of PortWatch"),
+    ("Hormuz, with the fact: the week's tanker count said as a day's", dict(readings=[hormuz], facts=[hz_tankers, hz_total],
+        summary="UKMTO corroborated 111 tankers a day in the week to 2026-12-23."), "is the count of seven days"),
+    ("Hormuz, with the fact: the count of all vessels said of tankers", dict(readings=[hormuz], facts=[hz_tankers, hz_total],
+        summary="UKMTO corroborated 176 tankers in the seven days to 2026-12-23."), "is a count of all vessels; the sentence says it of tankers"),
+    ("Hormuz, with the fact: UKMTO's count given to PortWatch after a semicolon", dict(readings=[hormuz], facts=[hz_tankers, hz_total],
+        summary="UKMTO says traffic is low; PortWatch counted 111 tankers in the seven days to 2026-12-23."), "is UKMTO's count; the sentence says it of PortWatch"),
+    ("year after a possessive: a year no key holds, after 'its own'", dict(readings=[signals_2022], summary="PortWatch's tanker count is at 0.01 of its own 2021 mean."), "2021"),
+    ("year after a possessive: a year no key holds, after a plural's apostrophe", dict(readings=[signals_2022], summary="Transits are far below the two counts' 2021 level."), "2021"),
     ("year after a possessive: a year no key holds", dict(readings=[signals_2022], summary="PortWatch's tanker count is at 0.01 of its 2021 level."), "2021"),
     ("year after a possessive: a year no key holds, after a name", dict(readings=[signals_2022], summary="Transits are far below PortWatch's 2021 mean."), "2021"),
     ("year after a possessive: a shortened 'is' owns nothing", dict(readings=[signals_2022], summary="It's 2022 barrels below the mean."), "2022"),
