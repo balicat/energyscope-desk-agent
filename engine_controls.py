@@ -4931,10 +4931,23 @@ checks.append(("UKMTO's count of a day is a value of UKMTO's daily count of all 
                and _opf42("PortWatch has no figure for that day, but UKMTO corroborated 33 transits on 2026-11-15.", _q15) != ""    # the order is still owed
                and "Open with" in _opf42("PortWatch has no figure for that day, but UKMTO corroborated 33 transits on 2026-11-15.", _q15)
                and _opf42("There were 33 transits on 2026-11-15, by UKMTO's corroborated count.", _q15) == ""
+               # PortWatch named in passing takes no figure, and AIS or "broadcast" never does (the tester's N1); where it is said to count, it does
+               and all(_op42(s + _lvl42, None) == "" for s in (
+                   "UKMTO, unlike PortWatch, corroborated 175 transits in the seven days to 2026-11-18, 25.0 a day.",
+                   "UKMTO, which counts ships AIS cannot see, corroborated 175 transits in the seven days to 2026-11-18.",
+                   "UKMTO, from ship reports as well as broadcast positions, corroborated 175 transits in the seven days to 2026-11-18.",
+                   "No: UKMTO's count, a different one from PortWatch's, is 175 transits in the seven days to 2026-11-18."))
+               and _op42("UKMTO's count is 25.0% of PortWatch's 2022 level of 100.0 vessels a day: 175 transits in the seven days to 2026-11-18.", None) == ""
+               and _op42("UKMTO's count is far below PortWatch's count of 2022, 100.0 vessels a day: 175 transits in the seven days to 2026-11-18.", None) == ""
+               and all("UKMTO's count of the week" in _op42(s + _lvl42, None) for s in (
+                   "UKMTO has a count, but PortWatch counted 175 vessels in the seven days to 2026-11-18.",
+                   "UKMTO has a count; PortWatch's count was 175 in the seven days to 2026-11-18.",
+                   "UKMTO has a count, and by PortWatch 175 vessels passed in the seven days to 2026-11-18.",
+                   "UKMTO has a count, and PortWatch shows 175 vessels in the seven days to 2026-11-18."))
                # with no name before the figure, the first after it decides
                and "UKMTO's count of the week" in _opf42("UKMTO publishes a count. There were 33 transits on 2026-11-15 by PortWatch's count, not UKMTO's.", _q15)
                and "UKMTO's count of the week" in _op42("UKMTO says traffic is low; PortWatch counted 175 vessels in the seven days to 2026-11-18.", _day42q)
-               and _op42("By UKMTO's count, which is not PortWatch's, 175 transits passed in the seven days to 2026-11-18.", _day42q) != ""
+               and _op42("By UKMTO's count, which is not PortWatch's, 175 transits passed in the seven days to 2026-11-18.", _day42q) == ""
                and all("UKMTO's count of the week" in _op42(f"UKMTO says traffic is low{e} There were 175 transits in the seven days to 2026-11-18.", _day42q)
                        for e in ".!?"),
                str([f.series_id for f in _other42 if "UKMTO's count of the week" not in _opf42(_d42, _q15, [f])])))

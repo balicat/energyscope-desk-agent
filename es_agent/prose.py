@@ -2586,8 +2586,10 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
     # A figure that also stands elsewhere in the answer may be that other thing's. Not a fact of one of the reading's
     # own series that holds the reading's own value: with the fact UKMTO.HORMUZ.TANKERS.W beside the reading (17 of
     # 21 paid answers had such a fact) "PortWatch counted 111 tankers" and "111 tankers a day" passed, each refused
-    # without the fact (the tester's M1, 31 Dec 2026, live since 590352c).
-    own, held = {str(i) for r in cited for i in r.series_ids}, [v for r in cited for v in r.values.values()]
+    # without the fact (the tester's M1, 31 Dec 2026, live since 590352c). Of the reading's WEEKLY series only: a fact
+    # of PortWatch's daily count is a day's count, and a day's 6 vessels is not the week's 6 tankers (the tester's N2).
+    own = {str(i) for r in cited for i in r.series_ids if str(i).endswith(".W")}
+    held = [v for r in cited for v in r.values.values()]
     elsewhere = [x for f in answer.facts for x in (f.latest_value, f.base_value, f.change_abs, f.change_pct)
                  if x is not None and not (f.series_id in own and any(abs(x - v) < 1e-9 for v in held))]
     elsewhere += [s.spread for s in answer.spreads] + [v for r in answer.readings if r not in cited for v in r.values.values()]
@@ -2681,14 +2683,20 @@ _HORMUZ_LEVEL_ASKED = re.compile(r"\b(?:normal|normally|abnormal|usual|usually|u
 
 
 HORMUZ_UKMTO_DAY = "UKMTO.HORMUZ.TOTAL.D"
+_HORMUZ_PORTWATCH_COUNTS = re.compile(
+    r"\bPortWatch(?:['\u2019]s)?\s+(?:own\s+)?(?:count(?:ed|s)?\b(?!\s+of\s+2022)|saw|sees|shows?|showed|record(?:ed|s)?|logged|reports?|reported|tall(?:y|ied)|"
+    r"figures?|data|had|has|puts?|gives?|gave)\b|\bby\s+(?:IMF\s+)?PortWatch\b|\bPortWatch\s*[:(]", re.I)
 
 
 def _said_of_ukmto(sentence: str, values: list[float]) -> bool:
     """Does the sentence give one of these values as UKMTO's: of the two counts' names, the one that stands last
     before the figure is UKMTO's, or, with none before it, the first after it. "UKMTO gives no count for that day,
-    but PortWatch counted 33 vessels" names UKMTO and gives UKMTO's 33 to PortWatch (the tester's L2, 31 Dec 2026)."""
+    but PortWatch counted 33 vessels" names UKMTO and gives UKMTO's 33 to PortWatch (the tester's L2, 31 Dec 2026).
+    PortWatch takes a figure only where it is said to count: named in passing ("UKMTO, unlike PortWatch, corroborated
+    176 transits", "26.9% of PortWatch's 2022 level: 176 transits") it takes none, and AIS or "broadcast" never does
+    (the tester's N1)."""
     names = sorted([(m.start(), True) for m in _HORMUZ_UKMTO.finditer(sentence)]
-                   + [(m.start(), False) for m in _HORMUZ_PORTWATCH.finditer(sentence)])
+                   + [(m.start(), False) for m in _HORMUZ_PORTWATCH_COUNTS.finditer(sentence)])
     for tok, start, *_ in _numbers(sentence):
         try:
             n, dp = _parse(tok)

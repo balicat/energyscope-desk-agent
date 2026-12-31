@@ -1785,6 +1785,11 @@ OUTLOOK_RIGHT += [
          summary="UKMTO corroborated 176 transits of the Strait of Hormuz in the seven days to 2026-12-23, 25.1 a day; 111 of them were tankers, 15.9 a day."),
     dict(readings=[hormuz], facts=[hz_tankers, hz_total], summary="UKMTO gives no daily tanker count in this data; its latest figure is 111 tankers in the "
                                                                   "seven days to 2026-12-23, or 15.9 a day."),
+    # a fact of PortWatch's DAILY count is a day's count: a day's 6 vessels is not the week's 6 tankers (the tester's N2)
+    dict(readings=[hormuz], facts=[SeriesFact(series_id="PORTWATCH.HORMUZ.TRANSITS.D", name="IMF PortWatch transits of the Strait of Hormuz", units="vessels",
+                                              latest_period=dt.date(2026, 12, 27), latest_value=3.0, lookback_days=8, base_period=dt.date(2026, 12, 19),
+                                              base_value=6.0, change_abs=-3.0, change_pct=-50.0)],
+         summary="PortWatch counted 6 vessels on 2026-12-19."),
     # a fact of ANOTHER series that holds the same number still explains it
     dict(readings=[hormuz], facts=[imports.model_copy(update={"latest_value": 176.0, "also": {}})],
          summary="PortWatch aside, US crude imports were 176 thousand barrels a day on 2026-11-13."),
