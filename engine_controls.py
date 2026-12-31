@@ -4901,6 +4901,24 @@ checks.append(("UKMTO's count after a semicolon, in the sentence that names UKMT
                and "UKMTO's count of the week" in _op42("UKMTO says traffic is low. There were 175 transits in the seven days to 2026-11-18.", _day42q)
                and "UKMTO's count of the week" in _op42("Few ships passed; UKMTO says so.", _day42q)
                and "is UKMTO's count; the sentence says it of PortWatch" in _given42, _given42[:200] + " | " + _op42(_semi42, _day42q)[:200]))
+# the paid check of 31 Dec 2026: asked for one day's count the model gave UKMTO's own count of that day, and was sent back for the week's
+_dayf42 = [_Fact(series_id="UKMTO.HORMUZ.TOTAL.D", name="UKMTO transits of the Strait of Hormuz", units="transits", latest_period=_dt.date(2026, 11, 18),
+                      latest_value=9.0, lookback_days=3, base_period=_dt.date(2026, 11, 15), base_value=33.0, change_abs=-24.0, change_pct=-72.73)]
+_pwf42 = [_dayf42[0].model_copy(update={"series_id": "PORTWATCH.HORMUZ.TRANSITS.D"})]
+_opf42 = lambda s, q, facts=_dayf42: _prose_b.hormuz_opening(DeskAnswer(summary=s, facts=facts, readings=[_hz42]), q)  # noqa: E731
+_d42 = "UKMTO corroborated 33 transits of the Strait of Hormuz on 2026-11-15. Its count for 2026-11-18 was 9 transits."
+checks.append(("under a question about one day's count, UKMTO's count of a day from a fact of UKMTO's own series is UKMTO's count said; not under another question, "
+               "not a fact of PortWatch's series, not in a sentence that does not name UKMTO, and not a number no fact holds",
+               _opf42(_d42, "How many ships passed Hormuz on 15 November 2026?") == "" and _opf42(_d42, "How many ships passed Hormuz on 2026-11-15?") == ""
+               and _opf42("UKMTO's count for the latest day, 2026-11-18, was 9 transits.", _day42q) == ""
+               and "UKMTO's count of the week" in _opf42(_d42, "Is tanker traffic through Hormuz normal?") and "UKMTO's count of the week" in _opf42(_d42, None)
+               and "UKMTO's count of the week" in _opf42(_d42, "How many ships passed Hormuz on 15 November 2026, and is that a lot?")
+               and "UKMTO's count of the week" in _opf42(_d42, "How many ships passed Hormuz on 15 November 2026?", _pwf42)
+               and "UKMTO's count of the week" in _opf42(_d42, "How many ships passed Hormuz on 15 November 2026?", [])
+               and "UKMTO's count of the week" in _opf42("UKMTO reports each day. There were 33 transits on 2026-11-15.", "How many ships passed Hormuz on 15 November 2026?")
+               and "UKMTO's count of the week" in _opf42("UKMTO corroborated 34 transits on 2026-11-15.", "How many ships passed Hormuz on 15 November 2026?")
+               and "Open with UKMTO's count" in _opf42("PortWatch saw 3 vessels. " + _d42, "How many ships passed Hormuz on 15 November 2026?"),
+               _opf42(_d42, "How many ships passed Hormuz on 15 November 2026?")))
 checks.append(("a one-day question that asks for a count and for a level in other words still owes the level (the tester's L3: a lot, relative, pre-crisis, vs, "
                "the norm; the year and pre-war); a day written in words is a day, and its own year is no level",
                all("the level to measure" in _op42(_first42, q) for q in (

@@ -2675,8 +2675,9 @@ def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
     tankers for the week came last"). And an answer that is about Hormuz and nothing else gives one of UKMTO's
     counts in a sentence that names UKMTO, and the level of 2022 or a percent of it with the year. The level is not
     owed under a question about one day's count (asked how many tankers passed "on the latest day of data", two
-    drafts of two were sent back to add it: the paid check of 30 Dec 2026), unless that question asks about normal. A rule about the whole answer, so it is
-    the output check's (agent.grounded), not a sentence's."""
+    drafts of two were sent back to add it: the paid check of 30 Dec 2026), unless that question asks about normal;
+    under such a question UKMTO's count of a day, from a fact of UKMTO's own series, stands for its count of the week.
+    A rule about the whole answer, so it is the output check's (agent.grounded), not a sentence's."""
     cited = [r for r in _hormuz_cited(answer) if "ukmto_week" in r.values]
     if not cited:
         return ""
@@ -2701,8 +2702,16 @@ def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
     measured = HORMUZ_YEAR in summary and any(quotes_value(summary, v) for v in level)
     # the day asked about is taken out before the level's words are looked for: the year of "on 20 December 2026" is
     # the day's own, not a year to measure against
-    measured = measured or bool(question and _HORMUZ_ONE_DAY.search(question) and _HORMUZ_COUNT_ASKED.search(question)
-                                and not _HORMUZ_LEVEL_ASKED.search(_HORMUZ_ONE_DAY.sub(" ", question)))
+    one_day = bool(question and _HORMUZ_ONE_DAY.search(question) and _HORMUZ_COUNT_ASKED.search(question)
+                   and not _HORMUZ_LEVEL_ASKED.search(_HORMUZ_ONE_DAY.sub(" ", question)))
+    measured = measured or one_day
+    if one_day and not said:
+        # Under a question about one day's count, UKMTO's count of a day is UKMTO's count said: asked how many ships
+        # passed "on 20 December 2026", the model fetched UKMTO's daily series and wrote "UKMTO corroborated 33
+        # transits of the Strait of Hormuz on 2026-12-20", and was sent back for the week's count (the paid check of
+        # 31 Dec 2026). Still a figure of UKMTO's own series, in a sentence that names UKMTO.
+        days = [x for f in answer.facts if f.series_id.startswith("UKMTO.HORMUZ.") for x in (f.latest_value, f.base_value) if x is not None]
+        said = any(_HORMUZ_UKMTO.search(s) and any(quotes_value(s, v) for v in days) for s in sentences)
     if said and measured:
         return ""
     return ("Say in the summary " + " and ".join(
