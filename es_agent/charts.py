@@ -51,12 +51,47 @@ def _start(r) -> dt.date:
         return r.period - dt.timedelta(days=366)
 
 
+def _two_counts(r, source: DataSource) -> dict | None:
+    """The Strait of Hormuz by both counts on the same days: UKMTO's corroborated transits a day as the line, IMF
+    PortWatch's count from broadcast positions as a second line (`more`), and PortWatch's average of the base year
+    as the level. The answer gives the two as figures; a reader sees how far apart they are, and how far both are
+    below that level, only with both drawn together (the owner's question of 1 Jan 2027: "we have PortWatch and
+    UKMTO, can we not show in a chart together?").
+
+    From the first day UKMTO's daily count has, to the reading's day. A day PortWatch has not published, or lacks, is
+    None there: left empty, never drawn as nought. A page that does not know `more` draws UKMTO's line and the level.
+    None without a UKMTO week in the reading or without five days of UKMTO's daily count."""
+    if "ukmto_week" not in r.values or source.meta(readings.UKMTO_ALL) is None:
+        return None
+    days = [(d, v) for d, v in source.history(readings.UKMTO_ALL, start=r.period - dt.timedelta(days=366)) if d <= r.period]
+    chart = _line("Strait of Hormuz: all vessels a day, by the two counts", "transits a day", days,
+                  {f"PortWatch {readings.HORMUZ_BASE_YEAR}": r.values["portwatch_2022_a_day"]})   # short: it is written beside the line
+    if chart is None:
+        return None
+    # What the note may say of the two counts: UKMTO counts what it can CORROBORATE, so a ship that broadcasts nothing
+    # and is confirmed by no report is in neither count (its own report of 2027-01-01: of 262 US-facilitated transits
+    # about 80% could be corroborated). A first form said such a ship "is in UKMTO's count and not in PortWatch's";
+    # code prints this under every such answer and no check reads it (the tester's review of bda8cff, 1 Jan 2027).
+    busy = f"{readings.HORMUZ_BASE_YEAR} was the busiest full year" in (r.context or "")
+    chart["note"] = (f"The dashed line is IMF PortWatch's average of {readings.HORMUZ_BASE_YEAR} for all vessels"
+                     + (", the busiest full year of its count" if busy else "") + ". PortWatch sees only ships that broadcast "
+                     "their position; UKMTO also counts ships it can confirm from other reports. Both counts are minimums.")
+    seen = dict(source.history(readings.HORMUZ_PORTWATCH_ALL, start=days[0][0]))
+    chart["label"] = "UKMTO, transits it corroborated"
+    chart["more"] = [{"label": "IMF PortWatch, ships that broadcast their position",
+                      "points": [[day, round(seen[dt.date.fromisoformat(day)], 4) if dt.date.fromisoformat(day) in seen else None]
+                                 for day, _ in chart["points"]]}]
+    return chart
+
+
 def charts_for(answer: DeskAnswer, source: DataSource) -> list[dict]:
     out: list[dict | None] = []
     days = 366 * readings.HISTORY_YEARS
     for r in answer.readings:
         kind, _, rest = r.key.partition(":")
-        if kind == "curve":
+        if kind == "hormuz_traffic":
+            out.append(_two_counts(r, source))
+        elif kind == "curve":
             months = [k for k in r.values if k[1:].isdigit()]
             out.append({"kind": "curve", "title": f"{r.title}, {r.period}", "units": r.units,
                         "points": [[m, r.values[m]] for m in months], "lines": []})

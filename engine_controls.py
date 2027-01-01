@@ -5495,6 +5495,85 @@ checks.append(("on the frozen data: eighteen EU countries ranked on 2026-11-19 a
                str((_fxg43 and _fxg43.context[:120], _fxp43 and _fxp43.context[:200]))))
 checks.append(("nothing in section 43 raised an error where a reading, a tool's answer or a sheet was expected", not _raised27[_raised_before43:], str(_raised27[_raised_before43:])[:400]))
 
+# ---- 44. the Strait of Hormuz by both counts in ONE chart (the owner's question of 1 Jan 2027) -------------------------
+# Section 42's counts by hand, and UKMTO's daily count beside them: 25 transits on each of the fourteen days of its
+# two weeks, 2026-11-05 to 2026-11-18. PortWatch saw 3 vessels on every day it has; here it ends two days before
+# UKMTO's week does, and lacks one day in the middle.
+from es_agent import charts as _ch44  # noqa: E402
+
+_raised_before44 = len(_raised27)
+_D44 = _rd.UKMTO_ALL
+_days44 = _day42(_dt.date(2026, 11, 5), _dt.date(2026, 11, 18))
+
+
+class _Hz44(_Hz42):
+    def __init__(self, daily=None, **k):
+        super().__init__(**k)
+        daily = _days44 if daily is None else daily
+        if daily:
+            self.rows[_D44] = [(d, 25.0) for d in daily]
+
+
+def _chart44(src):
+    """(the chart of the two counts or None, every chart) for an answer that cites the Hormuz reading on `src`."""
+    r = _rd.hormuz_traffic(src)
+    if r is None:
+        return None, None
+    drawn = _ch44.charts_for(DeskAnswer(facts=[], readings=[r], cites=[r.key], summary="x"), src)
+    return next((c for c in drawn if c.get("more")), None), drawn
+
+
+_src44 = _Hz44(to=_dt.date(2026, 11, 16), without=(_dt.date(2026, 11, 10),))
+_c44, _all44 = _made27(lambda: _chart44(_src44)) or (None, None)
+_iso44 = [str(d) for d in _days44]
+checks.append(("the Hormuz reading draws ONE chart of both counts, first: UKMTO's daily count as the line, with what the line is and the unit",
+               _c44 is not None and _all44[0] is _c44 and _c44["kind"] == "line" and _c44["units"] == "transits a day"
+               and _c44.get("label", "").startswith("UKMTO") and "PortWatch" not in _c44.get("label", "") and "all vessels" in _c44["title"]
+               and _c44["points"] == [[d, 25.0] for d in _iso44], str(_c44)[:300]))
+checks.append(("PortWatch's count is the second line, on the same days in the same order",
+               _c44 is not None and len(_c44["more"]) == 1 and "PortWatch" in _c44["more"][0]["label"]
+               and [p[0] for p in _c44["more"][0]["points"]] == _iso44, str(_c44 and _c44["more"])[:300]))
+checks.append(("a day PortWatch lacks, and the days it has not published yet, are empty and not nought",
+               _c44 is not None and [p[1] for p in _c44["more"][0]["points"]]
+               == [None if d in ("2026-11-10", "2026-11-17", "2026-11-18") else 3.0 for d in _iso44], str(_c44 and _c44["more"])[:300]))
+checks.append(("the level is PortWatch's average of 2022, the reading's own value, as the chart's one reference line, and a note says what it is",
+               _c44 is not None and _c44["lines"] == [{"label": "PortWatch 2022", "value": 100.0}]
+               and "IMF PortWatch's average of 2022 for all vessels" in _c44.get("note", "")
+               and "PortWatch sees only ships that broadcast their position" in _c44.get("note", "")
+               and "Both counts are minimums" in _c44.get("note", "") and "in UKMTO's count" not in _c44.get("note", ""),
+               str(_c44 and (_c44["lines"], _c44.get("note")))))
+# the note calls 2022 the busiest full year only where the reading found it so (section 42's other years)
+_busy44 = {k: (_made27(lambda y=y: _chart44(_Hz44(years=y))) or (None, None))[0] for k, y in
+           {"busiest": {2019: 70.0, 2021: 80.0, 2023: 99.0}, "not": {2021: 80.0, 2023: 120.0}}.items()}
+checks.append(("the note says 2022 was the busiest full year of the count where the reading says so, and not where another year was busier",
+               all(c is not None for c in _busy44.values()) and "the busiest full year of its count" in _busy44["busiest"].get("note", "")
+               and "busiest" not in _busy44["not"].get("note", "x busiest") and "busiest" not in (_c44 or {}).get("note", "x busiest"),
+               str({k: c and c.get("note") for k, c in _busy44.items()})))
+_late44, _ = _made27(lambda: _chart44(_Hz44(daily=_day42(_dt.date(2026, 11, 5), _dt.date(2026, 11, 20))))) or (None, None)
+checks.append(("a day of UKMTO's after the reading's own day is not drawn",
+               _late44 is not None and _late44["points"][-1][0] == "2026-11-18" and len(_late44["points"]) == 14, str(_late44)[:200]))
+_none44 = {k: (_made27(lambda s=s: _chart44(s)) or (None, None))[0] for k, s in {
+    "no daily series": _Hz44(daily=()), "four days of it": _Hz44(daily=_days44[-4:]), "no UKMTO week in the reading": _Hz44(weeks=())}.items()}
+checks.append(("no such chart without UKMTO's daily count, with fewer than five days of it, or under a reading that has no UKMTO week",
+               all(c is None for c in _none44.values()), str({k: c is not None for k, c in _none44.items()})))
+_long44 = _day42(_dt.date(2026, 3, 1), _dt.date(2026, 11, 18))
+
+
+class _Long44(_Hz44):
+    def __init__(self):
+        super().__init__(daily=_long44)
+        self.rows[_A42] = [(d, v) for d, v in self.rows[_A42] if d.year == 2022] + [(d, 3.0) for d in _long44[:-2]]
+
+
+_thin44, _ = _made27(lambda: _chart44(_Long44())) or (None, None)
+checks.append(("a long history is thinned for both lines alike: the same days, no more than the page draws, the newest day kept",
+               _thin44 is not None and len(_thin44["points"]) <= _ch44.MAX_POINTS < len(_long44)
+               and [p[0] for p in _thin44["points"]] == [p[0] for p in _thin44["more"][0]["points"]]
+               and _thin44["points"][-1][0] == "2026-11-18" and _thin44["more"][0]["points"][-1][1] is None
+               and _thin44["more"][0]["points"][0][1] == 3.0, str(_thin44 and (len(_thin44["points"]), _thin44["points"][-1]))))
+checks.append(("every other chart is as it was: no chart but this one has a second line", _all44 is not None and all("more" not in c for c in _all44[1:]), ""))
+checks.append(("nothing in section 44 raised an error where a chart was expected", not _raised27[_raised_before44:], str(_raised27[_raised_before44:])))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

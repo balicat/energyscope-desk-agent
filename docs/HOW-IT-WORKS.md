@@ -1913,6 +1913,17 @@ question joined the suite ("Is tanker traffic through Hormuz normal?"): 56 quest
 data ends before UKMTO's record starts, so there the suite reads the form without UKMTO; the controls build the
 form with it from counts written by hand, and the step on today's lake reads it from the data.
 
+**Both counts in one chart (1 Jan 2027).** The answer gave the two counts as figures and the page drew each series
+alone, so the most telling thing, how far apart the two counts are and how far both stand below the level of 2022,
+was in no picture. Under this reading `charts.py` now builds one chart, first, of all vessels: UKMTO's corroborated
+transits a day as the line, IMF PortWatch's count on the same days as a second line, and PortWatch's average of 2022 as the
+reference line, with a sentence that says what that line is and how the counts differ (PortWatch sees only ships
+that broadcast their position, UKMTO also counts ships it can confirm from other reports, and both are minimums). It runs from the first day
+UKMTO's daily count has. A day PortWatch has not published yet is left empty, not drawn as nought. No such chart
+without a UKMTO week in the reading or with fewer than five days of UKMTO's daily count. The chart is built by
+code after the answer is written, like every chart; the model does not see it. A page that does not know the
+second line draws the first and the level. Checked in `engine_controls.py` part 44 (10 checks).
+
 ## A group ranked, and a part against the rest of its total
 
 Two answers of the review of fifty live answers (27 to 29 Dec 2026). Asked "Which EU countries have the least gas
