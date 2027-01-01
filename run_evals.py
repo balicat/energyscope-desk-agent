@@ -392,13 +392,39 @@ def spent(messages) -> float:
 # on 1 Jan 2027, which is under that rule. The limit was raised and the count was not cured: a fact is counted
 # again for every draft of its answer, so a run with more retries counts more (an independent tester's finding of
 # 1 Jan 2027), and the two cases with most, eia_weekly_brief and week_surprises, had about 7 a run each.
-REPEATS_MOST = 100
+# Since the commit after that one a fact is counted once a question (`repeats_counted`), so a send-back is charged
+# in the retry budget alone. Counted that way the 23 gate runs of 27 Dec 2026 to 1 Jan 2027 (55 to 58 questions) had
+# 47 to 79 and the last ten 59 to 79, mean 69.5, where every draft's count of the same ten ran from 63 to 88. The
+# limit for the new count is 90, about three of those ten runs' standard deviations (6.1) above their mean. The
+# count still rises as questions join the suite (67, 73, 79, 79, 71 in the last five runs).
+REPEATS_MOST = 90
 REPEATS_SEEN = {"arb_us_europe", "brent_curve", "brent_wti_spread", "crack_321", "crude_vs_5y", "freight_history", "futures_spread",
                 "henry_hub_percentile", "oman_curve", "spot_vs_futures", "week_surprises", "week_watch", "wti_curve",
                 "wti_positioning",
                 # seen on 21 Nov 2026, the first live run with the server's analytics
                 "crude_tight", "describe_wti", "eia_weekly_brief", "futures_crack", "wti_five_years", "wti_stats",
                 "wti_volatility"}
+
+
+def repeats_once(lines: list[str]) -> list[str]:
+    """A question's repeated facts, each once, in the order first seen. The validator notes a repeated fact on every
+    pass, so an answer that was sent back once holds each of its facts twice. A fact is its series and its lookback:
+    the text before "): " in the note ("PET.RWTC.D (lookback 30): read from the data")."""
+    first: dict[str, str] = {}
+    for line in lines:
+        first.setdefault(line.split("): ")[0], line)
+    return list(first.values())
+
+
+def repeats_counted(by_case: dict) -> tuple[int, int, dict]:
+    """(each fact once a question, every draft's notes, the cases that have any). The gate judges the first."""
+    cases = {n: r["repeats"] for n, r in by_case.items() if r.get("repeats")}
+    return sum(len(repeats_once(v)) for v in cases.values()), sum(len(v) for v in cases.values()), cases
+
+
+def repeats_over(by_case: dict) -> bool:
+    """More repeated facts than the gate allows."""
+    return repeats_counted(by_case)[0] > REPEATS_MOST
 
 
 def requests_in(messages) -> int:
@@ -541,9 +567,10 @@ def main() -> int:
     # Facts that only repeated a cited reading: the validator reads them from the data itself (not sent back, so
     # not a retry). Measured on 20 Nov 2026: 38 and 39 a run, in the 14 questions named below. More than
     # REPEATS_MOST, or a question outside that list, is something to look at before releasing.
-    repeats = {n: r["repeats"] for n, r in by_case.items() if r.get("repeats")}
-    repeated = sum(len(v) for v in repeats.values())
-    print(f"repeats: {repeated} fact(s) handled by the validator (read from the data, or left out) in {len(repeats)} of {len(SUITE)} cases"
+    # Each fact once a question since 1 Jan 2027: a draft that is sent back is counted in the retries, not here again.
+    repeated, with_drafts, repeats = repeats_counted(by_case)
+    print(f"repeats: {repeated} fact(s) handled by the validator (read from the data, or left out; each counted once a question, "
+          f"{with_drafts} with every draft) in {len(repeats)} of {len(SUITE)} cases"
           + (": " + ", ".join(sorted(repeats)) if repeats else ""))
     new = sorted(set(repeats) - REPEATS_SEEN)
     if new:
@@ -587,6 +614,7 @@ def main() -> int:
         with open(args.report, "w", encoding="utf-8") as f:
             json.dump({"model": args.model, "data_as_of": str(clock.today()), "passed": passed, "total": total, "errored": errored,
                        "failed": failed, "retries": retries, "max_retries": args.max_retries, "ran_out": ran_out, "usd": round(usd, 4),
+                       "repeats": repeated, "repeats_with_every_draft": with_drafts, "repeats_most": REPEATS_MOST,
                        "settings": settings, "requests": requests, "most_requests": most, "tool_calls": calls,
                        "seconds_per_answer": round(seconds, 2), "cases": by_case},
                       f, indent=1)
@@ -595,7 +623,7 @@ def main() -> int:
         if over:
             print(f"gate: blocked ({retries} retries, budget {args.max_retries})")
             code = 1
-        elif repeated > REPEATS_MOST:
+        elif repeats_over(by_case):
             print(f"gate: blocked ({repeated} facts repeated from readings, most allowed {REPEATS_MOST})")
             code = 1
         elif errored or hard or len(failed) - len(hard) > args.allow_soft:

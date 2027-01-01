@@ -159,6 +159,37 @@ checks.append(("deploy.sh: the pipeline is asked before the scripted read of the
 checks.append(("deploy.sh: the check it runs is the running checkout's (its place is kept before the candidate is entered), and a checkout without it goes on",
                0 < at["here"] < at["cand"] and 'if [ -f "$HERE/ops/pipeline_quiet.py" ]; then $PY "$HERE/ops/pipeline_quiet.py" --need "$1"; fi' in sh, str(at)))
 
+# 5. facts repeated from readings: each is counted once a question, and the gate's line is drawn on that count
+import run_evals as ev  # noqa: E402
+
+note = "{} (lookback {}): {}".format
+drafts = [note("A.W", None, "read from the data"), note("B.W", 28, "dropped"),
+          note("A.W", None, "read from the data"), note("B.W", 28, "read from the data")]
+checks.append(("a fact noted in two drafts counts once, whatever was done with it the second time, and the first note is the one kept",
+               ev.repeats_once(drafts) == drafts[:2], str(ev.repeats_once(drafts))))
+checks.append(("the same series at another lookback is another fact, and so is another series at the same lookback",
+               len(ev.repeats_once([note("A.W", None, "x"), note("A.W", 28, "x"), note("B.W", 28, "x")])) == 3, ""))
+checks.append(("a question with no repeated fact has none", ev.repeats_once([]) == [], ""))
+
+
+def case(n: int, times: int = 1, name: str = "S") -> dict:
+    return {"repeats": [note(f"{name}{i}.W", None, "read from the data") for i in range(n)] * times}
+
+
+most = ev.REPEATS_MOST
+run = {"one": case(most - 3), "sent_back_twice": case(3, times=3, name="T"), "none": {"repeats": []}, "old_report": {}}
+once, every, named = ev.repeats_counted(run)
+checks.append(("a run's count is each fact once a question; the count with every draft is kept beside it; a case with none is not named",
+               (once, every) == (most, most - 3 + 9) and set(named) == {"one", "sent_back_twice"}, str((once, every, sorted(named)))))
+checks.append(("the same fact in two questions counts in each", ev.repeats_counted({"a": case(2), "b": case(2)})[0] == 4, ""))
+checks.append(("a run at the limit passes, although its drafts' count is over it", every > most and not ev.repeats_over(run), str((once, every, most))))
+checks.append(("one fact more is blocked", ev.repeats_over({**run, "more": case(1, name="U")}), ""))
+src = open(os.path.join(here, "run_evals.py"), encoding="utf-8").read()
+checks.append(("run_evals.py: the gate's line on repeats is `repeats_over`, the count it prints and reports is the once-a-question one",
+               src.count("elif repeats_over(by_case):") == 1 and "repeated > REPEATS_MOST" not in src
+               and src.count("repeated, with_drafts, repeats = repeats_counted(by_case)") == 1
+               and '"repeats": repeated, "repeats_with_every_draft": with_drafts' in src, ""))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
