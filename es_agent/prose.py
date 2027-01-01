@@ -1758,6 +1758,36 @@ _SIDE_WORDS = {
 # backwardation, in dollars and in percent (the tester, 22 Dec 2026). "month" is not one of them: "the second month"
 # and "the twelfth month" are the other side.
 _FRONT_MONTH = frozenset({"front", "prompt"})
+# A later month is written by its place as often as by its name: "the twelfth month", "the second month". Without
+# these words "the front month sits 10.46 dollars below the twelfth month" was never judged for a curve in
+# backwardation, and the true sentence with "above" and the bracket "(M1 minus M12)" after it was refused, because
+# the first side word found after "above" was the bracket's M1 (an independent tester, 1 Jan 2027: the rule had
+# sent that true sentence back nine times in six release gates). "month" itself stays out, as above.
+_MONTH_PLACE = {2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "sixth", 7: "seventh", 8: "eighth", 9: "ninth",
+                10: "tenth", 11: "eleventh", 12: "twelfth", 13: "thirteenth", 14: "fourteenth", 15: "fifteenth",
+                16: "sixteenth", 17: "seventeenth", 18: "eighteenth"}
+# The far end of a curve, where a reading's gap runs from M1 to its last month: "the back of the curve", "the far end",
+# "the deferred contract". Given to the last month's side of that one gap (`_signed`), never to M2's.
+_FAR_END = frozenset({"back", "far", "deferred"})
+# "Back" and "far" are plain adverbs far more often than they are the end of a curve ("a week back", "so far"), and a
+# place word often counts something else ("the second week of December", "the second quarter"). Taken for the month
+# there, true sentences about a gap's own history were refused (an independent tester's review of 7107798, 1 Jan
+# 2027). "Back" and "far" name the far end only after "the", "its", "their" or the curve's name, or before "of",
+# "end", "month", "contract" or "dated"; a place word does not name a month when a stretch of time follows it.
+_FAR_ADVERB = frozenset({"back", "far"})
+_FAR_BEFORE = frozenset({"the", "its", "their", "s", "curve", "curves"})
+_FAR_AFTER = frozenset({"of", "end", "month", "months", "contract", "contracts", "dated"})
+_NOT_A_MONTH_AFTER = frozenset({"week", "weeks", "quarter", "quarters", "half", "day", "days", "year", "years", "time"})
+
+
+def _names_a_side(words: list[str], i: int) -> bool:
+    """Whether the side word at `i` is used as the name of a side, by the words beside it."""
+    w, after = words[i], words[i + 1:i + 2]
+    if w in _FAR_ADVERB:
+        return bool((i and words[i - 1] in _FAR_BEFORE) or (after and after[0] in _FAR_AFTER))
+    if w in _MONTH_PLACE.values():
+        return not (after and after[0] in _NOT_A_MONTH_AFTER)
+    return True
 
 
 # A server metric that is a gap, with the side it holds FIRST. The server's key for the Brent curve's slope is
@@ -1774,7 +1804,8 @@ def _side_words(part: str) -> set[str]:
     if part in _SIDE_WORDS:
         return _SIDE_WORDS[part]
     words = _words(part.replace("_", " "))
-    return words | _FRONT_MONTH if "m1" in words else words
+    places = {_MONTH_PLACE[int(w[1:])] for w in words if re.fullmatch(r"m\d+", w) and int(w[1:]) in _MONTH_PLACE}
+    return words | places | _FRONT_MONTH if "m1" in words else words | places
 
 
 # After "premium" or "discount", the words that say the next thing is what it is measured against: "the premium over
@@ -1794,8 +1825,30 @@ def _pointed_at(tail: list[str], sides: set[str]) -> str | None:
     passed for a contract that is below (the tester's review of e4e3062). The people stay ordinary side words."""
     for i, w in enumerate(tail[:6]):
         if w in sides and not (w in _SURVEY_PEOPLE and "saw" in sides and tail[i + 1:i + 2] == ["saw"]):
+            # "above the last month (M1 minus M12)": the two names round "minus" say how the gap is worked out, not
+            # what the level word points at. Taken as that, the bracket's M1 turned a true sentence round. Only
+            # where a name stands on BOTH sides of "minus": in "below M12 (minus 12.93 percent)" the M12 is what
+            # "below" points at, and a first form that stepped over any name beside "minus" let that false
+            # sentence pass (the tester's review of 7107798).
+            if ((tail[i + 1:i + 2] == ["minus"] and tail[i + 2:i + 3] and tail[i + 2] in sides | {"the"})
+                    or (i > 1 and tail[i - 1] == "minus" and tail[i - 2] in sides)):
+                continue
+            if not _names_a_side(tail, i):
+                continue
             return w
     return None
+
+
+def _with_far_end(part: str, words: set[str], values: dict) -> set[str]:
+    """The side's words, with the far end's where the part is the last month of the reading's own curve: the highest
+    M<n> among the reading's values, and not the second month."""
+    m = re.fullmatch(r"M(\d+)(_a_week_earlier)?", part)
+    months = [int(k[1:]) for k in values if re.fullmatch(r"M\d+", k)]
+    # A reading that carries a gap to a later month without the months themselves (the evidence on tightness has
+    # WTI's and Brent's M1 minus M12 and no curve): the gap's own later month is the far end, unless it is M2.
+    if m and int(m.group(1)) > 2 and (not months or int(m.group(1)) == max(months)):
+        return words | _FAR_END
+    return words
 
 
 def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str], set[str], tuple[str, str] | None]], list[float]]:
@@ -1832,12 +1885,14 @@ def _signed(answer: DeskAnswer) -> tuple[list[float], list[tuple[float, set[str]
                 (quiet if k.startswith("metric.") or same_way else moves).extend(vals)
             elif k in SERVER_GAPS:
                 a, b = (_side_words(x) for x in SERVER_GAPS[k])
+                a = a | _FAR_END  # the server's gap runs to M12, the far end of the curve it is read from
                 levels.append((v, a - b, b - a, None))
             elif "_minus_" in k:
                 first, second = k.split("_minus_", 1)
                 based = second.endswith("_pct")
                 second = second.removesuffix("_pct")
                 a, b = _side_words(first), _side_words(second)
+                a, b = _with_far_end(first, a, r.values), _with_far_end(second, b, r.values)
                 levels.append((v, a - b, b - a, (first, second) if based else None))
             elif k.endswith("_vs_usual"):
                 # a balance's flows and its stock swing against the usual for the same weeks (balance.py); the same
@@ -4029,12 +4084,13 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                         target = _pointed_at(after, a | b)
                     if target is None:
                         # the thing the sentence is about: the last side word before the figure, in its own clause.
-                        # A limit: "compared with the front month the twelfth month is 16.41 percent lower" is true
-                        # and is refused (the front month is the last side word, no comma after it); the message
-                        # gives the sentence to write.
+                        # A limit: "compared with the front month the longest-dated contract is 16.41 percent
+                        # lower" is true and is refused (the front month is the last side word, no comma after it);
+                        # the message gives the sentence to write. "The twelfth month" there passes since 1 Jan 2027.
                         since = max((c for c in commas if c < found[i].start()), default=-1)
                         ahead = [w for (k, w), m in zip(toks[:i], found[:i]) if k == "word" and m.start() > since]
-                        subject = next((w for w in reversed(ahead) if w in a | b), None)
+                        subject = next((ahead[j] for j in range(len(ahead) - 1, -1, -1)
+                                        if ahead[j] in a | b and _names_a_side(ahead, j)), None)
                 if base and (target in a if target is not None else subject in b):
                     # A percent of the second thing, said of the second thing against the first: "the front month is
                     # 16.41 percent above M12" for (M12 - M1) / M1 = -16.41, when the front month was 19.63 percent

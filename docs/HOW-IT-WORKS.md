@@ -972,6 +972,14 @@ Since 22 Dec 2026, 10:44 UTC (`c88e74f`).
   list has ("the twelfth month", "the back of the curve", "it"), the percent is judged by what the sentence is
   about: the last of the two names before the figure, in its own clause. One true sentence is refused by that,
   "compared with the front month the twelfth month is 16.41 percent lower"; the message gives the one to write.
+  Since 1 Jan 2027 a later month is also read by its place ("the second month", "the twelfth month") and the last
+  month of a curve by "the back of the curve", "the far end" and "the deferred contract", in dollars and in
+  percent ("back" and "far" only where the words beside them make them the curve's, not in "a week back" or "so
+  far", and a place word not before a stretch of time, as in "the second week"), and the two names round
+  "minus" in "(M1 minus M12)" are not taken for what "above" points at: "the
+  front month sits 10.46 dollars above the twelfth month (M1 minus M12)" had been sent back in six release gates,
+  and the same sentence with "below" had passed (an independent tester's finding). The sentence above passes now;
+  the limit stands for a month named in other words.
 - Checked in `engine_controls.py` parts 24 and 25 (29 checks), two more checks in part 21, and `second_look_controls.py` (12 checks);
   `mild_winter` is the new case.
 

@@ -1488,9 +1488,14 @@ checks.append(("the reading's own text says the sentence, and that the percent i
                f"M12 is {_p} percent {_side} it" in _bc.context and "In percent of the front month's price (M1), M2 is " in _bc.context
                and "it is not the percent by which the front month is above or below them" in _bc.context, _bc.context))
 # A known limit, kept here so that it is seen: a TRUE sentence that names the front month first and the other month in
-# words no list has, with no comma between, is refused. The message gives the sentence to write.
-_limit = _wrong(f"Compared with the front month the twelfth month is {_p} percent {_less}.", _bc)
-checks.append(("known limit: 'compared with the front month the twelfth month is ... lower' is refused, and the message gives the true sentence",
+# words no list has, with no comma between, is refused. The message gives the sentence to write. Until 1 Jan 2027
+# "the twelfth month" was such a name; a later month is read by its place since (prose._MONTH_PLACE), so that
+# sentence passes and the limit stands for the names that are left.
+_was_limit = _wrong(f"Compared with the front month the twelfth month is {_p} percent {_less}.", _bc)
+checks.append(("'compared with the front month the twelfth month is ... lower' is true and passes (a known limit until 1 Jan 2027)",
+               not _was_limit, str(_was_limit)))
+_limit = _wrong(f"Compared with the front month the longest-dated contract is {_p} percent {_less}.", _bc)
+checks.append(("known limit: 'compared with the front month the longest-dated contract is ... lower' is refused, and the message gives the true sentence",
                any(f'Write "M12 is {_p} percent {_side} M1"' in m for m in _limit), str(_limit)))
 # the other sign: Oman's second month is ABOVE its front month in the frozen data, and its twelfth below
 _oc = _rd.curve(source, "oman")

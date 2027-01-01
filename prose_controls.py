@@ -46,6 +46,15 @@ brent_curve = Reading(key="curve:brent", title="Brent futures curve", period=D, 
                     values={"M1": 93.07, "M12": 77.26, "M1_minus_M2": 1.41, "M1_minus_M12": 15.81, "M1_minus_M12_a_week_earlier": 13.60},
                     note="backwardation (front above back)",
                     context="M1 minus M12 was 13.60 on 2026-11-10 and is 15.81 now: the curve has steepened over the week.")
+# the same curve with its months between, as the reading gives them: the far end is the LAST month, not the next one
+brent_curve_whole = brent_curve.model_copy(update={"values": {**brent_curve.values, "M2": 91.66, "M6": 84.90}})
+# and a curve whose gap has narrowed over the week, so that "below its level a week back" is true of it
+brent_curve_flatter = brent_curve.model_copy(update={
+    "values": {**brent_curve.values, "M1_minus_M12_a_week_earlier": 17.20},
+    "context": "M1 minus M12 was 17.20 on 2026-11-10 and is 15.81 now: the curve has flattened over the week."})
+# and with the two gaps in percent of the front month, as the curve reading gives them: (M12 - M1) / M1
+brent_curve_pct = brent_curve_whole.model_copy(update={"values": {**brent_curve_whole.values, "M2_minus_M1_pct": -1.515,
+                                                                  "M12_minus_M1_pct": -16.9872}})
 fut = Spread(series_a="ICE.BRENT.2027-01.D", name_a="Brent 2027-01", series_b="NYMEX.WTI.2027-01.D", name_b="WTI 2027-01",
              units="USD/bbl", period=D, value_a=93.07, value_b=84.65, spread=8.42,
              extras={"percentile": 96.4, "percentile_years": 3, "spell_days": 70, "days_since_previous_spell": 117},
@@ -748,6 +757,41 @@ WRONG = [  # (what is wrong, the answer); every one must be rejected
     ("a direction word against every change in the facts, with no change quoted", dict(facts=[wti_up], summary="WTI spot fell on the week, to $88.10 per barrel.")),
     ("week=46 as the 46th week of a decline", dict(readings=[seasonal5], summary="US crude stocks are in their 46th week of decline.")),
     ("week=46 as week 46 of a decline", dict(readings=[seasonal5], summary="US crude stocks are in week 46 of their decline.")),
+    # A later month by its place, and the far end of the curve (an independent tester, 1 Jan 2027): none of these was
+    # judged before, and each tells the reader the curve slopes the other way. M1 93.07, M12 77.26, M1 minus M2 1.41.
+    ("the front month below the twelfth month, with the bracket that says how the gap is worked out",
+     dict(readings=[brent_curve], summary="The front month sits 15.81 dollars below the twelfth month (M1 minus M12).")),
+    ("the front month below the twelfth month", dict(readings=[brent_curve], summary="The front month sits 15.81 dollars below the twelfth month.")),
+    ("M1 below the twelfth month", dict(readings=[brent_curve], summary="M1 is 15.81 dollars below the twelfth month.")),
+    ("the front month below the back of the curve", dict(readings=[brent_curve], summary="The front month is 15.81 dollars below the back of the curve.")),
+    ("the prompt contract below the far end", dict(readings=[brent_curve], summary="The prompt contract trades 15.81 below the far end of the curve.")),
+    ("the front month below the deferred contract", dict(readings=[brent_curve], summary="The front month is 15.81 below the deferred contract.")),
+    ("the front month below the second month", dict(readings=[brent_curve], summary="The front month is 1.41 dollars below the second month.")),
+    ("the second gap right and the gap to the twelfth month wrong, in one sentence",
+     dict(readings=[brent_curve], summary="The front month is 1.41 above the second month and 15.81 below the twelfth month.")),
+    ("the front month below the back of the curve, on a reading that holds the months between",
+     dict(readings=[brent_curve_whole], summary="The front month is 15.81 dollars below the back of the curve.")),
+    ("the server's own gap, M12 minus M1 of -15.26: the front month below the back of the curve",
+     dict(readings=[signals_r], summary="The front month is 15.26 below the back of the curve.")),
+    ("the server's own gap: the twelfth month above the front month",
+     dict(readings=[signals_r], summary="The twelfth month is 15.26 above the front month.")),
+    # the step over "minus" is for a name on BOTH sides of it (the tester's review of 7107798, 1 Jan 2027): here M12 is
+    # what "below" points at, and the first form stepped over it
+    ("the front month below M12, with a 'minus' after the name that is no second name",
+     dict(readings=[brent_curve], summary="The front month is 15.81 dollars below M12 (minus nothing for carry).")),
+    # a reading that has the gap and not the months: the evidence on tightness, behind the question that began this
+    ("the front month below the back of the curve, on a reading with the gap and no months",
+     dict(readings=[curve], summary="The Brent front month sits 14.55 dollars below the back of the curve.")),
+    ("the gap of a week earlier, the front month below the back of the curve",
+     dict(readings=[brent_curve], summary="A week earlier the front month was 13.60 below the back of the curve.")),
+    ("'back' made the curve's by the word before it alone: 'below the back'", dict(readings=[brent_curve], summary="The front month is 15.81 dollars below the back.")),
+    # a percent with nothing named after it is judged by what the sentence is about, and "far" here is an adverb: the
+    # sentence is about the front month, which is higher
+    ("a percent said of the front month, with 'so far' before the figure",
+     dict(readings=[brent_curve_pct], summary="The front month is so far 16.99 percent lower.")),
+    ("'back' made the curve's by the word after it: 'below back months'", dict(readings=[brent_curve], summary="The front month is 15.81 dollars below back months.")),
+    ("the twelfth month minus the front month with the figure of M1 minus M12",
+     dict(readings=[brent_curve], summary="The Brent curve is backwardated: the twelfth month minus the front month is 15.81 dollars.")),
 ]
 
 RIGHT = [  # correct prose that the rules must not reject
@@ -873,6 +917,54 @@ RIGHT = [  # correct prose that the rules must not reject
     # the adversary's B6 (refused by 1b631ca): a week of each year, not a count of weeks
     dict(readings=[seasonal5], summary="In week 46 of each of the last five years US crude stocks were above 417,797 thousand barrels."),
     dict(readings=[seasonal5], summary="In the 46th week of each year, US crude stocks averaged 433,637.2 thousand barrels."),
+]
+
+RIGHT += [
+    # The true sentence the rule sent back nine times in six release gates (an independent tester, 1 Jan 2027): the
+    # first side word after "above" was the M1 of the bracket, which says how the gap is worked out.
+    dict(readings=[brent_curve], summary="The front month sits 15.81 dollars above the twelfth month (M1 minus M12)."),
+    # the bracket alone, after a name no list has: nothing to point at, so the sentence is not judged
+    dict(readings=[brent_curve], summary="The front month sits 15.81 dollars above the last month (M1 minus M12)."),
+    dict(readings=[brent_curve], summary="The front month sits 15.81 dollars above the twelfth month, M1 minus M12."),
+    dict(readings=[brent_curve], summary="The front month is 15.81 dollars above the back of the curve."),
+    dict(readings=[brent_curve], summary="The prompt contract trades 15.81 above the far end of the curve."),
+    dict(readings=[brent_curve], summary="The front month is 15.81 above the deferred contract."),
+    dict(readings=[brent_curve], summary="The twelfth month is 15.81 dollars below the front month."),
+    dict(readings=[brent_curve], summary="The back of the curve is 15.81 below the front month."),
+    dict(readings=[brent_curve], summary="The front month is 1.41 above the second month and 15.81 above the twelfth month."),
+    dict(readings=[brent_curve], summary="The second month is 1.41 below the front month."),
+    dict(readings=[signals_r], summary="The front month is 15.26 above the back of the curve."),
+    dict(readings=[signals_r], summary="The front month is 15.26 above the twelfth month (M1 minus M12)."),
+    # "back" and "far" as plain adverbs, and a place word that counts something else: true sentences about the gap's
+    # own history that the first form of the far end's words refused (the tester's review of 7107798, 1 Jan 2027)
+    dict(readings=[brent_curve_flatter], summary="The gap of 15.81 dollars is below its level a week back."),
+    dict(readings=[brent_curve_flatter], summary="The gap of 15.81 dollars is below where it stood a week back."),
+    dict(readings=[brent_curve_flatter], summary="The gap of 15.81 dollars is below the widest level so far."),
+    dict(readings=[brent_curve_whole], summary="The gap of 1.41 dollars is below its average in the second week of the month."),
+    dict(readings=[brent_curve_whole], summary="The gap of 1.41 dollars is below the level of the second quarter."),
+    dict(readings=[curve], summary="The Brent front month sits 14.55 dollars above the back of the curve."),
+    dict(readings=[brent_curve], summary="A week earlier the front month was 13.60 above the back of the curve."),
+    dict(readings=[brent_curve], summary="The front month is 15.81 dollars above the back end of the curve."),
+    dict(readings=[brent_curve], summary="The front month is 15.81 dollars above the curve's far end."),
+    dict(readings=[brent_curve], summary="The front month is 15.81 dollars above its back months."),
+    dict(readings=[brent_curve], summary="The front month is 15.81 dollars above the back."),
+    dict(readings=[brent_curve_pct], summary="M12 is 16.99 percent below the front month."),
+    dict(readings=[brent_curve_pct], summary="M12 is so far 16.99 percent lower."),
+]
+
+CURVE_LIMIT = [  # wrong, and still accepted (idea 543)
+    ("a far month by a name no list has: 'below the last month (M1 minus M12)'",
+     dict(readings=[brent_curve], summary="The front month sits 15.81 dollars below the last month (M1 minus M12).")),
+    ("'below the longest-dated contract'", dict(readings=[brent_curve], summary="The front month is 15.81 dollars below the longest-dated contract.")),
+    ("a gap in dollars with nothing named after the level word", dict(readings=[brent_curve], summary="The front month sits 15.81 dollars below.")),
+    # The far end's words belong to the last month alone. This sentence gives the gap to the SECOND month as the gap
+    # to the back of the curve; it is wrong, and it is not this rule that can say so. Were M2 given the far end's
+    # words, the true "1.41 above the second month, with the back of the curve lower still" would be judged by them.
+    ("the gap to the second month said of the back of the curve", dict(readings=[brent_curve_whole], summary="The front month is 1.41 dollars below the back of the curve.")),
+    # the tester's L3 on 7107798: names and forms no list has
+    ("'the twelfth month is above the nearest contract'", dict(readings=[brent_curve], summary="The twelfth month is 15.81 dollars above the nearest contract.")),
+    ("'below month twelve'", dict(readings=[brent_curve], summary="The front month is 15.81 dollars below month twelve.")),
+    ("'cheaper than the twelfth month'", dict(readings=[brent_curve], summary="The front month is 15.81 dollars cheaper than the twelfth month.")),
 ]
 
 LIMIT = [  # wrong, and still accepted: what the checks cannot see
@@ -2294,7 +2386,7 @@ def main() -> int:
         print(f"{'rejected ' if ok else 'ACCEPTED ' if not found else 'WRONG REASON'} {label}"
               + ("" if ok or not found else f"\n          -> {found} (expected '{why}')"))
         failed += not ok
-    for label, kw in LIMIT + OUTLOOK_LIMIT + HORMUZ_LIMIT + RANK_LIMIT:
+    for label, kw in LIMIT + OUTLOOK_LIMIT + HORMUZ_LIMIT + RANK_LIMIT + CURVE_LIMIT:
         found = problems(kw)
         print(f"{'now caught: move it to WRONG' if found else 'limit    '} {label}")
         failed += bool(found)
@@ -2309,7 +2401,7 @@ def main() -> int:
     print(f"{len(WRONG) + len(FIXES_LF2B) + len(FORMS_WRONG) + len(OUTLOOK_WRONG)} wrong answers, "
           f"{len(RIGHT) + len(FIXES_LF2B_RIGHT) + len(FORMS_RIGHT) + len(OUTLOOK_RIGHT)} right answers "
           f"({len(RIGHT_BB2C261) + len(RIGHT_89AB3AD) + len(RIGHT_7510ED6)} of them also as caveats), {len(golden)} recorded answers, "
-          f"{len(LIMIT) + len(OUTLOOK_LIMIT) + len(HORMUZ_LIMIT) + len(RANK_LIMIT)} known limits; "
+          f"{len(LIMIT) + len(OUTLOOK_LIMIT) + len(HORMUZ_LIMIT) + len(RANK_LIMIT) + len(CURVE_LIMIT)} known limits; "
           f"{failed} expectation(s) not met")
     return 1 if failed else 0
 
