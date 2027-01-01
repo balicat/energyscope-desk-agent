@@ -55,6 +55,13 @@ brent_curve_flatter = brent_curve.model_copy(update={
 # and with the two gaps in percent of the front month, as the curve reading gives them: (M12 - M1) / M1
 brent_curve_pct = brent_curve_whole.model_copy(update={"values": {**brent_curve_whole.values, "M2_minus_M1_pct": -1.515,
                                                                   "M12_minus_M1_pct": -16.9872}})
+# the futures spread with spot beside it, as the reading gives it: each market's spot price minus its own future
+spot_beside = Reading(key="fspread:brent_wti", title="Brent minus WTI on futures, 2027-03 delivery", period=dt.date(2026, 12, 31), units="USD/bbl",
+                      series_ids=["ICE.BRENT.2027-03.D", "NYMEX.WTI.2027-03.D", "PET.RBRTE.D", "PET.RWTC.D"],
+                      values={"brent": 90.33, "wti": 80.4, "brent_minus_wti": 9.93, "spot_brent": 88.09, "spot_wti": 80.9, "spot_brent_minus_wti": 7.19,
+                              "futures_spread_on_spot_date": 8.82, "spot_minus_futures_spread": -1.63, "spot_brent_minus_its_future": 0.91,
+                              "spot_wti_minus_its_future": 2.54},
+                      context="Spot Brent stood 0.91 above its 2027-03 future and spot WTI 2.54 above its own.")
 fut = Spread(series_a="ICE.BRENT.2027-01.D", name_a="Brent 2027-01", series_b="NYMEX.WTI.2027-01.D", name_b="WTI 2027-01",
              units="USD/bbl", period=D, value_a=93.07, value_b=84.65, spread=8.42,
              extras={"percentile": 96.4, "percentile_years": 3, "spell_days": 70, "days_since_previous_spell": 117},
@@ -790,6 +797,16 @@ WRONG = [  # (what is wrong, the answer); every one must be rejected
     ("a percent said of the front month, with 'so far' before the figure",
      dict(readings=[brent_curve_pct], summary="The front month is so far 16.99 percent lower.")),
     ("'back' made the curve's by the word after it: 'below back months'", dict(readings=[brent_curve], summary="The front month is 15.81 dollars below back months.")),
+    # spot against its own future (the release gate of 1 Jan 2027; the tester's 24 sentences): none of these was judged
+    ("spot Brent below its futures", dict(readings=[spot_beside], summary="Spot Brent was 0.91 below its futures.")),
+    ("spot Brent below its own futures", dict(readings=[spot_beside], summary="Spot Brent was 0.91 below its own futures.")),
+    ("spot Brent below its futures contract", dict(readings=[spot_beside], summary="Spot Brent was 0.91 below its futures contract.")),
+    ("spot WTI below its futures price", dict(readings=[spot_beside], summary="Spot WTI was 2.54 below its futures price.")),
+    ("both below, the second by 'its own'", dict(readings=[spot_beside], summary="Spot Brent sat 0.91 below its futures and spot WTI 2.54 below its own.")),
+    ("the future above its own spot price, where 'own' stands before the other side's name",
+     dict(readings=[spot_beside], summary="Brent futures were 0.91 above their own spot price.")),
+    ("the WTI future above its own spot", dict(readings=[spot_beside], summary="The WTI future sat 2.54 above its own spot price.")),
+    ("the first right and the second wrong, by 'its own'", dict(readings=[spot_beside], summary="Spot Brent sat 0.91 above its futures and spot WTI 2.54 below its own.")),
     ("the twelfth month minus the front month with the figure of M1 minus M12",
      dict(readings=[brent_curve], summary="The Brent curve is backwardated: the twelfth month minus the front month is 15.81 dollars.")),
 ]
@@ -935,6 +952,15 @@ RIGHT += [
     dict(readings=[brent_curve], summary="The second month is 1.41 below the front month."),
     dict(readings=[signals_r], summary="The front month is 15.26 above the back of the curve."),
     dict(readings=[signals_r], summary="The front month is 15.26 above the twelfth month (M1 minus M12)."),
+    # the two true drafts the release gate of 1 Jan 2027 sent back, and the reading's own sentence
+    dict(readings=[spot_beside], summary="On spot prices the spread was 7.19, because spot Brent sat 0.91 above its futures and spot WTI 2.54 above its own."),
+    dict(readings=[spot_beside], summary="Spot Brent was 0.91 above its own futures and spot WTI was 2.54 above its own."),
+    dict(readings=[spot_beside], summary=spot_beside.context),
+    dict(readings=[spot_beside], summary="Spot Brent was 0.91 above its futures contract and spot WTI was 2.54 above its futures price."),
+    # "own" before the OTHER side's name: the live code had these right, and the first form of "own" turned them round
+    dict(readings=[spot_beside], summary="Brent futures were 0.91 below their own spot price."),
+    dict(readings=[spot_beside], summary="The Brent future was 0.91 below its own spot price."),
+    dict(readings=[spot_beside], summary="WTI futures sat 2.54 below their own spot price."),
     # "back" and "far" as plain adverbs, and a place word that counts something else: true sentences about the gap's
     # own history that the first form of the far end's words refused (the tester's review of 7107798, 1 Jan 2027)
     dict(readings=[brent_curve_flatter], summary="The gap of 15.81 dollars is below its level a week back."),
@@ -964,6 +990,12 @@ CURVE_LIMIT = [  # wrong, and still accepted (idea 543)
     # the tester's L3 on 7107798: names and forms no list has
     ("'the twelfth month is above the nearest contract'", dict(readings=[brent_curve], summary="The twelfth month is 15.81 dollars above the nearest contract.")),
     ("'below month twelve'", dict(readings=[brent_curve], summary="The front month is 15.81 dollars below month twelve.")),
+    # spot against its own future (idea 550): the forms the tester's sentences found still passing
+    ("a future by a name no list has: 'below the nearby contract'", dict(readings=[spot_beside], summary="Spot Brent was 0.91 below the nearby contract.")),
+    ("the gap after both names: 'futures traded above spot, by 0.91 for Brent'",
+     dict(readings=[spot_beside], summary="Futures traded above spot, by 0.91 for Brent and 2.54 for WTI.")),
+    ("the other side named before the figure: 'against futures, spot Brent was 0.91 below'",
+     dict(readings=[spot_beside], summary="Against futures, spot Brent was 0.91 below.")),
     ("'cheaper than the twelfth month'", dict(readings=[brent_curve], summary="The front month is 15.81 dollars cheaper than the twelfth month.")),
 ]
 

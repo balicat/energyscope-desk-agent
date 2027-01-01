@@ -1805,6 +1805,16 @@ def _side_words(part: str) -> set[str]:
         return _SIDE_WORDS[part]
     words = _words(part.replace("_", " "))
     places = {_MONTH_PLACE[int(w[1:])] for w in words if re.fullmatch(r"m\d+", w) and int(w[1:]) in _MONTH_PLACE}
+    if "future" in words:
+        # The reading says "its 2027-03 future"; a sentence says "its futures". Without the plural the side had no
+        # word a sentence uses: "spot Brent sat 0.91 above its futures and spot WTI 2.54 above its own", true, was
+        # sent back twice in the release gate of 1 Jan 2027, because the first side word after "above" was the
+        # "spot" of the next clause, and the plain false "spot Brent was 0.91 below its own futures" passed.
+        words = words | {"futures"}
+    if part.startswith("its_"):
+        # "and spot WTI 2.54 above its own": the thing's own future, named by "its own" (`_pointed_at` passes over
+        # an "own" that a side's name follows)
+        words = words | {"own"}
     return words | places | _FRONT_MONTH if "m1" in words else words | places
 
 
@@ -1834,6 +1844,11 @@ def _pointed_at(tail: list[str], sides: set[str]) -> str | None:
                     or (i > 1 and tail[i - 1] == "minus" and tail[i - 2] in sides)):
                 continue
             if not _names_a_side(tail, i):
+                continue
+            # "Own" stands for the thing's own future only where no name follows it: in "below their own spot price"
+            # the name after it is what the level word points at. Read as the future there, it turned "Brent futures
+            # were 0.91 below their own spot price", true, round (the tester's early look at this change, 1 Jan 2027).
+            if w == "own" and tail[i + 1:i + 2] and tail[i + 1] in sides:
                 continue
             return w
     return None
