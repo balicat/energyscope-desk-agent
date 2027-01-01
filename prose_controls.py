@@ -1944,6 +1944,13 @@ OUTLOOK_RIGHT += [
     dict(readings=[permian], summary="Yes, on a percentage basis: the Permian rose by 33 rigs (13.36%) to 280, while the rest of the United States rose by 35 rigs "
                                      "(11.71%) to 334, so the rest of the country added slightly more rigs in absolute terms."),
     dict(readings=[permian], summary="The Permian count rose 13.36% to 280 rigs, against a rise of 11.71% to 334 in the rest of the country."),
+    # "in rig terms" is the count (the release gate of 1 Jan 2027 sent this true draft back)
+    dict(readings=[permian], summary="Yes, on a year's view: the Permian rose by 33 rigs (13.36%) from 2025-12-30 to 2026-12-30, to 280, while the rest of the "
+                                     "United States rose by 35 rigs (11.71%), to 334. The Permian's share of the national total edged up to 45.60% from "
+                                     "45.24%, so the rest grew slightly faster in rig terms but the Permian grew faster in percent terms."),
+    dict(readings=[permian], summary="The Permian rose by 33 rigs (13.36%) and the rest rose by 35 rigs (11.71%), so in rig-count terms the rest grew faster."),
+    dict(readings=[permian], summary="The Permian rose by 33 rigs (13.36%) and the rest rose by 35 rigs (11.71%), so in number terms the rest grew faster."),
+    dict(readings=[permian], summary="The Permian rose by 33 rigs (13.36%) and the rest rose by 35 rigs (11.71%), so in terms of rigs the rest grew faster."),
     dict(readings=[storage_eu], summary="Portugal, Sweden and Italy are the fullest, at 95.51%, 90.51% and 68.40%."),
     dict(readings=[storage_eu], summary="Portugal was the fullest EU gas store at 95.51% full, and Slovakia was the emptiest by fullness at 32.91% full, against "
                                         "54.55% for the EU as a whole."),
@@ -1968,6 +1975,10 @@ OUTLOOK_WRONG += [
         summary="The Permian held up worse than the rest, which rose 11.71%."), 'says "worse" of Permian'),
     ("rest: 'less than the rest' where the part rose by more", dict(readings=[permian],
         summary="The Permian rose by 13.36%, less than the rest, which rose by 11.71%."), 'says "less" of Permian'),
+    ("rest: 'faster in rig terms' said of the part, which added fewer rigs", dict(readings=[permian],
+        summary="The Permian rose by 33 rigs (13.36%) and the rest rose by 35 rigs (11.71%), so the Permian grew faster in rig terms."), 'says "faster" of Permian'),
+    ("rest: 'faster in percent terms' said of the rest", dict(readings=[permian],
+        summary="The Permian rose by 33 rigs (13.36%) and the rest rose by 35 rigs (11.71%), so the rest grew faster in percent terms."), 'says "faster" of the rest'),
     ("rest: the share said of the rest", dict(readings=[permian], summary="The rest makes up 45.60% of the total, and rose by 35 rigs (11.71%)."),
      "is Permian's share of the total"),
     ("rank: the gas stocks of the least full country called the lowest", dict(readings=[storage_eu], summary="Slovakia's gas stocks are the lowest in the EU."),

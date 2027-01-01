@@ -3217,8 +3217,12 @@ def _moved_subject(sentence: str, m: re.Match, names: dict[str, list]) -> tuple[
     return (before[0][1] if before and re.search(r"\b(?:it|its)\b", sentence[bounds[-1]:m.start()], re.I) else None), False
 # The count as a measure, never as the thing's name: "the Permian rig count is holding up better" names what is asked
 # about, and for a day read "rig count" as "in the count" and turned true verdicts over (the tester's N1 on bbb70c2).
+# "In rig terms" is the count with its words the other way round: "so the rest grew slightly faster in rig terms but the
+# Permian grew faster in percent terms", true in both halves, was sent back in the release gate of 1 Jan 2027 (the
+# first run of 0c399bf) because only "in terms of the rig count" and its like were read.
 _IN_THE_COUNT = re.compile(r"\babsolute\b|\b(?:in|by)\s+(?:terms\s+of\s+)?(?:the\s+)?(?:rig\s+)?(?:numbers?|counts?)\b|\bin\s+(?:the\s+)?rigs\b|"
-                           r"\bcount\s+itself\b|\b(?:more|fewer|less)\s+rigs\b|\brig\s+for\s+rig\b", re.I)
+                           r"\bcount\s+itself\b|\b(?:more|fewer|less)\s+rigs\b|\brig\s+for\s+rig\b|"
+                           r"\bin\s+rig(?:[\s-]+count)?\s+terms\b|\bin\s+terms\s+of\s+rigs\b", re.I)
 _IN_PERCENT = re.compile(r"%|\bpercent\w*|\bproportion\w*|\brelative\b", re.I)
 _MOVED_CLAUSE = re.compile(r"[,;:]|\b(?:but|though|although|while|whereas|yet)\b", re.I)
 
