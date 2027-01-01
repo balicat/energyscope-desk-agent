@@ -377,7 +377,14 @@ def spent(messages) -> float:
 # 21 Nov 2026 the suite grew to 41 questions (the server's analytics), and the first live run had 56 in 21 of them,
 # seven of them new questions whose readings carry a series the model then lists as a fact. The limit keeps the
 # same two a question: 80.
-REPEATS_MOST = 80
+# By 31 Dec 2026 the suite had 56 questions and 80 was no longer two a question. The seventeen gate runs of 29 to
+# 31 Dec 2026 had 51 to 95 (counted from their reports); one commit had 95 and then 67, another 87 and then 70,
+# so one commit's two runs differ by up to 28 and 80 lay inside that spread. On this line alone it blocked three
+# runs with every number right (87 on 30 Dec, 87 and 88 on 31 Dec). Two a question would be 112; the owner set 100
+# on 1 Jan 2027, which is under that rule. The limit was raised and the count was not cured: a fact is counted
+# again for every draft of its answer, so a run with more retries counts more (an independent tester's finding of
+# 1 Jan 2027), and the two cases with most, eia_weekly_brief and week_surprises, had about 7 a run each.
+REPEATS_MOST = 100
 REPEATS_SEEN = {"arb_us_europe", "brent_curve", "brent_wti_spread", "crack_321", "crude_vs_5y", "freight_history", "futures_spread",
                 "henry_hub_percentile", "oman_curve", "spot_vs_futures", "week_surprises", "week_watch", "wti_curve",
                 "wti_positioning",
