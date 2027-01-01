@@ -27,7 +27,9 @@ Checked, in the summary and in every caveat the model wrote:
 - a period of a quarterly series is a quarter, written as the tool returned it ("2026Q4"). Its first day
   ("2026-10-01") is not a date of that series and is refused, with the quarter to write in its place;
 - direction. A change that is quoted must have a word of the right sign beside it, or an explicit
-  sign ("rose 1.20", "+1.20"): denied by default, so an unlisted verb cannot slip through. A gap
+  sign ("rose 1.20", "+1.20"): denied by default, so an unlisted verb cannot slip through. Or the two values it
+  lies between, in the same sentence and each said as what it is ("from a first value of 75.99 to a latest of
+  80.9, a change of 4.91"). A gap
   with "above", "below", "premium" or "discount" beside it must point the right way. A curve's shape
   word must be the reading's own and not negated; "steepened" or "flattened" must be the reading's
   own word; over one reading of which end of a curve moved, the gap's direction, the two ends together, which
@@ -400,6 +402,11 @@ def _beside(text: str, start: int, end: int) -> tuple[str, ...]:
     return tuple("" if fold(w) in _PLAIN_WORDS else fold(w) for w in words)
 
 
+# "13 and 52 weeks", "13 or 52 weeks": the second of two spans that share their noun, and the words a span follows
+_JOINED_SPAN = re.compile(r"\s+(?:and|or)\s+(\d+)")
+_SPAN_BEFORE = re.compile(r"\b(?:than|of|over|on|across|from|in|both|last|past)\s+$", re.I)
+
+
 @dataclass
 class Pool:
     """Everything the tools returned that the prose may quote."""
@@ -564,7 +571,19 @@ class Pool:
         if tok in self.signed and _signed_at(clean, start):
             return True
         words = self.name_words.get(tok)
-        return bool(words) and bool(words & set(_beside(clean, start, end)))
+        if words and words & set(_beside(clean, start, end)):
+            return True
+        # "below their levels of 13 and 52 weeks ago": two spans of a text ("on 13 weeks and on 52 weeks") that share
+        # their noun. The first number stands beside "and", not beside "weeks", and was "a number no tool returned"
+        # in 7 drafts of the release gates of 30 Dec 2026 to 1 Jan 2027 (idea 568). The form it must fit: after a
+        # word a span follows ("than", "of", "over", ...), joined by "and" or "or" to another number of a name, with
+        # a word both stood beside right after that one. "Brent could fall to 13 and 52 weeks later ..." does not fit.
+        joined = _JOINED_SPAN.match(clean[end:end + 24])
+        other = self.name_words.get(joined[1]) if joined and words else None
+        if other and _SPAN_BEFORE.search(clean[max(0, start - 16):start]):
+            at = end + joined.start(1)
+            return _beside(clean, at, at + len(joined[1]))[1] in words & other
+        return False
 
     def context(self, text: str, quotable: bool = True) -> None:
         """A reading's or a spread's code-written text: its dates and its letter-and-digit names (M12) may be
@@ -2967,6 +2986,16 @@ _EU_WHOLE = re.compile(r"\b" + _EU + r"\s+as\s+a\s+whole\b|\bas\s+a\s+whole\b|\b
                        r"\bfor\s+the\s+" + _EU + r"\b(?!\s+(?:countr|member|state|nation))|"
                        # "below the EU's 54.55%", "a fifth of the EU's 617.71 TWh" (a draft of the sixth paid check)
                        r"\b" + _EU + r"['\u2019]s(?=\s+\d)|"
+                       # "..., with the EU at 54.35% full": the EU set beside the countries with a figure of its own.
+                       # Sent back as Croatia's, the country before it (the gate of af76230, 1 Jan 2027; idea 566).
+                       # Not "the fullest in the EU at 95.51%", where the EU is the place and the figure a country's.
+                       # The word before it is looked back at, not matched: the name starts at "the", so that in
+                       # "Slovakia was at 30.00%, the EU at 60.00%" the comma does not make the EU the owner named
+                       # right after Slovakia's figure.
+                       # (After "against", "versus" and "compared with" the figure was the EU's already: `_AGAINST_BEFORE`.)
+                       r"(?:" + "|".join(f"(?<={w})" for w in (
+                           r"\bwith ", r"\band ", r"\bwhile ", r"\bwhereas ", r"\bbut ", ", ", r"\(")) + r")the\s+"
+                       + _EU + r"(?:\s+(?:itself|overall|together))?\s+at(?=\s+\d)|"
                        r"\b" + _EU + r"\s+(?:(?:gas\s+)?(?:storage|stores?|stocks?)\s+)?(?:was|is|were|are|held|holds|stood|stands|had|has)\b")
 # ... and the EU named any other way, which is often the place the countries are in ("the fullest EU gas store",
 # "the least full in the EU"): it owns a figure only where no country does
@@ -4228,6 +4257,113 @@ def _bound_elsewhere(toks: list[tuple[str, str]], i: int) -> int | None:
     return k if k >= 0 and toks[k][0] == "word" and toks[k][1] in _CHANGE_UP | _CHANGE_DOWN else None
 
 
+# "From a first value of 75.99 to a latest of 80.9, a change of 4.91 (6.46%)"; "finished at 80.9 dollars against
+# 70.62 at the start, a change of 14.56 percent". Both true, and both sent back for "a change and the sentence does
+# not say which way": 15 drafts of wti_five_years and wti_stats in the release gates of 30 Dec 2026 to 1 Jan 2027
+# (idea 525 (f); the tester's ranking put it first). A sentence that gives both ends of a change, each as what it
+# is, has said which way it went.
+# Tied to the change the figure quotes: the two values THAT change lies between (a fact's base and latest value, a
+# history's first and latest, a what-if's observed and scenario score), in the same sentence, and the sentence must
+# say which is which: the start after "from", "first", "started at", or with "at the start" after it; the end after
+# "latest", "ended at", "finished at", "now", with "at the end" after it, or after "to" where "from" marks the
+# start before it. A value may also be said after itself: "40.0 was the first value", "55.5 is the latest". One
+# end said right and the other not said at all is enough ("80.9 now, from 75.99 five years ago"). Turned round
+# ("from 80.9 to 75.99", "started at 80.9 and ended at 75.99", "40.0 is the newest figure and 55.5 the older
+# one") the sentence says the other way, and stays refused; so does one with a word of the other way anywhere in
+# it, and one that says two things of one value.
+_ENDS_OF = {"change": (("first", "latest"), ("previous", "latest")), "change_pct": (("first", "latest"),),
+            "pct_change": (("first_value", "last_value"), ("previous", "latest")),
+            "score_change": (("observed_score", "scenario_score"),), "crack_change": (("observed_crack", "scenario_crack"),)}
+_START_WORDS = {"from", "first", "start", "started", "starting", "starts", "began", "begun", "begin", "begins", "beginning",
+                "opened", "opening", "initial", "initially", "originally", "original", "earlier", "earliest", "previous",
+                "previously", "prior", "older", "oldest", "old", "base"}
+_END_WORDS = {"latest", "last", "end", "ended", "ending", "ends", "finished", "finishing", "finishes", "closed", "closing",
+              "now", "current", "currently", "today", "stands", "newest", "newer", "new", "recent", "later", "final"}
+_IS_WORDS = {"is", "was", "as", "being", "remains", "became"}
+_AT_THE = {"start": "start", "beginning": "start", "outset": "start", "end": "end", "close": "end", "finish": "end"}
+_ROLE_REACH = 5
+
+
+def _ended_changes(answer: DeskAnswer) -> list[tuple[float, float, float]]:
+    """(a change, the value it starts from, the value it ends on), for every change whose two ends the answer holds."""
+    out = []
+    for f in answer.facts:
+        if f.base_value is not None and f.latest_value is not None:
+            out += [(c, f.base_value, f.latest_value) for c in (f.change_abs, f.change_pct) if c]
+    for r in answer.readings:
+        for k, v in r.values.items():
+            for name, pairs in _ENDS_OF.items():
+                if not v or not (k == name or k.endswith("." + name)):
+                    continue
+                lead = k[:-len(name)]
+                out += [(v, r.values[lead + a], r.values[lead + b]) for a, b in pairs
+                        if r.values.get(lead + a) is not None and r.values.get(lead + b) is not None]
+    return out
+
+
+def _said_after(toks: list[tuple[str, str]], at: int) -> tuple[str | None, int]:
+    """What the words right AFTER the value at `at` (and its unit) say it is, and the place of the last of those
+    words: "75.99 at the start", "80.9 dollars per barrel at the end", "40.0 was the first value", "55.5 is the
+    latest". (None, at) when they say nothing."""
+    k = at + 1
+    while k < len(toks) and toks[k] in [("word", u) for u in _UNIT_AFTER]:
+        k += 1
+    words = [w if kind == "word" else "" for kind, w in toks[k:k + 3]] + ["", "", ""]
+    if words[:2] == ["at", "the"] and words[2] in _AT_THE:
+        return _AT_THE[words[2]], k + 2
+    if words[0] in _IS_WORDS:
+        m = 2 if words[1] in _SMALL else 1
+        if words[m] in _START_WORDS - {"from"}:
+            return "start", k + m
+        if words[m] in _END_WORDS:
+            return "end", k + m
+    return None, at
+
+
+def _end_role(toks: list[tuple[str, str]], at: int, from_before: bool) -> tuple[str | None, bool]:
+    """What the sentence says the value at `at` is: ("start" | "end" | "both" | None, was it "from" that said so).
+    Read from the words between it and the number before it, the nearest first and no further back than the words
+    that describe that number ("40.0 is the newest figure and 55.5 ...": "newest" is said of 40.0); and from the
+    words right after it (`_said_after`). Where the two disagree it is "both", which is neither.
+    "to" says an end only where "from" has marked the start before it (`from_before`): "equal to", "compared to" and
+    "close to" say nothing."""
+    before, by_from, seen = None, False, 0
+    earlier = next((j for j in range(at - 1, -1, -1) if toks[j][0] == "num"), None)
+    stop = _said_after(toks, earlier)[1] if earlier is not None else -1
+    for j in range(at - 1, stop, -1):
+        w = toks[j][1]
+        if seen == _ROLE_REACH:
+            break
+        seen += 1
+        if w in _START_WORDS:
+            before, by_from = "start", w == "from"
+            break
+        if w in _END_WORDS or (w == "to" and from_before):
+            before = "end"
+            break
+    after = _said_after(toks, at)[0]
+    if before and after and before != after:
+        return "both", False
+    return before or after, by_from
+
+
+def _ends_say_the_way(toks: list[tuple[str, str]], i: int, ends: list[tuple[float, float]]) -> bool:
+    """Does the sentence give both ends of the change quoted at `i`, each as what it is? (idea 525 (f))"""
+    numbers = [(j, *_parse(tok)) for j, (kind, tok) in enumerate(toks) if kind == "num" and j != i]
+    for start, end in ends:
+        # two ends that are written alike ("from 55.5 to 55.5" for 55.49 and 55.51) say nothing about the way
+        alike = lambda n, dp: _quotes(start, n, dp) and _quotes(end, n, dp)   # noqa: E731
+        starts = [j for j, n, dp in numbers if _quotes(start, n, dp) and not alike(n, dp)]
+        finishes = [j for j, n, dp in numbers if _quotes(end, n, dp) and not alike(n, dp)]
+        for a in starts:
+            role_a, by_from = _end_role(toks, a, False)
+            for b in finishes:
+                role_b, _ = _end_role(toks, b, by_from and a < b)
+                if (role_a == "start" and role_b in (None, "end")) or (role_b == "end" and role_a in (None, "start")):
+                    return True
+    return False
+
+
 def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str]:
     """Direction words that contradict the data, and quoted changes with no direction at all.
     Reads the summary, or `text` when one of the model's caveats is being checked."""
@@ -4258,6 +4394,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     if changes and "unchanged" in all_words:
         problems.append("the summary says unchanged; the facts show a change")
     moves, levels, quiet = _signed(answer)
+    ended = _ended_changes(answer)
     gap_words = _gap_words(answer)
     pool = pool_of(answer)
     # A delivery month is a name here as a date is: the 12 of "(2027-12)" was read as a quotation of a change of
@@ -4336,7 +4473,14 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     said = next((toks[m][1] in up for m in range(i - 3, -1, -1)
                                  if found[m].start() > edge and toks[m][0] == "word" and toks[m][1] in up | down
                                  and toks[m + 1] == ("word", "by") and toks[m + 2][0] == "num"), None)
-                if said is None and loud:
+                if said is None and loud and not sentence_words & (down if rose else up) \
+                        and _ends_say_the_way(toks, i, [(s, e) for c, s, e in ended if _quotes(c, n, dp)]):
+                    # "from a first value of 75.99 to a latest of 80.9, a change of 4.91": the two ends say the way.
+                    # Not beside a word of the other way anywhere in the sentence ("it dropped over the five years to
+                    # 80.9 dollars per barrel from 75.99 dollars per barrel, a change of 4.91": the verb is too far
+                    # back to be read as the figure's, and the ends would have passed it).
+                    pass
+                elif said is None and loud:
                     # The message gives the three forms a sentence can take, with this change's own direction. Until
                     # 21 Dec 2026 it said "write rose or fell (or up, down, a sign) right beside it", and the live
                     # model, sent back on "the median change was 1.82%", wrote "the median change was fell 1.82%"

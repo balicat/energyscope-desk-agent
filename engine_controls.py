@@ -5888,6 +5888,156 @@ checks.append(("the output check passes the reading's own text, which gives the 
                str({k: (v or "")[:300] for k, v in _gb45.items()})))
 checks.append(("nothing in section 45 raised an error where a reading or an answer was expected", not _raised27[_raised_before45:], str(_raised27[_raised_before45:])))
 
+# ---- 46. True sentences three released rules sent back (ideas 525 (f), 566 and 568; 2 Jan 2027) ---------------------
+# (a) "from a first value of 75.99 to a latest of 80.9, a change of 4.91 (6.46%)": both ends of a change, each as what
+#     it is, say which way it went. 15 drafts of wti_five_years and wti_stats in the gates of 30 Dec to 1 Jan.
+# (b) "..., with the EU at 54.35% full": the EU's own figure was given to the country named before it.
+# (c) "below their levels of 13 and 52 weeks ago": two spans of a text that share their noun; the 13 was "a number no
+#     tool returned" in 7 drafts of those gates.
+# Made-up readings: a rise (40.0 to 55.5), a fall (90.0 to 72.0), a series below nought that falls further (-2.0 to
+# -5.5: the frozen data holds no negative value), a what-if score, one line of a changes reading, and a fact.
+_raised_before46 = len(_raised27)
+_D46 = _dt.date(2026, 11, 20)
+_rd46 = lambda key, values: _Reading(key=key, title="t", period=_D46, units="Dollars per Barrel", series_ids=["X.D"], values=values)  # noqa: E731
+_up46 = _rd46("history:X.D:5", {"first": 40.0, "latest": 55.5, "low": 30.25, "high": 70.75, "average": 50.12, "observations": 1250.0,
+                                "change": 15.5, "change_pct": 38.75})
+_dn46 = _rd46("history:Y.D:5", {"first": 90.0, "latest": 72.0, "low": 61.25, "high": 99.75, "average": 80.12, "observations": 1250.0,
+                                "change": -18.0, "change_pct": -20.0})
+_ng46 = _rd46("history:Z.D:5", {"first": -2.0, "latest": -5.5, "low": -7.25, "high": 1.75, "average": -3.12, "observations": 1250.0,
+                                "change": -3.5, "change_pct": -175.0})
+_st46 = _rd46("stats:X.D:3", {"count": 750.0, "mean": 50.12, "median": 49.5, "min": 30.25, "max": 70.75, "first_value": 40.0,
+                              "last_value": 55.5, "pct_change": 38.75})
+_sc46 = _rd46("scenario:arb:us_crude_to_europe:+5:+0:-20", {"observed_score": -0.8, "scenario_score": -0.3, "score_change": 0.5})
+_ch46 = _rd46("changes:7", {"A.D.latest": 55.5, "A.D.previous": 50.0, "A.D.change": 5.5, "A.D.pct_change": 11.0})
+_fl46 = _rd46("history:F.D:5", {"first": 55.49, "latest": 55.51, "low": 50.25, "high": 60.75, "average": 55.12, "observations": 1250.0,
+                                "change": 0.02, "change_pct": 0.036043})
+_c246 = _rd46("changes:7", {"A.D.latest": 55.5, "A.D.previous": 50.0, "A.D.change": 5.5, "A.D.pct_change": 11.0,
+                            "B.D.latest": 20.0, "B.D.previous": 26.0, "B.D.change": -6.0, "B.D.pct_change": -23.076923})
+_ft46 = _Fact(series_id="PET.RWTC.D", name="WTI spot", units="Dollars per Barrel", latest_period=_D46, latest_value=80.9, lookback_days=30,
+              base_period=_D46 - _dt.timedelta(days=30), base_value=83.4, change_abs=-2.5, change_pct=-2.997602)
+_way46 = lambda s, r=None, facts=(): [p for p in _prose_b.direction_problems(  # noqa: E731
+    DeskAnswer(summary=s, facts=list(facts), readings=[] if facts else [r or _up46])) if "does not say which way" in p or "is described as" in p
+    or "every change in the facts" in p]
+_said46 = {
+    "from and to": ("X ran from 40.0 to 55.5 dollars per barrel, a change of 15.5 dollars (38.75 percent).", None),
+    "first and latest": ("X ran from a first value of 40.0 to a latest of 55.5, a change of 15.5 (38.75%).", None),
+    "was and is": ("The first value was 40.0 and the latest is 55.5, a change of 15.5 over the window.", None),
+    "started and ended": ("X started at 40.0 and ended at 55.5, a change of 15.5 or 38.75%.", None),
+    "end first": ("X finished at 55.5 dollars against 40.0 at the start, a change of 38.75 percent.", None),
+    "at the start": ("It moved from 40.0 at the start to 55.50 at the end, a change of 38.75%.", None),
+    "in brackets": ("X (40.0 at the start, 55.5 at the end) shows a change of 15.5.", None),
+    "one end said": ("X is 55.5 now, from 40.0 five years ago, a change of 15.5.", None),
+    "the change first": ("A change of 15.5, from 40.0 to 55.5, over five years.", None),
+    "a fall": ("Y ran from 90.0 to 72.0, a change of 18.0 (20.0%).", _dn46),
+    "below nought": ("Z went from -2.0 at the start to -5.5 at the end, a change of 3.5.", _ng46),
+    "statistics": ("The price moved from 40.0 to 55.5 over the window, a change of 38.75%.", _st46),
+    "a what-if": ("The score would move from an observed -0.8 to a scenario -0.3, a shift of 0.5.", _sc46),
+    "a ranked change": ("A went from a previous 50.0 to a latest 55.5, a change of 5.5 (11.0%).", _ch46),
+    "'to' after 'from', past a word for a start": ("X went from 40.0 in its first week to 55.5 in the last one, a change of 15.5.", None),
+    "a word of the same way, far back": ("Over the window the price rose from 40.0 to 55.5 dollars per barrel, a change of 38.75 percent.", None),
+    "'first' alone": ("With a first value of 40.0, X is at 55.5, a change of 15.5.", None),
+    "'latest' alone": ("The latest value is 55.5, and it was 40.0 five years back, a change of 15.5.", None),
+    "'now' alone": ("X is now 55.5, and it was 40.0 before, a change of 15.5.", None),
+    "said after the value": ("40.0 was the first value and 55.5 is the latest, a change of 15.5.", None),
+    "said after the value, one end": ("55.5 is the newest figure, against 40.0, a change of 15.5.", None),
+    "an earlier value": ("X is at 55.5, against an earlier 40.0, a change of 15.5.", None),
+}
+checks.append(("a change with no word for its way passes where the sentence gives both of its ends, each as what it is: after 'from' and 'to', as the first "
+               "and the latest, with 'at the start' and 'at the end', one end said and the other left open; a rise, a fall, a series below nought, "
+               "the statistics' change, a what-if's, one line of a ranking",
+               all(_made27(lambda s=s, r=r: _way46(s, r)) == [] for s, r in _said46.values()),
+               str({k: _made27(lambda s=s, r=r: _way46(s, r)) for k, (s, r) in _said46.items() if _made27(lambda s=s, r=r: _way46(s, r)) != []})))
+checks.append(("... and of a fact: its base and its latest value",
+               _made27(lambda: _way46("WTI went from 83.4 to 80.9 over the month, a change of 2.5 dollars (3.00%).", facts=[_ft46])) == []
+               and _made27(lambda: _way46("WTI is at 80.9, from 83.4 a month earlier, a change of 2.5.", facts=[_ft46])) == []
+               and bool(_made27(lambda: _way46("WTI went from 80.9 to 83.4 over the month, a change of 2.5 dollars.", facts=[_ft46])))
+               and bool(_made27(lambda: _way46("WTI changed by 2.5 over the month.", facts=[_ft46]))), ""))
+_unsaid46 = {
+    "no end": ("X changed by 15.5 over the window.", None),
+    "turned round, from and to": ("X ran from 55.5 to 40.0, a change of 15.5.", None),
+    "turned round, started and ended": ("X started at 55.5 and ended at 40.0, a change of 15.5.", None),
+    "turned round, first and latest": ("The first value was 55.5 and the latest is 40.0, a change of 15.5.", None),
+    "turned round, end first": ("X finished at 40.0 against 55.5 at the start, a change of 38.75 percent.", None),
+    "turned round, to before from": ("X went to 40.0 from 55.5, a change of 15.5.", None),
+    "turned round, back to": ("From 55.5 back to 40.0, a change of 15.5.", None),
+    "turned round, now and from": ("It is now at 40.0, from 55.5, a change of 15.5.", None),
+    "other values": ("The high was 70.75 and the low 30.25, a change of 15.5.", None),
+    "other values as the ends": ("The low was 30.25 at the start and the high 70.75 at the end, a change of 15.5.", None),
+    "one end only": ("The latest is 55.5 and the average 50.12, a change of 15.5.", None),
+    "ends with no word for which is which": ("Between 40.0 and 55.5 there is a change of 15.5.", None),
+    "'to' without 'from'": ("Compared to 40.0, the figure 55.5 is the first, a change of 15.5.", None),
+    "'to' without 'from', before the end": ("Compared to 55.5, the figure 40.0 came out of it, a change of 15.5.", None),
+    "one value said two ways": ("X went from 40.0 to a first 55.5 at the end, a change of 15.5.", None),
+    "said after the value, turned round": ("40.0 is the latest figure and 55.5 was the first, a change of 15.5.", None),
+    "said after the value, against 'from' before it": ("From the report, 40.0 is the newest figure and 55.5 the older one, a change of 15.5.", None),
+    "a word said of the value before": ("40.0 is the newest figure and 55.5 follows, a change of 15.5.", None),
+    "both called the first": ("The first value was 40.0 and the first close 55.5, a change of 15.5.", None),
+    "both called the end": ("One window ended at 40.0 and the other ended at 55.5, a change of 15.5.", None),
+    "two ends that are written alike": ("X ran from 55.5 to 55.5, a change of 0.02.", _fl46),
+    "the ends in another sentence": ("X started at 40.0 and ended at 55.5. The change was 15.5.", None),
+    "a word of the other way, far back": ("It dropped over the five years to 55.5 dollars per barrel from 40.0 dollars per barrel, a change of 15.5.", None),
+    "the other way, a fall": ("Y ran from 72.0 to 90.0, a change of 18.0.", _dn46),
+    "the other way, below nought": ("Z went from -5.5 at the start to -2.0 at the end, a change of 3.5.", _ng46),
+    "the other way, a what-if": ("The score would move from -0.3 to -0.8, a shift of 0.5.", _sc46),
+    "the other way, a ranked change": ("A went from 55.5 to 50.0, a change of 5.5.", _ch46),
+    "the ends of another line's change": ("A went from a previous 50.0 to a latest 55.5, and B saw a change of 6.0.", _c246),
+}
+checks.append(("... and is still sent back with no end, one end, other values in their place, the ends turned round in each of those forms, the ends in "
+               "another sentence, or a word of the other way anywhere in the sentence",
+               all(_made27(lambda s=s, r=r: _way46(s, r)) for s, r in _unsaid46.values()),
+               str([k for k, (s, r) in _unsaid46.items() if not _made27(lambda s=s, r=r: _way46(s, r))])))
+checks.append(("a wrong word beside the two ends is still the wrong word: 'fell from 40.0 to 55.5, a change of 15.5'",
+               any("described as a fall" in p for p in _made27(lambda: _way46("X fell from 40.0 to 55.5, a change of 15.5.")) or []), ""))
+_role46 = lambda s, n: _prose_b._end_role(   # noqa: E731
+    [("num", m.group().rstrip(",")) if m.lastgroup == "num" else ("word", m.group().lower()) for m in _prose_b._TOKEN.finditer(s)], n, False)[0]
+checks.append(("a value takes what is said right after it ('40.0 was the first value'), the next value does not take those words, and a value said "
+               "two ways is neither",
+               _made27(lambda: _role46("40.0 was the first value and 55.5 came after", 0)) == "start"
+               and _made27(lambda: _role46("40.0 was the first value and 55.5 came after", 6)) is None
+               and _made27(lambda: _role46("From the report, 40.0 is the newest figure", 3)) == "both"
+               and _made27(lambda: _role46("X 40.0 dollars per barrel is the latest", 1)) == "end", ""))
+checks.append(("'at the start' right after a number is that number's and not the next one's; before its own number it is that number's",
+               _made27(lambda: _role46("X 40.0 at the start, 55.5 afterwards", 5)) is None
+               and _made27(lambda: _role46("X 40.0 at the start, 55.5 at the end", 5)) == "end"
+               and _made27(lambda: _role46("At the start it was 40.0", 5)) == "start"
+               and _made27(lambda: _role46("X 40.0 dollars per barrel at the end", 1)) == "end", ""))
+# (b) the EU beside the countries, on the made-up table of section 43 (the EU 60.00% full)
+_eu46 = {"with the EU at": "The least full were Slovakia (30.00%), Germany (50.00%) and France (70.00%), with the EU at 60.00% full.",
+         "comma, the EU at": "Slovakia was at 30.00%, the EU at 60.00%.",
+         "and the EU at": "Slovakia was at 30.00% and the EU at 60.00%.",
+         "while the EU at": "Slovakia was at 30.00%, while the EU at 60.00% was twice as full.",
+         "whereas the EU at": "Slovakia was at 30.00% whereas the EU at 60.00% was twice as full.",
+         "but the EU at": "Slovakia was at 30.00% but the EU at 60.00% was twice as full.",
+         "in brackets": "Slovakia was the least full at 30.00% (the EU at 60.00%).",
+         "against the EU at": "Slovakia's storage is 30.00% full, against the EU at 60.00%.",
+         "the EU as the place": "Portugal was the fullest in the EU at 95.00%."}
+checks.append(("'..., with the EU at 60.00% full' after a list of countries is the EU's figure, not the last country's; 'the fullest in the EU at 95.00%' "
+               "is still the country's",
+               all(_made27(lambda s=s: _sr43(s)) == [] for s in _eu46.values()), str({k: _made27(lambda s=s: _sr43(s)) for k, s in _eu46.items()})))
+_eux46 = {"a country at the EU's figure": "The least full were Slovakia and Germany, with France at 60.00% full.",
+          "the EU at a country's figure": "The least full were Slovakia (30.00%) and Germany (50.00%), with the EU at 30.00% full.",
+          "the EU as the place, the EU's figure": "Portugal was the fullest in the EU at 60.00%.",
+          "both turned round": "The least full was Slovakia at 60.00%, with the EU at 30.00%."}
+checks.append(("... and a country's figure said of the EU that way, or the EU's of a country, is still refused",
+               all(_made27(lambda s=s: _sr43(s)) for s in _eux46.values()), str([k for k, s in _eux46.items() if not _made27(lambda s=s: _sr43(s))])))
+# (c) two spans that share their noun
+_pl46 = _prose_b.Pool()
+_pl46.text("US commercial stocks of crude and products, the larger of the changes on 13 weeks and on 52 weeks in million barrels")
+_nm46 = lambda s: _prose_b.text_problems(s, _pl46)  # noqa: E731
+_sp46 = ("Stocks are below their levels of 13 and 52 weeks ago.", "Stocks are lower than 13 or 52 weeks ago.",
+         "Stocks are lower than both 13 and 52 weeks ago.", "The changes over 13 and 52 weeks are both draws.",
+         "Stocks are lower than 13 weeks ago and 52 weeks ago.")
+checks.append(("'13 and 52 weeks ago' passes where a cited text holds '13 weeks' and '52 weeks': two spans that share their noun, after a word a span follows",
+               all(_made27(lambda s=s: _nm46(s)) == [] for s in _sp46), str({s: _made27(lambda s=s: _nm46(s)) for s in _sp46})))
+_spx46 = ("Stocks are below their levels of 13 and 52.", "Stocks fell 13 and 52 million barrels.", "Stocks are below their levels of 13 and 500 weeks ago.",
+          "Stocks are below their levels of 14 and 52 weeks ago.", "Brent could fall to 13 and 52 weeks later recover.",
+          "Brent reached 13 and 52 weeks later fell.", "Stocks are 13 and 52 weeks of supply.", "Stocks are below their levels of 13, and 52 weeks ago.",
+          "Stocks of 13 and 52.5 weeks ago.", "Stocks of 13 and 52,000 weeks ago.")
+checks.append(("... and not without the noun, with another unit, beside a number no text holds, or where the first number does not follow such a word",
+               all(("14" if " 14 " in s else "13") in (_made27(lambda s=s: _nm46(s)) or []) for s in _spx46),
+               str([s for s in _spx46 if ("14" if " 14 " in s else "13") not in (_made27(lambda s=s: _nm46(s)) or [])])))
+checks.append(("nothing in section 46 raised an error where a reading or an answer was expected", not _raised27[_raised_before46:], str(_raised27[_raised_before46:])))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
