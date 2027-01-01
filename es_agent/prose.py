@@ -2652,6 +2652,61 @@ def _hormuz_cited(answer: DeskAnswer) -> list:
     return [r for r in answer.readings if r.key.startswith("hormuz_traffic:")]
 
 
+# PortWatch named as the owner of the level of 2022 that something is a percent of, or is set against. With the year
+# beside it: "the week's 175 transits agree with PortWatch's count" names no level. Not after "according to", and not
+# after a bare "with" ("agree with PortWatch's count for 2022").
+_HORMUZ_LEVEL_OWNER = re.compile(r"\b(?:of|against|than|compared\s+(?:with|to)|relative\s+to)\s+(?:the\s+)?(?:IMF\s+)?PortWatch(?:['\u2019]s)?"
+                                 r"(?=[^.;]{0,40}?\b2022\b)", re.I)
+# PortWatch's count by another name, or a second source: with one of these the figure is not clear of it
+_HORMUZ_OTHER_COUNT = re.compile(r"\bIMF\b(?!\s+PortWatch)|\bsatellites?\b|\bship-?\s?tracking\b|\btracking\b|\btrackers?\b|\bradar\b|\btransponders?\b|"
+                                 r"\bAIS\b|\bbroadcast|\bsame\s+(?:source|count|data|series)\b|\b(?:that|this|the\s+other|another|a\s+second)\s+"
+                                 r"(?:source|count)\b", re.I)
+# the year as a time, not as the level's name: "In December 2022 there were 217 transits"
+_HORMUZ_YEAR_AS_TIME = re.compile(r"\b(?:in|during|since|throughout)\s+(?:(?:early|mid|late)\s+)?(?:[A-Z][a-z]+\s+)?2022\b", re.I)
+
+
+def _last_name_is_ukmto(sentence: str) -> bool:
+    """Of the two counts' names in a sentence, is the last one UKMTO's? False with neither."""
+    ukmto = [m.start() for m in _HORMUZ_UKMTO.finditer(sentence)]
+    other = [m.start() for m in re.finditer(r"\bPortWatch\b", sentence)]
+    return bool(ukmto) and (not other or ukmto[-1] > other[-1])
+
+
+def _clear_of_the_level(sentence: str, at: int, cited: list, ukmto_before: bool) -> bool:
+    """Is the figure at `at` clear of PortWatch's name in a sentence that names PortWatch and not UKMTO? Only where
+    - the sentence before left UKMTO as the count spoken of (the subject this sentence carries on with);
+    - every PortWatch in the sentence is the owner of the level of 2022 ("... % of PortWatch's 2022 tanker level",
+      never "PortWatch counted", "by PortWatch", nor PortWatch as the subject: "PortWatch's 2022 level was 217" is
+      still refused);
+    - nothing in it is PortWatch's count by another name or a second source (the IMF, a satellite or ship-tracking
+      count, "the same source", broadcast positions), and 2022 does not stand in it as a time;
+    - the figure stands before the first owner, or after one that has already been given its own figure of 2022 with
+      no "its" or "their" between ("Of PortWatch's 2022 level of 93.5 vessels a day, its count of this week is 31.0"
+      gives the figure to PortWatch).
+    Tied to where the figure stands, not to the sentence as a whole. The tester put twenty false sentences to the
+    first form, which had the second and fourth conditions only: eleven passed (1 Jan 2027)."""
+    if not ukmto_before or _HORMUZ_OTHER_COUNT.search(sentence) or _HORMUZ_YEAR_AS_TIME.search(sentence):
+        return False
+    names = [m.start() for m in re.finditer(r"\bPortWatch\b", sentence)]
+    owners = [(m.start(), m.end()) for m in _HORMUZ_LEVEL_OWNER.finditer(sentence)]
+    if not names or not all(any(a <= n < b for a, b in owners) for n in names):
+        return False
+    before = [n for n in names if n < at]
+    if not before:
+        return True
+    if re.search(r"\b(?:its|their|it|they|whose)\b", sentence[names[0]:at], re.I):
+        return False
+    levels = [v for r in cited for k, v in r.values.items() if k.startswith("portwatch_2022")]
+    for tok, *_ in _numbers(sentence[before[-1]:at]):
+        try:
+            n, dp = _parse(tok)
+        except ValueError:
+            continue
+        if any(_quotes(v, n, dp) for v in levels):
+            return True
+    return False
+
+
 def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
     cited = _hormuz_cited(answer)
     if not cited:
@@ -2669,7 +2724,7 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
     problems: list[str] = []
     clean = _blank_dates(text)
     cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?;])\s+", clean)] + [len(clean)]
-    year_before = tankers_before = False
+    year_before = tankers_before = ukmto_before = False
     for a, b in zip(cuts, cuts[1:]):
         sentence = clean[a:b]
         year_here, tankers_here = HORMUZ_YEAR in sentence, bool(re.search(r"\btankers?\b", sentence, re.I))
@@ -2701,6 +2756,17 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
                 # fourteen (the paid check of 30 Dec 2026). PortWatch's percent under UKMTO's name is still refused.
                 if as_pct and portwatch:
                     pass
+                # Nor is a count of UKMTO's said of PortWatch where PortWatch is named only as the owner of the level
+                # it is measured against: "the 136 tanker transits, 19.4 a day, are 33.7% of PortWatch's 2022 tanker
+                # level of 57.7 a day" was sent back for 136 and for 19.4 (the paid check of 1 Jan 2027, twice of ten)
+                elif portwatch and not any(k.startswith("portwatch") for k in hit) and _clear_of_the_level(sentence, m.start(), cited, ukmto_before):
+                    # ... and there a count of all vessels is not said of tankers by the words that lead up to it
+                    # ("Tankers ran at 31.0 a day, against PortWatch's 2022 tanker average of 57.7": the tester's set)
+                    lead_in = re.split(r"[,;:(]", sentence[:m.start()])[-1]
+                    if not any("tankers" in k for k in hit) and re.search(r"\btankers?\b", lead_in, re.I) \
+                            and not re.search(r"\b(?:vessels?|ships?|transits|traffic)\b", lead_in, re.I):
+                        problems.append(f"'{tok}' is a count of all vessels; the sentence says it of tankers")
+                        break
                 elif not any(k.startswith(named) for k in hit):
                     problems.append(f"'{tok}' is {'IMF PortWatch' if ukmto else 'UKMTO'}'s count; the sentence says it of "
                                     f"{'UKMTO' if ukmto else 'PortWatch'}")
@@ -2727,7 +2793,7 @@ def _hormuz_problems(answer: DeskAnswer, text: str) -> list[str]:
                 problems.append(f"'{tok}' is {'a percent of ' if as_pct else ''}the level of {HORMUZ_YEAR} by PortWatch's count; the "
                                 f"sentence has to name the year {HORMUZ_YEAR}")
                 break
-        year_before, tankers_before = year_here, tankers_here
+        year_before, tankers_before, ukmto_before = year_here, tankers_here, _last_name_is_ukmto(sentence)
     return list(dict.fromkeys(problems))
 
 
@@ -3358,6 +3424,227 @@ def part_rest_opening(answer: DeskAnswer, question: str | None) -> str:
                     f"in the count {_moved_count(v['part_change'])} against {_moved_count(v['rest_change'])}. Open with the verdict these "
                     "figures bear, and name the measure in the opening where it is the count")
     return ""
+
+
+# ---- a yes-or-no question about normal traffic through Hormuz gets its answer in the first word ---------------------
+# The owner, 1 Jan 2027, of "Is tanker traffic through Hormuz normal?": "answer can start, with a one line answer. No,
+# ...". The live answer opened with UKMTO's count and reached "so traffic is well below the 2022 level" at the end of
+# its second sentence.
+# What "normal" is here, written down so that it can be argued with: UKMTO's count as a percent of PortWatch's average
+# of 2022, the level the reading measures against. Under three quarters of it is not normal; within a tenth of it is;
+# between the two, and above it, no word is forced and none is judged. For a question about tankers, the tankers'
+# percent. It is a measure against one year's level and says nothing of the season (a cold reader, the same day:
+# "abnormally low" is not shown by it), so the line names its measure: the year stands in the opening sentence.
+# Who writes the word: code (`hormuz_verdict_opened`, called by the output check once a draft has passed). The first
+# form asked the model for it, with "No, measured against the level of 2022: ..." as the example in its instructions.
+# In the paid check of that evening the model wrote that "No" under "Is traffic ... unusual?" in eight drafts of
+# eight, against a message that asked for "Yes", and both passes ran out of tries; and it opened "How many tankers
+# are getting through Hormuz, and how does that compare with 2022?" with the same "No, ..." twice of twice.
+HORMUZ_NOT_NORMAL_BELOW, HORMUZ_NORMAL_FROM, HORMUZ_NORMAL_TO = 75.0, 90.0, 110.0
+# Which questions: only those whose WHOLE text fits a short form (the tester's finding and its form, 1 Jan 2027). The
+# first rule took any yes-or-no question with "normal" in it and a list of words that make it another question; of 59
+# questions the tester put to it, 47 got a wrong word, written by code: the question turned round ("Are fewer tankers
+# than usual passing Hormuz?" got No), another time ("Was traffic normal in January 2026?" got this week's count),
+# another thing ("Is it normal for tankers to switch off AIS in Hormuz?"), a size or a way ("halfway back"). A list of
+# what a question must not hold cannot be complete; a form it must fit can be short. is/are + the traffic (through
+# Hormuz) + now + normal, or + unusual / disrupted / below normal; has/have + the traffic + returned to normal.
+_HZ_WHAT = (r"(?:(?:the\s+)?(?:(?:oil\s+)?tankers?|ships?|shipping|vessels?|transits?|traffic|flow\s+of\s+(?:ships|tankers|vessels))"
+            r"(?:\s+(?:traffic|transits?|movements?|numbers?))?)")
+_HZ_WHERE = r"(?:\s+(?:through|in|at|across)\s+(?:the\s+)?(?:straits?\s+of\s+)?hormuz)"
+_HZ_SUBJ = rf"(?:{_HZ_WHAT}{_HZ_WHERE}|(?:the\s+)?(?:straits?\s+of\s+)?hormuz(?:\s+{_HZ_WHAT})?)"
+_HZ_NOW = r"(?:\s+(?:now|yet|today|again|currently|right\s+now|at\s+the\s+moment|these\s+days|this\s+week))?"
+_HZ_NORMAL = r"(?:(?:back\s+(?:to|at)\s+)?(?:normal|usual|typical)(?:\s+levels?)?|(?:running|moving|flowing)\s+(?:as\s+)?(?:normal|normally|usual))"
+_HZ_NOT_NORMAL = (r"(?:(?:abnormal|unusual|atypical|disrupted)(?:ly\s+low)?|(?:abnormally|unusually)\s+low|not\s+(?:normal|usual|typical)|"
+                  r"(?:well\s+|far\s+|still\s+)?(?:below|under)\s+(?:the\s+|its\s+)?(?:normal|usual)(?:\s+levels?)?|"
+                  r"(?:lower|less|lighter|quieter)\s+than\s+(?:normal|usual))")
+_ASKS_PLAINLY = re.compile(
+    rf"^\W*(?:so\s+)?(?:(?:is|are)\s+{_HZ_SUBJ}{_HZ_NOW}(?:\s+still)?\s+(?P<normal>{_HZ_NORMAL})|"
+    rf"(?:has|have)\s+{_HZ_SUBJ}{_HZ_NOW}\s+(?P<returned>(?:returned|come\s+back|gone\s+back|got\s+back)\s+to\s+(?:normal|usual)(?:\s+levels?)?)|"
+    rf"(?:is|are)\s+{_HZ_SUBJ}{_HZ_NOW}(?:\s+still)?\s+(?P<other>{_HZ_NOT_NORMAL})){_HZ_NOW}\W*$", re.I)
+_ASKS_TANKERS = re.compile(r"\btankers?\b", re.I)
+# a question that plainly asks for something else than yes or no: it starts with a word that asks how many or what,
+# and no clause of it starts as a yes-or-no question does
+_ASKS_OPEN = re.compile(r"^\W*(?:how|what|which|when|where|why|who|show|give|list|compare|plot|chart|describe|explain|summari[sz]e)\b", re.I)
+_MAY_ASK_YES_OR_NO = re.compile(r"(?:^|[.:;,!?]\s+)\W*(?:(?:and|but|so|or)\s+)?(?:is|are|was|were|has|have|had|does|do|did|can|could|will|"
+                                r"would|should|may|might)\b|\b(?:whether|if)\b", re.I)
+# what the opening sentence says itself, against its own first word ("No, ... traffic is normal")
+_SAYS_NORMAL = re.compile(r"\b(?:is|are|was|were|looks?|seems?|remains?|stays?)\s+(?:broadly\s+|roughly\s+|about\s+|back\s+to\s+)?"
+                          r"(?:normal|usual|typical)\b|\b(?:has|have)\s+(?:now\s+|fully\s+|largely\s+)?(?:recovered|normali[sz]ed)\b|"
+                          r"\bopen\s+and\s+busy\b", re.I)
+_SAYS_NOT_NORMAL = re.compile(r"\b(?:not|never|far\s+from|below|under|short\s+of|nowhere\s+near)\b[^.;:]*\b(?:normal|usual|typical)\b|"
+                              r"(?<!\bnot\s)\b(?:abnormal|unusual|disrupted)\b", re.I)
+_NOT_NORMAL_WORD = re.compile(r"\b(?:abnormal|unusual|atypical|disrupted)\b", re.I)
+_NORMAL_WORD = re.compile(r"\b(?:normal|usual|typical)\b", re.I)
+
+
+def hormuz_asked(question: str | None) -> str | None:
+    """"normal" or "not normal" where the whole question plainly asks yes or no whether traffic through Hormuz is
+    that, now; None for every other question."""
+    m = _ASKS_PLAINLY.match(" ".join((question or "").split()))
+    return None if not m else "not normal" if m["other"] else "normal"
+
+
+def hormuz_verdict_word(values: dict, question: str | None) -> tuple[str, str] | None:
+    """("Yes" or "No", the figure that bears it) for a plain yes-or-no question about normal traffic, from the
+    Hormuz reading's own values; None where the question is another, the reading has no UKMTO count, or the count
+    lies where no word is forced."""
+    question = question or ""
+    asked = hormuz_asked(question)
+    if asked is None:
+        return None
+    normal = asked == "normal"
+    tankers = bool(_ASKS_TANKERS.search(question)) and "ukmto_tankers_pct_of_2022" in values
+    pct = values.get("ukmto_tankers_pct_of_2022" if tankers else "ukmto_pct_of_2022")
+    if pct is None:
+        return None
+    is_normal = True if HORMUZ_NORMAL_FROM <= pct <= HORMUZ_NORMAL_TO else False if pct < HORMUZ_NOT_NORMAL_BELOW else None
+    if is_normal is None:
+        return None
+    return ("Yes" if is_normal == normal else "No",
+            f"UKMTO's count of {'tankers' if tankers else 'all vessels'} is {pct:.1f}% of PortWatch's {HORMUZ_YEAR} level")
+
+
+def hormuz_tanker_base(answer: DeskAnswer) -> str:
+    """A percent needs its own base beside it. The Hormuz reading gives two percents of two levels: all vessels
+    against PortWatch's 2022 average of all vessels, tankers against its 2022 average of TANKERS. A summary wrote
+    "against PortWatch's 2022 average of 93.5 vessels a day ..., that is 33.1% for all vessels and 33.7% for tankers";
+    a cold reader worked out 19.4 / 93.5 = 20.8% and called 33.7% an arithmetic error (1 Jan 2027). It is 19.4
+    against 57.7, and the summary did not say 57.7. So: a summary that gives the tankers' percent gives the tankers'
+    level. "" when nothing is owed; not judged where the two percents round alike."""
+    for r in _hormuz_cited(answer):
+        pct, level, every = (r.values.get(k) for k in ("ukmto_tankers_pct_of_2022", "portwatch_2022_tankers_a_day", "ukmto_pct_of_2022"))
+        if pct is None or level is None or (every is not None and round(pct, 1) == round(every, 1)):
+            continue
+        summary = answer.summary or ""
+        if quotes_value(summary, pct) and not quotes_value(summary, level):
+            return (f"The summary gives UKMTO's tankers as {pct:.1f}% of the {HORMUZ_YEAR} level and not the level it is a percent of. "
+                    f"That level is PortWatch's {HORMUZ_YEAR} average of TANKERS, {level:.1f} a day, not the {r.values['portwatch_2022_a_day']:.1f} "
+                    f"of all vessels: give it beside the percent (\"... {pct:.1f}% of PortWatch's {HORMUZ_YEAR} tanker average of {level:.1f} a day\"), "
+                    "or leave the tankers' percent out.")
+    return ""
+
+
+def hormuz_verdict_lead(word: str) -> str:
+    """The words the one line starts with: the answer and what it is measured against."""
+    return f"{word}, measured against the level of {HORMUZ_YEAR}"
+
+
+def _hormuz_verdict_made(answer: DeskAnswer, question: str | None):
+    """(the one cited Hormuz reading that holds UKMTO's week, or None; the word and its figure for the question, or None)"""
+    cited = [r for r in _hormuz_cited(answer) if "ukmto_week" in r.values]
+    if len(cited) != 1:
+        return None, None
+    return cited[0], hormuz_verdict_word(cited[0].values, question)
+
+
+def hormuz_verdict(answer: DeskAnswer, question: str | None) -> str:
+    """What the opening of an answer from the Hormuz reading gets wrong about yes or no, "" when nothing. Code writes
+    the word itself (`hormuz_verdict_opened`), and the measure beside a bare Yes or No of the model's own, so nothing
+    is owed by a summary that opens with the count or with the right word. Refused: a Yes or a No of the model's own
+    that is not the one the count bears, and a "Not ..." that denies what the count shows; a first sentence that
+    says the opposite of the word; a summary that answers a question about tankers without the tankers' percent;
+    and a Yes or No under a question that asks how many or what. A rule about the whole answer and its question, so
+    it is the output check's."""
+    reading, made = _hormuz_verdict_made(answer, question)
+    if reading is None:
+        return ""
+    summary = answer.summary or ""
+    opens = _OPENS.match(summary)
+    if made is None:
+        if opens and opens[1].lower() != "not" and _ASKS_OPEN.match(question or "") and not _MAY_ASK_YES_OR_NO.search(question or ""):
+            return (f"The question does not ask yes or no, and the summary opens with \"{opens[1]}\". Open with UKMTO's count of the "
+                    "week and answer what was asked.")
+        return ""
+    word, figure = made
+    lead = hormuz_verdict_lead(word)
+    asks_normal = hormuz_asked(question) == "normal"
+    opening = re.split(r"(?<=[.!?])\s+", _blank_dates(summary), maxsplit=1)[0]
+    first = opens[1].lower() if opens else ""
+    normal_now = (word == "Yes") == asks_normal
+    wrong, began = False, opens[1] if opens else ""
+    if first in ("yes", "no"):
+        wrong = (first == "yes") != (word == "Yes")
+    elif first == "not":
+        # "Not ..." says what its own clause denies: "Not unusual against the 2022 level, but well below it" says
+        # normal, and stood as the answer to "Is traffic ... unusual?" at a third of the level (the third paid check
+        # of 1 Jan 2027); "Not normal by the level of 2022" says the other. With neither word it is a No to the
+        # question as asked ("Not by the 2022 level: ...").
+        began = re.split(r"[,.;:!?]", opening, maxsplit=1)[0].strip()
+        says_normal = True if _NOT_NORMAL_WORD.search(began) else False if _NORMAL_WORD.search(began) else not asks_normal
+        wrong = says_normal != normal_now
+    if wrong:
+        return "" if _OPENING_SOFT.search(re.split(r"[.;:!?]", opening, maxsplit=1)[0]) else \
+            (f"The question asks whether traffic is {'normal' if asks_normal else 'unusual, that is NOT normal'}, and {figure}: the answer "
+             f"to the question as asked is \"{word}\". The summary opens with \"{began}\". Open with UKMTO's count of the week and "
+             f"no yes or no (code then writes \"{lead}: \" in front of it), or with \"{lead}: ...\" yourself.")
+    against = None if first == "not" else (_SAYS_NOT_NORMAL if normal_now else _SAYS_NORMAL).search(opening)
+    if against and not (not normal_now and _SAYS_NOT_NORMAL.search(opening)):
+        return (f"The summary opens with \"{opens[1]}\" and then says {against.group(0)!r} in the same sentence; {figure}. "
+                f"Say one thing: \"{lead}: ...\"." if opens else
+                f"Code opens this answer with \"{lead}\" ({figure}), and your first sentence says {against.group(0)!r}. "
+                "Open with UKMTO's count of the week and say what it shows.")
+    # The answer rests on the tankers under a question about tankers: then the tankers' percent is in the summary (and
+    # `hormuz_tanker_base` asks for its level). One "No" of six to "Is tanker traffic ... normal?" gave the all-vessel
+    # percent alone (the paid checks of 1 Jan 2027).
+    pct, level = reading.values.get("ukmto_tankers_pct_of_2022"), reading.values.get("portwatch_2022_tankers_a_day")
+    if _ASKS_TANKERS.search(question or "") and pct is not None and level is not None and not quotes_value(summary, pct):
+        return (f"The question is about tankers, and the \"{word}\" rests on UKMTO's count of tankers: {pct:.1f}% of PortWatch's "
+                f"{HORMUZ_YEAR} tanker average of {level:.1f} a day. Give that percent and that level in the summary.")
+    return ""
+
+
+# what a clause of the model's own may not hold if code's words are to take its place: a figure, or a count's name
+_VERDICT_HOLDS = re.compile(r"\d|\bUKMTO\b|\bPortWatch\b|\bAIS\b|\bIMF\b", re.I)
+# first words that are no names: lowered when code's opening stands in front of them
+_LEAD_LOWERS = {"The", "A", "An", "In", "Over", "During", "Traffic", "Tanker", "Tankers", "Transits", "Transit", "This", "That", "These",
+                "By", "For", "At", "On", "Against", "Ship", "Ships", "Shipping", "Vessel", "Vessels", "Only", "Some", "About", "Roughly",
+                "Corroborated", "Measured", "Last", "Through", "With", "Its", "It"}
+
+
+def hormuz_verdict_opened(answer: DeskAnswer, question: str | None) -> str:
+    """The summary with the answer's first words written by code: under a plain yes-or-no question about normal
+    traffic through Hormuz, "No, measured against the level of 2022: " (or "Yes, ...") in front of what the model
+    wrote. Whether a count is normal by a stated threshold is a judgement of code, like a sum or a rank; asked of
+    the model, the word was the one of its instructions' example and not the one the question called for (the paid
+    check of 1 Jan 2027: "Is traffic ... unusual?" was answered "No, ..." eight times of eight).
+    A Yes or No of the model's own, which `hormuz_verdict` has judged: left as it is where its sentence names the
+    year, or is softened; else code's words take the place of the bare word and of a clause that holds no figure and
+    no count's name ("No, traffic is not back to normal: UKMTO corroborated ..." becomes "No, measured against the
+    level of 2022: UKMTO corroborated ..."). Sending such a draft back for the year cost four tries in fourteen
+    answers of the second paid check. The summary as it is where no word is made."""
+    summary = answer.summary or ""
+    _, made = _hormuz_verdict_made(answer, question)
+    body = summary.lstrip()
+    if made is None or not body:
+        return summary
+    lead = hormuz_verdict_lead(made[0])
+    opens = _OPENS.match(body)
+    if opens:
+        blank = _blank_dates(body)
+        stop = re.search(r"(?<=[.!?])\s+", blank)
+        opening = blank[:stop.start()] if stop else blank
+        # a softened opening is left alone unless its word is the one code would write: "Not quite normal: ..." was
+        # not judged, and is not written over; "No, the strait is far from normal: ..." says what code says
+        agrees = opens[1].lower() != "not" and (opens[1].lower() == "yes") == (made[0] == "Yes")
+        if HORMUZ_YEAR in opening or (not agrees and _OPENING_SOFT.search(re.split(r"[.;:!?]", opening, maxsplit=1)[0])):
+            return summary
+        colon = re.search(r":\s+", opening)
+        if colon and not _VERDICT_HOLDS.search(opening[:colon.start()]):
+            cut = colon.end()                   # "No, traffic is not back to normal: UKMTO ..."
+        elif stop and not _VERDICT_HOLDS.search(opening):
+            cut = stop.end()                    # "No. UKMTO ...", "No, traffic is well below normal. UKMTO ..."
+        else:                                   # "No, UKMTO corroborated only 175 transits ...": the word alone
+            cut = opens.end() + len(re.match(r"[,.:;!]?\s*", body[opens.end():]).group(0))
+        if not body[cut:].strip():
+            return summary
+        body = body[cut:]
+    measure = lead.split(", ", 1)[1]
+    if body.lower().startswith(measure):        # "Measured against the level of 2022, UKMTO ...": not said twice
+        return f"{made[0]}, {body[0].lower()}{body[1:]}"
+    first = re.match(r"[A-Za-z]+", body)
+    if first and first.group(0) in _LEAD_LOWERS:
+        body = body[0].lower() + body[1:]
+    return f"{lead}: {body}"
 
 
 def _moved_pct(x: float) -> str:

@@ -244,7 +244,9 @@ Benchmarks (use these IDs directly; no search is needed for them)
   Never call that count the number of ships that passed, and never call traffic stopped on
   it alone. For a question about traffic through Hormuz (is it normal, how many ships pass, how much is getting
   through) make get_hormuz_traffic your FIRST call. Open the summary with UKMTO's count, the week's total or its
-  average a day with the week's last day, before any figure of PortWatch; then give the level of 2022 and say that
+  average a day with the week's last day, before any figure of PortWatch. Never open a summary about Hormuz with
+  Yes or No: where the question asks yes or no whether traffic is normal, code writes that word in front of your
+  first sentence, with what it is measured against. Then give the level of 2022 and say that
   it is PortWatch's count of 2022, another count than UKMTO's. Say which count each figure is. A transit is a
   ship, not barrels: a sentence that carries one of these counts does not speak of barrels. Do not rank a count
   with get_percentile to say whether it is normal: a window of years holds the unusual stretch itself, and a
@@ -574,12 +576,16 @@ def get_hormuz_traffic(ctx: RunContext[Deps]) -> Reading:
     the ships that broadcast their position), and PortWatch's average of 2022 as the level to measure against, with
     each count in percent of that level. Use for 'is tanker traffic through Hormuz normal', 'how many ships pass
     Hormuz', 'how much is getting through Hormuz', 'is Hormuz open'. Open the summary with UKMTO's count and the
-    week's last day; never open with PortWatch's count. Then give the level of 2022, named as PortWatch's count of
-    2022: a percent of it sets one count against another count's old level, so call it rough. A figure a day here
-    is a week's count divided by seven: say "a day". Both counts are minimums. A transit is one ship, not a cargo:
-    never give a count as barrels, and say in a sentence of its own, without a figure, that the counts do not say
-    how much oil passed; code adds that line too. When the reading says no recent count by UKMTO is in the data,
-    say so first and give PortWatch's count as a minimum."""
+    week's last day; never open with PortWatch's count, and never with Yes or No: asked yes or no whether traffic
+    is normal, code writes that word in front of your first sentence, measured against the level of 2022. That
+    level is the average of 2022 alone, so do not call the week abnormal for the season. A percent of the tankers' level
+    goes with that level (PortWatch's 2022 average of TANKERS a day), never beside the all-vessel level alone.
+    Never name PortWatch, its 2022 average included, before UKMTO's count. Then give the level of 2022, named as
+    PortWatch's count of 2022: a percent of it sets one count against another count's old level, so call it rough.
+    A figure a day here is a week's count divided by seven: say "a day". Both counts are minimums. A transit is one
+    ship, not a cargo: never give a count as barrels, and say in a sentence of its own, without a figure, that the
+    counts do not say how much oil passed; code adds that line too. When the reading says no recent count by UKMTO
+    is in the data, say so first and give PortWatch's count as a minimum."""
     _emit(ctx, "get_hormuz_traffic", {})
     return _keep(ctx, readings.hormuz_traffic(ctx.deps.source),
                  "IMF PortWatch's counts at the Strait of Hormuz lack the year 2022, or no count of the last sixteen days "
@@ -1317,6 +1323,16 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         "\n".join(line for line in str(ctx.prompt or "").splitlines() if not line.startswith("A: "))))
     if opening:
         problems.append(opening)
+    # ... and a Yes or No of its own is the one the count bears, and stands under no question that asks how many
+    # (the owner, 1 Jan 2027: "answer can start, with a one line answer. No, ..."; code writes that word, below)
+    said = prose.hormuz_verdict(answer, memory.new_question(
+        "\n".join(line for line in str(ctx.prompt or "").splitlines() if not line.startswith("A: "))))
+    if said:
+        problems.append(said)
+    # ... and a percent of the tankers' level of 2022 stands with that level (a cold reader took it for an error)
+    based = prose.hormuz_tanker_base(answer)
+    if based:
+        problems.append(based)
     # An answer that cites a part against the rest of its total says in its summary how the rest moved (idea 504)
     rest = prose.rest_owed(answer)
     if rest:
@@ -1501,4 +1517,8 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
                       **({"librarian.problems": problems, "librarian.refused_summary": answer.summary or ""}
                          if tracing.content() else {}))
         raise ModelRetry("Fix these and answer again:\n- " + "\n- ".join(problems))
+    # A draft that has passed, under a plain yes-or-no question about normal traffic through Hormuz: code writes the
+    # answer's first words, "No, measured against the level of 2022: " or "Yes, ..." (idea 557)
+    answer.summary = prose.hormuz_verdict_opened(answer, memory.new_question(
+        "\n".join(line for line in str(ctx.prompt or "").splitlines() if not line.startswith("A: "))))
     return answer

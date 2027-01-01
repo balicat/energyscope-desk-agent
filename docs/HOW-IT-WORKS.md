@@ -1924,6 +1924,71 @@ without a UKMTO week in the reading or with fewer than five days of UKMTO's dail
 code after the answer is written, like every chart; the model does not see it. A page that does not know the
 second line draws the first and the level. Checked in `engine_controls.py` part 44 (10 checks).
 
+**A yes-or-no question gets its answer first (1 Jan 2027).** Asked "Is tanker traffic through Hormuz normal?", the
+live answer opened with UKMTO's count and reached "well below the 2022 level" at the end of its second sentence.
+The owner asked for one line first: "No, ...". Under a plain yes-or-no question about normal traffic ("is it
+normal", "back to normal yet", "is it unusual", "is it disrupted") the summary now opens with the word the count
+bears and with what it is measured against: "No, measured against the level of 2022: UKMTO corroborated ...". What
+the count bears is written down in `prose.py`, so that it can be argued with: UKMTO's count as a percent of
+PortWatch's average of 2022, the tankers' percent under a question about tankers. Under 75% of it is not normal;
+from 90% to 110% is; between the two, and above, no word is written and none is judged. The level is one year's
+average and says nothing of the season, so the line names its measure (an outside reader, the same day: the figures
+do not show "abnormally low for the time of year").
+
+A word is written only where the WHOLE question fits a short form: is or are, the traffic (tankers, ships,
+transits, through Hormuz), now, and normal; or unusual, disrupted, below normal; or has it returned to normal.
+Every other question gets none. The first rule went the other way: any yes-or-no question with "normal" in it, less
+a list of words that make it another question. The tester put 59 questions to it and 47 got a wrong word, written
+by code: the question turned round ("Are fewer tankers than usual passing Hormuz?" got No), another time ("Was
+traffic normal in January 2026?" got this week's count), another thing ("Is it normal for tankers to switch off
+AIS in Hormuz?"), a size or a way ("halfway back to normal"). A list of what a question must not hold cannot be
+complete; a form it must fit can be short. With the form, none of the 59 gets a wrong word and nine get one; "Is
+Hormuz traffic normal for the time of year?" gets none.
+
+Code writes the word (`prose.hormuz_verdict_opened`, called by the output check once a draft has passed): whether a
+count is normal by a stated threshold is a judgement of code, like a sum or a rank. The first form asked the model
+for it, with the line as an example in its instructions. In a paid check the model then wrote "No, ..." under "Is
+traffic through the Strait of Hormuz unusual?" in eight drafts of eight, against a message that asked for "Yes",
+and both tries ran out; and it opened a question that asks how many tankers pass with the same "No, ...". So the
+model is told to open with UKMTO's count and never with Yes or No, and its instructions hold no such line to copy.
+The model writes a Yes or No of its own in some drafts all the same. Where it is the right word and its
+sentence does not name the year, code's words take the place of the bare word and of a clause that holds no figure
+and no count's name: "No, traffic is not back to normal: UKMTO corroborated ..." becomes "No, measured against the
+level of 2022: UKMTO corroborated ...". Sending such drafts back for the year had cost four tries in fourteen
+answers. The check (`prose.hormuz_verdict`) reads the rest: the wrong word is refused, with what the question asks
+and what the answer as asked is; a "Not ..." is read by what its clause denies ("Not unusual against the 2022
+level, but well below it" stood as a final answer to "is it unusual?" at a third of the level, and is now sent
+back); so are a first sentence that says the opposite of the word, and a Yes or No under a question that asks how
+many or what. Under a question about tankers the word rests on the tankers, so the summary owes the tankers'
+percent; one "No" of six had given the all-vessel percent alone. The stand-in model of the free checks writes the
+reading's own text, so the step on today's lake reads the word code wrote.
+
+Four paid checks on the lake of 1 Jan 2027 (52 answers, $0.07 in all) shaped this. Drafts sent back, by check: the
+first lost two questions of ten outright; then 8 in 14 answers, 1 in 14 and 1 in 14, the last two both true
+catches of a tankers' percent without its level. The tool's text had also said "one year's average"; the model
+copied the words, and the check of windows read them as a window of one year, four times. They are gone.
+
+**A count of UKMTO's against PortWatch's level is not "said of PortWatch" (1 Jan 2027).** The same paid check had
+two true sentences sent back: "the 136 tanker transits, 19.4 a day, are 33.7% of PortWatch's 2022 tanker level of
+57.7 a day" was refused for 136 and for 19.4 ("is UKMTO's count; the sentence says it of PortWatch"), because the
+sentence names PortWatch and not UKMTO. On the lake the rule refused five true forms of five. A figure of UKMTO's
+is now free in such a sentence (`prose._clear_of_the_level`) where the sentence before left UKMTO as the count
+spoken of; every PortWatch in it is the owner of the level of 2022 that something is a percent of or is set
+against; the figure stands before the first of them, or after one that has already been given its own figure of
+2022; and nothing in it is PortWatch's count by another name (the IMF, a satellite or ship-tracking count, "the
+same source", broadcast positions), an "its" after the owner, or 2022 as a time. The first form had the second and
+third conditions only, and eleven of the tester's twenty false sentences passed it ("The IMF counted 217 transits
+in the week, 33.1% of PortWatch's 2022 level"; "In December 2022 there were 217 transits, against ..."). All twenty
+are refused now, and the ten true forms tried pass.
+
+**The tankers' percent with the tankers' level (1 Jan 2027).** The reading gives two percents of two levels: all
+vessels against PortWatch's 2022 average of all vessels, tankers against its 2022 average of tankers. A live
+summary gave "33.1% for all vessels and 33.7% for tankers" beside the all-vessel level alone; an outside reader
+divided the tankers' count by that level, got 20.8%, and called 33.7% an arithmetic error. It is 19.4 tankers a
+day against 57.7. A summary that gives the tankers' percent now gives the tankers' level of 2022 beside it
+(`prose.hormuz_tanker_base`, in the output check); it is not judged where the two percents round alike. All
+three are checked in `engine_controls.py` part 45.
+
 ## A group ranked, and a part against the rest of its total
 
 Two answers of the review of fifty live answers (27 to 29 Dec 2026). Asked "Which EU countries have the least gas

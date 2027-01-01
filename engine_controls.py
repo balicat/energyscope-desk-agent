@@ -5574,6 +5574,320 @@ checks.append(("a long history is thinned for both lines alike: the same days, n
 checks.append(("every other chart is as it was: no chart but this one has a second line", _all44 is not None and all("more" not in c for c in _all44[1:]), ""))
 checks.append(("nothing in section 44 raised an error where a chart was expected", not _raised27[_raised_before44:], str(_raised27[_raised_before44:])))
 
+# ---- 45. a yes-or-no question about normal traffic through Hormuz gets its answer in the first word (1 Jan 2027) -------
+# The owner: "answer can start, with a one line answer. No, ...". Section 42's counts: UKMTO's week is 175 transits, 25
+# a day, 25% of PortWatch's 2022 level of 100 a day; tankers 105, 15 a day, 25% of 60. Other weeks are made here.
+_raised_before45 = len(_raised27)
+
+
+class _Hz45(_Hz42):
+    """Section 42's counts with UKMTO's week at `total` transits and `tankers` of them tankers."""
+    def __init__(self, total, tankers):
+        super().__init__()
+        self.rows[_U42] = [(d, float(total)) for d, _ in self.rows[_U42]]
+        self.rows[_UT42] = [(d, float(tankers)) for d, _ in self.rows[_UT42]]
+
+
+_at45 = {k: _made27(lambda a=a: _rd.hormuz_traffic(_Hz45(*a))) for k, a in
+         {"normal": (700, 420), "between": (560, 336), "above": (840, 504), "edge low": (525, 315), "edge normal": (630, 378),
+          "all normal, tankers not": (700, 105)}.items()}
+_word45 = lambda r, q: (_prose_b.hormuz_verdict_word(r.values, q) or (None, ""))[0] if r is not None else "no reading"  # noqa: E731
+_QN45, _QU45 = "Is tanker traffic through Hormuz normal?", "Is traffic through the Strait of Hormuz unusual?"
+checks.append(("at a quarter of the 2022 level: asked whether it is normal the word is No, asked whether it is unusual, disrupted or not normal it is Yes, "
+               "and the figure that bears it is the tankers' percent under a question about tankers",
+               [_word45(_hz42, q) for q in (_QN45, "Are transits through Hormuz back to normal?", "Is Hormuz traffic back to normal yet?", _QU45,
+                                           "Is Hormuz traffic still disrupted?", "Is tanker traffic through Hormuz not normal?",
+                                           "Is Hormuz traffic below normal?", "Is traffic through Hormuz lower than usual?")]
+               == ["No", "No", "No", "Yes", "Yes", "Yes", "Yes", "Yes"]
+               and _prose_b.hormuz_verdict_word(_hz42.values, _QN45)[1] == "UKMTO's count of tankers is 25.0% of PortWatch's 2022 level"
+               and _prose_b.hormuz_verdict_word(_hz42.values, _QU45)[1] == "UKMTO's count of all vessels is 25.0% of PortWatch's 2022 level",
+               str([_prose_b.hormuz_verdict_word(_hz42.values, q) for q in (_QN45, _QU45)])))
+checks.append(("at the 2022 level the words are the other way round",
+               [_word45(_at45["normal"], q) for q in (_QN45, _QU45)] == ["Yes", "No"], str([_word45(_at45["normal"], q) for q in (_QN45, _QU45)])))
+checks.append(("no word where the count lies between three quarters and nine tenths of the level, or more than a tenth above it; the two edges themselves: "
+               "75% is not under three quarters, 90% is normal",
+               [_word45(_at45[k], _QN45) for k in ("between", "above", "edge low", "edge normal")] == [None, None, None, "Yes"],
+               str({k: r and r.values.get("ukmto_tankers_pct_of_2022") for k, r in _at45.items()})))
+checks.append(("a question about tankers is judged by the tankers, one about traffic by all vessels",
+               [_word45(_at45["all normal, tankers not"], q) for q in (_QN45, "Is traffic through Hormuz normal?")] == ["No", "Yes"], ""))
+_other45 = ("How many ships pass Hormuz?", "What is normal traffic through Hormuz?", "How normal is tanker traffic through Hormuz?",
+            "Is Hormuz open?", "Is Hormuz closed?", "Has traffic through Hormuz recovered?", "Is traffic through Hormuz recovering to normal?",
+            "Is traffic through Hormuz normal and is Brent up?", "Is traffic normal or disrupted?", "Is traffic through Hormuz above normal?",
+            "Is traffic nearly normal?", "Is traffic closer to normal than last week?", "Show me normal traffic through Hormuz.",
+            "Tanker traffic through Hormuz, normal week by week", "Is it back to normal yet?", "Was Hormuz traffic normal?",
+            # the level is one year's average: a question about the season gets no word from it
+            "Is Hormuz traffic normal for the time of year?", "Is Hormuz traffic normal compared with last week?", "", None)
+checks.append(("no word for a question that is not yes-or-no, does not ask about normal, has two parts, asks how far or which way, asks of another time or "
+               "of the season, or names no traffic through Hormuz",
+               [_word45(_hz42, q) for q in _other45] == [None] * len(_other45), str([(q, _word45(_hz42, q)) for q in _other45 if _word45(_hz42, q)])))
+# The tester's 59 questions (its review of 1 Jan 2027, H1), each with the words that would be right at a quarter or a
+# third of the level; None is "no word". The first rule, a list of words that make the question another one, gave 47 of
+# them a wrong word: the question turned round, another time, another thing, a size or a way.
+_Y45, _N45, _O45 = "Yes", "No", None
+_tq45 = [
+    ("Is tanker traffic through Hormuz normal?", {_N45}), ("Is traffic through the Strait of Hormuz back to normal?", {_N45}), ("Is Hormuz traffic unusual?", {_Y45}),
+    ("Is Hormuz still disrupted?", {_Y45}), ("Is Hormuz traffic below normal?", {_Y45}), ("Has traffic through Hormuz returned to normal?", {_N45}),
+    ("Is there less traffic than usual through Hormuz?", {_Y45, _O45}), ("Are fewer tankers than usual passing Hormuz?", {_Y45, _O45}),
+    ("Are fewer ships than normal going through Hormuz?", {_Y45, _O45}), ("Is Hormuz traffic lighter than usual?", {_Y45, _O45}),
+    ("Is Hormuz traffic lower than its normal level?", {_Y45, _O45}), ("Is traffic through Hormuz below its usual level?", {_Y45, _O45}),
+    ("Is Hormuz traffic far from normal?", {_Y45, _O45}), ("Is Hormuz traffic down from normal?", {_Y45, _O45}), ("Is traffic through Hormuz no longer normal?", {_Y45, _O45}),
+    ("Is Hormuz traffic still not back to normal?", {_Y45, _O45}), ("Is Hormuz traffic yet to return to normal?", {_Y45, _O45}),
+    ("Is Hormuz traffic well short of normal?", {_Y45, _O45}), ("Is Hormuz traffic weaker than normal?", {_Y45, _O45}), ("Is Hormuz traffic a fraction of normal?", {_Y45, _O45}),
+    ("Is Hormuz quieter than normal?", {_Y45, _O45}), ("Is Hormuz traffic only a third of normal?", {_Y45, _O45}),
+    ("Is Hormuz traffic reduced from its usual level?", {_Y45, _O45}), ("Is Hormuz traffic different from normal?", {_Y45, _O45}),
+    ("Is Hormuz traffic greater than normal?", {_N45, _O45}), ("Is Hormuz busier than usual?", {_N45, _O45}),
+    ("Was Hormuz traffic normal in 2023?", {_O45}), ("Was traffic through Hormuz normal in January 2026?", {_O45}), ("Was Hormuz traffic normal last month?", {_O45}),
+    ("Was Hormuz traffic normal before the war?", {_O45}), ("Did Hormuz traffic return to normal in November?", {_O45}), ("Was Hormuz traffic disrupted in 2019?", {_O45}),
+    ("Was Hormuz traffic normal a year ago?", {_O45}),
+    ("Is it normal for tankers to switch off AIS in Hormuz?", {_O45}), ("Is it usual for UKMTO to report only corroborated transits at Hormuz?", {_O45}),
+    ("Do tankers normally wait outside Hormuz?", {_O45}), ("Does UKMTO normally publish its Hormuz count daily?", {_O45}), ("Are oil exports through Hormuz normal?", {_O45}),
+    ("Is the oil flow through Hormuz normal?", {_O45}), ("Are LNG shipments through Hormuz normal?", {_O45}), ("Is the Brent price unusual given Hormuz?", {_O45}),
+    ("Are freight rates unusually high with Hormuz disrupted?", {_O45}), ("Is Suez traffic normal now that Hormuz is closed?", {_O45}),
+    ("Is the gap between UKMTO's count of Hormuz transits unusual?", {_O45}), ("Is it unusual that PortWatch sees only three ships a day at Hormuz?", {_O45}),
+    ("Are crude tankers through Hormuz back to normal?", {_O45}), ("Is inbound traffic through Hormuz normal?", {_O45}),
+    ("Is a week of 217 transits of Hormuz unusual compared with the last month?", {_O45}), ("Was Hormuz disrupted by the storm?", {_O45}),
+    ("Has Brent been disrupted by Hormuz?", {_O45}), ("Is traffic at Bab el-Mandeb normal compared with Hormuz?", {_O45}),
+    ("Is Hormuz traffic halfway back to normal?", {_O45}), ("Is Hormuz traffic getting back to normal?", {_O45}), ("Is Hormuz traffic returning to normal?", {_O45}),
+    ("Is Hormuz traffic starting to look normal?", {_O45, _N45}), ("Is Hormuz traffic on its way back to normal?", {_O45}),
+    ("Is Hormuz traffic more disrupted than last week?", {_O45}), ("Is Hormuz traffic less disrupted than last week?", {_O45}), ("Is Hormuz completely disrupted?", {_O45})]
+checks.append(("the tester's 59 questions: none gets a wrong word; a word is written only where the whole question fits the plain form (nine of them)",
+               len(_tq45) == 59 and all(_word45(_hz42, q) in ok for q, ok in _tq45) and sum(_word45(_hz42, q) is not None for q, _ in _tq45) == 9,
+               str([(q, _word45(_hz42, q)) for q, ok in _tq45 if _word45(_hz42, q) not in ok])))
+_plain45 = ("Is tanker traffic through the Strait of Hormuz normal right now?", "Is traffic through Hormuz back to normal yet?", "Is shipping through Hormuz still disrupted?",
+            "Is Hormuz traffic normal?", "Has tanker traffic through Hormuz returned to normal?", "Is the Strait of Hormuz back to normal?",
+            "Is traffic through Hormuz below normal?", "Is oil tanker traffic in the Strait of Hormuz normal?", "Is Hormuz back to normal", "so is hormuz traffic normal now?")
+checks.append(("the plain questions in their common forms get their word, with or without a question mark, in any case",
+               [_word45(_hz42, q) for q in _plain45] == ["No", "No", "Yes", "No", "No", "No", "Yes", "No", "No", "No"], str([(q, _word45(_hz42, q)) for q in _plain45])))
+_vd45 = lambda s, q=_QN45, r=None: _prose_b.hormuz_verdict(DeskAnswer(summary=s, facts=[], readings=[r or _hz42]), q)  # noqa: E731
+_op45 = lambda s, q=_QN45, r=None: _prose_b.hormuz_verdict_opened(DeskAnswer(summary=s, facts=[], readings=[r or _hz42]), q)  # noqa: E731
+_ctx45 = "UKMTO corroborated 175 transits of the Strait of Hormuz in the seven days to 2026-11-18, 25.0 a day."
+_no45, _yes45 = _prose_b.hormuz_verdict_lead("No"), _prose_b.hormuz_verdict_lead("Yes")
+_QT45 = "How many tankers are getting through Hormuz, and how does that compare with 2022?"
+# Code writes the word (the paid check of 1 Jan 2027: asked of the model, "Is traffic ... unusual?" got "No, ..." eight
+# times of eight, and a question that asks how many got it twice of twice)
+checks.append(("an answer that opens with the count owes nothing, and code writes the word in front of it: No under 'normal' at a quarter of the level, "
+               "Yes under 'unusual', and the other way round at the level; the words are 'No, measured against the level of 2022'",
+               _no45 == "No, measured against the level of 2022" and _vd45(_ctx45) == "" and _vd45(_ctx45, q=_QU45) == ""
+               and _op45(_ctx45) == _no45 + ": " + _ctx45 and _op45(_ctx45, q=_QU45) == _yes45 + ": " + _ctx45
+               and _op45(_ctx45, r=_at45["normal"]) == _yes45 + ": " + _ctx45 and _op45(_ctx45, q=_QU45, r=_at45["normal"]) == _no45 + ": " + _ctx45,
+               str((_vd45(_ctx45), _op45(_ctx45), _op45(_ctx45, q=_QU45)))))
+checks.append(("code writes nothing where no word is made (between the thresholds, a question about the count, a reading without UKMTO's count, an "
+               "empty summary), and nothing over a Yes or No that is already there: written twice it is written once",
+               _op45(_ctx45, r=_at45["between"]) == _ctx45 and _op45(_ctx45, q="How many ships pass Hormuz?") == _ctx45 and _op45(_ctx45, q=_QT45) == _ctx45
+               and _op45("PortWatch counted 21 vessels.", r=_made27(lambda: _rd.hormuz_traffic(_Hz42(weeks=())))) == "PortWatch counted 21 vessels."
+               and _op45("") == "" and _op45(_op45(_ctx45)) == _op45(_ctx45) and _op45("No, not by the level of 2022: " + _ctx45) == "No, not by the level of 2022: " + _ctx45
+               and _op45("Not by the 2022 level: " + _ctx45) == "Not by the 2022 level: " + _ctx45, str((_op45(_ctx45, r=_at45["between"]), _op45(_op45(_ctx45))))))
+# A Yes or No of the model's own without its measure: the second paid check sent four such drafts of fourteen answers
+# back for the year ("No, traffic is not at normal levels: UKMTO ...", "Not back to normal on the counts available:
+# ...", "Yes: ..."). Code's words take the place of the bare word and of a clause that holds no figure and no name.
+_barew45 = {"No: " + _ctx45: _no45 + ": " + _ctx45, "No. " + _ctx45: _no45 + ": " + _ctx45,
+           "No, traffic is not at normal levels: " + _ctx45: _no45 + ": " + _ctx45,
+           "Not back to normal on the counts available: " + _ctx45: _no45 + ": " + _ctx45,
+           "No, traffic is well below normal. " + _ctx45: _no45 + ": " + _ctx45,
+           "No, UKMTO corroborated only 175 transits in the seven days to 2026-11-18, 25.0 a day. Both counts are minimums.":
+               _no45 + ": UKMTO corroborated only 175 transits in the seven days to 2026-11-18, 25.0 a day. Both counts are minimums.",
+           "No, UKMTO corroborated 175 transits in the seven days to 2026-11-18: 25.0 a day.":
+               _no45 + ": UKMTO corroborated 175 transits in the seven days to 2026-11-18: 25.0 a day.",
+           "No, the strait is far from normal: the Strait of Hormuz saw 175 transits corroborated by UKMTO, 25.0 a day.":
+               _no45 + ": the Strait of Hormuz saw 175 transits corroborated by UKMTO, 25.0 a day.",
+           # a clause that names a count is kept, figure or none: it may be the only place that says whose count this is
+           "No, by UKMTO's count traffic is far below the level: the week saw 175 transits, 25.0 a day.":
+               _no45 + ": by UKMTO's count traffic is far below the level: the week saw 175 transits, 25.0 a day."}
+checks.append(("a bare Yes or No of the model's own gets its measure from code: the word alone, or a clause without a figure or a count's name, gives way "
+               "to 'No, measured against the level of 2022: '; a clause that holds a figure or UKMTO's name is kept, and only the word gives way",
+               [_op45(s) for s in _barew45] == list(_barew45.values()) and all(_vd45(s) == "" for s in _barew45)
+               and _op45("Yes: " + _ctx45, q=_QU45) == _yes45 + ": " + _ctx45,
+               str([(s[:60], _op45(s)[:110]) for s, want in _barew45.items() if _op45(s) != want or _vd45(s)])))
+checks.append(("... and not where the model's sentence names the year, is softened, or is all there is",
+               _op45("No, against the 2022 level traffic is not normal: " + _ctx45) == "No, against the 2022 level traffic is not normal: " + _ctx45
+               and _op45("Not quite normal: " + _ctx45, r=_at45["normal"]) == "Not quite normal: " + _ctx45
+               and _op45("No.") == "No." and _op45("No, traffic is not normal.") == _no45 + ": traffic is not normal.", str(_op45("Not quite normal: " + _ctx45, r=_at45["normal"]))))
+checks.append(("the words in front read as one line: a common first word is lowered, a name is not, and a summary that starts with the measure itself "
+               "does not get it twice",
+               _op45("The Strait of Hormuz saw 175 transits corroborated by UKMTO in the seven days to 2026-11-18.") == _no45 + ": the Strait of Hormuz saw 175 transits corroborated by UKMTO in the seven days to 2026-11-18."
+               and _op45("Hormuz traffic: UKMTO corroborated 175 transits.") == _no45 + ": Hormuz traffic: UKMTO corroborated 175 transits."
+               and _op45("Measured against the level of 2022, UKMTO corroborated 175 transits.") == "No, measured against the level of 2022, UKMTO corroborated 175 transits.",
+               str((_op45("The Strait of Hormuz saw 175 transits."), _op45("Measured against the level of 2022, UKMTO corroborated 175 transits.")))))
+_fine45 = (_no45 + ": " + _ctx45, "No, not by the level of 2022: " + _ctx45, "No, tanker traffic is far from the normal of 2022. " + _ctx45,
+           "Not by the 2022 level: " + _ctx45, "no, against the level of 2022 it is not normal: " + _ctx45)
+checks.append(("a Yes or No of the model's own with its measure, in the forms a writer uses, owes nothing",
+               [_vd45(s) for s in _fine45] == [""] * len(_fine45), str([(s[:50], _vd45(s)) for s in _fine45 if _vd45(s)])))
+_bad45 = _vd45("Yes, by the level of 2022 traffic is normal. " + _ctx45)
+_badu45 = _vd45(_no45 + ": " + _ctx45, q=_QU45)
+checks.append(("the wrong word is refused, and the message says what the question asks and what the answer as asked is: Yes at a quarter of the level, "
+               "No at the level, and the No that the paid check got under 'unusual'",
+               'The question asks whether traffic is normal, and' in _bad45 and 'the answer to the question as asked is "No"' in _bad45
+               and 'The summary opens with "Yes"' in _bad45 and 'code then writes "No, measured against the level of 2022: " in front of it' in _bad45
+               and 'as asked is "Yes"' in _vd45("No, not by the level of 2022. " + _ctx45, r=_at45["normal"])
+               and 'unusual, that is NOT normal' in _badu45 and 'as asked is "Yes"' in _badu45 and 'The summary opens with "No"' in _badu45
+               and 'as asked is "No"' in _vd45("Yes, it is unusual by the level of 2022. " + _ctx45, q=_QU45, r=_at45["normal"]), str((_bad45, _badu45))))
+_notun45 = _vd45("Not unusual against the 2022 level, but well below it: " + _ctx45, q=_QU45)
+checks.append(("a 'Not ...' of the model's own says what its clause denies: 'Not unusual ..., but well below it' at a quarter of the level is sent back under "
+               "'unusual' (the third paid check had it as a final answer), 'Not normal ...' passes there, and 'Not unusual' passes at the level, where "
+               "code writes its No over it; 'No, traffic is not unusual' at the level is no contradiction",
+               'as asked is "Yes"' in _notun45 and 'The summary opens with "Not unusual against the 2022 level"' in _notun45
+               and _vd45("Not normal by the level of 2022: " + _ctx45, q=_QU45) == ""
+               and _vd45("Not unusual: " + _ctx45, q=_QU45, r=_at45["normal"]) == "" and _op45("Not unusual: " + _ctx45, q=_QU45, r=_at45["normal"]) == _no45 + ": " + _ctx45
+               and 'as asked is "Yes"' in _vd45("Not normal against the 2022 level: " + _ctx45, r=_at45["normal"])
+               and _vd45("No, traffic is not unusual by the level of 2022: " + _ctx45, q=_QU45, r=_at45["normal"]) == "", _notun45))
+_tk45 = _made27(lambda: _rd.hormuz_traffic(_Hz45(175, 140)))
+_all45 = "UKMTO corroborated 175 transits of the Strait of Hormuz in the seven days to 2026-11-18, 25.0 a day. That is 25.0% of PortWatch's 2022 average of 100.0 a day."
+_owes45 = _vd45(_all45, r=_tk45)
+checks.append(("under a question about tankers the answer rests on the tankers, and the summary gives their percent: the all-vessel percent alone is sent back "
+               "with the percent and its level; not under a question about all traffic, nor where the tankers' percent is there",
+               'The question is about tankers, and the "No" rests on UKMTO\'s count of tankers: 33.3% of PortWatch\'s 2022 tanker average of 60.0 a day' in _owes45
+               and _vd45(_all45, q="Is traffic through Hormuz normal?", r=_tk45) == ""
+               and _vd45(_all45 + " Its tankers are 33.3% of PortWatch's 2022 tanker average of 60.0 a day.", r=_tk45) == "", _owes45))
+_self45 = _vd45("No, by the level of 2022 traffic is normal: " + _ctx45)
+_code45 = _vd45("Traffic through Hormuz is normal by the level of 2022. " + _ctx45)
+checks.append(("a line that says the opposite of its own first word is sent back, and so is a first sentence that says the opposite of the word code will "
+               "write",
+               "then says" in _self45 and "Say one thing" in _self45
+               and "then says" in _vd45("Yes, by the level of 2022 traffic is far from normal: " + _ctx45, r=_at45["normal"])
+               and _vd45("Yes, by the level of 2022 it is unusual: " + _ctx45, q=_QU45) == ""
+               and 'Code opens this answer with "No, measured against the level of 2022"' in _code45 and "'is normal'" in _code45,
+               str((_self45, _code45))))
+checks.append(("a first sentence that says traffic has recovered, or that the strait is open and busy, is against a No (the tester's L1)",
+               "Code opens this answer with" in _vd45("Tanker traffic has recovered. " + _ctx45)
+               and "then says" in _vd45(_no45 + ": the strait is open and busy. " + _ctx45), _vd45("Tanker traffic has recovered. " + _ctx45)))
+_open45 = _vd45(_no45 + ": " + _ctx45, q=_QT45)
+checks.append(("a Yes or No under a question that asks how many is sent back (the paid check got 'No, measured against the level of 2022: ...' under "
+               "'How many tankers ..., and how does that compare with 2022?'); not where a clause of the question may ask yes or no, nor a 'Not ...'",
+               'The question does not ask yes or no, and the summary opens with "No"' in _open45
+               and 'opens with "Yes"' in _vd45("Yes, 175 transits: " + _ctx45, q="How many ships pass Hormuz?")
+               and _vd45(_no45 + ": " + _ctx45, q="How many ships pass Hormuz, and is that normal?") == ""
+               and _vd45(_no45 + ": " + _ctx45, q="What does UKMTO show, and can we tell whether traffic has recovered?") == ""
+               and _vd45("No, Hormuz is not closed: " + _ctx45, q="Is Hormuz closed?") == ""
+               and _vd45("Not many: " + _ctx45, q="How many ships pass Hormuz?") == "", _open45))
+checks.append(("nothing is judged where no word is forced, under a softened opening that is wrong, or under a reading without UKMTO's count",
+               _vd45(_ctx45, r=_at45["between"]) == "" and _vd45("Yes. " + _ctx45, r=_at45["between"]) == ""
+               and _vd45("Not quite normal by the level of 2022. " + _ctx45, r=_at45["normal"]) == ""
+               and _vd45("No. PortWatch counted 21 vessels.", q="How many ships pass Hormuz?", r=_made27(lambda: _rd.hormuz_traffic(_Hz42(weeks=())))) == "",
+               str((_vd45(_ctx45, r=_at45["between"]), _vd45("Not quite normal. " + _ctx45, r=_at45["normal"])))))
+
+
+def _ground45(summary, question, source=None, out=False):
+    """What the output check says of an answer from the Hormuz reading on section 42's counts: "" when it passes, or,
+    with `out`, the summary it returns."""
+    ctx = _NS(deps=_agent.Deps(source=source or _Hz42()), tool_call_id="t", prompt=question)
+    r = _agent.get_hormuz_traffic(ctx)
+    try:
+        got = _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary=summary, caveats=[]))
+        return got.summary if out else ""
+    except _Retry as e:
+        return "SENT BACK: " + str(e)
+
+
+_own42 = _hz42.context if _hz42 is not None else ""
+_g45 = {k: _made27(lambda s=s, q=q: _ground45(s, q, out=True)) for k, (s, q) in {
+    "count first": (_own42, _QN45), "word first": (_no45 + ": " + _own42, _QN45), "unusual": (_own42, _QU45),
+    "count question": (_own42, "How many ships pass Hormuz?"), "word under a count question": (_no45 + ": " + _own42, _QT45),
+    "wrong word": (_no45 + ": " + _own42, _QU45)}.items()}
+checks.append(("the output check passes the reading's own text under the yes-or-no question and returns it with the word in front, No under 'normal' and "
+               "Yes under 'unusual'; a right word of the model's own is left as it is; under a question about the count nothing is put in front",
+               (_g45["count first"] or "").startswith("No, measured against the level of 2022: UKMTO corroborated 175 transits")
+               and (_g45["unusual"] or "").startswith("Yes, measured against the level of 2022: UKMTO corroborated 175 transits")
+               and (_g45["word first"] or "").startswith("No, measured against the level of 2022: UKMTO corroborated 175 transits")
+               and (_g45["word first"] or "").count("measured against the level of 2022") == 1
+               and (_g45["count question"] or "").startswith("UKMTO corroborated 175 transits"), str({k: (v or "")[:120] for k, v in _g45.items()})))
+checks.append(("the output check sends back a No under a question that asks how many, and the wrong word under 'unusual'",
+               (_g45["word under a count question"] or "").startswith("SENT BACK") and "does not ask yes or no" in _g45["word under a count question"]
+               and (_g45["wrong word"] or "").startswith("SENT BACK") and 'as asked is "Yes"' in _g45["wrong word"],
+               str({k: (v or "")[:200] for k, v in _g45.items() if k in ("word under a count question", "wrong word")})))
+_st45 = _made27(lambda: _scr._answer([_NS(tool_name="get_hormuz_traffic", content=_hz42, tool_call_id="t", part_kind="tool-return")], _QN45))
+checks.append(("the scripted stand-in writes the reading's own text and no yes or no, as a model is told to: code opens it",
+               _st45 is not None and str(_st45.get("summary", "")).startswith("UKMTO corroborated 175 transits"), str(_st45)[:200]))
+_doc45, _ins45 = " ".join((_agent.get_hormuz_traffic.__doc__ or "").split()), " ".join(_agent.INSTRUCTIONS.split())
+checks.append(("the model is told never to open with Yes or No, that code writes the word, and never to name PortWatch before UKMTO's count; neither text "
+               "holds the line itself as an example to copy",
+               "never with Yes or No: asked yes or no whether traffic is normal, code writes that word in front of your first sentence" in _doc45
+               and "Never open a summary about Hormuz with Yes or No" in _ins45 and "code writes that word in front of your first sentence" in _ins45
+               and "Never name PortWatch, its 2022 average included, before UKMTO's count" in _doc45
+               and "No, measured" not in _doc45 and "No, measured" not in _ins45 and "Yes, measured" not in _doc45 + _ins45
+               # nor the words "one year", which the model copied and the check of windows then read as a window of one year
+               # (four drafts of fourteen answers sent back in the second paid check)
+               and "one year" not in _doc45.split("Use for 'is tanker traffic")[-1], ""))
+# A count of UKMTO's measured against PortWatch's level is not "said of PortWatch" (the paid check of 1 Jan 2027: two
+# true sentences sent back of ten answers; on the lake the live rule refused five true forms of five). Made-up counts
+# whose figures differ: 175 transits, 25.0 a day; 140 tankers, 20.0 a day; PortWatch's 2022 level 100.0 and 60.0.
+_lead45 = "UKMTO corroborated 175 transits of the Strait of Hormuz in the seven days to 2026-11-18. "
+_hp45 = lambda s, lead=_lead45: _prose_b._hormuz_problems(DeskAnswer(summary=lead + s, facts=[], readings=[_tk45]), lead + s)  # noqa: E731
+_true45 = ("That is 25.0% of PortWatch's count of 2022 of 100.0 vessels a day (a rough comparison between two counts), and the 140 tanker transits, "
+           "20.0 a day, are 33.3% of PortWatch's 2022 tanker level of 60.0 a day.",
+           "Its tanker count of 20.0 a day is a rough 33.3% of PortWatch's 2022 tanker level of 60.0 a day.",
+           "The 175 transits of the week are 25.0% of PortWatch's 2022 average of 100.0 a day.",
+           "Tankers ran at 20.0 a day, against PortWatch's 2022 tanker average of 60.0 a day.",
+           "At 25.0 a day, traffic is 25.0% of the level of 2022, compared with PortWatch's 2022 average of 100.0 a day.",
+           "The week's 175 transits are a quarter of the level, relative to PortWatch's average of 2022 of 100.0 a day.",
+           # the tester's five true forms, in these counts
+           "Against PortWatch's 2022 average of 100.0 vessels a day, the week's 25.0 a day is 25.0%.",
+           "The week's 175 transits run at 25.0 a day, against PortWatch's 2022 level of 100.0.",
+           "Tankers ran at 20.0 a day, compared with PortWatch's 2022 average of 60.0.",
+           "At 25.0 a day, traffic is a quarter of PortWatch's count of 2022, 100.0 a day.")
+checks.append(("a count of UKMTO's set against PortWatch's level of 2022 passes, where PortWatch is named only as the owner of that level and the sentence "
+               "before left UKMTO as the count spoken of",
+               _tk45 is not None and [_hp45(s) for s in _true45] == [[]] * len(_true45), str([(s[:60], _hp45(s)) for s in _true45 if _hp45(s)])))
+_refused45 = lambda got: any("is UKMTO's count; the sentence says it of PortWatch" in x or "is a count of all vessels; the sentence says it of tankers" in x  # noqa: E731
+                             or "the sentence says it as a day's" in x or "is a figure of tankers; the sentence has to say so" in x for x in got)
+checks.append(("... and not standing alone, nor after a sentence that left PortWatch as the count spoken of",
+               all(_refused45(_hp45(s, "")) for s in _true45) and _refused45(_hp45(_true45[2], "UKMTO corroborated 175 transits, and PortWatch counted 21. ")),
+               str([s[:50] for s in _true45 if not _refused45(_hp45(s, ""))])))
+_false45 = ("PortWatch's 2022 level was 175 vessels.", "PortWatch counted 175 vessels in the week, 25.0% of PortWatch's 2022 level.",
+            "175 vessels was PortWatch's 2022 level.", "That is 25.0% of PortWatch's 2022 level of 175 vessels a week.",
+            "By PortWatch, 140 tankers passed, 33.3% of PortWatch's 2022 tanker level.",
+            "Ships that broadcast their position numbered 175, 25.0% of PortWatch's 2022 level.",
+            "Against PortWatch's 2022 average of 100.0 a day, PortWatch's week was 175.",
+            "PortWatch's tally for the week is 140 tankers, against PortWatch's 2022 tanker average of 60.0 a day.",
+            "The week's 175 is PortWatch's figure, 25.0% of PortWatch's 2022 level.",
+            "The week's 175 transits agree with PortWatch's count.", "There were 175 transits in the week, according to PortWatch's count of 2022.",
+            # PortWatch named after "of" without its level of 2022 is a count, not the level's owner
+            "The week's 175 transits are well short of PortWatch's count.",
+            # the tester's twenty false sentences (its M1: eleven passed the first form), in these counts
+            "Of PortWatch's 2022 level of 100.0 vessels a day, its count of this week is 25.0.",
+            "Against PortWatch's 2022 average of 100.0 vessels a day, its newest count is 175 for the week.",
+            "The newest broadcast-free count is 175, against PortWatch's 2022 level of 100.0 a day, from the same source.",
+            "The same source now shows 25.0 a day, against PortWatch's 2022 level of 100.0.",
+            "The IMF's own count is now 25.0 a day, against PortWatch's 2022 level of 100.0.",
+            "The IMF counted 175 transits in the week, 25.0% of PortWatch's 2022 level.",
+            "The satellite count is 25.0 a day, a quarter of PortWatch's 2022 level of 100.0.",
+            "Ship-tracking data show 175 transits, 25.0% of PortWatch's 2022 level.",
+            "Traffic was 175 transits a day, against PortWatch's 2022 level of 100.0.",
+            "The 175 tanker transits are 33.3% of PortWatch's 2022 tanker level of 60.0 a day.",
+            "The 140 transits of all vessels are 25.0% of PortWatch's 2022 level.",
+            "Tankers ran at 25.0 a day, against PortWatch's 2022 tanker average of 60.0.",
+            "The week's 25.0 a day is above PortWatch's 2022 level of 100.0.",
+            "In 2022 traffic was 175 a week, more than PortWatch's count of 2022 shows.",
+            "In December 2022 there were 175 transits, against PortWatch's 2022 average of 100.0 a day.",
+            "PortWatch counted 175 transits in the week.", "PortWatch's 2022 level was 175.",
+            "The week's 175 transits agree with PortWatch's count for 2022.",
+            "The 175 transits are the same as PortWatch's count of 2022.")
+checks.append(("UKMTO's count is still refused where PortWatch is said to count it, is the subject, or takes the figure as its level; where the count goes by "
+               "another name (the IMF, a satellite or ship-tracking count, the same source, broadcast positions); where 2022 is a time; where 'its' "
+               "follows the owner; after 'agree with' or 'according to'; and a count of all vessels led up to by 'Tankers'",
+               all(_refused45(_hp45(s)) for s in _false45), str([s for s in _false45 if not _refused45(_hp45(s))])))
+# A percent needs its own base beside it (a cold reader's finding, 1 Jan 2027). Made-up counts where the two percents
+# differ: UKMTO's week 175 (25 a day, 25% of 100) with 140 tankers (20 a day, 33.333333% of 60).
+_tb45 = lambda s, r=None: _prose_b.hormuz_tanker_base(DeskAnswer(summary=s, facts=[], readings=[r or _tk45]))  # noqa: E731
+_bare45 = _tb45("Against PortWatch's 2022 average of 100.0 vessels a day, that is 25.0% for all vessels and 33.3% for tankers.")
+checks.append(("a summary that gives the tankers' percent beside the all-vessel level alone owes the tankers' own level, and the message names both levels",
+               "33.3% of the 2022 level and not the level it is a percent of" in _bare45 and "average of TANKERS, 60.0 a day, not the 100.0 of all vessels" in _bare45,
+               _bare45))
+checks.append(("with the tankers' level in the summary, or without the tankers' percent, nothing is owed; nor where the two percents round alike, "
+               "nor under a reading without UKMTO's tankers",
+               _tb45("UKMTO's tankers are 33.3% of PortWatch's 2022 tanker average of 60.0 a day, and all vessels 25.0% of its 100.0 a day.") == ""
+               and _tb45("UKMTO's count of all vessels is 25.0% of PortWatch's 2022 average of 100.0 a day.") == ""
+               and _tb45("That is 25.0% for all vessels and 25.0% for tankers.", r=_hz42) == ""
+               and _tb45("PortWatch counted 21 vessels.", r=_made27(lambda: _rd.hormuz_traffic(_Hz42(weeks=())))) == "", ""))
+_own45 = _tk45.context if _tk45 is not None else ""
+_gb45 = {k: _made27(lambda s=s: _ground45(s, "How many ships pass Hormuz?", _Hz45(175, 140))) for k, s in {
+    "own text": _own45, "bare percent": _own45.replace(", 60.0 of them tankers", "")}.items()}
+checks.append(("the output check passes the reading's own text, which gives the tankers' level, and sends the same text back without that level: "
+               "the tankers' percent then stands beside the all-vessel level alone",
+               ", 60.0 of them tankers" in _own45 and _gb45["own text"] == ""
+               and "average of TANKERS, 60.0 a day, not the 100.0 of all vessels" in (_gb45["bare percent"] or ""),
+               str({k: (v or "")[:300] for k, v in _gb45.items()})))
+checks.append(("nothing in section 45 raised an error where a reading or an answer was expected", not _raised27[_raised_before45:], str(_raised27[_raised_before45:])))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
