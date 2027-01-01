@@ -2307,6 +2307,175 @@ def hormuz_traffic(source: DataSource) -> Reading | None:
               "count divided by seven."))
 
 
+# ---- a group ranked, and a part against the rest of its total (idea 504) -------------------------------------------
+# Two answers of the adviser's review (27 to 29 Dec 2026). 078, "Which EU countries have the least gas in storage?":
+# "Slovakia has the least gas in storage of the EU countries checked", from five countries of eighteen the model had
+# chosen to look at, and by how full a store is where the question was how much gas it holds. 089, "Is the Permian
+# rig count holding up better than the rest?": the Permian against the US total, which includes the Permian, with
+# a caveat that the rest "was not computed". The model does no sums and ranks nothing it has not been handed, so
+# both are made here: every member of the group on one day, ranked both ways; and a part, its total and the rest.
+EU_COUNTRIES = {"AT": "Austria", "BE": "Belgium", "BG": "Bulgaria", "CY": "Cyprus", "CZ": "Czechia", "DE": "Germany", "DK": "Denmark",
+                "EE": "Estonia", "ES": "Spain", "FI": "Finland", "FR": "France", "GR": "Greece", "HR": "Croatia", "HU": "Hungary",
+                "IE": "Ireland", "IT": "Italy", "LT": "Lithuania", "LU": "Luxembourg", "LV": "Latvia", "MT": "Malta",
+                "NL": "the Netherlands", "PL": "Poland", "PT": "Portugal", "RO": "Romania", "SE": "Sweden", "SI": "Slovenia", "SK": "Slovakia"}
+GAS_STORAGE_FULL, GAS_STORAGE_TWH = "AGSI.{}.FULL_PCT.D", "AGSI.{}.STORAGE_TWH.D"
+GAS_STORAGE_MAX_AGE_DAYS = 10
+GAS_STORAGE_ABSENT_WITHIN_DAYS = 30
+GAS_STORAGE_FEWEST = 5       # with fewer countries on the day there is no ranking worth the name
+GAS_STORAGE_NAMED = (5, 3)   # how many the text names at the low end and at the high end
+
+
+def gas_storage_by_country(source: DataSource) -> Reading | None:
+    """Every EU country with gas storage in the data on the EU aggregate's latest day: how full its storage is and
+    how much gas it holds, ranked both ways by code, with the EU as a whole beside them. None when the EU figure is
+    more than ten days old or fewer than five countries have both figures on that day."""
+    today = clock.today()
+    eu_full, eu_twh = GAS_STORAGE_FULL.format("EU"), GAS_STORAGE_TWH.format("EU")
+    if source.meta(eu_full) is None or source.meta(eu_twh) is None:
+        return None
+    start = today - dt.timedelta(days=GAS_STORAGE_MAX_AGE_DAYS)
+    eu = [(d, v) for d, v in source.history(eu_full, start=start) if d <= today]
+    if not eu:
+        return None
+    day, eu_value = eu[-1]
+    eu_held = dict(source.history(eu_twh, start=day)).get(day)
+    if eu_held is None:
+        return None
+    rows, absent = [], []
+    for code, name in EU_COUNTRIES.items():
+        a, b = GAS_STORAGE_FULL.format(code), GAS_STORAGE_TWH.format(code)
+        if source.meta(a) is None or source.meta(b) is None:
+            continue
+        full, held = dict(source.history(a, start=day)).get(day), dict(source.history(b, start=day)).get(day)
+        if full is None or held is None:
+            # named as absent only where the series is alive: Ireland's last figure is of 2016, and an old series is
+            # not a missing day (the tester's note)
+            if source.history(a, start=day - dt.timedelta(days=GAS_STORAGE_ABSENT_WITHIN_DAYS)):
+                absent.append(name)
+            continue
+        rows.append((code, name, float(full), float(held)))
+    if len(rows) < GAS_STORAGE_FEWEST:
+        return None
+    by_full, by_held = sorted(rows, key=lambda r: (r[2], r[1])), sorted(rows, key=lambda r: (r[3], r[1]))
+    values = {"countries_count": float(len(rows)), "full_pct.EU": float(eu_value), "twh.EU": float(eu_held)}
+    units = {"countries_count": "1", "full_pct.EU": "percent", "twh.EU": "TWh"}
+    for code, _, full, held in by_full:
+        values[f"full_pct.{code}"], units[f"full_pct.{code}"] = full, "percent"
+    for code, _, full, held in by_held:
+        values[f"twh.{code}"], units[f"twh.{code}"] = held, "TWh"
+    low, high = GAS_STORAGE_NAMED
+
+    def named(seq, i, fmt) -> str:
+        said = [f"{(n[0].upper() + n[1:]) if k == 0 and fmt == 'lead' else n} ({r[i]:.2f}{'%' if i == 2 else ' TWh'})"
+                for k, (c, n, *_) in enumerate(seq) for r in [next(x for x in rows if x[0] == c)]]
+        return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
+
+    text = (f"Of the {len(rows)} EU countries with gas storage in the data, the least full on {day} were "
+            f"{named(by_full[:low], 2, '')}; the fullest were {named(by_full[::-1][:high], 2, '')}. The EU as a whole was "
+            f"{eu_value:.2f}% full. By the gas held, the smallest stores were {named(by_held[:high], 3, '')}, and the largest "
+            f"{named(by_held[::-1][:high], 3, '')}; the EU as a whole held {eu_held:.2f} TWh. How full a country's storage is says "
+            "nothing of how much gas it holds.")
+    if absent:
+        text += f" No figure for that day: {', '.join(absent)}."
+    return Reading(
+        key="storage_rank:eu", period=day, units="percent",
+        title="EU gas storage by country: how full, and how much gas held, every country ranked",
+        series_ids=[eu_full] + [GAS_STORAGE_FULL.format(c) for c, *_ in by_full] + [eu_twh] + [GAS_STORAGE_TWH.format(c) for c, *_ in by_held],
+        values=values, value_units=units, context=text,
+        note=("GIE's AGSI+ figures by country, each on the same day. Fullness is gas in storage as a share of the country's "
+              "working gas volume; the gas held is in TWh. The ranking is of every EU country that has storage in the data on "
+              "that day, made by code. A country with little storage can be nearly full and hold little gas, and a country "
+              "without storage is not in the list."))
+
+
+# A part and the total it belongs to, by the series' own IDs: every line of a Baker Hughes area (a basin, oil, gas,
+# land, offshore, a drilling direction) is a count of some of that area's rigs.
+PART_OF_TOTAL = [(re.compile(r"^BH\.(United_States|Canada|North_America)\.(?!Total\.)[A-Za-z_-]+\.W$"), "BH.{}.Total.W")]
+PART_DEFAULT_DAYS = 365
+PART_DAYS_OFF_MOST = 14
+
+
+def total_of(series_id: str) -> str | None:
+    """The series of the total this series is a part of, or None when code does not know it as a part of one."""
+    for pattern, total in PART_OF_TOTAL:
+        m = pattern.match(series_id or "")
+        if m:
+            return total.format(m.group(1))
+    return None
+
+
+def part_and_rest(source: DataSource, series_id: str, lookback_days: int = PART_DEFAULT_DAYS) -> Reading | None:
+    """A part, the total it belongs to and the rest (the total less the part): each on the part's latest report and
+    its change over the lookback, on the same two reports, with a sentence by code on which moved more in percent.
+    None for a series that is not a known part of a total, or when a series lacks one of the two reports."""
+    from . import metrics   # here, not at the top: metrics reads prose, and prose reads this module
+    total_id = total_of(series_id)
+    hit, whole = source.meta(series_id), source.meta(total_id) if total_id else None
+    if hit is None or whole is None or lookback_days < 7:
+        return None
+    today = clock.today()
+    start = today - dt.timedelta(days=lookback_days + 400)
+    change = metrics.change_over(hit, [(d, v) for d, v in source.history(series_id, start=start) if d <= today], lookback_days)
+    if change is None:
+        return None
+    totals = dict(source.history(total_id, start=start))
+    d1, d0 = change.latest_period, change.base_period
+    if d1 not in totals or d0 not in totals:
+        return None
+    # The part is of the total's own latest report, and the earlier report is the lookback away: a line with no rigs
+    # has no weekly row, so its last row can be months old (Arkoma Woodford, 1 rig on 2026-10-09), and a gap in the
+    # rows moved a year's base to 427 days (the tester's notes, 31 Dec 2026).
+    if d1 != max(d for d in totals if d <= today) or abs((d1 - d0).days - lookback_days) > PART_DAYS_OFF_MOST:
+        return None
+    p1, p0, t1, t0 = change.latest_value, change.base_value, totals[d1], totals[d0]
+    r1, r0 = round(t1 - p1, 6), round(t0 - p0, 6)
+    if min(p0, t0, r0) <= 0 or p1 < 0 or r1 <= 0:
+        return None      # a part larger than its total, nothing to take a percent of, or a part that is the whole total: no rest
+    pct = lambda a, b: round((a - b) / abs(b) * 100, 6)   # noqa: E731
+    values = {"part": p1, "part_before": p0, "part_change": round(p1 - p0, 6), "part_change_pct": pct(p1, p0),
+              "rest": r1, "rest_before": r0, "rest_change": round(r1 - r0, 6), "rest_change_pct": pct(r1, r0),
+              "total": t1, "total_before": t0, "total_change": round(t1 - t0, 6), "total_change_pct": pct(t1, t0),
+              "part_share_pct": round(p1 / t1 * 100, 6), "part_share_pct_before": round(p0 / t0 * 100, 6),
+              "lookback_days": float(lookback_days), "days_between": float((d1 - d0).days)}
+    line = hit.name.split(", ", 1)[-1].split(" (")[0] if ", " in hit.name else series_id.split(".")[2].replace("_", " ")
+    area = series_id.split(".")[1].replace("_", " ")
+    area = "the United States" if area == "United States" else area
+    unit = (hit.units or "rigs").lower()
+
+    def moved(now: float, before: float) -> str:
+        if now == before:
+            return "did not change"
+        return f"{'rose' if now > before else 'fell'} by {abs(now - before):,.0f} ({abs(pct(now, before)):.2f}%)"
+
+    a, b = values["part_change_pct"], values["rest_change_pct"]
+    if round(a, 2) == round(b, 2):
+        verdict = f"In percent {line} and the rest moved alike."
+    elif a > 0 > b or a < 0 < b or 0 in (round(a, 2), round(b, 2)):
+        verdict = (f"{line} {'rose' if a > 0 else 'fell' if a < 0 else 'did not change'} while the rest "
+                   f"{'rose' if b > 0 else 'fell' if b < 0 else 'did not change'}.")
+    elif a > 0:
+        verdict = f"In percent {line} rose by {'more' if a > b else 'less'} than the rest."
+    else:
+        verdict = f"In percent {line} fell by {'less' if a > b else 'more'} than the rest."
+    text = (f"On {d1} Baker Hughes counted {p1:,.0f} {line} {unit} of {t1:,.0f} in {area}; the rest of {area} had {r1:,.0f}. "
+            f"From {d0} to {d1} {line} {moved(p1, p0)}, the rest {moved(r1, r0)} and the total {moved(t1, t0)}. {verdict} "
+            f"{line} was {values['part_share_pct']:.2f}% of the total on {d1}, against {values['part_share_pct_before']:.2f}% on {d0}.")
+    reading = Reading(
+        key=f"part_of_total:{series_id}:{int(lookback_days)}", period=d1, units=hit.units or "Rigs",
+        title=f"{line} against the rest of {area}: the part, the rest and the total",
+        series_ids=[series_id, total_id], values=values,
+        value_units={k: ("percent" if "pct" in k else "days" if k in ("lookback_days", "days_between") else hit.units or "Rigs") for k in values},
+        context=text,
+        note=(f"The rest is {whole.name} less {hit.name}, worked out here on the same two reports. A part set against a total "
+              "that includes it understates the difference between the part and everything else."))
+    # No reading whose own sentences the answer check would send back: where a change equals a level ("1 rig of
+    # 614 ... rose by 1") the check cannot tell them apart, and neither the stand-in nor a model could then say it
+    # (31 of 436 parts and lookbacks in the tester's sweep).
+    from .models import DeskAnswer
+    said = DeskAnswer(facts=[], summary=text, readings=[reading], cites=[reading.key])
+    return None if metrics.untraceable_numbers(said) + metrics.direction_problems(said) else reading
+
+
 def outlook_for_model(reading: Reading) -> Reading:
     """The outlook reading as the model is handed it: a change that rounds to nought at the two decimals its text
     uses is given as 0, as the text says "unchanged". Handed the exact figure (a revision of -0.0037), the live model
@@ -2347,6 +2516,11 @@ def compute(source: DataSource, key: str) -> Reading | None:
             return crude_with_reserve(source, int(rest))
         if kind == "hormuz_traffic":
             return hormuz_traffic(source) if rest == "week" else None
+        if kind == "storage_rank":
+            return gas_storage_by_country(source) if rest == "eu" else None
+        if kind == "part_of_total":
+            series_id, _, days = rest.rpartition(":")
+            return part_and_rest(source, series_id, int(days))
         if kind == "eia_outlook":
             what, _, year = rest.partition(":")
             return eia_outlook(source, what, int(year))

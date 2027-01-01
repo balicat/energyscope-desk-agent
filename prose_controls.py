@@ -1812,6 +1812,84 @@ OUTLOOK_WRONG += [
     ("year after a possessive: no word after the year", dict(readings=[signals_2022], summary="Transits could reach its 2022."), "2022"),
     ("year after a possessive: the year as a quantity after it", dict(readings=[signals_2022], summary="UKMTO's count rose to 2022."), "2022"),
 ]
+# Idea 504 (31 Dec 2026): a group ranked, and a part against the rest of its total, through the whole sentence check
+storage_eu = Reading(key="storage_rank:eu", period=dt.date(2026, 12, 29), units="percent",
+                     title="EU gas storage by country: how full, and how much gas held, every country ranked",
+                     series_ids=["AGSI.EU.FULL_PCT.D", "AGSI.SK.FULL_PCT.D", "AGSI.DE.FULL_PCT.D", "AGSI.IT.FULL_PCT.D", "AGSI.SE.FULL_PCT.D", "AGSI.PT.FULL_PCT.D",
+                                 "AGSI.EU.STORAGE_TWH.D", "AGSI.SE.STORAGE_TWH.D", "AGSI.PT.STORAGE_TWH.D", "AGSI.SK.STORAGE_TWH.D", "AGSI.DE.STORAGE_TWH.D",
+                                 "AGSI.IT.STORAGE_TWH.D"],
+                     values={"countries_count": 5.0, "full_pct.EU": 54.55, "twh.EU": 617.71, "full_pct.SK": 32.91, "full_pct.DE": 46.08, "full_pct.IT": 68.4,
+                             "full_pct.SE": 90.51, "full_pct.PT": 95.51, "twh.SE": 0.08, "twh.PT": 3.41, "twh.SK": 12.44, "twh.DE": 113.98, "twh.IT": 140.11},
+                     value_units={"countries_count": "1", "full_pct.EU": "percent", "twh.EU": "TWh", "full_pct.SK": "percent", "full_pct.DE": "percent",
+                                  "full_pct.IT": "percent", "full_pct.SE": "percent", "full_pct.PT": "percent", "twh.SE": "TWh", "twh.PT": "TWh", "twh.SK": "TWh",
+                                  "twh.DE": "TWh", "twh.IT": "TWh"},
+                     context="Of the 5 EU countries with gas storage in the data, the least full on 2026-12-29 were Slovakia (32.91%), Germany (46.08%), Italy (68.40%), "
+                             "Sweden (90.51%) and Portugal (95.51%); the fullest were Portugal (95.51%), Sweden (90.51%) and Italy (68.40%). The EU as a whole was "
+                             "54.55% full. By the gas held, the smallest stores were Sweden (0.08 TWh), Portugal (3.41 TWh) and Slovakia (12.44 TWh), and the largest "
+                             "Italy (140.11 TWh), Germany (113.98 TWh) and Slovakia (12.44 TWh); the EU as a whole held 617.71 TWh. How full a country's storage is "
+                             "says nothing of how much gas it holds.")
+permian = Reading(key="part_of_total:BH.United_States.Permian.W:365", period=dt.date(2026, 12, 30), units="Rigs",
+                  title="Permian against the rest of the United States: the part, the rest and the total",
+                  series_ids=["BH.United_States.Permian.W", "BH.United_States.Total.W"],
+                  values={"part": 280.0, "part_before": 247.0, "part_change": 33.0, "part_change_pct": 13.360324, "rest": 334.0, "rest_before": 299.0,
+                          "rest_change": 35.0, "rest_change_pct": 11.705686, "total": 614.0, "total_before": 546.0, "total_change": 68.0,
+                          "total_change_pct": 12.454212, "part_share_pct": 45.602606, "part_share_pct_before": 45.238095, "lookback_days": 365.0,
+                          "days_between": 365.0},
+                  context="On 2026-12-30 Baker Hughes counted 280 Permian rigs of 614 in the United States; the rest of the United States had 334. From 2025-12-30 "
+                          "to 2026-12-30 Permian rose by 33 (13.36%), the rest rose by 35 (11.71%) and the total rose by 68 (12.45%). In percent Permian rose by "
+                          "more than the rest. Permian was 45.60% of the total on 2026-12-30, against 45.24% on 2025-12-30.")
+permian.value_units = {k: ("percent" if "pct" in k else "days" if k in ("lookback_days", "days_between") else "Rigs") for k in permian.values}
+OUTLOOK_RIGHT += [
+    dict(readings=[storage_eu], summary=storage_eu.context),
+    dict(readings=[storage_eu], summary="Sweden holds the least gas of the EU countries with storage, 0.08 TWh, though its storage is 90.51% full; the least full is "
+                                        "Slovakia, at 32.91%."),
+    dict(readings=[storage_eu], summary="By the gas held, the smallest stores are Sweden (0.08 TWh), Portugal (3.41 TWh) and Slovakia (12.44 TWh). The EU as a whole "
+                                        "held 617.71 TWh on 2026-12-29 and was 54.55% full."),
+    dict(readings=[permian], summary=permian.context),
+    dict(readings=[permian], summary="Yes, a little: the Permian rose by 33 rigs (13.36%) on the year to 280, while the rest of the United States rose by 35 to 334 "
+                                     "(11.71%)."),
+    dict(readings=[permian], summary="The Permian count rose 13.36% from 2025-12-30 to 2026-12-30 while rigs elsewhere rose 11.71%, and the US total rose 12.45%."),
+    dict(readings=[permian], summary="Yes, on a percentage basis: the Permian rose by 33 rigs (13.36%) to 280, while the rest of the United States rose by 35 rigs "
+                                     "(11.71%) to 334, so the rest of the country added slightly more rigs in absolute terms."),
+    dict(readings=[permian], summary="The Permian count rose 13.36% to 280 rigs, against a rise of 11.71% to 334 in the rest of the country."),
+    dict(readings=[storage_eu], summary="Portugal, Sweden and Italy are the fullest, at 95.51%, 90.51% and 68.40%."),
+    dict(readings=[storage_eu], summary="Portugal was the fullest EU gas store at 95.51% full, and Slovakia was the emptiest by fullness at 32.91% full, against "
+                                        "54.55% for the EU as a whole."),
+    # the reading's own lookback of 365 days is one year (a caveat of the paid check of 31 Dec 2026 was sent back for it)
+    dict(readings=[permian], summary="Over one year the Permian rose by 33 rigs (13.36%), while the rest of the United States rose by 35 (11.71%)."),
+]
+OUTLOOK_WRONG += [
+    ("rank: the least gas said of the least full country (the adviser's 078)", dict(readings=[storage_eu],
+        summary="Slovakia has the least gas in storage of the EU countries, at 32.91% full."), 'says "least gas" of Slovakia'),
+    ("rank: two countries' figures changed over", dict(readings=[storage_eu], summary="The least full were Slovakia (46.08%) and Germany (32.91%)."),
+     "the sentence says it of Slovakia"),
+    ("rank: a country's figure with no country", dict(readings=[storage_eu], summary="The emptiest store was at 32.91%."), "has to name the country it is of"),
+    ("rank: a figure no country has", dict(readings=[storage_eu], summary="Slovakia is the least full, at 33.91%."), "33.91"),
+    ("rest: the total's change said of the rest (the adviser's 089)", dict(readings=[permian],
+        summary="The Permian rose 13.36% on the year, against 12.45% for the rest of the United States."), "is the total's, which includes Permian"),
+    ("rest: the part's and the rest's changes changed over", dict(readings=[permian], summary="The Permian rose 11.71% and the rest rose 13.36%."),
+     "is the figure of the rest; the sentence says it of Permian"),
+    ("rest: the rest's count with no word of the rest", dict(readings=[permian], summary="The US count stands at 334 rigs."), "has to say it of the rest"),
+    ("rest: a rise said as a fall", dict(readings=[permian], summary="The rest of the United States fell by 35 rigs."), "is described as a fall"),
+    # which moved more (the tester's M1 on 76d02bc; a known limit until then)
+    ("rest: 'held up worse' where the part rose by more in percent", dict(readings=[permian],
+        summary="The Permian held up worse than the rest, which rose 11.71%."), 'says "worse" of Permian'),
+    ("rest: 'less than the rest' where the part rose by more", dict(readings=[permian],
+        summary="The Permian rose by 13.36%, less than the rest, which rose by 11.71%."), 'says "less" of Permian'),
+    ("rest: the share said of the rest", dict(readings=[permian], summary="The rest makes up 45.60% of the total, and rose by 35 rigs (11.71%)."),
+     "is Permian's share of the total"),
+    ("rank: the gas stocks of the least full country called the lowest", dict(readings=[storage_eu], summary="Slovakia's gas stocks are the lowest in the EU."),
+     'says "lowest" of Slovakia'),
+    ("rest: a window the reading does not have", dict(readings=[permian],
+        summary="Over two years the Permian rose by 33 rigs (13.36%), while the rest of the United States rose by 35 (11.71%)."), "two years"),
+]
+RANK_LIMIT = [
+    # a verdict the figures do not bear: the check holds the figures, not the word
+    ("rank: 'short of gas' said of the least full country", dict(readings=[storage_eu], summary="Slovakia is short of gas, with storage 32.91% full.")),
+    # a full swap inside one clause that names both and gives the figures before the names
+    ("rest: the two percents changed over, the figures before the names", dict(readings=[permian],
+        summary="Rigs rose 11.71% and 13.36%, the Permian and the rest in that order.")),
+]
 OUTLOOK_LIMIT = [
     # a reading that has its three years makes "three-year" sayable in the answer, also of the reading that has not
     ("span: 'three-year norm' of a short reading beside a reading that has three years", dict(readings=[short_gap, freight],
@@ -2216,7 +2294,7 @@ def main() -> int:
         print(f"{'rejected ' if ok else 'ACCEPTED ' if not found else 'WRONG REASON'} {label}"
               + ("" if ok or not found else f"\n          -> {found} (expected '{why}')"))
         failed += not ok
-    for label, kw in LIMIT + OUTLOOK_LIMIT + HORMUZ_LIMIT:
+    for label, kw in LIMIT + OUTLOOK_LIMIT + HORMUZ_LIMIT + RANK_LIMIT:
         found = problems(kw)
         print(f"{'now caught: move it to WRONG' if found else 'limit    '} {label}")
         failed += bool(found)
@@ -2231,7 +2309,7 @@ def main() -> int:
     print(f"{len(WRONG) + len(FIXES_LF2B) + len(FORMS_WRONG) + len(OUTLOOK_WRONG)} wrong answers, "
           f"{len(RIGHT) + len(FIXES_LF2B_RIGHT) + len(FORMS_RIGHT) + len(OUTLOOK_RIGHT)} right answers "
           f"({len(RIGHT_BB2C261) + len(RIGHT_89AB3AD) + len(RIGHT_7510ED6)} of them also as caveats), {len(golden)} recorded answers, "
-          f"{len(LIMIT) + len(OUTLOOK_LIMIT) + len(HORMUZ_LIMIT)} known limits; "
+          f"{len(LIMIT) + len(OUTLOOK_LIMIT) + len(HORMUZ_LIMIT) + len(RANK_LIMIT)} known limits; "
           f"{failed} expectation(s) not met")
     return 1 if failed else 0
 

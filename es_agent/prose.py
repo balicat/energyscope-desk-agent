@@ -1509,6 +1509,9 @@ def window_problems(answer: DeskAnswer) -> list[str]:
         # a window counted in weekly reports: positioning's percentile_weeks of 156 is three years (the live gate
         # refused "the three-year range" on 21 Nov 2026)
         allowed |= {round(v / 52) for k, v in r.values.items() if k.lower().endswith("weeks") and v >= 50}
+        # a reading's own lookback in whole years, as a fact's is: a part against the rest over 365 days is "one year"
+        # (a caveat of the paid check of 31 Dec 2026 was sent back for it)
+        allowed |= {round(v / 365.25) for k, v in r.values.items() if k == "lookback_days" and v >= 300}
         allowed |= _years_in(" ".join((r.title, r.note, r.context, r.counter))) - ({asked} if cut else set())
     for f in answer.facts:
         if f.lookback_days and f.lookback_days >= 300:
@@ -2769,6 +2772,554 @@ def hormuz_opening(answer: DeskAnswer, question: str | None = None) -> str:
            if not measured else [])) + ".")
 
 
+# ---- a group ranked, and a part against the rest of its total (idea 504, 31 Dec 2026) -------------------------------
+# Two readings made so that the model ranks nothing and subtracts nothing itself (readings.gas_storage_by_country,
+# readings.part_and_rest). What a sentence can still get wrong with them: a country's figure under another country's
+# name, "the least gas" said of the country that is the least FULL (the adviser's question 078), the total's figure
+# said of the rest (question 089 set the Permian against a total that includes it), and the rest left out.
+_SET_AGAINST = re.compile(r"\b(?:than|against|compared|versus|vs|while|whereas|but|unlike|behind|after|ahead|above|below|beside)\b", re.I)
+# ... and before a figure, the words that hand it to the other side: "rose 13.36% to 280, against a rise of 11.71% to 334 in the rest"
+_AGAINST_BEFORE = re.compile(r"\b(?:against|versus|vs|compared)\b", re.I)
+
+
+def _said_of(sentence: str, start: int, end: int, owners: dict[str, re.Pattern], weak: dict[str, re.Pattern] | None = None) -> str | None:
+    """Whose figure the number at sentence[start:end] is said to be: the owner named right after it ("32.91% in
+    Slovakia", "280 Permian rigs", "12.08% for the rest"); else the owner named last before it in the sentence
+    ("Slovakia (32.91%), Sweden (40.10%)"), unless "against" stands between them; else the first named after it,
+    unless that one is what the figure is set against ("it ranks second, with 113.98 TWh, behind Italy's 140.11
+    TWh" is not Italy's 113.98: the paid check of 31 Dec 2026). None when the sentence names no owner, "" when it
+    names some and the figure is none of theirs by these rules.
+    `weak`: ways of naming an owner that own a figure only where no other owner does: the EU as the place the
+    countries are in ("Portugal was the fullest EU gas store at 95.51%", "the fullest in the EU at 95.51%")."""
+    after, groups = sentence[end:], [owners, weak or {}]
+    # ("617.71 TWh held across the EU": two drafts of the fourth paid check gave the EU's figure so, after a list of countries)
+    lead = re.match(r"\s*(?:%|percent\b|per\s+cent\b|TWh\b)?\s*(?:full\s+)?(?:(?:held|stored)\s+)?(?:(?:in|for|at|by|across|within|throughout)\s+)?"
+                    r"(?:the\s+)?(?:whole\s+(?:of\s+the\s+)?)?", after, re.I)
+    tail = after[lead.end():]
+    for group in groups:
+        for who, pattern in group.items():
+            if pattern.match(tail):
+                return who
+    named = False
+    for group in groups:
+        # (matched in the whole sentence, so that a name which is one only before a figure, "the EU's 54.55%", is seen)
+        before = [(m.end(), who) for who, pattern in group.items() for m in pattern.finditer(sentence) if m.end() <= start]
+        named = named or bool(before)
+        before = [(e, who) for e, who in before if not _AGAINST_BEFORE.search(sentence[e:start])]
+        if before:
+            return max(before)[1]
+    for group in groups:
+        following = [(m.start(), who) for who, pattern in group.items() for m in pattern.finditer(after)]
+        if following:
+            at, who = min(following)
+            return "" if named or _SET_AGAINST.search(after[:at]) else who
+    return "" if named else None
+
+
+# The names a country is written with: its own, and the word for what is its ("German storage", "the Dutch stores").
+_COUNTRY_FORMS = {
+    "AT": "Austria|Austrian", "BE": "Belgium|Belgian", "BG": "Bulgaria|Bulgarian", "CY": "Cyprus|Cypriot", "CZ": "Czechia|Czech",
+    "DE": "Germany|German", "DK": "Denmark|Danish", "EE": "Estonia|Estonian", "ES": "Spain|Spanish", "FI": "Finland|Finnish",
+    "FR": "France|French", "GR": "Greece|Greek", "HR": "Croatia|Croatian", "HU": "Hungary|Hungarian", "IE": "Ireland|Irish",
+    "IT": "Italy|Italian", "LT": "Lithuania|Lithuanian", "LU": "Luxembourg|Luxembourgish", "LV": "Latvia|Latvian",
+    "MT": "Malta|Maltese", "NL": "Netherlands|Dutch|Holland", "PL": "Poland|Polish", "PT": "Portugal|Portuguese",
+    "RO": "Romania|Romanian", "SE": "Sweden|Swedish", "SI": "Slovenia|Slovenian|Slovene", "SK": "Slovakia|Slovakian|Slovak"}
+COUNTRY_WORDS = {code: re.compile(r"\b(?:" + forms + r")\b") for code, forms in _COUNTRY_FORMS.items()}
+# The EU as a whole, not "the EU countries" (the group that is ranked)
+_EU = r"(?:EU|European\s+Union)"
+_EU_WHOLE = re.compile(r"\b" + _EU + r"\s+as\s+a\s+whole\b|\bas\s+a\s+whole\b|\b" + _EU + r"[- ](?:wide|total|average|aggregate|figure|level|overall)\b|\bbloc\b|"
+                       r"\bfor\s+the\s+" + _EU + r"\b(?!\s+(?:countr|member|state|nation))|"
+                       # "below the EU's 54.55%", "a fifth of the EU's 617.71 TWh" (a draft of the sixth paid check)
+                       r"\b" + _EU + r"['\u2019]s(?=\s+\d)|"
+                       r"\b" + _EU + r"\s+(?:(?:gas\s+)?(?:storage|stores?|stocks?)\s+)?(?:was|is|were|are|held|holds|stood|stands|had|has)\b")
+# ... and the EU named any other way, which is often the place the countries are in ("the fullest EU gas store",
+# "the least full in the EU"): it owns a figure only where no country does
+_EU_PLACE = re.compile(r"\bEU\b(?!\s+(?:countr|member|state|nation))|\bEuropean\s+Union\b|\bEurope\b(?!an)")
+_TWH_NEXT = re.compile(r"\s*(?:TWh|terawatt)", re.I)
+_COUNT_OF_COUNTRIES_NEXT = re.compile(r"\s+(?:(?:EU|European)\s+)?(?:countr|member|state|nation|of\s+them)", re.I)
+# How a ranking is worded. By how full a store is; by the gas it holds; and words that could be either.
+_RANK_WORDS = [
+    ("full", True, r"least\s+full|emptiest|least\s+filled|lowest\s+(?:fill\w*|fullness|percent\w*|share)"),
+    ("full", False, r"fullest|most\s+full|highest\s+(?:fill\w*|fullness|percent\w*|share)"),
+    ("held", True, r"least\s+gas|smallest\s+(?:stores?|stocks?|volumes?|amounts?|inventor\w+|reserves?)|h[eo]lds?\s+the\s+least|held\s+the\s+least|"
+                   r"fewest\s+TWh|lowest\s+(?:volumes?|amounts?|stocks?|inventor\w+)|least\s+in\s+storage"),
+    ("held", False, r"most\s+gas|(?:largest|biggest)\s+(?:stores?|stocks?|volumes?|amounts?|inventor\w+|reserves?)|h[eo]lds?\s+the\s+most|held\s+the\s+most|"
+                    r"highest\s+(?:volumes?|amounts?|stocks?|inventor\w+)|most\s+in\s+storage"),
+    # the comparative that is a ranking: "Slovakia has less gas in storage than any other EU country" (the tester's L2)
+    ("held", True, r"less\s+gas\b[^.;]*?\bthan\s+any\b"), ("held", False, r"more\s+gas\b[^.;]*?\bthan\s+any\b"),
+    ("full", True, r"less\s+full\s+than\s+any\b|emptier\s+than\s+any\b"), ("full", False, r"fuller\s+than\s+any\b"),
+    ("any", True, r"lowest|smallest|least\s+(?:storage|stored)"),
+    ("any", False, r"highest|largest|biggest|most\s+(?:storage|stored)"),
+    # the short form after a ranking already named: "Sweden holds the least at 0.08 TWh, and Italy the most at 140.11 TWh"
+    ("any", True, r"the\s+least(?=\s*(?:[,.;:)(]|at\b|with\b|of\s+all\b|\d|$))"),
+    ("any", False, r"the\s+most(?=\s*(?:[,.;:)(]|at\b|with\b|of\s+all\b|\d|$))"),
+]
+# A place in the ranking: "the fifth least full", "fifth-lowest", "the second largest store" (four true drafts of the
+# paid check of 31 Dec 2026 were sent back as if they had said "the least full").
+_RANK_NTH = {"second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10}
+_nth = lambda word: _RANK_NTH.get(word.lower()) or int(re.match(r"\d+", word)[0])   # noqa: E731
+_RANK_ORDINAL = re.compile(r"\b(" + "|".join(_RANK_NTH) + r"|\d{1,2}(?:st|nd|rd|th))[\s-]+$", re.I)
+_RANK = re.compile("|".join(f"(?P<r{i}>\\b(?:{words})\\b)" for i, (_, _, words) in enumerate(_RANK_WORDS)), re.I)
+# ... a ranking's list of countries ends where a comparison starts ("far less than Germany", "against 150 TWh in Germany")
+_RANK_BREAK = re.compile(r"\b(?:than|against|compared|versus|vs|while|whereas|but|unlike|after|behind|ahead|following|beside)\b", re.I)
+# ("Sweden holds the least", "Slovakia's storage is the least full", "and Sweden the smallest": a few words, no comma, no "and")
+_RANK_SUBJECT = re.compile(r"[A-Za-z]+(?:'s)?\s+(?:(?!and\b|or\b)[A-Za-z-]+\s+){0,4}?", re.I)
+_RANK_AMONG = re.compile(r"\b(?:among|one\s+of|some\s+of)\s+(?:the\s+)?$", re.I)
+STORAGE_AMONG = 5
+# A ranking whose words could be either measure is read by what its sentence speaks of: "Slovakia's gas stocks are the
+# lowest in the EU" is the gas held (the tester's L2: the adviser's question 078 in other words).
+_SPEAKS_OF_HELD = re.compile(r"\bgas\s+(?:stocks?|in\s+storage|held|volumes?|reserves?)\b|\bTWh\b|\bstocks?\b|\binventor\w+|\bvolumes?\b|\bamounts?\b", re.I)
+_SPEAKS_OF_FULL = re.compile(r"\bfull\w*|%|\bpercent\w*|\bfill\w*", re.I)
+# A place of its own after the ranking is named: "the Netherlands is the second least full, and Germany the fifth"
+_RANK_BY = re.compile(r"\s+(?:stores?\s+|storage\s+)?(?:by|in)\s+(?:the\s+)?(?:(volume|gas\s+held|gas|TWh|amount|size)|fullness|percent\w*|how\s+full|fill)\b", re.I)
+_RANK_NOT = re.compile(r"\b(?:not|nor|rather\s+than|instead\s+of)\s+(?:the\s+)?$", re.I)
+_RANK_OWN_PLACE = re.compile(r"\bthe\s+(" + "|".join(_RANK_NTH) + r"|\d{1,2}(?:st|nd|rd|th))\b(?![\s-]+(?:least|most|lowest|highest|largest|smallest|fullest|emptiest|biggest|from))", re.I)
+
+
+def _storage_tables(r) -> tuple[dict[str, float], dict[str, float]]:
+    full = {k.split(".", 1)[1]: v for k, v in r.values.items() if k.startswith("full_pct.") and not k.endswith(".EU")}
+    held = {k.split(".", 1)[1]: v for k, v in r.values.items() if k.startswith("twh.") and not k.endswith(".EU")}
+    return full, held
+
+
+def _at_the_end(codes: set[str], table: dict[str, float], low: bool, k: int) -> bool:
+    """Are these countries all among the k lowest (or highest) of the table, a tie at the edge counted in?"""
+    order = sorted(table.values(), reverse=not low)
+    edge = order[min(k, len(order)) - 1]
+    return all(c in table and (table[c] <= edge if low else table[c] >= edge) for c in codes)
+
+
+def _country_figures(sentence: str, r, elsewhere: list[float]) -> list[tuple[int, int, str, set[str]]]:
+    """The numbers of a sentence that are a country's (or the EU's) figure in the reading: (start, end, as written,
+    the codes that hold it). A percent is a figure of how full, any other number of the gas held."""
+    out = []
+    for m in (t for t in _TOKEN.finditer(sentence) if t.lastgroup == "num"):
+        tok = m.group().rstrip(",")
+        try:
+            n, dp = _parse(tok)
+        except ValueError:
+            continue
+        after = sentence[m.start() + len(tok):]
+        as_pct = bool(_HORMUZ_PCT_NEXT.match(after))
+        if not as_pct and _quotes(r.values.get("countries_count", -1.0), n, dp) and _COUNT_OF_COUNTRIES_NEXT.match(after):
+            continue
+        prefix = "full_pct." if as_pct else "twh."
+        holders = {k.split(".", 1)[1] for k, v in r.values.items() if k.startswith(prefix) and _quotes(v, n, dp)}
+        if not holders or (not as_pct and not _TWH_NEXT.match(after) and any(_quotes(x, n, dp) for x in elsewhere)):
+            continue
+        out.append((m.start(), m.start() + len(tok), tok, holders))
+    return out
+
+
+def _listed_in_order(sentence: str, r, elsewhere: list[float]) -> bool:
+    """Names first and their figures after, in the same order: "Portugal, Sweden and Poland are the fullest, at
+    95.51%, 90.51% and 81.03%" (the tester's L3, a common form). As many countries as figures, every name before
+    the first figure, and each figure its own country's."""
+    figures = _country_figures(sentence, r, elsewhere)
+    names = sorted((m.start(), c) for c, w in COUNTRY_WORDS.items() if f"full_pct.{c}" in r.values for m in w.finditer(sentence))
+    return (len(figures) > 1 and len(names) == len(figures) and names[-1][0] < figures[0][0]
+            and all(c in holders for (_, c), (*_, holders) in zip(names, figures)))
+
+
+def _storage_rank_problems(answer: DeskAnswer, text: str) -> list[str]:
+    cited = [r for r in answer.readings if r.key.startswith("storage_rank:")]
+    if not cited:
+        return []
+    r = cited[0]
+    full, held = _storage_tables(r)
+    owners = {c: COUNTRY_WORDS[c] for c in full if c in COUNTRY_WORDS} | {"EU": _EU_WHOLE}
+    name = lambda c: "the EU as a whole" if c == "EU" else _COUNTRY_FORMS[c].split("|")[0]   # noqa: E731
+    elsewhere = [x for f in answer.facts for x in (f.latest_value, f.base_value, f.change_abs, f.change_pct) if x is not None]
+    elsewhere += [s.spread for s in answer.spreads] + [v for o in answer.readings if o not in cited for v in o.values.values()]
+    problems: list[str] = []
+    clean = _blank_dates(text)
+    cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?;])\s+", clean)] + [len(clean)]
+    for a, b in zip(cuts, cuts[1:]):
+        sentence = clean[a:b]
+        listed = _listed_in_order(sentence, r, elsewhere)
+        # 1. a country's figure stands with that country's name
+        for start, end, tok, holders in ([] if listed else _country_figures(sentence, r, elsewhere)):
+            who = _said_of(sentence, start, end, owners, weak={"EU": _EU_PLACE})
+            if who is None:
+                problems.append(f"'{tok}' is the figure of {' and of '.join(name(c) for c in sorted(holders))} in the reading of gas "
+                                "storage by country; the sentence has to name the country it is of")
+                break
+            if who and who not in holders:
+                problems.append(f"'{tok}' is the figure of {' and of '.join(name(c) for c in sorted(holders))}; the sentence says it "
+                                f"of {name(who)}. Give each figure with its own country's name")
+                break
+        # 2. a ranking names the countries that are at that end, by the measure its words say
+        ranks = [(m.start(), m.end(), _RANK_WORDS[int(m.lastgroup[1:])]) for m in _RANK.finditer(sentence)]
+        if not ranks:
+            continue
+        named = sorted((m.start(), c) for c in full if c in COUNTRY_WORDS for m in COUNTRY_WORDS[c].finditer(sentence))
+        groups: dict[tuple[int, int], set[str]] = {}
+        for at, (pos, code) in enumerate(named):
+            earlier = [i for i, (s, e, _) in enumerate(ranks) if e <= pos]
+            later = [i for i, (s, e, _) in enumerate(ranks) if s > pos]
+            # the ranking a country is the subject of comes right after it ("and Sweden holds the least gas"); a
+            # country in a list belongs to the ranking before it ("the least full were Slovakia, Croatia and Latvia")
+            subject = bool(later) and bool(_RANK_SUBJECT.fullmatch(sentence[pos:ranks[later[0]][0]]))
+            i = later[0] if subject or not earlier else earlier[-1]
+            s, e, _ = ranks[i]
+            between = sentence[pos:s] if i in later else sentence[e:pos]
+            if _RANK_BREAK.search(between) or _RANK_NOT.search(sentence[:pos]):
+                continue        # after "than", "against", "while": a country the ranked ones are compared with; or "not Slovakia"
+            # a country named after the ranking may have a place of its own: "..., and Germany, at 46.08%, the fifth"
+            own = _RANK_OWN_PLACE.search(sentence[pos:named[at + 1][0] if at + 1 < len(named) else len(sentence)]) if i in earlier else None
+            groups.setdefault((i, _nth(own[1]) if own else 0), set()).add(code)
+        for (i, own), codes in groups.items():
+            s, e, (measure, low, _) = ranks[i]
+            nth = _RANK_ORDINAL.search(sentence[:s])
+            place = own or (_nth(nth[1]) if nth else 0)
+            # the measure said right after the ranking is its measure: "the emptiest by volume is Sweden" (a draft of the
+            # fifth paid check)
+            by = _RANK_BY.match(sentence[e:])
+            if by:
+                measure = "held" if by[1] else "full"
+            elif measure == "any" and bool(_SPEAKS_OF_HELD.search(sentence)) != bool(_SPEAKS_OF_FULL.search(sentence)):
+                measure = "held" if _SPEAKS_OF_HELD.search(sentence) else "full"
+            k = max(len(codes), place, STORAGE_AMONG if _RANK_AMONG.search(sentence[:s]) else 0)
+            # one country at a named place is at that place and not nearer the end
+            exact = lambda table: not (place > 1 and len(codes) == 1 and _at_the_end(codes, table, low, place - 1))   # noqa: E731
+            ok = {"full": _at_the_end(codes, full, low, k) and exact(full), "held": _at_the_end(codes, held, low, k) and exact(held)}
+            if ok[measure] if measure != "any" else (ok["full"] or ok["held"]):
+                continue
+            table, what, unit = (held, "the gas held", " TWh") if measure == "held" else (full, "how full the storage is", "%")
+            order = sorted(table, key=lambda c: (table[c], c), reverse=not low)[:max(len(codes), place, 1)]
+            problems.append(
+                f"The sentence says \"{sentence[s:e]}\" of {', '.join(name(c) for c in sorted(codes))}. By {what}, the "
+                f"{'lowest' if low else 'highest'} {'is' if len(order) == 1 else 'are'} "
+                f"{', '.join(f'{name(c)} ({table[c]:.2f}{unit})' for c in order)}. How full a store is and how much gas it holds are "
+                "two rankings: say which one you give, and name the countries of that one")
+            break
+    return list(dict.fromkeys(problems))
+
+
+# The rest of a total: the words it is called by. "the rest of the United States" is the rest, not the country.
+_REST_WORD = re.compile(r"\b(?:rest|others?|elsewhere|outside|excluding|remain\w*|everything\s+else|everywhere\s+else|non-[A-Za-z]+|ex-[A-Za-z]+)\b", re.I)
+_TOTAL_WORD = re.compile(r"\b(?:total|totals|overall|nationwide|national|whole|altogether|all\s+rigs|in\s+all)\b", re.I)
+
+
+def _part_rest_owners(r) -> tuple[dict[str, re.Pattern], str, re.Pattern] | None:
+    m = re.match(r"(.+?) against the rest of (.+?):", r.title or "")
+    if not m:
+        return None
+    line, area = m.group(1), re.sub(r"^the\s+", "", m.group(2))
+    area_words = [re.escape(area)] + (["US", r"U\.S\.", "America", "American"] if area == "United States" else [])
+    name = re.escape(line)
+    # "outside the Permian", "excluding the Permian", "non-Permian": the part's name there is the rest's
+    apart = (r"\b(?:outside|excluding|other\s+than|apart\s+from|aside\s+from|beyond|without|less)\s+(?:of\s+)?(?:the\s+)?" + name
+             + r"\b|\b(?:non|ex)-" + name + r"\b")
+    return ({"part": re.compile(r"\b" + name + r"\b", re.I),
+             "rest": re.compile(apart + "|" + _REST_WORD.pattern + r"(?:\s+of\s+(?:the\s+)?(?:" + "|".join(area_words) + r")\b)?", re.I),
+             "total": re.compile(_TOTAL_WORD.pattern + r"|\b(?:" + "|".join(area_words) + r")(?![A-Za-z])", re.I)},
+            line, re.compile(r"\s*(?:" + apart + r")", re.I))
+
+
+def _part_rest_problems(answer: DeskAnswer, text: str) -> list[str]:
+    problems: list[str] = []
+    clean = _blank_dates(text)
+    # ... clause by clause: "The Permian is holding up better than the rest: it rose 20.00% and the rest rose 10.00%"
+    cuts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?;:])\s+", clean)] + [len(clean)]
+    stops = [0] + [m.end() for m in re.finditer(r"(?<=[.!?;])\s+", clean)] + [len(clean)]
+    for r in answer.readings:
+        made = _part_rest_owners(r) if r.key.startswith("part_of_total:") else None
+        if made is None:
+            continue
+        owners, line, apart = made
+        elsewhere = [x for f in answer.facts if f.series_id not in r.series_ids
+                     for x in (f.latest_value, f.base_value, f.change_abs, f.change_pct) if x is not None]
+        elsewhere += [s.spread for s in answer.spreads] + [v for o in answer.readings if o is not r for v in o.values.values()]
+        for a, b in zip(cuts, cuts[1:]):
+            sentence = clean[a:b]
+            # the whole sentence the clause stands in: "the rest's rise is the larger: a rise of 35 rigs against the
+            # Permian's +33" names the rest before its colon (a draft of the fifth paid check was sent back for it)
+            whole = clean[max((c for c in stops if c <= a), default=0):min((c for c in stops if c >= b), default=len(clean))]
+            # the area's name inside "the rest of the United States" is the rest's, so it is read as the rest alone
+            names = {who: [m for m in pattern.finditer(sentence)] for who, pattern in owners.items()}
+            rest_spans = [(m.start(), m.end()) for m in names["rest"]]
+            for who in ("total", "part"):
+                names[who] = [m for m in names[who] if not any(s <= m.start() < e for s, e in rest_spans)]
+            for m in (t for t in _TOKEN.finditer(sentence) if t.lastgroup == "num"):
+                tok = m.group().rstrip(",")
+                try:
+                    n, dp = _parse(tok)
+                except ValueError:
+                    continue
+                after = sentence[m.start() + len(tok):]
+                as_pct = bool(_HORMUZ_PCT_NEXT.match(after))
+                keys = {k for k, v in r.values.items() if ("pct" in k) == as_pct and k not in ("lookback_days", "days_between")
+                        and _quotes(v, n, dp)}
+                holders = {"share" if "share" in k else k.split("_", 1)[0] for k in keys}
+                if not holders:
+                    continue
+                if not any(names.values()) and any(_quotes(x, n, dp) for x in elsewhere):
+                    continue    # a sentence about something else, whose own figure this is
+                if holders == {"rest"} and not owners["rest"].search(whole):
+                    problems.append(f"'{tok}' is the figure of the rest (the total less {line}, worked out by code); the sentence has "
+                                    "to say it of the rest")
+                    break
+                # who the figure is said of: the one of the three named right after it, else the last named before it.
+                # A figure with no name before it is nobody's yet: "oil rigs rose, from 412 to 477, while the rest of the
+                # United States rose by 3" was sent back with 412 read as the rest's (the paid check of 31 Dec 2026).
+                said = {who: [(x.start(), x.end()) for x in found] for who, found in names.items() if found}
+                tail = after[re.match(r"\s*(?:%|percent\b|per\s+cent\b)?\s*(?:(?:in|for|at|by|of)\s+)?(?:the\s+)?", after, re.I).end():]
+                at = m.start() + len(tok) + (len(after) - len(tail))
+                right_after = [who for who, spans in said.items() if any(s == at for s, _ in spans)]
+                named_before = [(e, who) for who, spans in said.items() for s, e in spans if e <= m.start()]
+                # "against" between a name and the figure hands the figure to the next one named: "rose 13.36% to 280
+                # rigs, against a rise of 11.71% to 334 in the rest of the country" (the tester's L3)
+                before = [(e, who) for e, who in named_before if not _AGAINST_BEFORE.search(sentence[e:m.start()])]
+                # ... the next one named in the same clause: "477 oil rigs against 412 a year earlier, a rise of 15.78%, while
+                # the rest ..." hands the 412 to nobody (a draft of the tenth paid check was sent back with it read as the rest's)
+                nxt = min(((s, who) for who, spans in said.items() for s, _ in spans if s > m.start()), default=None)
+                handed = nxt[1] if nxt and named_before and not before and not _MOVED_CLAUSE.search(sentence[m.end():nxt[0]]) else None
+                who = right_after[0] if right_after else max(before)[1] if before else handed
+                # "Excluding the Permian, the US count is ...": what follows such an opening is said of the rest
+                if who == "total" and apart.match(sentence):
+                    who = "rest"
+                if holders == {"share"}:
+                    who = "rest" if "rest" in right_after else max(before)[1] if before else None
+                    if who == "rest":
+                        problems.append(f"'{tok}' is {line}'s share of the total; the sentence says it of the rest")
+                        break
+                    now, was = r.values.get("part_share_pct"), r.values.get("part_share_pct_before")
+                    up, down = bool(_SHARE_UP.search(sentence)), bool(_SHARE_DOWN.search(sentence))
+                    if now is not None and was is not None and round(now, 2) != round(was, 2) and up != down and up != (now > was) \
+                            and _quotes(now, n, dp) and re.search(r"\bshare\b", sentence, re.I):
+                        problems.append(f"{line}'s share of the total {'rose' if now > was else 'fell'} from {was:.2f}% to {now:.2f}%; "
+                                        f"the sentence says it {'fell' if now > was else 'rose'}")
+                        break
+                    continue
+                if who == "rest" and "rest" not in holders:
+                    whose = f"{line}'s" if holders == {"part"} else f"the total's, which includes {line}"
+                    problems.append(f"'{tok}' is {whose}; the sentence says it of the rest. The rest is the total less {line}: give "
+                                    "the rest's own figure from the reading")
+                    break
+                if who == "part" and holders == {"rest"}:
+                    problems.append(f"'{tok}' is the figure of the rest; the sentence says it of {line}")
+                    break
+            else:
+                verdict = _which_moved_more(sentence, names, r.values, line)
+                if verdict:
+                    problems.append(verdict)
+                    break
+                continue
+            break
+    return list(dict.fromkeys(problems))
+
+
+# Which of the two moved more is the answer to the question, and code knows it (the reading's own sentence says it).
+# A sentence that sets the part against the rest with one of these words agrees with the two changes: in percent,
+# or in the count itself where the sentence says so (the tester's M1, 31 Dec 2026: "The Permian rose by 13.36%, less
+# than the rest, which rose by 11.71%" passed). Words of size are read by how far each moved, whichever way; words
+# of standing by the change with its sign.
+_MOVED_SIZE = {"more": 1, "faster": 1, "quicker": 1, "sharper": 1, "steeper": 1, "harder": 1, "larger": 1, "bigger": 1, "greater": 1,
+               "less": -1, "slower": -1, "smaller": -1}
+_MOVED_STANDING = {"better": 1, "stronger": 1, "ahead": 1, "outpace": 1, "outpaces": 1, "outpaced": 1, "outpacing": 1,
+                   "outperform": 1, "outperforms": 1, "outperformed": 1, "outperforming": 1,
+                   "worse": -1, "weaker": -1, "behind": -1, "lag": -1, "lags": -1, "lagged": -1, "lagging": -1, "trail": -1, "trails": -1, "trailed": -1,
+                   "trailing": -1, "underperform": -1, "underperforms": -1, "underperformed": -1, "underperforming": -1}
+_MOVED = re.compile(r"\b(" + "|".join({**_MOVED_SIZE, **_MOVED_STANDING}) + r")\b(?!\s+than\s+(?:\d|an?\b|half|twice|double|the\s+whole))", re.I)
+# A sentence that asks or weighs says nothing. A "not" is read where it stands (below): until the tester's review of
+# 16577c3 any "not" or "No," let the whole sentence off, and "The Permian is not holding up better than the rest in
+# percentage terms" (it rose by more) was delivered by a paid check, on the very question this rule is for.
+_MOVED_OPEN = re.compile(r"\b(?:neither|nor|whether|if)\b|\?", re.I)
+# ("does not seem to have been holding up any better": eight words may stand between; "no better than the rest" is "not better")
+# ("is not falling and is holding up better": the words after "not" stop at "and", "but", "or", the tester's O2)
+_MOVED_NOT = re.compile(r"(?:\b(?:not|never|no\s+longer)\b|n't)((?:\s+(?!and\b|but\b|or\b)[A-Za-z]+){0,8})\s*$|\bno()\s+$", re.I)
+_MOVED_SOFT_AFTER = re.compile(r"[^,;:]*?\b(?:by\s+(?:much|far)|in\s+a(?:ny)?\s+(?:meaningful|real|material)\s+(?:sense|way)|meaningfully|materially)\b", re.I)
+_MOVED_SOFTENED = re.compile(r"\b(?:much|far|only|just|clearly|significantly|necessarily)\b", re.I)
+# The word is not of the two moves: "more slowly", "a more modest rise", "from a larger base", "more rigs than a year ago"
+_MOVED_NOT_OF_A_MOVE = re.compile(r"\s+(?:slowly|modest\w*|gradual\w*|muted|subdued|or\s+less|base\b|total\b|share\b|"
+                                  r"(?:[a-z]+\s+){0,2}than\s+(?:a|one|last|the\s+(?:same|previous))\s+(?:year|month|week|quarter|time))", re.I)
+_MOVED_OF_A_LEVEL = ("larger", "bigger", "smaller", "greater")
+_A_MOVE = re.compile(r"\b(?:rise|rose|risen|rising|gain\w*|increas\w*|fall|fell|fallen|falling|drop\w*|declin\w*|chang\w*|grow\w*|grew|mov\w*|add\w*|percent\w*)\b|%", re.I)
+
+
+def _moved_subject(sentence: str, m: re.Match, names: dict[str, list]) -> tuple[str | None, bool]:
+    """Which of the two a word of comparison is said of, and whether it is said the other way round ("outpaced by").
+    The one "than" points away from ("less than the rest" is said of the part); else the one named last in the word's
+    own clause; else, where the clause says "it", the first one the sentence names. None where the word is not of
+    the two moves, or of neither of the two."""
+    word, other = m.group(1).lower(), {"part": "rest", "rest": "part"}
+    bounds = [0] + [x.end() for x in _MOVED_CLAUSE.finditer(sentence) if x.end() <= m.start()]
+    clause_end = min([x.start() for x in _MOVED_CLAUSE.finditer(sentence) if x.start() >= m.end()] + [len(sentence)])
+    if _MOVED_NOT_OF_A_MOVE.match(sentence[m.end():]) or (word in _MOVED_OF_A_LEVEL and not _A_MOVE.search(sentence[bounds[-1]:clause_end])):
+        return None, False
+    starts = {x.start(): who for who in ("part", "rest") for x in names[who]}
+    before = sorted((x.end(), who) for who in ("part", "rest") for x in names[who] if x.end() <= m.start())
+    by = re.match(r"\s+by\s+(?:the\s+)?", sentence[m.end():], re.I) if word.startswith(("outpac", "outperf", "underperf")) else None
+    if by and m.end() + by.end() in starts and before:
+        return before[-1][1], True
+    than = re.match(r"[^,;:.]*?\bthan\s+(?:the\s+|in\s+|for\s+)*", sentence[m.end():], re.I)
+    if than and m.end() + than.end() in starts:
+        return other[starts[m.end() + than.end()]], False
+    own = [who for end, who in before if end > bounds[-1]]
+    if own:
+        return own[-1], False
+    return (before[0][1] if before and re.search(r"\b(?:it|its)\b", sentence[bounds[-1]:m.start()], re.I) else None), False
+# The count as a measure, never as the thing's name: "the Permian rig count is holding up better" names what is asked
+# about, and for a day read "rig count" as "in the count" and turned true verdicts over (the tester's N1 on bbb70c2).
+_IN_THE_COUNT = re.compile(r"\babsolute\b|\b(?:in|by)\s+(?:terms\s+of\s+)?(?:the\s+)?(?:rig\s+)?(?:numbers?|counts?)\b|\bin\s+(?:the\s+)?rigs\b|"
+                           r"\bcount\s+itself\b|\b(?:more|fewer|less)\s+rigs\b|\brig\s+for\s+rig\b", re.I)
+_IN_PERCENT = re.compile(r"%|\bpercent\w*|\bproportion\w*|\brelative\b", re.I)
+_MOVED_CLAUSE = re.compile(r"[,;:]|\b(?:but|though|although|while|whereas|yet)\b", re.I)
+
+
+def _measures_of(sentence: str, at: int) -> list[bool]:
+    """The measures a word at `at` may be read in, as "is it the count?": by what its own clause says ("growing
+    slightly faster in percentage terms but the rest still added more rigs in absolute terms" is two clauses and two
+    measures: four true drafts of the fifth paid check were sent back when one measure was read for the whole
+    sentence, and one answer ran out of drafts); else by what the clauses say that have no such word of their own
+    ("In the count, the rest rose more": a measure named in another word's clause is that word's, the tester's E1);
+    either where those speak of both; percent where nothing is said."""
+    bounds = [0] + [m.end() for m in _MOVED_CLAUSE.finditer(sentence)] + [len(sentence) + 1]
+    clauses = [(a, b, sentence[a:b]) for a, b in zip(bounds, bounds[1:])]
+    own = next(text for a, b, text in clauses if a <= at < b)
+    free = " ".join(text for a, b, text in clauses if not a <= at < b and not _MOVED.search(text))
+    for text in (own, free):
+        count, percent = bool(_IN_THE_COUNT.search(text)), bool(_IN_PERCENT.search(text))
+        if count != percent:
+            return [count]
+        if count and percent and text is own:
+            # one clause that names both: "only a little ahead of the rest in percentage terms and the rest still
+            # added more rigs in absolute number" (a true paid answer; the tester's N2)
+            return [False, True]
+    return [False, True] if _IN_THE_COUNT.search(free) else [False]
+
+
+_SHARE_UP = re.compile(r"\b(?:rose|risen|rises|rising|grew|gained|increased|climbed|up|higher|edged\s+up)\b", re.I)
+_SHARE_DOWN = re.compile(r"\b(?:fell|fallen|falls|falling|dropped|declined|shrank|slipped|down|lower)\b", re.I)
+
+
+def _which_moved_more(sentence: str, names: dict[str, list], v: dict[str, float], line: str) -> str:
+    if _MOVED_OPEN.search(sentence):
+        return ""
+    for m in _MOVED.finditer(sentence):
+        word = m.group(1).lower()
+        subject, turned = _moved_subject(sentence, m, names)
+        if subject is None:
+            continue
+        # "not": of a word of size it says little ("not falling faster" may be rising), so the word is left alone; of
+        # a word of standing it turns the claim round ("is not holding up better"), unless softened ("not much better")
+        denied = _MOVED_NOT.search(sentence[:m.start()])
+        if denied and (word in _MOVED_SIZE or _MOVED_SOFTENED.search(denied[1] or "") or _MOVED_SOFT_AFTER.match(sentence[m.end():])):
+            continue
+        judged = []
+        for in_count in _measures_of(sentence, m.start()):
+            part, rest = (v["part_change"], v["rest_change"]) if in_count else (v["part_change_pct"], v["rest_change_pct"])
+            part, rest = round(part, 2), round(rest, 2)
+            mine, other = (part, rest) if (subject == "part") != turned else (rest, part)
+            if word in _MOVED_SIZE:
+                # one rose and one fell, or one did not move: "more" has no one reading
+                ok = True if mine * other <= 0 else (abs(mine) - abs(other)) * _MOVED_SIZE[word] > 0
+            else:
+                ok = (mine - other) * _MOVED_STANDING[word] > 0
+                ok = (not ok and part != rest) if denied else ok
+            judged.append((ok, in_count, part, rest))
+        if not any(ok for ok, *_ in judged):
+            _, in_count, part, rest = judged[0]
+            said = lambda x: "did not change" if x == 0 else (f"{'rose' if x > 0 else 'fell'} by {abs(x):,.0f}" if in_count   # noqa: E731
+                                                              else f"{'rose' if x > 0 else 'fell'} by {abs(x):.2f}%")
+            return (f"The sentence says \"{'not ' if denied else ''}{m.group(1)}\" of {line if subject == 'part' else 'the rest'}. "
+                    f"{'In the count itself' if in_count else 'In percent'} {line} {said(part)} and the rest {said(rest)}. Say which moved "
+                    "more as these figures have it, and say the measure in the same clause: \"in percent\" or \"in the count\"")
+    return ""
+
+
+# The first word of the answer is a verdict too, and it names nobody: "Not by the year's measure: ... The Permian grew
+# faster in percent terms" opened four of thirty-four paid answers to "Is the Permian rig count holding up better than
+# the rest?", each with 13.36% against 11.71% in the same answer (the tester's O1, 31 Dec 2026). Where the question asks
+# which of the two stands better, the opening "Yes", "No" or "Not" agrees with the two changes: in percent, or in the
+# count where the opening says so; a softened opening ("Not by much") is left alone.
+_ASKS_BETTER = re.compile(r"\b(?:better|stronger|ahead|outpac\w*|outperform\w*|holding\s+up|held\s+up|hold\s+up)\b", re.I)
+_ASKS_WORSE = re.compile(r"\b(?:worse|weaker|behind|lag\w*|trail\w*|underperform\w*)\b", re.I)
+# ("No clear winner." and "No single measure settles it." are no verdict: a "No" is one before a stop or a word that
+# carries it on, the tester's P4)
+_OPENS = re.compile(r"\s*(yes|not|no(?=\s*[,.:;!]|\s+(?:by|in|on|over|not|it|the|if)\b|\s*$))\b", re.I)
+# The question is about the rest ("Has the rest of the US held up better than the Permian?"): the verdict is the other
+# way round, and no rule here reads it (the tester's P3)
+_ASKS_OF_THE_REST = re.compile(r"\b(?:rest|elsewhere|others?|everything\s+else)\b", re.I)
+_OPENING_SOFT = re.compile(r"\b(?:much|far|clearly|significantly|meaningfully|materially|decisively|really|quite|entirely|exactly|narrowly|"
+                           r"slightly|barely|only|just|partly|margin\w*)\b", re.I)
+
+
+def part_rest_opening(answer: DeskAnswer, question: str | None) -> str:
+    """What the opening word of an answer that cites a part against the rest gets wrong, "" when nothing. A rule
+    about the whole answer and its question, so it is the output check's (agent.grounded), not a sentence's."""
+    question = question or ""
+    better, worse = bool(_ASKS_BETTER.search(question)), bool(_ASKS_WORSE.search(question))
+    opens = _OPENS.match(answer.summary or "")
+    if better == worse or not opens:
+        return ""
+    # One part against its own rest, and nothing else: with two parts cited the question may set one part against the
+    # other, and with two lookbacks no plain Yes or No is right for both (the tester's P1 and P2: true openings were
+    # sent back and false ones passed). And not where the question is asked of the rest.
+    asked = (_ASKS_BETTER if better else _ASKS_WORSE).search(question)
+    if sum(r.key.startswith("part_of_total:") for r in answer.readings) != 1 or _ASKS_OF_THE_REST.search(question[:asked.start()]):
+        return ""
+    for r in answer.readings:
+        made = _part_rest_owners(r) if r.key.startswith("part_of_total:") else None
+        if made is None:
+            continue
+        _, line, _ = made
+        v = r.values
+        opening = re.split(r"[.;:!?]", _blank_dates(answer.summary), maxsplit=1)[0]
+        if _OPENING_SOFT.search(opening):
+            return ""
+        count, percent = bool(_IN_THE_COUNT.search(opening)), bool(_IN_PERCENT.search(opening))
+        says_yes = opens[1].lower() == "yes"
+        bears = []
+        for in_count in ([count] if count != percent else [False, True] if count else [False]):
+            part, rest = (round(v["part_change"], 2), round(v["rest_change"], 2)) if in_count else \
+                (round(v["part_change_pct"], 2), round(v["rest_change_pct"], 2))
+            if part == rest:
+                return ""
+            bears.append(((part > rest) == better) == says_yes)
+        if not any(bears):
+            return (f"The summary opens with \"{opens[1]}\" under a question that asks whether {line} did {'better' if better else 'worse'} "
+                    f"than the rest. In percent {line} {_moved_pct(v['part_change_pct'])} and the rest {_moved_pct(v['rest_change_pct'])}, and "
+                    f"in the count {_moved_count(v['part_change'])} against {_moved_count(v['rest_change'])}. Open with the verdict these "
+                    "figures bear, and name the measure in the opening where it is the count")
+    return ""
+
+
+def _moved_pct(x: float) -> str:
+    return "did not change" if round(x, 2) == 0 else f"{'rose' if x > 0 else 'fell'} by {abs(x):.2f}%"
+
+
+def _moved_count(x: float) -> str:
+    return "no change" if x == 0 else f"{'a rise' if x > 0 else 'a fall'} of {abs(x):,.0f}"
+
+
+def rest_owed(answer: DeskAnswer) -> str:
+    """What the summary of an answer that cites a part against the rest still owes, "" when nothing: how the rest
+    moved, one of the rest's own figures in a sentence that calls it the rest. The adviser's question 089 set the
+    Permian against the US total, which includes the Permian, and said in a caveat that the rest "was not computed":
+    here it is computed, so it is said. A rule about the whole answer, so it is the output check's."""
+    summary = _blank_dates(answer.summary or "")
+    for r in answer.readings:
+        made = _part_rest_owners(r) if r.key.startswith("part_of_total:") else None
+        if made is None:
+            continue
+        owners, line, _ = made
+        v = r.values
+        figures = [v[k] for k in ("rest_change_pct", "rest_change", "rest", "rest_before") if k in v and (v[k] != 0 or k == "rest")]
+        flat = v.get("rest_change") == 0
+        for sentence in re.split(r"(?<=[.!?;])\s+", summary):
+            if owners["rest"].search(sentence) and (any(quotes_value(sentence, x) for x in figures)
+                                                    or (flat and re.search(r"\b(?:unchanged|flat|did\s+not\s+change|no\s+change)\b", sentence, re.I))):
+                break
+        else:
+            moved = ("did not change" if flat else
+                     f"{'rose' if v['rest_change'] > 0 else 'fell'} by {abs(v['rest_change']):,.0f} ({abs(v['rest_change_pct']):.2f}%)")
+            return (f"Say in the summary how the rest moved: the total less {line} was {v['rest']:,.0f} and {moved} over the same "
+                    f"two reports, against {line}'s {abs(v['part_change_pct']):.2f}%. Call it the rest; the total includes {line}.")
+    return ""
+
+
 # ---- a record's two counts ---------------------------------------------------------------------------------------
 # A record scores a stretch on the episodes that have the whole stretch after them (episode_count) and says how many
 # of those do not overlap one another (separate_count). Both are counts of episodes, and where they differ a
@@ -3325,6 +3876,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
     problems = (_shape_problems(answer, lowered) + _slope_problems(answer, all_words) + _curve_move_problems(answer, text)
                 + _table_problems(answer, text) + _forming_problems(answer, text) + _minus_order_problems(answer, text)
                 + _eia_outlook_problems(answer, text) + _air_travel_problems(answer, text) + _hormuz_problems(answer, text)
+                + _storage_rank_problems(answer, text) + _part_rest_problems(answer, text)
                 + _record_count_problems(answer, text) + _season_line_problems(answer, text)
                 + _comparison_problems(answer, text) + _correlation_problems(answer, text)
                 + _arbitrage_problems(answer, text) + _arbitrage_sign_problems(answer, text) + _zero_change_problems(text))

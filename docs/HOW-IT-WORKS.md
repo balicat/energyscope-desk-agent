@@ -268,7 +268,7 @@ says so and uses a tanker ETF as a proxy), and no news.
 
 ## Evaluation
 
-Fifty-six questions, eight evaluators each (448 assertions; thirty-two and 256 when this was first written): `Grounded` (recompute from source),
+Fifty-eight questions, eight evaluators each (464 assertions; thirty-two and 256 when this was first written): `Grounded` (recompute from source),
 `ExcelReproduces` (every Excel sheet offered with the answer gives the reported values, and none was dropped),
 `SummaryTraceable` (no number or date, in the summary or a caveat, that traces to nothing), `RightSeries` (an acceptable series for each thing asked, or
 a correct refusal), `ScenarioLabelled` (a what-if is stated as a condition), `DirectionRight` (the prose points the same way as the data: backwardation or contango, rose or fell), `OwnWords` (nothing on the page is the visitor's sentence handed back), `MaxToolCalls(6)`. The questions cover prices, stocks, spreads, the curve, cracks, the
@@ -1905,10 +1905,59 @@ question joined the suite ("Is tanker traffic through Hormuz normal?"): 56 quest
 data ends before UKMTO's record starts, so there the suite reads the form without UKMTO; the controls build the
 form with it from counts written by hand, and the step on today's lake reads it from the data.
 
+## A group ranked, and a part against the rest of its total
+
+Two answers of the review of fifty live answers (27 to 29 Dec 2026). Asked "Which EU countries have the least gas
+in storage?", the answer said "Slovakia has the least gas in storage of the EU countries checked": the model had
+looked at five countries of eighteen, and ranked them by how full their storage is where the question was how much
+gas it holds. Asked "Is the Permian rig count holding up better than the rest?", it set the Permian against the US
+total, which includes the Permian, and said in a caveat that the rest "was not computed". The model does no sums
+and ranks nothing it has not been handed, so both are made by code.
+
+`get_gas_storage_by_country` (`readings.gas_storage_by_country`, the 49th tool) reads every EU country that has
+storage in GIE's AGSI+ data on the EU aggregate's latest day: how full its storage is, in percent, and how much gas
+it holds, in TWh, ranked both ways, with the EU as a whole beside them. On the lake of 31 Dec 2026 that is eighteen
+countries on 2026-12-29: the least full is Slovakia (32.91%), the smallest store is Sweden's (0.08 TWh); the EU as
+a whole was 54.55% full and held 617.71 TWh. A country that has the series and no figure on that day is named and
+not ranked; a country whose last figure is more than thirty days old is left out without a word. There is no
+ranking of fewer than five countries, and none on an EU figure more than ten days old.
+
+`get_part_and_rest` (`readings.part_and_rest`, the 50th tool) takes a part of a total that code knows by the
+series' own IDs, a line of a Baker Hughes area as `BH.United_States.Permian.W`, and gives the part, the total and
+the rest, which is the total less the part, on the part's latest report and on the report a lookback earlier, the
+same two for all three, with each change, each percent and the part's share of the total. A sentence by code says
+which moved more in percent. On the lake of 31 Dec 2026: 280 Permian rigs of 614, the rest 334; on the year the
+Permian rose by 33 (13.36%) and the rest by 35 (11.71%).
+
+What the answer check holds, in an answer that cites one of the two:
+
+- A country's figure stands with that country's name (`prose._storage_rank_problems`): of the countries a sentence
+  names, the one right after the figure, else the last before it. A ranking names the countries that are at that
+  end by the measure its words say: "the least gas" and "the smallest stores" are the gas held, "the least full"
+  is the percent.
+- A figure of the rest is said of the rest, and the total's or the part's is not (`prose._part_rest_problems`):
+  "against 12.45% for the rest of the United States" is refused where 12.45% is the total's change.
+- Which of the two moved more is said as the two changes have it (`prose._which_moved_more`): "more", "less",
+  "faster" by how far each moved, "better", "worse", "lags" by the change with its sign; in percent, or in the count
+  where the clause says so ("the rest added more rigs in absolute terms"). The part's share of the total is the
+  part's, and moved the way its two figures say.
+- The summary of an answer that cites a part against the rest says how the rest moved, in a sentence that calls it
+  the rest (`prose.rest_owed`, in the output check).
+
+There is no reading of a part against the rest where the part is the whole total, where the part's latest report is
+older than the total's (a line with no rigs has no weekly row), where the earlier report is more than two weeks off
+the lookback, or where the reading's own sentences would not pass the answer check.
+
+Each has a sheet: every country's two figures fetched with `ES.Value` on the reading's day, in the reading's order;
+the part and the total on the two reports with `ES.Value`, and the rest, the changes, the percents and the shares
+worked out in the sheet. Two questions joined the suite: 58 questions, 464 assertions. The frozen data gained the
+countries' two series for thirty days and the Permian's weekly count; it holds no fall of a part, so the controls
+build those from counts written by hand.
+
 ## Files
 
 ```
-es_agent/agent.py     the agent: instructions, 48 tools, the output validator
+es_agent/agent.py     the agent: instructions, 50 tools, the output validator
 es_agent/tracing.py   optional OpenTelemetry traces of a question; off unless a collector is named
 why.py                the reader of the question log and the traces: what happened to a question and at each step, in fixed words
 want_controls.py      the control of the votes ("I want this") and of how a question came, over HTTP against the service's own handler

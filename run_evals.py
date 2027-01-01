@@ -184,6 +184,13 @@ SUITE = [
     # ends before UKMTO's record starts, so there it is the form without UKMTO; on today's lake, the form with it.
     ("hormuz_traffic", "Is tanker traffic through Hormuz normal?", [["PORTWATCH.HORMUZ.TRANSITS.D"], ["PORTWATCH.HORMUZ.TANKERS.D"]],
      [("get_hormuz_traffic", {})], False),
+    # A group ranked and a part against the rest (idea 504, 31 Dec 2026): the model ranks nothing it picked itself
+    # and subtracts nothing; code hands it every EU country on one day, ranked both ways, and the rest of a total.
+    ("gas_storage_rank", "Which EU countries have the least gas in storage?", [["AGSI.EU.FULL_PCT.D"], ["AGSI.EU.STORAGE_TWH.D"]],
+     [("get_gas_storage_by_country", {})], False),
+    ("permian_rest", "Is the Permian rig count holding up better than the rest of the US?",
+     [["BH.United_States.Permian.W"], ["BH.United_States.Total.W"]],
+     [("get_part_and_rest", {"series_id": "BH.United_States.Permian.W", "lookback_days": 365})], False),
     ("nuclear_offline", "How much US nuclear capacity is offline, and is that normal for the time of year?", [["NUC_STATUS.*"]],
      [("search_series", {"query": "nuclear capacity outage", "dataset": "NUC_STATUS"}),
       ("get_latest", {"series_ids": ["NUC_STATUS.OUT.US.D", "NUC_STATUS.OUT_PCT.US.D"]}),
@@ -275,8 +282,9 @@ class ExcelReproduces(Evaluator[str, DeskAnswer]):
         # (and a reading of EIA's outlook: each edition's figure by ES.Value on its month, the revisions worked out)
         # (and a reading of air travel: the days of its three weeks by ES.Value, the averages and changes worked out)
         # (and a reading of Hormuz traffic: each count by ES.Value, the mean of 2022 by ES.Stats, the rest worked out)
-        covered = sum(k in ("curve", "crack", "positioning", "evidence", "balance", "record", "eia_outlook", "air_travel", "hormuz_traffic")
-                      for k in kinds)
+        # (and the two readings of idea 504: every country's figure by ES.Value; a part, its total, and the rest worked out)
+        covered = sum(k in ("curve", "crack", "positioning", "evidence", "balance", "record", "eia_outlook", "air_travel", "hormuz_traffic",
+                            "storage_rank", "part_of_total") for k in kinds)
         covered += sum(excel.survey_sheets_owed(r) for r in ctx.output.readings if r.key.startswith("survey:"))
         covered += sum((r.request or {}).get("tool") in excel.FUNCTIONS for r in ctx.output.readings if not r.hypothetical)
         covered += sum(r.key.startswith(("percentile:", "history:")) and not r.series_ids[0].endswith(".Q")

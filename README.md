@@ -50,13 +50,13 @@ Known limits of the wording checks are tracked; the tick says that the numbers w
 
 ## Latest results
 
-The suite asks 56 questions and applies eight evaluators to each (448 assertions). The evaluators are described
+The suite asks 58 questions and applies eight evaluators to each (464 assertions). The evaluators are described
 in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#evaluation).
 
 | Run | Assertions | What it shows |
 |---|---|---|
-| scripted model, frozen data (`--source fixture`) | **448/448** (56 questions), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
-| scripted model, validator off (`--no-guard`) | **444/448** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
+| scripted model, frozen data (`--source fixture`) | **464/464** (58 questions), answers equal `results/golden.json` | tools, arithmetic, validator and evaluators agree with the recorded answers; no lake, no key, no cost. Runs in GitHub Actions on every push |
+| scripted model, validator off (`--no-guard`) | **460/464** | the control: one case misquotes a price by 5% on purpose and one calls a backwardated curve contango. With the validator on, the run rejects both and retries; with it off, `Grounded`, `ExcelReproduces`, `SummaryTraceable` and `DirectionRight` fail them. A green run means something |
 | `anthropic:claude-haiku-5-5`, live lake | **448/448, 7 retries in 7 of 56 questions** | the last release run with a live step (30 Dec 2026, 23:44 UTC, `590352c`, a reading of traffic through the Strait of Hormuz: asked whether tanker traffic there is normal, the live answer had opened with IMF PortWatch's zero tankers of one day and given no level; now code sets UKMTO's corroborated count of its newest week first, PortWatch's count of the same seven days beside it, and PortWatch's average of 2022 as the level to measure against, with each count in percent of it; an answer about Hormuz opens with UKMTO's count and gives that level with its year, a figure stands with the count it is of, and code adds that ships are not barrels; one question joined the suite (56); passed on the first live run, 73 facts read from the data by the validator, $0.077). |
 
 Every earlier run, release, correction and failure is in [docs/HISTORY.md](docs/HISTORY.md).

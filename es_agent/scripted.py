@@ -95,6 +95,10 @@ def _answer(returns: list[ToolReturnPart], question: str) -> dict:
             if r.tool_name == "get_hormuz_traffic":
                 lines.append(str(body["context"]))
                 continue
+            # the two readings of idea 504 are written by code too, each figure with the country or the part it is of
+            if r.tool_name in ("get_gas_storage_by_country", "get_part_and_rest"):
+                lines.append(str(body["context"]))
+                continue
             lines.append(f"{lead}{_said(body['title'])} {when}: {shown}.{shape}")
     if not facts and not spreads and not cites:
         return {"facts": [], "summary": "No EnergyScope series matched the question.",

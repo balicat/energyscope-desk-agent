@@ -96,6 +96,11 @@ How to work
   get_hormuz_traffic (transits of the Strait of Hormuz: UKMTO's count of its newest week, PortWatch's count of the
   same seven days, and the level of 2022 to measure against): the first call for any question about traffic
   through Hormuz.
+  get_gas_storage_by_country (every EU country's gas storage on one day, ranked by how full it is and by how much
+  gas it holds): the first call for any question that ranks countries' gas storage or asks which has the least or
+  the most. get_part_and_rest (a part, the total it belongs to and the rest, which is the total less the part,
+  over the same two reports): the first call for any question that sets a part against "the rest" or against its
+  total, as one basin's rig count against the rest of the country.
   Each returns a reading with a key. List every key you used in cites; quote the reading's values in the summary.
 - Three kinds of question are the ones the server's patterns were written for. For them read get_signals (what
   fires now) and get_forming (what is one condition short, and how far off) first, with the series you need,
@@ -221,10 +226,17 @@ Benchmarks (use these IDs directly; no search is needed for them)
 - Gasoline: Gulf Coast spot PET.EER_EPMRU_PF4_RGC_DPG.D; RBOB front-month future NYMEX.RBOB.M1.D
 - Distillate: New York Harbor heating oil spot PET.EER_EPD2F_PF4_Y35NY_DPG.D; ULSD front-month future NYMEX.HO.M1.D;
   ICE gasoil front month ICE.GASOIL.M1.D (dollars per tonne)
-- Natural gas: Henry Hub spot NG.RNGWHHD.D; EU gas storage fullness AGSI.EU.FULL_PCT.D
+- Natural gas: Henry Hub spot NG.RNGWHHD.D; EU gas storage fullness AGSI.EU.FULL_PCT.D. By country:
+  AGSI.<CC>.FULL_PCT.D (percent full) and AGSI.<CC>.STORAGE_TWH.D (gas held, TWh), CC the two-letter country code.
+  To say which countries have the least or the most, or where one stands among the others, call
+  get_gas_storage_by_country: never rank a few countries you picked yourself. How full a store is and how much gas
+  it holds are two rankings: "the least gas" is the gas held, "the least full" is the percent; say which you give.
 - US weekly: commercial crude stocks PET.WCESTUS1.W; Cushing stocks PET.W_EPC0_SAX_YCUOK_MBBL.W; gasoline stocks
   PET.WGTSTUS1.W; distillate stocks PET.WDISTUS1.W; refinery utilisation PET.WPULEUS3.W; crude production PET.WCRFPUS2.W
-- Other: US rig count BH.United_States.Total.W; tanker freight proxy SHIP.BWET.D
+- Other: US rig count BH.United_States.Total.W; tanker freight proxy SHIP.BWET.D. A basin or a kind of rig is a
+  part of that total (BH.United_States.Permian.W, BH.United_States.Oil.W). To set a part against the rest, call
+  get_part_and_rest: never set it against the total, which includes it. Give the rest's change in the summary
+  and call it the rest.
 - Strait of Hormuz: tanker transits counted from the positions ships broadcast PORTWATCH.HORMUZ.TANKERS.D, and all
   vessels PORTWATCH.HORMUZ.TRANSITS.D; UKMTO's corroborated transits, which count ship reports too, all vessels by
   day UKMTO.HORMUZ.TOTAL.D and tankers by week UKMTO.HORMUZ.TANKERS.W. A tanker that goes dark (its AIS switched
@@ -572,6 +584,40 @@ def get_hormuz_traffic(ctx: RunContext[Deps]) -> Reading:
     return _keep(ctx, readings.hormuz_traffic(ctx.deps.source),
                  "IMF PortWatch's counts at the Strait of Hormuz lack the year 2022, or no count of the last sixteen days "
                  "is in the data.")
+
+
+@agent.tool
+def get_gas_storage_by_country(ctx: RunContext[Deps]) -> Reading:
+    """EU gas storage by country on one day (GIE's AGSI+): every EU country that has storage in the data, how full
+    its storage is (percent) and how much gas it holds (TWh), ranked both ways by code, with the EU as a whole
+    beside them. Use for 'which EU countries have the least gas in storage', 'which country's storage is fullest',
+    'how does Germany's storage compare with the others'. The ranking is of every country, so never say "of the
+    countries checked". Two rankings: by how full, and by the gas held. "The least gas" and "the smallest stores"
+    are the gas held in TWh; "the least full" is the percent. Say which one you give, and give each figure with its
+    own country's name. A country with little storage can be nearly full and hold little gas."""
+    _emit(ctx, "get_gas_storage_by_country", {})
+    return _keep(ctx, readings.gas_storage_by_country(ctx.deps.source),
+                 "The EU's gas storage figure of the last ten days is not in the data, or fewer than five countries have "
+                 "both figures on its day.")
+
+
+@agent.tool
+def get_part_and_rest(ctx: RunContext[Deps], series_id: str, lookback_days: int = 365) -> Reading:
+    """A part against the rest of its total: the part (a basin's or a kind's rig count, as BH.United_States.Permian.W),
+    the total it belongs to and the rest (the total less the part, worked out by code), each on the part's latest
+    report and its change over lookback_days on the same two reports, and the part's share of the total. Use for
+    'is the Permian holding up better than the rest', 'is oil drilling falling faster than everything else'. Pass
+    the series of the PART. Never compare a part with its total: the total includes the part. Give the rest's
+    change in the summary and call it the rest. Baker Hughes rig counts only (BH.<area>.<line>.W)."""
+    _emit(ctx, "get_part_and_rest", {"series_id": series_id, "lookback_days": lookback_days})
+    if readings.total_of(series_id) is None:
+        raise ModelRetry(f"{series_id} is not a part of a total that code knows. Parts are the lines of a Baker Hughes area, "
+                         "as BH.United_States.Permian.W; the total itself (BH.United_States.Total.W) is not a part.")
+    return _keep(ctx, readings.part_and_rest(ctx.deps.source, series_id, lookback_days),
+                 f"{series_id} or its total lacks a report on one of the two dates (the part's latest report must be the "
+                 "total's latest, and the earlier one the lookback away), the part is the whole total so there is no rest, "
+                 "the lookback is under seven days, or two of the reading's figures are equal by chance and its sentences could "
+                 "not be told apart: try another lookback.")
 
 
 @agent.tool
@@ -1271,6 +1317,16 @@ def _grounded(ctx: RunContext[Deps], answer: DeskAnswer) -> DeskAnswer:
         "\n".join(line for line in str(ctx.prompt or "").splitlines() if not line.startswith("A: "))))
     if opening:
         problems.append(opening)
+    # An answer that cites a part against the rest of its total says in its summary how the rest moved (idea 504)
+    rest = prose.rest_owed(answer)
+    if rest:
+        problems.append(rest)
+    # ... and its opening "Yes", "No" or "Not" is the verdict the two changes bear, where the question asks which of the
+    # two stands better (the tester's O1: four paid answers opened "Not ..." and then said the part rose faster)
+    verdict = prose.part_rest_opening(answer, memory.new_question(
+        "\n".join(line for line in str(ctx.prompt or "").splitlines() if not line.startswith("A: "))))
+    if verdict:
+        problems.append(verdict)
     # An answer that is the arbitrage reading and nothing else opens with what that reading cannot say (question 064
     # of the adviser's review opened with a verdict and gave the limits after; readings.ARB_LIMIT)
     if not prose.arbitrage_limit_first(answer):

@@ -3188,9 +3188,9 @@ def _taken27(name, sid, tool="get_eia_outlook"):
 _took27 = {n: _taken27(n, "STEO_EDITIONS.BREPUUS.2027.M") for n in _tools27}
 _took27 = {n: v for n, v in _took27.items() if v is not None}
 checks.append(("every tool that takes a series refuses an ID of the outlook's editions and points to the outlook's own tool, in small letters too; a series of another dataset is read as before",
-               len(_took27) == 23 and set(_took27.values()) == {"sent on"} and {"get_latest", "get_change", "get_history", "get_changes", "describe_series"} <= set(_took27)
+               len(_took27) == 24 and set(_took27.values()) == {"sent on"} and {"get_latest", "get_change", "get_history", "get_changes", "describe_series"} <= set(_took27)
                and _taken27("get_latest", "steo_editions.brepuus.2027.m") == "sent on" and _taken27("get_latest", "PET.RBRTE.D") == "ran"
-               and _taken27("get_latest", "STEO.BREPUUS.M") != "sent on" and len(_tools27) == 48,
+               and _taken27("get_latest", "STEO.BREPUUS.M") != "sent on" and len(_tools27) == 50,
                str((len(_tools27), {n: v for n, v in _took27.items() if v != "sent on"}))))
 # no search finds one: the frozen source (which holds six of these series) and a small lake
 _fx_ids27 = [i for i in source._meta if i.startswith("STEO_EDITIONS.")]
@@ -3331,7 +3331,7 @@ checks.append(("the tool gives that reading and says in plain words when there i
                and all(_sent_to(n, "TSA.PASSENGERS.D", "get_air_travel") and _sent_to(n, "tsa.passengers.d", "get_air_travel")
                        and _sent_to(n, "STEO_EDITIONS.BREPUUS.2027.M", "get_eia_outlook") and not _sent_to(n, "PET.RWTC.D", "get_air_travel") for n in _took27)
                and list(_src.READ_BY_ID_ONLY) == ["STEO_EDITIONS", "TSA"] and [v[0] for v in _src.READ_BY_ID_ONLY.values()] == ["get_eia_outlook", "get_air_travel"]
-               and all(v[0] in _tools27 for v in _src.READ_BY_ID_ONLY.values()) and "TSA" not in _src.DATASETS and len(_tools27) == 48,
+               and all(v[0] in _tools27 for v in _src.READ_BY_ID_ONLY.values()) and "TSA" not in _src.DATASETS and len(_tools27) == 50,
                str((_none_air, len(_tools27), [n for n in _took27 if not _sent_to(n, "TSA.PASSENGERS.D", "get_air_travel")]))))
 # A problem that stands in a CAVEAT: the send-back says so, and the kept draft holds its caveats (the paid check of
 # 27 Dec 2026: "the two years compared" in a caveat, the model rewrote its summary four times, the question ran out,
@@ -5012,6 +5012,483 @@ checks.append(("on the frozen data, which ends before UKMTO's record starts, it 
                and abs(_fx42.values["portwatch_2022_a_day"] - 93.528767) < 1e-6 and abs(_fx42.values["portwatch_2022_tankers_a_day"] - 57.726027) < 1e-6
                and [_xl40.problems(s, source) for s in _xl40.for_reading(_fx42, source)] == [[]], str(_fx42 and _fx42.context[:200])))
 checks.append(("nothing in section 42 raised an error where a reading, a tool's answer or a sheet was expected", not _raised27[_raised_before42:], str(_raised27[_raised_before42:])[:400]))
+
+# ---- 43. A group ranked, and a part against the rest of its total (idea 504, 31 Dec 2026) ---------------------------
+# The adviser's answer review, questions 078 and 089: "Slovakia has the least gas in storage of the EU countries
+# checked" (five of eighteen, and by how full where the question was how much), and the Permian set against a US
+# total that includes it. Two readings made by code: every EU country on one day, ranked both ways; a part, its
+# total and the rest.
+_raised_before43 = len(_raised27)
+import re as _re43  # noqa: E402
+_D43 = _dt.date(2026, 11, 19)
+_TABLE43 = {"DE": (50.0, 100.0), "FR": (70.0, 80.0), "IT": (80.0, 150.0), "SE": (90.0, 0.5), "SK": (30.0, 12.0), "PT": (95.0, 3.0)}
+
+
+class _Gs43:
+    """Gas storage written by hand: country code -> (percent full, TWh held) on one day. `absent`: countries that have
+    the two series and no figure on that day."""
+    def __init__(self, table=None, day=_D43, absent=(), eu=(60.0, 500.0)):
+        self.rows = {}
+        for code, (full, held) in {**(_TABLE43 if table is None else table), "EU": eu}.items():
+            self.rows[f"AGSI.{code}.FULL_PCT.D"] = [(day - _dt.timedelta(days=1), full + 1.0), (day, full)]
+            self.rows[f"AGSI.{code}.STORAGE_TWH.D"] = [(day - _dt.timedelta(days=1), held + 1.0), (day, held)]
+        for code in absent:
+            self.rows[f"AGSI.{code}.FULL_PCT.D"] = [(day - _dt.timedelta(days=1), 40.0)]
+            self.rows[f"AGSI.{code}.STORAGE_TWH.D"] = [(day - _dt.timedelta(days=1), 9.0)]
+
+    def history(self, sid, start=None):
+        return [(d, v) for d, v in self.rows.get(sid, []) if start is None or d >= start]
+
+    def meta(self, sid):
+        return _Hit(series_id=sid, name=sid, units="percent" if "FULL_PCT" in sid else "TWh", frequency="D") if sid in self.rows else None
+
+    def action(self, name, body):
+        return {}
+
+
+_gs43 = _made27(lambda: _rd.gas_storage_by_country(_Gs43()))
+_gv43 = _gs43.values if _gs43 else {}
+_gt43 = _gs43.context if _gs43 else ""
+checks.append(("EU gas storage by country: every country on the EU's latest day, ranked by how full and by the gas held, the EU beside them, each figure with its unit",
+               _gs43 is not None and _gs43.key == "storage_rank:eu" and _gs43.period == _D43 and _gv43.get("countries_count") == 6.0
+               and [k for k in _gv43 if k.startswith("full_pct.")] == ["full_pct.EU"] + [f"full_pct.{c}" for c in ("SK", "DE", "FR", "IT", "SE", "PT")]
+               and [k for k in _gv43 if k.startswith("twh.")] == ["twh.EU"] + [f"twh.{c}" for c in ("SE", "PT", "SK", "FR", "DE", "IT")]
+               and all(_gv43[f"full_pct.{c}"] == f and _gv43[f"twh.{c}"] == h for c, (f, h) in {**_TABLE43, "EU": (60.0, 500.0)}.items())
+               and _gs43.value_units == {k: ("1" if k == "countries_count" else "percent" if k.startswith("full_pct.") else "TWh") for k in _gv43}
+               and _gs43.series_ids[0] == "AGSI.EU.FULL_PCT.D" and len(_gs43.series_ids) == 14 and ";" not in _gs43.title,
+               str(_gv43)[:300]))
+checks.append(("its text names the five least full and the three fullest, the three smallest and the three largest stores, the EU as a whole, and says that how full "
+               "is not how much",
+               all(s in _gt43 for s in (
+                   "Of the 6 EU countries with gas storage in the data, the least full on 2026-11-19 were Slovakia (30.00%), Germany (50.00%), France (70.00%), "
+                   "Italy (80.00%) and Sweden (90.00%)", "the fullest were Portugal (95.00%), Sweden (90.00%) and Italy (80.00%)", "The EU as a whole was 60.00% full.",
+                   "the smallest stores were Sweden (0.50 TWh), Portugal (3.00 TWh) and Slovakia (12.00 TWh)",
+                   "the largest Italy (150.00 TWh), Germany (100.00 TWh) and France (80.00 TWh)", "the EU as a whole held 500.00 TWh",
+                   "How full a country's storage is says nothing of how much gas it holds.")) and "No figure for that day" not in _gt43, _gt43[:400]))
+_old43 = _rd.gas_storage_by_country(_Gs43(day=_dt.date(2026, 11, 9)))
+_abs43 = _made27(lambda: _rd.gas_storage_by_country(_Gs43(absent=("ES", "NL"))))
+_noeu43, _noday43, _ie43 = _Gs43(), _Gs43(), _Gs43()
+_ie43.rows["AGSI.IE.FULL_PCT.D"], _ie43.rows["AGSI.IE.STORAGE_TWH.D"] = [(_dt.date(2016, 1, 1), 40.0)], [(_dt.date(2016, 1, 1), 9.0)]
+del _noeu43.rows["AGSI.EU.STORAGE_TWH.D"]
+_noday43.rows["AGSI.EU.STORAGE_TWH.D"] = _noday43.rows["AGSI.EU.STORAGE_TWH.D"][:1]     # the series is there, the day is not
+checks.append(("no ranking of fewer than five countries, none on an EU figure more than ten days old, none without the EU's gas held; a country with the series and no "
+               "figure that day is named and not ranked; the key rebuilds the reading and no other key does",
+               _rd.gas_storage_by_country(_Gs43(table={c: _TABLE43[c] for c in ("DE", "FR", "IT", "SE")})) is None and _old43 is None
+               and _rd.gas_storage_by_country(_noeu43) is None and _rd.gas_storage_by_country(_noday43) is None
+               and _abs43 is not None and _abs43.values["countries_count"] == 6.0 and _abs43.context.endswith(" No figure for that day: Spain, the Netherlands.")
+               and not any(k.endswith((".ES", ".NL")) for k in _abs43.values)
+               # a series whose last figure is years old is not a missing day (Ireland's is of 2016)
+               and "No figure for that day" not in (_rd.gas_storage_by_country(_ie43) or _gs43).context
+               and _rd.compute(_Gs43(), "storage_rank:eu") == _gs43 and _rd.compute(_Gs43(), "storage_rank:world") is None, str(_abs43 and _abs43.context[-80:])))
+_gsheet43 = _made27(lambda: _xl40.for_reading(_gs43, _Gs43())) or []
+_gbent43 = _gs43.model_copy(update={"values": dict(_gv43, **{"full_pct.SK": 31.0})}) if _gs43 else None
+checks.append(("its sheet: the EU's two figures and every country's two by ES.Value on the reading's day, in the reading's order, and the count; a bent value is seen",
+               len(_gsheet43) == 1 and _xl40.problems(_gsheet43[0], _Gs43()) == [] and len(_gsheet43[0].rows) == 15
+               and _gsheet43[0].rows[0].formula == '=ES.Value("AGSI.EU.FULL_PCT.D","2026-11-19")'
+               and _gsheet43[0].rows[1].formula == '=ES.Value("AGSI.SK.FULL_PCT.D","2026-11-19")' and _gsheet43[0].rows[1].label.startswith("1. Slovakia")
+               and _gsheet43[0].rows[9].formula == '=ES.Value("AGSI.SE.STORAGE_TWH.D","2026-11-19")'
+               and sorted(r.value for r in _gsheet43[0].rows) == sorted(_gv43.values())
+               and _gbent43 is not None and any(_xl40.problems(s, _Gs43()) for s in _xl40.for_reading(_gbent43, _Gs43())),
+               str([(r.label, r.formula) for r in (_gsheet43[0].rows[:3] if _gsheet43 else [])])))
+_sr43 = lambda s: _prose_b._storage_rank_problems(DeskAnswer(summary=s, facts=[], readings=[_gs43]), s)  # noqa: E731
+_srt43 = [_gt43,
+          "Slovakia is the least full, at 30.00%, and Sweden holds the least gas, 0.50 TWh.",
+          "The least full were Slovakia (30.00%), Germany (50.00%) and France (70.00%).",
+          "The fullest was Portugal at 95.00%, then Sweden at 90.00%; the EU as a whole was 60.00% full.",
+          "By the gas held, the smallest stores were Sweden (0.50 TWh) and Portugal (3.00 TWh), and the largest was Italy (150.00 TWh).",
+          "Sweden holds the least gas, 0.50 TWh, far less than Italy (150.00 TWh).",
+          "At 30.00%, Slovakia has the least full storage in the EU.",
+          "Storage was 30.00% full in Slovakia and 50.00% in Germany.",
+          "France is among the least full, at 70.00%.",
+          "The EU held 500.00 TWh on 2026-11-19, 60.00% of capacity.",
+          "Slovakia's storage is 30.00% full, but it holds 12.00 TWh, more than Sweden (0.50 TWh).",
+          "The least full were Slovakia and Germany and the fullest Portugal.",
+          "Slovakia's storage is the least full in the EU, while Portugal is the fullest.",
+          "Italy has the largest store (150.00 TWh) and Sweden the smallest (0.50 TWh).",
+          "German storage is 50.00% full and Swedish storage 90.00%.",
+          "Of the 6 EU countries ranked, Germany is second from the bottom.",
+          # as the live model wrote them (the paid check of 31 Dec 2026): a place in the ranking, the short form, the EU as where the others are
+          "On 2026-11-19 France's gas storage was 70.00% full, the third least full of the 6 EU countries with storage in the data.",
+          "Germany's 50.00% full is second-lowest by fullness, while Italy holds the most gas at 150.00 TWh.",
+          "Ranked by the gas held, Germany was the second largest store at 100.00 TWh, behind Italy at 150.00 TWh.",
+          "By gas held, Sweden holds the least at 0.50 TWh, and Italy the most at 150.00 TWh.",
+          "Portugal's storage was the fullest in the EU at 95.00% full, while Slovakia's was the least full at 30.00%.",
+          "Storage in the EU was 60.00% full on 2026-11-19.",
+          "By the gas held it ranks second, with 100.00 TWh, behind Italy's 150.00 TWh.",
+          # the tester's early word on 76d02bc, and the third paid check: names first and figures after, a place of its own, the EU as an adjective,
+          # and a ranking in other words
+          "Portugal, Sweden and Italy are the fullest, at 95.00%, 90.00% and 80.00%.",
+          "Germany, at 50.00%, is the second least full, and France, at 70.00%, the third.",
+          "Portugal was the fullest EU gas store at 95.00% full, and Slovakia was the emptiest by fullness at 30.00% full, against 60.00% for the EU as a whole.",
+          "EU gas storage was 60.00% full on 2026-11-19.",
+          "Across the EU, storage stood at 60.00%.",
+          "Germany was 50.00% full, below the EU's 60.00%, and it holds a fifth of the EU's 500.00 TWh.",
+          # the fifth paid check: the ranking's own measure, and a country it is denied of
+          "By gas held, Sweden has the smallest store at 0.50 TWh, so the emptiest by volume is Sweden, not Slovakia.",
+          # the fourth paid check: the country the ranked one comes after, and the EU's figure named after a list of countries
+          "By gas held it stores 100.00 TWh, the second largest after Italy (150.00 TWh), so its low fullness reflects a large store.",
+          "The smallest stores were Sweden (0.50 TWh), Portugal (3.00 TWh) and Slovakia (12.00 TWh), of 500.00 TWh held across the EU.",
+          "Germany's 100.00 TWh was the second largest after Italy's 150.00 TWh, out of 500.00 TWh held across the EU.",
+          "Slovakia is the least full at 30.00% and EU gas storage is at 60.00%.",
+          "Among EU countries the lowest figure, 30.00%, is Slovakia's.",
+          "Sweden's gas stocks are the lowest in the EU.",
+          "Sweden has less gas in storage than any other EU country.",
+          "It holds 100.00 TWh, against 150.00 TWh in Italy.",
+          "On the most recent day Slovakia was 30.00% full.",
+          # "the EU countries" are the group that is ranked, not the EU as a whole
+          "In Slovakia, the least full of the EU countries, storage is at 30.00%.",
+          "Slovakia is, among EU countries, at 30.00%."]
+_srf43 = [("Slovakia has the least gas in storage of the EU countries, at 30.00% full.", 'says "least gas" of Slovakia'),     # the adviser's 078
+          ("The least full were Slovakia (50.00%) and Germany (30.00%).", "is the figure of Germany; the sentence says it of Slovakia"),
+          ("Germany is the least full, at 50.00%.", 'says "least full" of Germany'),
+          ("The least full store was at 30.00%.", "has to name the country it is of"),
+          ("Sweden is the fullest, at 90.00%.", 'says "fullest" of Sweden'),
+          ("Germany holds the most gas, 100.00 TWh.", 'says "holds the most" of Germany'),
+          ("The EU as a whole was 30.00% full.", "the sentence says it of the EU as a whole"),
+          ("Sweden holds 3.00 TWh.", "is the figure of Portugal; the sentence says it of Sweden"),
+          ("The smallest stores were Slovakia and Germany.", 'says "smallest stores"'),
+          ("Slovakia holds the least gas, 12.00 TWh.", 'says "holds the least" of Slovakia'),
+          ("The least full were Slovakia and Portugal and the fullest Germany.", "two rankings"),
+          ("Germany is the least full and Portugal holds the least gas.", "two rankings"),
+          ("Germany's storage is 30.00% full.", "is the figure of Slovakia; the sentence says it of Germany"),
+          ("France is the second least full, at 70.00%.", 'says "least full" of France'),                       # it is the third
+          ("Slovakia is the second least full, at 30.00%.", 'says "least full" of Slovakia'),                  # it is the first
+          ("Germany was the third largest store at 100.00 TWh.", 'says "largest store" of Germany'),           # it is the second
+          ("By gas held, Sweden holds the least at 0.50 TWh, and Germany the most at 100.00 TWh.", 'says "the most" of Germany'),
+          ("Storage in the EU was 30.00% full.", "the sentence says it of the EU as a whole"),
+          ("At 50.00%, Slovakia is the least full.", "is the figure of Germany; the sentence says it of Slovakia"),
+          ("Slovakia's gas stocks are the lowest in the EU.", 'says "lowest" of Slovakia'),                     # the adviser's 078 in other words
+          ("Slovakia has less gas in storage than any other EU country.", "By the gas held, the lowest is Sweden"),
+          ("Portugal, Sweden and Italy are the fullest, at 95.00%, 80.00% and 90.00%.", "Give each figure with its own country's name"),
+          ("Germany, at 50.00%, is the second least full, and France, at 70.00%, the fourth.", 'says "least full" of France'),
+          ("Portugal was the fullest EU gas store at 90.00% full.", "is the figure of Sweden; the sentence says it of Portugal"),
+          ("EU gas storage was 30.00% full.", "the sentence says it of the EU as a whole"),
+          ("Across the EU, storage stood at 30.00%.", "the sentence says it of the EU as a whole"),
+          ("Germany was 50.00% full, below the EU's 70.00%.", "the sentence says it of the EU as a whole"),
+          ("The emptiest by volume is Slovakia, not Sweden.", 'says "emptiest" of Slovakia'),
+          ("The emptiest by fullness is Sweden, not Slovakia.", 'says "emptiest" of Sweden'),
+          ("The smallest stores were Sweden (0.50 TWh) and Portugal (3.00 TWh), of 150.00 TWh held across the EU.", "the sentence says it of the EU as a whole"),
+          ("It holds 100.00 TWh, against 100.00 TWh in Italy.", "is the figure of Germany; the sentence says it of Italy")]
+checks.append(("a country's figure stands with that country's name, and a ranking names the countries at that end by the measure its words say: forty-one true sentences "
+               "pass, thirty-one false ones are refused for their reason (the first is the adviser's 078)",
+               all(_sr43(s) == [] for s in _srt43) and all(any(why in p for p in _sr43(s)) for s, why in _srf43)
+               and _prose_b._storage_rank_problems(DeskAnswer(summary="Germany is the least full.", facts=[], readings=[live]), "Germany is the least full.") == [],
+               str([s for s in _srt43 if _sr43(s)] + [(s, _sr43(s)) for s, why in _srf43 if not any(why in p for p in _sr43(s))])[:500]))
+checks.append(("the names a sentence may write a country with cover every EU country the reading knows, each under its own name",
+               set(_prose_b._COUNTRY_FORMS) == set(_rd.EU_COUNTRIES) and all(_prose_b.COUNTRY_WORDS[c].search(n) for c, n in _rd.EU_COUNTRIES.items())
+               and all(sum(bool(w.search(n)) for w in _prose_b.COUNTRY_WORDS.values()) == 1 for n in _rd.EU_COUNTRIES.values()), ""))
+
+
+class _Pr43:
+    """A part and its total written by hand, weekly: (part, total) up to the earlier report, then (part, total)."""
+    def __init__(self, before=(100.0, 300.0), now=(120.0, 340.0), part="BH.United_States.Permian.W"):
+        d0, weeks = _dt.date(2025, 11, 14), [_dt.date(2025, 10, 3) + _dt.timedelta(days=7 * k) for k in range(59)]
+        self.rows = {part: [(d, before[0] if d <= d0 else now[0]) for d in weeks],
+                     _rd.total_of(part) or "BH.United_States.Total.W": [(d, before[1] if d <= d0 else now[1]) for d in weeks]}
+
+    def history(self, sid, start=None):
+        return [(d, v) for d, v in self.rows.get(sid, []) if start is None or d >= start]
+
+    def meta(self, sid):
+        return _Hit(series_id=sid, name=sid, units="Rigs", frequency="W") if sid in self.rows else None
+
+    def action(self, name, body):
+        return {}
+
+
+_P43 = "BH.United_States.Permian.W"
+_pr43 = _made27(lambda: _rd.part_and_rest(_Pr43(), _P43, 365))
+_pv43 = _pr43.values if _pr43 else {}
+_pt43 = _pr43.context if _pr43 else ""
+checks.append(("a part against the rest: the part, its total and the rest (the total less the part) on the same two reports, each change, each percent and the part's share",
+               _pr43 is not None and _pr43.key == f"part_of_total:{_P43}:365" and _pr43.period == _dt.date(2026, 11, 13) and _pr43.series_ids == [_P43, "BH.United_States.Total.W"]
+               and _near42(_pv43, {"part": 120.0, "part_before": 100.0, "part_change": 20.0, "part_change_pct": 20.0, "rest": 220.0, "rest_before": 200.0,
+                                   "rest_change": 20.0, "rest_change_pct": 10.0, "total": 340.0, "total_before": 300.0, "total_change": 40.0,
+                                   "total_change_pct": 13.333333, "part_share_pct": 35.294118, "part_share_pct_before": 33.333333, "lookback_days": 365.0,
+                                   "days_between": 364.0})
+               and _pr43.title == "Permian against the rest of the United States: the part, the rest and the total" and ";" not in _pr43.title
+               and _pt43.startswith("On 2026-11-13 Baker Hughes counted 120 Permian rigs of 340 in the United States; the rest of the United States had 220. "
+                                    "From 2025-11-14 to 2026-11-13 Permian rose by 20 (20.00%), the rest rose by 20 (10.00%) and the total rose by 40 (13.33%). "
+                                    "In percent Permian rose by more than the rest. Permian was 35.29% of the total on 2026-11-13, against 33.33% on 2025-11-14."),
+               str(_pr43 and (_pr43.period, _pt43, _pv43))[:700]))
+_verdict43 = {k: (_made27(lambda b=b, n=n: _rd.part_and_rest(_Pr43(before=b, now=n), _P43, 365)) or _pr43).context for k, (b, n) in {
+    "less": ((100.0, 300.0), (105.0, 345.0)), "apart": ((100.0, 300.0), (90.0, 330.0)), "fell less": ((100.0, 300.0), (95.0, 255.0)),
+    "fell more": ((100.0, 300.0), (60.0, 250.0)), "alike": ((100.0, 300.0), (110.0, 330.0)), "flat": ((100.0, 300.0), (100.0, 330.0))}.items()}
+checks.append(("which moved more is said by code, in percent: rose by less, fell by less, fell by more, alike, one up and one down, one unchanged (the frozen data "
+               "holds no fall: these are written by hand)",
+               "In percent Permian rose by less than the rest." in _verdict43["less"] and "Permian fell while the rest rose." in _verdict43["apart"]
+               and "In percent Permian fell by less than the rest." in _verdict43["fell less"] and "In percent Permian fell by more than the rest." in _verdict43["fell more"]
+               and "In percent Permian and the rest moved alike." in _verdict43["alike"] and "Permian did not change while the rest rose." in _verdict43["flat"]
+               and "Permian fell by 10 (10.00%), the rest rose by 40 (20.00%)" in _verdict43["apart"] and "Permian did not change, the rest rose by 30" in _verdict43["flat"],
+               str(_verdict43)[:500]))
+checks.append(("a part is a line of a Baker Hughes area and its total is that area's; the total itself, another dataset's series, a part larger than its total, and a "
+               "lookback under a week give no reading; the key rebuilds the reading",
+               _rd.total_of(_P43) == "BH.United_States.Total.W" and _rd.total_of("BH.Canada.Oil.W") == "BH.Canada.Total.W"
+               and _rd.total_of("BH.United_States.Total.W") is None and _rd.total_of("PET.WCESTUS1.W") is None and _rd.total_of("BH.Texas.Permian.W") is None
+               and _rd.part_and_rest(_Pr43(), "BH.United_States.Total.W", 365) is None and _rd.part_and_rest(_Pr43(now=(350.0, 340.0)), _P43, 365) is None
+               and _rd.part_and_rest(_Pr43(), _P43, 6) is None and _rd.part_and_rest(_Pr43(), "BH.United_States.Oil.W", 365) is None
+               and _pr43 is not None and _rd.compute(_Pr43(), _pr43.key) == _pr43, ""))
+def _refused_at43(src):
+    try:
+        _agent.get_part_and_rest(_ctx27(src), _P43, 365)
+    except _Retry as e:
+        return str(e)
+    return ""
+
+
+_stale43, _gap43 = _Pr43(), _Pr43()
+_stale43.rows[_P43] = _stale43.rows[_P43][:-3]                                                   # the part's last row is three weeks behind the total's
+for _s43 in list(_gap43.rows):                                                                  # no report within six weeks of a year back
+    _gap43.rows[_s43] = [(d, x) for d, x in _gap43.rows[_s43] if not _dt.date(2025, 10, 20) <= d <= _dt.date(2025, 12, 31)]
+checks.append(("no reading where there is no rest (the part is the whole total), where the part's last report is older than the total's, where the earlier report "
+               "is more than two weeks off the lookback, or where code's own sentences would be sent back by the answer check (a change equal to a level)",
+               _rd.part_and_rest(_Pr43(now=(340.0, 340.0)), _P43, 365) is None and _rd.part_and_rest(_stale43, _P43, 365) is None
+               and _rd.part_and_rest(_gap43, _P43, 365) is None and _rd.part_and_rest(_gap43, _P43, 28) is not None
+               and _rd.part_and_rest(_Pr43(before=(10.0, 300.0), now=(20.0, 320.0)), _P43, 365) is None
+               and "the part is the whole total so there is no rest" in (_made27(lambda: _refused_at43(_Pr43(now=(340.0, 340.0)))) or ""), ""))
+_psheet43 = _made27(lambda: _xl40.for_reading(_pr43, _Pr43())) or []
+_pbent43 = _pr43.model_copy(update={"values": dict(_pv43, rest=221.0)}) if _pr43 else None
+checks.append(("its sheet: the part and the total on the two reports by ES.Value, the rest and every change, percent and share worked out; a bent rest is seen",
+               len(_psheet43) == 1 and _xl40.problems(_psheet43[0], _Pr43()) == [] and len(_psheet43[0].rows) == 14
+               and [r.formula for r in _psheet43[0].rows[:6]] == [f'=ES.Value("{_P43}","2026-11-13")', f'=ES.Value("{_P43}","2025-11-14")',
+                                                                  '=ES.Value("BH.United_States.Total.W","2026-11-13")',
+                                                                  '=ES.Value("BH.United_States.Total.W","2025-11-14")', "=B3-B1", "=B4-B2"]
+               and {round(r.value, 6) for r in _psheet43[0].rows} >= {round(x, 6) for k, x in _pv43.items() if k not in ("lookback_days", "days_between")}
+               and _pbent43 is not None and any(_xl40.problems(s, _Pr43()) for s in _xl40.for_reading(_pbent43, _Pr43())),
+               str([(r.label, r.formula) for r in (_psheet43[0].rows[4:8] if _psheet43 else [])])))
+_pp43 = lambda s, facts=(): _prose_b._part_rest_problems(DeskAnswer(summary=s, facts=list(facts), readings=[_pr43]), s)  # noqa: E731
+_ppt43 = [_pt43,
+          "The Permian rose 20.00% on the year, against 10.00% for the rest of the United States.",
+          "Permian rigs rose by 20 to 120; the rest of the US rose by 20 to 220.",
+          "The Permian count rose 20.00% while rigs elsewhere rose 10.00%, and the US total rose 13.33%.",
+          "The Permian is 35.29% of the US total of 340 rigs.",
+          "Outside the Permian the count is 220, up 10.00%.",
+          "The US total rose by 40 (13.33%).",
+          "Excluding the Permian, the US count rose by 20 to 220; the Permian rose by 20 to 120.",
+          "Non-Permian rigs rose 10.00%, the Permian 20.00%.",
+          "Excluding the Permian, the US count rose 10.00%, against the Permian's 20.00%.",
+          # as the live model wrote it: the part's figures with "they" for its name, before the rest is named
+          "Over the year they rose, from 100 to 120 rigs (up 20.00%), while the rest of the United States rose by 20 rigs (10.00%) to 220.",
+          # the tester's early word: a figure handed on by "against", the share, and which moved more
+          "The Permian count rose 20.00% to 120 rigs, against a rise of 10.00% to 220 in the rest of the country.",
+          "Baker Hughes counted 120 Permian rigs against 100 a year earlier, a rise of 20.00%, while the rest of the United States rose by 10.00% (from 200 to 220 rigs).",
+          "The Permian's share of the total rose to 35.29% from 33.33%.",
+          "The Permian is 35.29% of the total, up from 33.33%.",
+          "The Permian is holding up better than the rest: it rose 20.00% and the rest rose 10.00%.",
+          "In percent the Permian rose faster than the rest.", "The rest lags the Permian.",
+          "The Permian is not falling faster than the rest.", "Is the Permian doing worse than the rest?",
+          "The rest of the United States, the total less Permian, went from 200 to 220 rigs.",
+          "The rest rose by more than 5 rigs."]
+_ppf43 = [("The Permian rose 20.00% on the year, against 13.33% for the rest of the United States.", "is the total's, which includes Permian"),   # the adviser's 089
+          ("The rest of the country rose by 40 rigs.", "is the total's, which includes Permian"),
+          ("The rest of the US has 340 rigs.", "is the total's, which includes Permian"),
+          ("The rest of the US has 120 rigs.", "is Permian's; the sentence says it of the rest"),
+          ("The Permian rose 10.00% and the rest rose 20.00%.", "is the figure of the rest; the sentence says it of Permian"),
+          ("The US count stands at 220 rigs.", "has to say it of the rest"),
+          ("The Permian rose 20.00% against 10.00%.", "has to say it of the rest"),
+          ("Excluding the Permian, the US count is 340.", "is the total's, which includes Permian"),
+          ("Non-Permian rigs number 120.", "is Permian's; the sentence says it of the rest"),
+          ("Outside the Permian, the US count rose 13.33%.", "is the total's, which includes Permian"),
+          ("The Permian count rose 20.00%, against a rise of 13.33% over the year in the rest of the country.", "is the total's, which includes Permian"),
+          ("The Permian rose by 20.00%, less than the rest, which rose by 10.00%.", 'says "less" of Permian'),            # the tester's M1
+          ("The rest rose by 10.00%, faster than the Permian.", 'says "faster" of the rest'),
+          ("The Permian lags the rest: the rest rose by 10.00%.", 'says "lags" of Permian'),
+          ("The Permian is holding up worse.", 'says "worse" of Permian'),
+          ("The rest makes up 35.29% of the total.", "is Permian's share of the total; the sentence says it of the rest"),
+          ("The Permian has 35.29% of the rest.", "is Permian's share of the total; the sentence says it of the rest"),
+          ("The Permian's share of the total fell to 35.29%.", "the sentence says it fell")]
+_other43 = [_Fact(series_id="PET.WCRIMUS2.W", name="US crude imports", units="Thousand Barrels per Day", latest_period=_dt.date(2026, 11, 13), latest_value=220.0)]
+checks.append(("the rest's figure is said of the rest, and the total's or the part's is not: twenty-two true sentences pass, eighteen false ones are refused for their reason "
+               "(the first is the adviser's 089); a figure of another series in a sentence about something else is left alone",
+               all(_pp43(s) == [] for s in _ppt43) and all(any(why in p for p in _pp43(s)) for s, why in _ppf43)
+               and _pp43("Crude imports were 220 thousand barrels a day.", _other43) == [] and _pp43("Crude imports were 220 thousand barrels a day.") != []
+               # ... and in a sentence about the rest it is still held: another series' 340 does not make the total's 340 the rest's
+               and _pp43("The rest of the US has 340 rigs.", [_other43[0].model_copy(update={"latest_value": 340.0})]) != [],
+               str([s for s in _ppt43 if _pp43(s)] + [(s, _pp43(s)) for s, why in _ppf43 if not any(why in p for p in _pp43(s))])[:500]))
+# where the count and the percent say different things, the sentence's own measure is read
+_cnt43 = _made27(lambda: _rd.part_and_rest(_Pr43(before=(100.0, 300.0), now=(130.0, 370.0)), _P43, 365))       # +30 (30%) against +40 (20%)
+_less43 = _made27(lambda: _rd.part_and_rest(_Pr43(before=(100.0, 300.0), now=(105.0, 345.0)), _P43, 365))
+_tl43 = "The rest of the United States, the total less Permian, went from 200 to 240 rigs."
+_cp43 = lambda s: _prose_b._part_rest_problems(DeskAnswer(summary=s, facts=[], readings=[_cnt43]), s)  # noqa: E731
+checks.append(("which moved more is read in percent, or in the count where the sentence says so: the rest added more rigs and the part rose by more in percent, "
+               "and each the other way round is refused; where one rose and one fell a word of size is not read",
+               _cnt43 is not None and _cp43("The rest added more rigs than the Permian.") == [] and _cp43("In absolute terms the rest rose by more.") == []
+               and _cp43("The Permian rose by more than the rest in percent.") == [] and _cp43("The Permian outpaced the rest.") == []
+               # as the live model wrote it (the fifth paid check, where one answer ran out of drafts): two measures in one sentence, each in its clause
+               and all(_cp43(s) == [] for s in (
+                   "The Permian's share of the US total edged up, so it is growing slightly faster in percentage terms but the rest still added more rigs in absolute terms.",
+                   "It depends on the measure. In percent, the Permian rose more: it rose 30.00% to 130 rigs, against 20.00% for the rest of the United States.",
+                   "In the count, the rest rose more, by 40 rigs against the Permian's 30, so the Permian's share of the US total edged up to 35.14% from 33.33%.",
+                   "In the count, the rest's rise is the larger: a rise of 40 rigs against the Permian's +30.",
+                   "In percent, the Permian's rise is the larger."))
+               and any('says "more" of Permian' in p for p in _cp43("In the count, the Permian rose more."))
+               # the tester's review of 16577c3. M1: a "not" is read where it stands, and "No," at the start denies nothing
+               and all(any(why in p for p in _cp43(s)) for s, why in (
+                   ("The Permian is not doing better than the rest in percent.", 'says "not better" of Permian'),
+                   ("No, the Permian is holding up worse than the rest.", 'says "worse" of Permian'),
+                   ("No, the Permian has lagged the rest of the US over the year.", 'says "lagged" of Permian'),
+                   ("The Permian is not holding up better than the rest in percentage terms: it rose 30.00%.", 'says "not better" of Permian'),
+                   ("The rest is not doing worse than the Permian.", 'says "not worse" of the rest'),
+                   ("The Permian was weaker than the rest.", 'says "weaker" of Permian'), ("The Permian trailed the rest.", 'says "trailed" of Permian'),
+                   ("The Permian was outpaced by the rest.", 'says "outpaced" of Permian'),
+                   ("The Permian rose 30.00%, compared with a rise of 20.00% in the rest, so it is holding up worse.", 'says "worse" of Permian'),
+                   # the tester's early word on bbb70c2. N1: "the Permian rig count" is the thing's name, not the measure
+                   ("The Permian rig count is not holding up better than the rest.", 'says "not better" of Permian'),
+                   ("The Permian rig count is holding up worse than the rest.", "In percent Permian rose by 30.00%"),
+                   ("No, the Permian rig count is lagging the rest.", 'says "lagging" of Permian'),
+                   # N3: six words after "not", the plain forms of the verbs, "no better"
+                   ("The Permian does not appear to be holding up better than the rest in percent.", 'says "not better" of Permian'),
+                   ("The Permian did not outperform the rest.", 'says "not outperform" of Permian'), ("The Permian did not outpace the rest.", 'says "not outpace"'),
+                   ("The rest outpaces the Permian.", 'says "outpaces" of the rest'), ("The Permian is no better than the rest.", 'says "not better" of Permian'),
+                   # O3: "behind", and "any" does not soften
+                   ("The Permian is behind the rest in percent.", 'says "behind" of Permian'), ("The Permian trails the rest.", 'says "trails" of Permian'),
+                   ("The Permian does not seem to have been holding up any better than the rest.", 'says "not better" of Permian')))
+               and all(_cp43(s) == [] for s in (
+                   "The Permian is not doing worse than the rest.", "The rest is not holding up better than the Permian.",
+                   # the tester's O2 and its two plants: "not" stops at "and" and "but"; a denied word of size is left alone
+                   "The Permian is not falling and is holding up better than the rest.", "The Permian is not shrinking but holding up better than the rest.",
+                   "The rest is not rising faster than the Permian.",
+                   "The Permian rig count is holding up better than the rest.", "Yes, the Permian rig count has risen faster than the rest.",
+                   "Permian's rig count did slightly better than the rest.", "The Permian is no worse than the rest.", "The Permian outpaces the rest.",
+                   "It is only a little ahead of the rest in percentage terms and the rest still added more rigs in absolute number.",
+                   "The Permian is not outperforming in a meaningful sense.", "The rest's rise was larger by number of rigs.",
+                   "The Permian is not much better than the rest.", "The Permian is not falling faster than the rest.",
+                   "The rest was weaker than the Permian.", "The rest trails the Permian.", "The rest was outpaced by the Permian.",
+                   # E1 to E6: a count named in another word's clause, the count in other words, "it" and no name, and words that are not of the two moves
+                   "The Permian grew faster, though the rest added more rigs.", "The rest's rise was larger in rig numbers.",
+                   "The rest rose faster in rig count terms.", "The Permian rose 30.00%, compared with a rise of 20.00% in the rest, so it is holding up better.",
+                   "The Permian rose 30.00%, a stronger showing.", "The rest rose more slowly.", "The rest had a more modest rise.",
+                   "The rest rose from a larger base.", "The rest is larger, at 240 rigs.", "The Permian has more rigs than a year ago, and so does the rest."))
+               # two changes that are alike to two decimals are not "faster"
+               and "says \"faster\"" in _prose_b._which_moved_more("The Permian rose faster.", {"part": list(_re43.finditer("Permian", "The Permian rose faster.")), "rest": []},
+                                                                 {"part_change": 10.0, "rest_change": 10.0, "part_change_pct": 10.004, "rest_change_pct": 10.001}, "Permian")
+               # each clause by its own measure: both halves of this are false, and reading either measure for the whole sentence would pass it
+               and any('says "faster" of Permian' in p for p in _cp43("The Permian grew faster in absolute terms, but the rest added more in percent."))
+               and any('says "larger" of the rest' in p for p in _cp43("In percent, the rest's rise is the larger."))
+               and any('says "faster" of the rest' in p for p in _cp43("The Permian's share edged up to 35.14%, though the rest grew faster in percent."))
+               # "the total less Permian" is the rest's own name, not a word of size: here the rest rose by more (20% against 5%)
+               and _less43 is not None and _prose_b._part_rest_problems(DeskAnswer(summary=_tl43, facts=[], readings=[_less43]), _tl43) == []
+               and any('says "more" of Permian' in p and "In the count itself Permian rose by 30 and the rest rose by 40" in p for p in _cp43("The Permian added more rigs than the rest."))
+               and any('says "more" of the rest' in p and "In percent Permian rose by 30.00% and the rest rose by 20.00%" in p for p in _cp43("The rest rose by more than the Permian."))
+               and any('says "outpaced" of the rest' in p for p in _cp43("The rest outpaced the Permian."))
+               and _prose_b._which_moved_more("The Permian fell faster than the rest.", {"part": list(_re43.finditer("Permian", "The Permian fell faster than the rest.")), "rest": []},
+                                              {"part_change": -10.0, "rest_change": 40.0, "part_change_pct": -10.0, "rest_change_pct": 20.0}, "Permian") == ""
+               and "says \"worse\"" in _prose_b._which_moved_more("The Permian did worse than the rest.", {"part": list(_re43.finditer("Permian", "The Permian did worse than the rest.")), "rest": []},
+                                                                {"part_change": 10.0, "rest_change": -40.0, "part_change_pct": 10.0, "rest_change_pct": -20.0}, "Permian"),
+               str(_cp43("The Permian added more rigs than the rest."))[:300]))
+# the tester's O1 (31 Dec 2026): the opening word is a verdict too. Four of thirty-four paid answers to this question opened "Not ..." or "No" and
+# then said the Permian rose faster. Here the Permian rose by 30 (30.00%) and the rest by 40 (20.00%).
+_Q43 = "Is the Permian rig count holding up better than the rest?"
+_po43 = lambda s, q=_Q43, r=None: _prose_b.part_rest_opening(DeskAnswer(summary=s, facts=[], readings=[r or _cnt43]), q)  # noqa: E731
+
+
+def _asked43(question, summary):
+    """The output check's word on this summary under this question, the Permian at +30 (30.00%) and the rest at +40 (20.00%)."""
+    ctx = _NS24(deps=_agent.Deps(source=_Pr43(before=(100.0, 300.0), now=(130.0, 370.0))), tool_call_id="t", prompt=question)
+    r = _agent.get_part_and_rest(ctx, _P43, 365)
+    try:
+        _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary=summary, caveats=[]))
+        return ""
+    except _Retry as e:
+        return str(e)
+
+
+_tail43 = " The Permian rose by 30 (30.00%) and the rest rose by 40 (20.00%)."
+_open43 = {s: _made27(lambda s=s: _asked43(_Q43, s + _tail43)) for s in ("Not by the year's measure.", "Yes, in percent.")}
+checks.append(("where the question asks which of the two stands better, the opening Yes, No or Not is the verdict the two changes bear: the four openings the live "
+               "model wrote are sent back; the count named in the opening, a softened opening, and an opening that is neither pass; under another question nothing is owed",
+               all('opens with "' in _po43(s) and "In percent Permian rose by 30.00% and the rest rose by 20.00%" in _po43(s) for s in (
+                   "Not by the year's measure: over the year the Permian rose 30.00% and the rest 20.00%.",
+                   "Not holding up better in the sense of outpacing: it rose slightly faster in percent than the rest.",
+                   "No, not in the last year: the Permian rose faster than the rest in percent terms.",
+                   "Not better, in the sense of a stronger rise: the Permian rose faster in percent.", "No. The Permian rose 30.00% and the rest 20.00%."))
+               and all(_po43(s) == "" for s in (
+                   "Yes, on a percentage basis: the Permian rose 30.00% and the rest 20.00%.", "Yes: it rose by more in percent.",
+                   "Not by the rig count: the rest added 40 rigs against 30.", "No, not in the count: the rest added more rigs.",
+                   "Not by much: 30.00% against 20.00%.", "Yes, narrowly.", "Partly. In percent yes, in the count no.", "The Permian rose 30.00%."))
+               and 'opens with "Yes"' in _po43("Yes, by the rig count: the Permian added 30 rigs.") and 'opens with "Yes"' in _po43("Yes.", "Is the Permian doing worse than the rest?")
+               and _po43("No, the Permian rose by more.", "Is the Permian doing worse than the rest?") == ""
+               and _po43("No. The Permian has 130 rigs.", "How many rigs does the Permian have?") == ""
+               and _po43("No. The Permian has 130 rigs.", None) == "" and _po43("Yes, the Permian has 130 rigs.", "Does the Permian have more than 100 rigs?") == ""
+               # the tester's early word on e10c632: two parts or two lookbacks in one answer, a question asked of the rest, a "No" that is no verdict
+               and _prose_b.part_rest_opening(DeskAnswer(summary="No.", facts=[], readings=[_cnt43, _less43.model_copy(update={"key": _less43.key[:-3] + "730"})]), _Q43) == ""
+               and _po43("No.", "Has the rest of the US held up better than the Permian?") == "" and _po43("Yes.", "Is the rest of the country lagging the Permian on rigs?") == ""
+               and _po43("No clear winner: in percent the Permian, in the count the rest.") == "" and _po43("No single measure settles it.") == ""
+               and all('opens with "No"' in _po43(s) for s in ("No, the Permian rose 30.00%.", "No: it rose 30.00%.", "No", "No it did not.", "No, not over the year."))
+               # where the rest did better (5% against 20%), "No" is right and "Yes" is not
+               and _po43("No, the rest rose by more.", _Q43, _less43) == "" and 'opens with "Yes"' in _po43("Yes, the Permian rose 5.00%.", _Q43, _less43)
+               and _prose_b.part_rest_opening(DeskAnswer(summary="No. WTI fell.", facts=[], readings=[live]), _Q43) == ""
+               and 'opens with "Not"' in (_open43["Not by the year's measure."] or "") and _open43["Yes, in percent."] == "",
+               str({k: (v or "")[:160] for k, v in _open43.items()}) + " | " + _po43("Not by the rig count: the rest added 40 rigs against 30.")[:200]))
+_ro43 = lambda s, r=None: _prose_b.rest_owed(DeskAnswer(summary=s, facts=[], readings=[r or _pr43]))  # noqa: E731
+_flat43 = _made27(lambda: _rd.part_and_rest(_Pr43(before=(100.0, 300.0), now=(110.0, 310.0)), _P43, 365))
+checks.append(("an answer that cites the reading says in its summary how the rest moved, one of the rest's figures in a sentence that calls it the rest; where the rest "
+               "did not change, saying so is enough; an answer without the reading owes nothing",
+               _ro43(_pt43) == "" and _ro43("The Permian rose 20.00% on the year, against 10.00% for the rest of the United States.") == ""
+               and _ro43("Rigs outside the Permian number 220.") == ""
+               and all("Say in the summary how the rest moved: the total less Permian was 220 and rose by 20 (10.00%)" in _ro43(s) for s in (
+                   "The Permian rose 20.00% on the year, against 13.33% for the US total.", "The Permian rose by 20 rigs to 120.",
+                   "The Permian rose 20.00%. The rest was not computed.", "The Permian rose 20.00%; the figure 10.00% is another matter."))
+               and _flat43 is not None and _flat43.values["rest_change"] == 0 and _ro43("The Permian rose 10.00% while the rest was unchanged.", _flat43) == ""
+               and "did not change" in _ro43("The Permian rose 10.00%.", _flat43) and _ro43("The Permian rose 10.00% while the US was unchanged.", _flat43) != ""
+               and _prose_b.rest_owed(DeskAnswer(summary="WTI rose.", facts=[], readings=[live])) == "",
+               _ro43("The Permian rose by 20 rigs to 120.")[:200]))
+
+
+def _answer43(src, call, summary):
+    """What the output check says to an answer from one of the two readings with this summary."""
+    ctx = _ctx27(src)
+    r = call(ctx)
+    try:
+        return "", _agent.grounded(ctx, DeskAnswer(facts=[], cites=[r.key], summary=summary, caveats=["A caveat of the model's."]))
+    except _Retry as e:
+        return str(e), None
+
+
+_pcall43 = lambda ctx: _agent.get_part_and_rest(ctx, _P43, 365)  # noqa: E731
+_pok43, _ = _made27(lambda: _answer43(_Pr43(), _pcall43, _pt43)) or ("raised", None)
+_pno43, _ = _made27(lambda: _answer43(_Pr43(), _pcall43, "The Permian rose 20.00% on the year, against 13.33% for the US total.")) or ("raised", None)
+_pfalse43, _ = _made27(lambda: _answer43(_Pr43(), _pcall43, "The Permian rose 20.00% on the year, against 13.33% for the rest of the United States.")) or ("raised", None)
+_gok43, _ = _made27(lambda: _answer43(_Gs43(), _agent.get_gas_storage_by_country, _gt43)) or ("raised", None)
+_gno43, _ = _made27(lambda: _answer43(_Gs43(), _agent.get_gas_storage_by_country, "Slovakia has the least gas in storage of the EU countries, at 30.00% full.")) or ("raised", None)
+
+
+def _refused43(sid):
+    try:
+        _agent.get_part_and_rest(_ctx27(_Pr43()), sid, 365)
+    except _Retry as e:
+        return str(e)
+    return ""
+
+
+checks.append(("the output check: each reading's own text passes as a summary; the part against the total is sent back for the rest, the total's figure said of the rest "
+               "is refused, and the least gas said of the least full country is refused; the tool refuses a series that is no part of a total, in plain words",
+               _pok43 == "" and _gok43 == "" and "Say in the summary how the rest moved" in _pno43 and "is the total's, which includes Permian" in _pfalse43
+               and 'says "least gas" of Slovakia' in _gno43
+               and "is not a part of a total that code knows" in _refused43("BH.United_States.Total.W") and "is not a part of a total" in _refused43("PET.WCESTUS1.W")
+               and "get_eia_outlook" in _refused43("STEO_EDITIONS.BREPUUS.2027.M"),
+               " | ".join(x[:160] for x in (_pok43, _gok43, _pno43, _pfalse43, _gno43))))
+_ins43 = " ".join(_agent.INSTRUCTIONS.split())
+checks.append(("the model is told to call the two tools first, never to rank countries it picked itself, to say which ranking it gives, and never to set a part "
+               "against its total; both tools are in the list of tools",
+               all(s in _ins43 for s in ("get_gas_storage_by_country (every EU country's gas storage on one day", "never rank a few countries you picked yourself",
+                                         '"the least gas" is the gas held, "the least full" is the percent', "get_part_and_rest (a part, the total it belongs to and the rest",
+                                         "never set it against the total, which includes it", "Give the rest's change in the summary and call it the rest"))
+               and {"get_gas_storage_by_country", "get_part_and_rest"} <= set(_tools27)
+               and 'never say "of the countries checked"' in " ".join((_agent.get_gas_storage_by_country.__doc__ or "").split())
+               and "Never compare a part with its total" in (_agent.get_part_and_rest.__doc__ or ""), ""))
+_fxg43, _fxp43 = _made27(lambda: _rd.gas_storage_by_country(source)), _made27(lambda: _rd.part_and_rest(source, _P43, 365))
+checks.append(("on the frozen data: eighteen EU countries ranked on 2026-11-19 and the Permian against the rest of the US on 2026-11-20, and each sheet's formulas "
+               "give its values",
+               _fxg43 is not None and _fxg43.period == _dt.date(2026, 11, 19) and _fxg43.values["countries_count"] == 18.0
+               and [k for k in _fxg43.values if k.startswith("full_pct.")][1] == "full_pct.SK" and [k for k in _fxg43.values if k.startswith("twh.")][1] == "twh.SE"
+               and _fxp43 is not None and _fxp43.period == _dt.date(2026, 11, 20)
+               and (_fxp43.values["part"], _fxp43.values["rest"], _fxp43.values["total"]) == (277.0, 330.0, 607.0)
+               and "In percent Permian rose by less than the rest." in _fxp43.context
+               and [_xl40.problems(s, source) for s in _xl40.for_reading(_fxg43, source)] == [[]]
+               and [_xl40.problems(s, source) for s in _xl40.for_reading(_fxp43, source)] == [[]],
+               str((_fxg43 and _fxg43.context[:120], _fxp43 and _fxp43.context[:200]))))
+checks.append(("nothing in section 43 raised an error where a reading, a tool's answer or a sheet was expected", not _raised27[_raised_before43:], str(_raised27[_raised_before43:])[:400]))
 
 wrong = 0
 for what, ok, detail in checks:

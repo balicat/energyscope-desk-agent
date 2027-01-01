@@ -375,6 +375,54 @@ def _hormuz_traffic(r: Reading, source: DataSource) -> Sheet | None:
     return Sheet(title=r.title, rows=p.rows)
 
 
+def _storage_rank(r: Reading, source: DataSource) -> Sheet | None:
+    """A reading of EU gas storage by country (readings.gas_storage_by_country): the EU's two figures and every
+    country's two on the reading's day, each fetched with ES.Value, in the reading's own order (the least full first,
+    then the smallest store first), so the sheet shows both rankings. The EU's figure is the first row: it is the
+    tab's date, and every row is of that day. None when the reading holds a value this sheet has no row for."""
+    v, day, p = r.values, r.period, _Pasted()
+    rows: dict[str, int] = {}
+    for prefix, sid, what in (("full_pct.", readings.GAS_STORAGE_FULL, "storage full, percent"),
+                              ("twh.", readings.GAS_STORAGE_TWH, "gas held, TWh")):
+        rows[prefix + "EU"] = p.fetch(f"EU as a whole: {what}, on {day}", sid.format("EU"), day, v[prefix + "EU"])
+        ranked = [k for k in v if k.startswith(prefix) and not k.endswith(".EU")]
+        for n, key in enumerate(ranked, 1):
+            code = key.split(".", 1)[1]
+            name = readings.EU_COUNTRIES.get(code, code)
+            rows[key] = p.fetch(f"{n}. {name[0].upper() + name[1:]}: {what}", sid.format(code), day, v[key])
+        if prefix == "full_pct.":
+            rows["countries_count"] = p.typed("Countries ranked: every EU country with both figures on that day", v["countries_count"])
+    if set(rows) != set(v):
+        return None
+    return Sheet(title=r.title, rows=p.rows)
+
+
+def _part_of_total(r: Reading) -> Sheet:
+    """A part against the rest of its total (readings.part_and_rest): the part and the total on the reading's two
+    reports fetched with ES.Value, and the rest, each change, each percent and the part's share as plain arithmetic.
+    The part's latest report is the first row, so it is the tab's date and the earlier report a number of days
+    before it."""
+    v, last = r.values, r.period
+    before = last - dt.timedelta(days=_days_between(r))
+    part, total = r.series_ids[0], r.series_ids[1]
+    line = (r.title or "").split(" against the rest of ")[0] or part
+    rows = [Row(label=f"{line} on {last} ({r.units})", formula=_get(part, last), value=v["part"]),
+            Row(label=f"{line} on {before}", formula=_get(part, before), value=v["part_before"]),
+            Row(label=f"The total on {last}", formula=_get(total, last), value=v["total"]),
+            Row(label=f"The total on {before}", formula=_get(total, before), value=v["total_before"]),
+            Row(label=f"The rest (the total less {line}) on {last}", formula="=B3-B1", value=v["rest"]),
+            Row(label=f"The rest on {before}", formula="=B4-B2", value=v["rest_before"]),
+            Row(label=f"Change of {line}", formula="=B1-B2", value=v["part_change"]),
+            Row(label=f"Change of {line}, percent", formula="=B7/B2*100", value=v["part_change_pct"]),
+            Row(label="Change of the rest", formula="=B5-B6", value=v["rest_change"]),
+            Row(label="Change of the rest, percent", formula="=B9/B6*100", value=v["rest_change_pct"]),
+            Row(label="Change of the total", formula="=B3-B4", value=v["total_change"]),
+            Row(label="Change of the total, percent", formula="=B11/B4*100", value=v["total_change_pct"]),
+            Row(label=f"{line} as a share of the total on {last}, percent", formula="=B1/B3*100", value=v["part_share_pct"]),
+            Row(label=f"{line} as a share of the total on {before}, percent", formula="=B2/B4*100", value=v["part_share_pct_before"])]
+    return Sheet(title=r.title, rows=rows)
+
+
 def _days_between(r: Reading) -> int:
     """The days between the two reports of a crude-with-reserve reading, as the reading itself holds them. Never
     the lookback asked for: a year back on a weekly series is the report nearest that day, 364 days back, and 30 days
@@ -1157,6 +1205,11 @@ def for_reading(r: Reading, source: DataSource) -> list[Sheet]:
     if kind == "hormuz_traffic":
         sheet = _hormuz_traffic(r, source)
         return [sheet] if sheet is not None else []
+    if kind == "storage_rank":
+        sheet = _storage_rank(r, source)
+        return [sheet] if sheet is not None else []
+    if kind == "part_of_total":
+        return [_part_of_total(r)]
     if kind == "forming":
         sheet = _forming(r)
         return [sheet] if sheet is not None else []
