@@ -190,6 +190,28 @@ checks.append(("run_evals.py: the gate's line on repeats is `repeats_over`, the 
                and src.count("repeated, with_drafts, repeats = repeats_counted(by_case)") == 1
                and '"repeats": repeated, "repeats_with_every_draft": with_drafts' in src, ""))
 
+
+# 6. a blocked gate EXITS 1: deploy.sh goes by the exit status, not by the line "gate: blocked". No control held
+# this before 1 Jan 2027: with "code = 1" turned to "code = 0" in a blocked branch the run printed "gate: blocked"
+# and every control stayed green (an independent tester's planted mistake). One run of the frozen suite for each of
+# the gate's three blocked branches; the scripted model's two sloppy first answers give the run two retries.
+def gate_run(*flags: str, most: int | None = None) -> tuple[int, str]:
+    code = ("import sys, run_evals\n" + (f"run_evals.REPEATS_MOST = {most}\n" if most is not None else "")
+            + "sys.argv = ['run_evals.py', '--source', 'fixture', '--gate', *sys.argv[1:]]\nsys.exit(run_evals.main())\n")
+    r = subprocess.run([sys.executable, "-c", code, *flags], cwd=here, capture_output=True, text=True,
+                       env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    return r.returncode, next((line for line in r.stdout.splitlines() if line.startswith("gate:")), r.stderr[-300:])
+
+
+for what, flags, most, said in [
+        ("more repeated facts than allowed (the limit set under the run's count of nought)", (), -1, "facts repeated from readings"),
+        ("more retries than the budget (the frozen run has two, the budget here is one)", ("--max-retries", "1"), None, "retries, budget 1"),
+        ("number failures (the validator off, so the planted errors reach the evaluators)", ("--no-guard",), None, "number failures")]:
+    rc, line = gate_run(*flags, most=most)
+    checks.append((f"the gate exits 1 and says why: {what}", rc == 1 and line.startswith("gate: blocked") and said in line, f"exit {rc}: {line}"))
+rc, line = gate_run("--max-retries", "2")
+checks.append(("and the same run inside its budget exits 0 and says passed", rc == 0 and line.startswith("gate: passed"), f"exit {rc}: {line}"))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

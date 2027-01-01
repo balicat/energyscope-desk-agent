@@ -393,8 +393,9 @@ def spent(messages) -> float:
 # again for every draft of its answer, so a run with more retries counts more (an independent tester's finding of
 # 1 Jan 2027), and the two cases with most, eia_weekly_brief and week_surprises, had about 7 a run each.
 # Since the commit after that one a fact is counted once a question (`repeats_counted`), so a send-back is charged
-# in the retry budget alone. Counted that way the 23 gate runs of 27 Dec 2026 to 1 Jan 2027 (55 to 58 questions) had
-# 47 to 79 and the last ten 59 to 79, mean 69.5, where every draft's count of the same ten ran from 63 to 88. The
+# in the retry budget alone. Counted that way the 23 gate runs of a suite of 55 questions or more (27 Dec 2026 to
+# 1 Jan 2027) had 47 to 79 and the last ten 59 to 79, mean 69.5, where every draft's count of the same ten ran from
+# 63 to 95. The
 # limit for the new count is 90, about three of those ten runs' standard deviations (6.1) above their mean. The
 # count still rises as questions join the suite (67, 73, 79, 79, 71 in the last five runs).
 REPEATS_MOST = 90
