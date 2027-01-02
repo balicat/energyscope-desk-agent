@@ -403,6 +403,7 @@ def _beside(text: str, start: int, end: int) -> tuple[str, ...]:
 
 
 # "13 and 52 weeks", "13 or 52 weeks": the second of two spans that share their noun, and the words a span follows
+_OF_THE_LAST = re.compile(r"\s+of\s+the\s+(?:last|past)\s+(\d+)(?![\d.,]*\d)")
 _JOINED_SPAN = re.compile(r"\s+(?:and|or)\s+(\d+)")
 _SPAN_BEFORE = re.compile(r"\b(?:than|of|over|on|across|from|in|both|last|past|against|versus|vs|for|stood|seen|were|was|the)\s+$", re.I)
 _SPAN_AFTER = re.compile(r"(?:\s+(?:ago|earlier|before|back|prior))?\s*(?:[.,;:)]|$)", re.I)
@@ -437,6 +438,8 @@ class Pool:
     # ... and the words beside each in the text it came from: a name's number may be written only beside one of them
     # ("S&P 500", "No. 2 heating oil"), never on its own ("Brent could fall to 500": the adversary's L1, 24 Nov 2026)
     name_words: dict[str, set[str]] = field(default_factory=dict)
+    # "4 of the last 5" in a returned text: the two numbers, as written (`named`)
+    of_the_last: set[tuple[str, str]] = field(default_factory=set)
     pctl_names: set[str] = field(default_factory=set)  # the 95 of a key p95: written only as an ordinal, "the 95th"
     terms: set[str] = field(default_factory=set)       # compound terms of names and ids: 3-2-1, 2027-01, 1,1, 20-day
     idents: set[str] = field(default_factory=set)      # key-like identifiers: segments.1.count, value_in_2021
@@ -514,6 +517,7 @@ class Pool:
                 pass
         blanked = _blank_dates(joined)
         self._shapes(blanked)
+        self.of_the_last |= set(re.findall(r"(?<![\d.,])(\d+) of the (?:last|past) (\d+)(?![\d.,]*\d)", blanked))
         for tok, start, end, whole, glued in _numbers(blanked):
             if glued:
                 self.tokens.add(whole)
@@ -582,6 +586,15 @@ class Pool:
         # "before", "back". "Brent could fall to 13 and 52 weeks later ..." does not fit, nor "a low of 13 and 52
         # weeks later recovered", "a total of 13 and 52 weeks of demand", "a price of 13 and 52 weeks ago was
         # lower" (the tester, 1 and 2 Jan 2027).
+        # "on 4 of the last 5 days": a count of a returned text that stands between two plain words there, so no
+        # word stood beside it that it could be written beside. The Oman curve reading's own sentence was sent back
+        # for its 4, copied word for word too (the release gate of 2 Jan 2027; idea 572). Written again only as the
+        # text has it: the same two numbers, "of the last" or "of the past" between them, and after the second a
+        # word that stood beside it there.
+        counted = _OF_THE_LAST.match(clean[end:end + 40])
+        if counted and (tok, counted[1]) in self.of_the_last:
+            at = end + counted.start(1)
+            return _beside(clean, at, at + len(counted[1]))[1] in (self.name_words.get(counted[1]) or set())
         joined = _JOINED_SPAN.match(clean[end:end + 24])
         other = self.name_words.get(joined[1]) if joined and words else None
         if other and _SPAN_BEFORE.search(clean[max(0, start - 16):start]):
@@ -4447,6 +4460,34 @@ def _ends_say_the_way(toks: list[tuple[str, str]], i: int, ends: list[tuple[floa
     return False
 
 
+# "The strategic reserve draw is masking a 6.08 million barrel four-week rise in commercial crude" was sent back as
+# "'6.08' is described as a fall": the look back took "draw", the reserve's word and the nearest before the figure
+# (a paid check of 2 Jan 2027; idea 571). And the same look back PASSED "the reserve build is masking a 6.08 million
+# barrel four-week fall in commercial crude" when crude rose. A noun of a rise or a fall that stands right after a
+# figure, its unit and at most a span ("four-week", "weekly", "4-week") is the figure's own word: it is read first,
+# and a wrong one is the wrong word whatever stands before.
+_OWN_UP, _OWN_DOWN = {"rise", "increase", "gain", "build"}, {"fall", "decrease", "decline", "drop", "draw", "cut"}
+_SPAN_ONE = {"day", "week", "month", "quarter", "year"}
+_SPAN_ADJ = {"daily", "weekly", "monthly", "quarterly", "yearly", "annual", "net"}
+
+
+def _own_noun(toks: list[tuple[str, str]], i: int, parted: frozenset[int] | set[int] = frozenset()) -> bool | None:
+    """The way the noun right after the figure at `i` says it went: True a rise, False a fall, None when no such
+    noun stands there, or a comma, a bracket or a dash stands between (`parted`: the tokens such a mark stands
+    before)."""
+    k = i + 1
+    while k < len(toks) and toks[k][0] == "word" and toks[k][1] in _UNIT_AFTER:
+        k += 1
+    nxt = [w for _, w in toks[k:k + 3]] + ["", "", ""]
+    if (nxt[0] in _COUNTS or toks[k:k + 1] and toks[k][0] == "num") and nxt[1] in _SPAN_ONE:
+        k += 2
+    elif nxt[0] in _SPAN_ADJ:
+        k += 1
+    if k < len(toks) and toks[k][0] == "word" and toks[k][1] in _OWN_UP | _OWN_DOWN and not any(j in parted for j in range(i + 1, k + 1)):
+        return toks[k][1] in _OWN_UP
+    return None
+
+
 def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str]:
     """Direction words that contradict the data, and quoted changes with no direction at all.
     Reads the summary, or `text` when one of the model's caveats is being checked."""
@@ -4495,6 +4536,12 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
         stretched = {_STRETCHED[b] for a, b in zip(seq, seq[1:]) if a == "stretched" and b in _STRETCHED}
         says_high = sentence_words & _HIGH or "high" in stretched
         says_low = sentence_words & _LOW or "low" in stretched
+        # Where the sides of "stretched" stand in the sentence: "stretched short in WTI and stretched long in RBOB
+        # gasoline (91st percentile)", "stretched short WTI (7.1 percentile) and long RBOB gasoline (91.0
+        # percentile)". A rank is held to the side named last before it (`sides`).
+        sides = [(j, _STRETCHED[w]) for j, (k, w) in enumerate(toks) if k == "word" and w in _STRETCHED and j
+                 and (toks[j - 1] == ("word", "stretched")
+                      or toks[j - 1][1] in ("and", "but", "or") and ("word", "stretched") in toks[:j])]
         for i, (kind, tok) in enumerate(toks):
             if kind != "num":
                 continue
@@ -4533,7 +4580,11 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 up, down = (_CHANGE_UP | wide[0], _CHANGE_DOWN | wide[1]) if wide else (_CHANGE_UP, _CHANGE_DOWN)
                 if short:
                     up, down = up | _SHORT_UP, down | _SHORT_DOWN
-                said = (sign == "+") if sign else next((w in up for w in before if w in up | down), None)
+                # "the reserve draw is masking a 6.08 million barrel four-week rise in commercial crude": the noun
+                # right after a figure, its unit and a span is the figure's own word, and the "draw" before it is
+                # another thing's (`_own_noun`)
+                own = None if sign or short else _own_noun(toks, i, parted)
+                said = (sign == "+") if sign else own if own is not None else next((w in up for w in before if w in up | down), None)
                 if said is None:
                     # the three words after the figure and its unit, up to the next number: until 27 Dec 2026 the
                     # three tokens after the figure, so "11.00 dollars per barrel lower than" never reached "lower"
@@ -4643,10 +4694,17 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                         problems.append(f"'{tok}' with '{word}' points the wrong way; the data has it the other way round")
             ranks = [v for v in pool.percentiles if _rounds_to(v, n, dp)]
             others = [t for k, t in toks if k == "num" and t != tok and any(_rounds_to(v, *_parse(t)) for v in pool.percentiles)]
-            if others:
+            # "Funds are stretched short in WTI and stretched long in RBOB gasoline (91st percentile)" was "percentile
+            # 91 is called low": any "stretched short" in the sentence called every rank in it low (three paid runs
+            # of 2 Jan 2027; idea 570). A rank is held to the side of "stretched" named last before it, or with none
+            # before it the first after it; and with that, two ranks in one sentence are each held to their own
+            # side ("stretched long WTI (7.1 percentile) and short RBOB (91.0 percentile)" passed before).
+            side = next((s for j, s in reversed(sides) if j < i), sides[0][1] if sides else None)
+            if others and not sides:
                 ranks = []  # two percentiles in one sentence: "low" may belong to the other one
-            if ranks and all(v >= 75 for v in ranks) and says_low and not sentence_words & _HIGH:
+            plain_low, plain_high = (set(), set()) if others else (sentence_words & _LOW, sentence_words & _HIGH)
+            if ranks and all(v >= 75 for v in ranks) and (plain_low or side == "low") and not plain_high:
                 problems.append(f"percentile {tok} is called low; it is high")
-            if ranks and all(v <= 25 for v in ranks) and says_high and not sentence_words & _LOW:
+            if ranks and all(v <= 25 for v in ranks) and (plain_high or side == "high") and not plain_low:
                 problems.append(f"percentile {tok} is called high; it is low")
     return list(dict.fromkeys(problems))
