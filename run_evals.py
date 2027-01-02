@@ -399,27 +399,36 @@ def spent(messages) -> float:
 # limit for the new count is 90, about three of those ten runs' standard deviations (6.1) above their mean. The
 # count still rises as questions join the suite (67, 73, 79, 79, 71 in the last five runs).
 # On 2 Jan 2027 the ten runs of the suite of 58 questions had 68 to 85 (mean 74.5, standard deviation 5.0), and the
-# last, with one retry and every number right, had 85: the limit of 90 lay inside what the suite does with nothing
-# changed. Read question by question over the 32 gate runs of 27 Dec 2026 to 2 Jan 2027 (`REPEATS_SEEN`), 18 of the
-# 58 questions never repeat, 5 give the same count every run, and 35 move from run to run, most of them between a
-# few levels (0, 2 or 4; 0 or 3), so a total is the sum of some thirty coin throws and says little about any one
-# question. What a limit on repeats is for is the question that starts to repeat more than it did, or a new
-# question that repeats much, and a total hides both: gas_storage_rank joined the suite with 4 to 9 a run and the
-# total took it. So the line is drawn twice since 2 Jan 2027 (the owner's choice):
-#   1. each question against its own most seen in those runs, with room for `REPEATS_ROOM` more. A question with
-#      no row has none seen, so a new question may repeat twice and is named; with more it blocks until its row
-#      is written here on purpose. Replayed over the 32 runs in their order, from the ninth on, each run judged
-#      by the runs before it (a question new in a run has none seen): room of 0 blocked 13 of the 24 runs, room
-#      of 1 blocked 7, room of 2 blocked 3. Two of the three are the rule at work, hormuz_traffic and
-#      gas_storage_rank in the runs they joined the suite with (4 each); the third is gas_storage_rank in its
-#      fifth run (9, after 4 and 5), so a new question's row wants more than a handful of runs behind it.
-#   2. the total, now 105: about six of the ten runs' standard deviations above their mean, and under the 115
-#      the suite would have with every question at its most seen at once.
+# last, with one retry and every number right, had 85 against the limit of 90. That is a rise and not chance: the
+# ten go up by about 1.4 a run (a slope as steep in 6 of 10,000 shuffles of them), and with each question drawn at
+# random from its own 32 gate runs of 27 Dec 2026 to 2 Jan 2027 a run has 73 on average and more than 90 once in
+# 2,500 draws (an independent tester's count, repeated by the builder). The 55 questions of 27 Dec alone had 59 a
+# run over the first 16 of those runs and 67 over the last 16: crude_tight went from 0 or 1 to 2 or 3 with the run that
+# first had the reserve's series (`a9f835f`), and forming_patterns, oman_curve and hormuz_tankers rose as well. A
+# reading that holds more series gives the model more to list again; no answer is wrong by it. The total saw none
+# of this until it was five under the limit, and could not have said where: it also took gas_storage_rank, which
+# joined the suite with 4 to 9 a run. Question by question, 18 of the 58 never repeat, 5 give the same count
+# every run and 35 move from run to run, most of them between a few levels (0, 2 or 4; 0 or 3).
+# So since 2 Jan 2027 (the owner's choice) the count is read question by question, and three things follow:
+#   1. NAMED, not blocked: every question with more repeated facts than its most seen (`REPEATS_SEEN`; none seen
+#      for a question without a row, so a new question that repeats at all is named). This is the watch on a rise.
+#   2. BLOCKED: a question with more than its most seen and `REPEATS_ROOM` besides. A new question may so repeat
+#      twice; with more it blocks until its row is written here on purpose, from five to eight runs of that one
+#      case (gas_storage_rank had 4, 5, 4, 4 and then 9). Replayed over the 32 runs in their order, from the ninth
+#      on, each run judged by the runs before it: room of 0 blocked 13 of the 24 runs, room of 1 blocked 7, room
+#      of 2 blocked 3 (hormuz_traffic and gas_storage_rank in the runs they joined with, 4 each, which is the rule
+#      at work, and gas_storage_rank in its fifth run).
+#   3. THE TOTAL, now 105: a stop for a run gone wrong as a whole, not a watch on a slow rise (line 1 is that). It
+#      is about six of the ten runs' standard deviations above their mean, and under the 115 the suite would have
+#      with every question at its most seen at once.
+# The rows are of claude-haiku-5-5, the one model of all 32 runs: they are no line for another model.
 REPEATS_MOST = 105
 REPEATS_ROOM = 2
 # The most repeated facts each question had in one gate run, each fact once (27 Dec 2026 to 2 Jan 2027, 32 runs,
-# from their reports). A row is raised by hand, with the run that showed it; it is not lowered when a question
-# repeats less (week_watch had 5 on 27 Dec 2026 and 0 to 2 since; hormuz_traffic 4, then 2 since 1 Jan 2027).
+# from their reports). A row is raised by hand, with the run that showed it. One row is lower than its most seen:
+# week_watch had 4 and 5 in the first two of those runs (27 Dec 2026) and 0 in 27 of the 30 since (1, 2 and 2 in
+# the others), so its row is 2. hormuz_traffic keeps its 4 (2 since 1 Jan 2027) and futures_crack its 3 (0 in the
+# last eleven runs): with the room, lowering them would change little.
 REPEATS_SEEN = {
     "air_travel": 1, "arb_us_europe": 3, "balance_crude": 5, "brent_curve": 3, "brent_wti_spread": 4, "crack_321": 3,
     "crude_tight": 3, "crude_vs_5y": 1, "describe_wti": 1, "distillate_second_look": 1, "eia_brent_outlook": 2,
@@ -427,7 +436,7 @@ REPEATS_SEEN = {
     "freight_history": 1, "futures_crack": 3, "futures_spread": 4, "gas_storage_rank": 9, "henry_hub_percentile": 1,
     "hormuz_tankers": 2, "hormuz_traffic": 4, "oman_curve": 3, "permian_rest": 2, "regime_signals": 2,
     "shale_breakeven": 4, "shale_next_year": 4, "short_history_spread": 2, "spot_vs_futures": 4, "spread_reversion": 2,
-    "us_crude_yoy": 2, "week_surprises": 5, "week_watch": 5, "wti_breaks": 1, "wti_curve": 2, "wti_five_years": 1,
+    "us_crude_yoy": 2, "week_surprises": 5, "week_watch": 2, "wti_breaks": 1, "wti_curve": 2, "wti_five_years": 1,
     "wti_positioning": 4, "wti_stats": 1, "wti_volatility": 1}
 
 
@@ -447,18 +456,35 @@ def repeats_counted(by_case: dict) -> tuple[int, int, dict]:
     return sum(len(repeats_once(v)) for v in cases.values()), sum(len(v) for v in cases.values()), cases
 
 
-def repeats_over_own(by_case: dict) -> dict:
-    """The questions with more repeated facts than their own line, {name: (count, most allowed)}: a question's line
-    is the most it was seen with in a gate run (`REPEATS_SEEN`, none for a question without a row) and
-    `REPEATS_ROOM` more."""
+def repeats_above_seen(by_case: dict) -> dict:
+    """The questions with more repeated facts than they were seen with, {name: (count, most seen)}: each fact once,
+    against the question's row in `REPEATS_SEEN` (none seen for a question without a row). These are named."""
     counts = {n: len(repeats_once(r.get("repeats") or [])) for n, r in by_case.items()}
-    return {n: (c, REPEATS_SEEN.get(n, 0) + REPEATS_ROOM) for n, c in sorted(counts.items())
-            if c > REPEATS_SEEN.get(n, 0) + REPEATS_ROOM}
+    return {n: (c, REPEATS_SEEN.get(n, 0)) for n, c in sorted(counts.items()) if c > REPEATS_SEEN.get(n, 0)}
+
+
+def repeats_over_own(by_case: dict) -> dict:
+    """Of those, the questions over their own line, {name: (count, most allowed)}: more than the most seen and
+    `REPEATS_ROOM` besides. These block."""
+    return {n: (c, seen + REPEATS_ROOM) for n, (c, seen) in repeats_above_seen(by_case).items() if c > seen + REPEATS_ROOM}
+
+
+def repeats_why(by_case: dict) -> str:
+    """What the gate says when it blocks on repeated facts, or nothing: the run's total over its limit, and only
+    with the total inside it the questions over their own line (the printed line above the gate's names those
+    in either case)."""
+    total, own = repeats_counted(by_case)[0], repeats_over_own(by_case)
+    if total > REPEATS_MOST:
+        return f"{total} facts repeated from readings, most allowed {REPEATS_MOST}"
+    if own:
+        return ("more facts repeated from readings than the case's own line allows: "
+                + ", ".join(f"{n} {c} (most allowed {m})" for n, (c, m) in own.items()))
+    return ""
 
 
 def repeats_over(by_case: dict) -> bool:
     """More repeated facts than the gate allows: in the run as a whole, or in one question against its own line."""
-    return repeats_counted(by_case)[0] > REPEATS_MOST or bool(repeats_over_own(by_case))
+    return bool(repeats_why(by_case))
 
 
 def requests_in(messages) -> int:
@@ -599,16 +625,16 @@ def main() -> int:
     usd = sum(r.get("usd", 0.0) for r in by_case.values())
     print(f"cost: ${usd:.4f} for this run, from the model's own usage figures")
     # Facts that only repeated a cited reading: the validator reads them from the data itself (not sent back, so
-    # not a retry). Measured on 20 Nov 2026: 38 and 39 a run, in the 14 questions named below. More than
-    # REPEATS_MOST, or a question outside that list, is something to look at before releasing.
+    # not a retry). A question with more than its row in REPEATS_SEEN is named; one with more than that and
+    # REPEATS_ROOM besides, or a run with more than REPEATS_MOST in all, is blocked (see the note above them).
     # Each fact once a question since 1 Jan 2027: a draft that is sent back is counted in the retries, not here again.
     repeated, with_drafts, repeats = repeats_counted(by_case)
     print(f"repeats: {repeated} fact(s) handled by the validator (read from the data, or left out; each counted once a question, "
           f"{with_drafts} with every draft) in {len(repeats)} of {len(SUITE)} cases"
           + (": " + ", ".join(sorted(repeats)) if repeats else ""))
-    new = sorted(set(repeats) - set(REPEATS_SEEN))
-    if new:
-        print(f"repeats in cases not seen doing it before: {', '.join(new)}")
+    above = repeats_above_seen(by_case)
+    if above:
+        print("repeats above a case's most seen: " + ", ".join(f"{n} {c} (most seen {m})" for n, (c, m) in above.items()))
     over_own = repeats_over_own(by_case)
     if over_own:
         print("repeats over a case's own line: " + ", ".join(f"{n} {c} (most allowed {m})" for n, (c, m) in over_own.items()))
@@ -652,7 +678,8 @@ def main() -> int:
             json.dump({"model": args.model, "data_as_of": str(clock.today()), "passed": passed, "total": total, "errored": errored,
                        "failed": failed, "retries": retries, "max_retries": args.max_retries, "ran_out": ran_out, "usd": round(usd, 4),
                        "repeats": repeated, "repeats_with_every_draft": with_drafts, "repeats_most": REPEATS_MOST,
-                       "repeats_room": REPEATS_ROOM, "repeats_over_own": {n: list(v) for n, v in over_own.items()},
+                       "repeats_room": REPEATS_ROOM, "repeats_above_seen": {n: list(v) for n, v in above.items()},
+                       "repeats_over_own": {n: list(v) for n, v in over_own.items()},
                        "settings": settings, "requests": requests, "most_requests": most, "tool_calls": calls,
                        "seconds_per_answer": round(seconds, 2), "cases": by_case},
                       f, indent=1)
@@ -662,9 +689,7 @@ def main() -> int:
             print(f"gate: blocked ({retries} retries, budget {args.max_retries})")
             code = 1
         elif repeats_over(by_case):
-            print("gate: blocked (" + (f"{repeated} facts repeated from readings, most allowed {REPEATS_MOST}" if repeated > REPEATS_MOST
-                                       else "more facts repeated from readings than the case's own line allows: "
-                                       + ", ".join(f"{n} {c} (most allowed {m})" for n, (c, m) in over_own.items())) + ")")
+            print(f"gate: blocked ({repeats_why(by_case)})")
             code = 1
         elif errored or hard or len(failed) - len(hard) > args.allow_soft:
             print(f"gate: blocked ({len(hard)} number failures, {len(failed) - len(hard)} behaviour failures, {errored} errors)")

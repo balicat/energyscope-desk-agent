@@ -176,30 +176,101 @@ def case(n: int, times: int = 1, name: str = "S") -> dict:
     return {"repeats": [note(f"{name}{i}.W", None, "read from the data") for i in range(n)] * times}
 
 
-most = ev.REPEATS_MOST
-run = {"one": case(most - 3), "sent_back_twice": case(3, times=3, name="T"), "none": {"repeats": []}, "old_report": {}}
+most, room, seen = ev.REPEATS_MOST, ev.REPEATS_ROOM, ev.REPEATS_SEEN
+
+
+def spread(total: int, skip: tuple = ()) -> dict:
+    """A run of `total` repeated facts with every question inside its own line: the questions of the table get
+    facts up to their row and the room, in the table's order, until the total is reached."""
+    run, left = {}, total
+    for n in seen:
+        if n not in skip and left:
+            run[n] = case(min(left, seen[n] + room), name=n)
+            left -= len(run[n]["repeats"])
+    assert not left, f"the table has no room for {total}"
+    return run
+
+
+run = {**spread(most - 3, skip=("week_surprises",)), "week_surprises": case(3, times=3, name="T"), "none": {"repeats": []}, "old_report": {}}
 once, every, named = ev.repeats_counted(run)
 checks.append(("a run's count is each fact once a question; the count with every draft is kept beside it; a case with none is not named",
-               (once, every) == (most, most - 3 + 9) and set(named) == {"one", "sent_back_twice"}, str((once, every, sorted(named)))))
+               (once, every) == (most, most - 3 + 9) and "week_surprises" in named and not {"none", "old_report"} & set(named),
+               str((once, every, sorted(named)))))
 checks.append(("the same fact in two questions counts in each", ev.repeats_counted({"a": case(2), "b": case(2)})[0] == 4, ""))
-checks.append(("a run at the limit passes, although its drafts' count is over it", every > most and not ev.repeats_over(run), str((once, every, most))))
-checks.append(("one fact more is blocked", ev.repeats_over({**run, "more": case(1, name="U")}), ""))
+checks.append(("a run at the total's limit passes, although its drafts' count is over it",
+               every > most and not ev.repeats_over(run) and not ev.repeats_over_own(run), str((once, every, most, ev.repeats_over_own(run)))))
+more = spread(most + 1)
+checks.append(("one fact more in the total is blocked, with every question inside its own line",
+               ev.repeats_counted(more)[0] == most + 1 and ev.repeats_over(more) and not ev.repeats_over_own(more),
+               str((ev.repeats_counted(more)[0], ev.repeats_over_own(more)))))
+
+# a question against its own line: named above its most seen, blocked above that and the room besides
+q = "eia_weekly_brief"
+row = seen[q]
+checks.append(("a question with as many as its most seen is not named", ev.repeats_above_seen({q: case(row)}) == {}, str(ev.repeats_above_seen({q: case(row)}))))
+for extra in range(1, room + 1):
+    one = {q: case(row + extra), "none": {"repeats": []}}
+    checks.append((f"a question {extra} above its most seen is named with both figures, and the run is not blocked",
+                   ev.repeats_above_seen(one) == {q: (row + extra, row)} and ev.repeats_over_own(one) == {} and not ev.repeats_over(one),
+                   str((ev.repeats_above_seen(one), ev.repeats_over_own(one)))))
+one = {q: case(row + room + 1), "none": {"repeats": []}}
+checks.append(("one more than the room blocks the run on that question alone, far under the total's limit, and says what was allowed",
+               ev.repeats_over_own(one) == {q: (row + room + 1, row + room)} and ev.repeats_over(one) and ev.repeats_counted(one)[0] < most,
+               str(ev.repeats_over_own(one))))
+back = {q: case(row + room, times=3)}
+checks.append(("a question sent back twice is judged by each fact once, not by its drafts' notes",
+               ev.repeats_counted(back)[1] == 3 * (row + room) and not ev.repeats_over(back), str(ev.repeats_counted(back)[:2])))
+checks.append(("a question without a row has none seen: it is named with its first repeated fact, may have as many as the room, and blocks with one more",
+               "brand_new" not in seen and ev.repeats_above_seen({"brand_new": case(1)}) == {"brand_new": (1, 0)}
+               and not ev.repeats_over({"brand_new": case(room)}) and ev.repeats_above_seen({"brand_new": case(room)}) == {"brand_new": (room, 0)}
+               and ev.repeats_over_own({"brand_new": case(room + 1)}) == {"brand_new": (room + 1, room)},
+               str(ev.repeats_over_own({"brand_new": case(room + 1)}))))
+checks.append(("two questions over their lines are both named, in the order of their names",
+               list(ev.repeats_over_own({"zz_new": case(room + 1), q: case(row + room + 2), "brand_new": case(room)})) == [q, "zz_new"],
+               str(ev.repeats_over_own({"zz_new": case(room + 1), q: case(row + room + 2), "brand_new": case(room)}))))
+both = {**spread(ev.REPEATS_MOST), q: case(row + room + 1)}
+checks.append(("what the gate says: nothing for a run inside both lines; the total when the total is over, also with a question over its own; the questions when only they are",
+               ev.repeats_why(run) == "" and ev.repeats_why(more) == f"{most + 1} facts repeated from readings, most allowed {most}"
+               and ev.repeats_over_own(both) != {} and ev.repeats_why(both) == f"{most + 1} facts repeated from readings, most allowed {most}"
+               and ev.repeats_why(one) == f"more facts repeated from readings than the case's own line allows: {q} {row + room + 1} (most allowed {row + room})",
+               str((ev.repeats_why(run), ev.repeats_why(more), ev.repeats_why(both), ev.repeats_why(one)))))
+suite = {n for n, *_ in ev.SUITE}
+checks.append(("every row of the table names a question of the suite and holds a whole number of one or more",
+               set(seen) <= suite and all(type(v) is int and v >= 1 for v in seen.values()), str(sorted(set(seen) - suite))))
+checks.append(("the total's limit can be reached with every question inside its own line (or it would never be the line that blocks)",
+               sum(v + room for v in seen.values()) > most, str((room, most, sum(seen.values())))))
+# The three figures the owner chose on 2 Jan 2027, and the table they stand on. A row is raised on purpose, with the
+# run that showed it: then this line is changed with it, so that a row cannot move by itself.
+checks.append(("the lines as the owner set them: room of 2, 105 on the total, and a table of 40 rows that sum to 112 (week_watch 2, eia_weekly_brief and gas_storage_rank 9)",
+               (room, most, len(seen), sum(seen.values())) == (2, 105, 40, 112)
+               and (seen["week_watch"], seen["eia_weekly_brief"], seen["gas_storage_rank"]) == (2, 9, 9),
+               str((room, most, len(seen), sum(seen.values())))))
 src = open(os.path.join(here, "run_evals.py"), encoding="utf-8").read()
-checks.append(("run_evals.py: the gate's line on repeats is `repeats_over`, the count it prints and reports is the once-a-question one",
+checks.append(("run_evals.py: the gate's line on repeats is `repeats_over`, the count it prints and reports is the once-a-question one, and the report carries the room and both lists",
                src.count("elif repeats_over(by_case):") == 1 and "repeated > REPEATS_MOST" not in src
+               and src.count('print(f"gate: blocked ({repeats_why(by_case)})")') == 1
                and src.count("repeated, with_drafts, repeats = repeats_counted(by_case)") == 1
-               and '"repeats": repeated, "repeats_with_every_draft": with_drafts' in src, ""))
+               and '"repeats": repeated, "repeats_with_every_draft": with_drafts' in src
+               and '"repeats_room": REPEATS_ROOM, "repeats_above_seen": {n: list(v) for n, v in above.items()}' in src
+               and '"repeats_over_own": {n: list(v) for n, v in over_own.items()}' in src, ""))
 
 
 # 6. a blocked gate EXITS 1: deploy.sh goes by the exit status, not by the line "gate: blocked". No control held
 # this before 1 Jan 2027: with "code = 1" turned to "code = 0" in a blocked branch the run printed "gate: blocked"
 # and every control stayed green (an independent tester's planted mistake). One run of the frozen suite for each of
-# the gate's three blocked branches; the scripted model's two sloppy first answers give the run two retries.
-def gate_run(*flags: str, most: int | None = None) -> tuple[int, str]:
-    code = ("import sys, run_evals\n" + (f"run_evals.REPEATS_MOST = {most}\n" if most is not None else "")
+# the gate's blocked branches; the scripted model's two sloppy first answers give the run two retries. The frozen run
+# repeats nothing, so the two lines on repeats are drawn under nought here: the total's at -1, and each question's
+# own with a row of -3 (nought is then above its most seen, and above that and the room besides).
+ROWS_UNDER = "run_evals.REPEATS_SEEN = dict.fromkeys([n for n, *_ in run_evals.SUITE], -3)\n"
+OUT: dict = {}
+
+
+def gate_run(*flags: str, most: int | None = None, patch: str = "") -> tuple[int, str]:
+    code = ("import sys, run_evals\n" + (f"run_evals.REPEATS_MOST = {most}\n" if most is not None else "") + patch
             + "sys.argv = ['run_evals.py', '--source', 'fixture', '--gate', *sys.argv[1:]]\nsys.exit(run_evals.main())\n")
     r = subprocess.run([sys.executable, "-c", code, *flags], cwd=here, capture_output=True, text=True,
                        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    OUT["last"] = r.stdout
     return r.returncode, next((line for line in r.stdout.splitlines() if line.startswith("gate:")), r.stderr[-300:])
 
 
@@ -211,6 +282,29 @@ for what, flags, most, said in [
     checks.append((f"the gate exits 1 and says why: {what}", rc == 1 and line.startswith("gate: blocked") and said in line, f"exit {rc}: {line}"))
 rc, line = gate_run("--max-retries", "2")
 checks.append(("and the same run inside its budget exits 0 and says passed", rc == 0 and line.startswith("gate: passed"), f"exit {rc}: {line}"))
+checks.append(("that run, which repeats nothing, prints no line of questions above their most seen or over their own line",
+               "repeats: 0 fact(s)" in OUT["last"] and "repeats above" not in OUT["last"] and "repeats over" not in OUT["last"],
+               [x for x in OUT["last"].splitlines() if x.startswith("repeats")][:3].__str__()))
+with tempfile.TemporaryDirectory() as tmp:
+    path = os.path.join(tmp, "own.json")
+    rc, line = gate_run("--max-retries", "2", "--only", "wti_30d,brent_curve", "--report", path, patch=ROWS_UNDER)
+    try:
+        own = json.load(open(path, encoding="utf-8"))
+    except Exception as e:
+        own = {"error": f"{type(e).__name__}: {e}"}
+checks.append(("the gate exits 1 on a question's own line alone, with the total far inside its limit, and names each question with its count and what was allowed",
+               rc == 1 and line == "gate: blocked (more facts repeated from readings than the case's own line allows: "
+               "brent_curve 0 (most allowed -1), wti_30d 0 (most allowed -1))", f"exit {rc}: {line}"))
+lines = [x for x in OUT["last"].splitlines() if x.startswith("repeats a") or x.startswith("repeats o")]
+checks.append(("and it prints both lines where deploy.sh reads them: the questions above their most seen, and those over their own line",
+               lines == ["repeats above a case's most seen: brent_curve 0 (most seen -3), wti_30d 0 (most seen -3)",
+                         "repeats over a case's own line: brent_curve 0 (most allowed -1), wti_30d 0 (most allowed -1)"]
+               and "^repeats" in sh and "^gate" in sh, str(lines)))
+checks.append(("and its report carries the room, the questions above their most seen and the questions over their line",
+               own.get("repeats_room") == room and own.get("repeats_most") == ev.REPEATS_MOST
+               and own.get("repeats_above_seen") == {"brent_curve": [0, -3], "wti_30d": [0, -3]}
+               and own.get("repeats_over_own") == {"brent_curve": [0, -1], "wti_30d": [0, -1]},
+               str({k: own.get(k) for k in ("repeats_room", "repeats_most", "repeats_above_seen", "repeats_over_own", "error")})))
 
 wrong = 0
 for what, ok, detail in checks:
