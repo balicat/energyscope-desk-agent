@@ -4302,12 +4302,12 @@ _IS_END = {"latest", "last", "end", "ending", "closing", "newest", "newer", "new
 _SPAN_NOUNS = {"day", "days", "week", "weeks", "month", "months", "quarter", "quarters", "year", "years", "decade", "decades"}
 _AT_THE = {"start": "start", "beginning": "start", "outset": "start", "end": "end", "close": "end", "finish": "end"}
 _ROLE_REACH = 5
-# the words that open another clause: what stands after one of them is not said of the value before it
-_CLAUSE_WORDS = {"and", "but", "while", "whereas", "when", "though", "although"}
+_COUNTS = {"a", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "twelve"}
+_BACK_WORDS = {"ago", "earlier", "before"}
 # the words that may stand right before a "from" that says the start (`_from_is_plain`): verbs that say nothing of
 # the way, and the names and units a sentence puts there ("WTI spot from", "over five years from")
 _NEUTRAL = {"went", "go", "goes", "going", "gone", "moved", "move", "moves", "moving", "ran", "run", "runs", "running", "changed", "change",
-            "changes", "changing", "shifted", "shift", "shifts", "swung", "travelled", "traveled", "came", "starting", "window", "period", "years",
+            "changes", "changing", "shifted", "shift", "shifts", "swung", "travelled", "traveled", "came", "traded", "trades", "trading", "starting", "window", "period", "years",
             "year", "months", "month", "weeks", "week", "days", "day", "spot", "price", "prices", "stocks", "crude", "wti", "brent", "score", "value",
             "values", "now", "today", "it", "and", "point", "points", "percent", "dollars", "barrel", "barrels"}
 # a word that turns what a sentence says round, or sets one thing against another: with one of them in the sentence
@@ -4344,13 +4344,14 @@ def _said_after(toks: list[tuple[str, str]], at: int, parted: frozenset[int] | s
     """What the words right AFTER the value at `at` (and its unit) say it is, and the place of the last of those
     words: "75.99 at the start", "80.9 dollars per barrel at the end", "40.0 was the first value", "55.5 is the
     latest", "80.9 now", "75.99 five years ago". (None, at) when they say nothing.
-    `parted`: the places of the words that a comma, a bracket, a semicolon or a colon stands before. Words past such
-    a mark, or past "and", "but", "while", are another clause's: "is at 92.40, last month it closed at 85.10" says
-    "last month" of 85.10 (the tester, 2 Jan 2027)."""
+    `parted`: the places of the words that a comma, a bracket, a semicolon, a colon or a dash stands before. Words
+    past such a mark are another clause's: "is at 92.40, last month it closed at 85.10" says "last month" of 85.10
+    (the tester, 2 Jan 2027). Each form starts at the first word after the value and its unit, so a clause that
+    "and" or "when" opens there fits none."""
     k = at + 1
     while k < len(toks) and toks[k][0] == "word" and toks[k][1] in _UNIT_AFTER:
         k += 1
-    reach = next((m for m, (kind, w) in enumerate(toks[k:k + 4]) if kind != "word" or w in _CLAUSE_WORDS or k + m in parted), 4)
+    reach = next((m for m, (kind, _) in enumerate(toks[k:k + 4]) if kind != "word" or k + m in parted), 4)
     if any(j in parted for j in range(at + 1, k + 1)) or not reach:
         return None, at
     words = [w for _, w in toks[k:k + min(reach, 3)]] + ["", "", ""]
@@ -4358,11 +4359,14 @@ def _said_after(toks: list[tuple[str, str]], at: int, parted: frozenset[int] | s
         return _AT_THE[words[2]], k + 2
     if words[0] in ("now", "today", "currently"):
         return "end", k
-    for m, (_, w) in enumerate(toks[k:k + reach]):
-        # ("five years earlier", "a month ago": right after a length of time. Not "55.5, against an earlier 40.0",
-        # where the word is the next value's.)
-        if w in ("ago", "earlier", "before") and m and toks[k + m - 1][1] in _SPAN_NOUNS:
-            return "start", k + m
+    # "five years earlier", "a month ago": a count, a length of time and the word, right after the value and its
+    # unit, and nothing else between. ("a" is stepped over with the unit: "92.40 a month ago".) Looked for anywhere
+    # in the four words after the value it read "is at 92.40 against a month ago when it closed at 85.10" as "92.40 a
+    # month ago" (the tester's third look, 2 Jan 2027).
+    if reach >= 3 and words[0] in _COUNTS and words[1] in _SPAN_NOUNS and words[2] in _BACK_WORDS:
+        return "start", k + 2
+    if reach >= 2 and k - 1 > at and toks[k - 1] == ("word", "a") and words[0] in _SPAN_NOUNS and words[1] in _BACK_WORDS:
+        return "start", k + 1
     if words[0] == "last" and words[1] in _SPAN_NOUNS:
         return "start", k + 1       # "92.40 last month and is 85.10 now" (the tester's sentence, 2 Jan 2027)
     if words[0] in _IS_WORDS:
@@ -4401,9 +4405,13 @@ def _end_role(toks: list[tuple[str, str]], at: int, from_before: bool,
             before = "start"
             break
         if w in _END_WORDS or (w == "to" and from_before):
-            before = "end"
+            # "went from a latest 80.90 to a first 75.99": an end word with "from" before it says two things
+            further = [toks[m][1] for m in range(j - 1, max(stop, j - 1 - _ROLE_REACH), -1)]
+            before = "both" if w != "to" and "from" in further else "end"
             break
     after = _said_after(toks, at, parted)[0]
+    if before == "both":
+        return "both", None
     if before and after and before != after:
         return "both", None
     return before or after, by_from
@@ -4480,8 +4488,8 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
         found = list(_TOKEN.finditer(sentence))
         toks = [("num", m.group().rstrip(",")) if m.lastgroup == "num" else ("word", m.group().lower()) for m in found]
         commas = [m.start() for m in re.finditer(r",(?!\d)", sentence)]
-        # the tokens a comma, a bracket, a semicolon or a colon stands before (`_said_after`)
-        parted = {j for j in range(1, len(found)) if re.search(r"[,(;:]", sentence[found[j - 1].end() - 1:found[j].start()])}
+        # the tokens a comma, a bracket, a semicolon, a colon or a dash stands before (`_said_after`)
+        parted = {j for j in range(1, len(found)) if re.search(r"[,(;:\u2013\u2014]|\s-+\s", sentence[found[j - 1].end() - 1:found[j].start()])}
         sentence_words = {w for k, w in toks if k == "word"}
         seq = [w for k, w in toks if k == "word"]
         stretched = {_STRETCHED[b] for a, b in zip(seq, seq[1:]) if a == "stretched" and b in _STRETCHED}

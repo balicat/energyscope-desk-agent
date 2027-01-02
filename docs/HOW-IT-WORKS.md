@@ -2066,8 +2066,13 @@ A second round found that this was still a list of wrong verbs, which is never f
 from", "pushed on from" for a fall). So the rule is turned round where "from" says the start: the word before it has
 to be a plain one, a verb that says nothing of the way ("went from", "ran from", "moved from"), a name or a unit, a
 word of the right way ("rose from"), or "from" opens its clause. The words after a value are read only up to a
-comma, a bracket or "and" ("is at 92.40, last month it closed at 85.10" says "last month" of the second figure). And
-the form is not read in a sentence with "not", "never", "below" or "above" in it.
+comma, a bracket or a dash ("is at 92.40, last month it closed at 85.10" says "last month" of the second figure), and
+a time after a value has one exact form: a count, a length of time, then "ago", "earlier" or "before" ("75.99 five
+years earlier", not "92.40 against a month ago when it closed at 85.10"). And the form is not read in a sentence
+with "not", "never", "below" or "above" in it.
+
+Three rounds with the tester, whose five sets hold 127 false sentences for the three mends. What it still lets
+through of them are sentences built by force, and the tester does not ask for them.
 
 **The EU beside the countries.** In the reading of gas storage by country each figure has to stand with its own
 country. "The least full were Slovakia (32.72%), the Netherlands (44.39%) and Croatia (44.63%), with the EU at
@@ -2083,10 +2088,10 @@ after it, the first follows a word a span follows ("than", "of", "over"), and th
 or with "ago" or "earlier" after it: "Brent could fall to 13 and 52 weeks later recover" is still refused for its 13,
 and so is "a price of 13 and 52 weeks ago was lower".
 
-Before any model was asked, the three were probed with 41 true and 61 false sentences on the readings of the day's
+Before any model was asked, the three were probed with 43 true and 66 false sentences on the readings of the day's
 lake, and the gates' own refused drafts were judged again: of the 22 kept, the 14 that quote figures the lake still
 held that day all pass. The controls (section 46 of `engine_controls.py`) use made-up readings: a rise, a fall, and a
-series below nought that falls further, since the frozen data holds no negative value. Sixty-nine planted mistakes
+series below nought that falls further, since the frozen data holds no negative value. Seventy-five planted mistakes
 each turn one of them red.
 
 ## Files
