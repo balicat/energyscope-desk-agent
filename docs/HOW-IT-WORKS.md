@@ -2094,6 +2094,42 @@ held that day all pass. The controls (section 46 of `engine_controls.py`) use ma
 series below nought that falls further, since the frozen data holds no negative value. Seventy-five planted mistakes
 each turn one of them red.
 
+## Three more, from the drafts of the next day
+
+The paid checks and the release gate of 2 Jan 2027 had three more true sentences among their refused drafts. Two of
+the three rules also let a false sentence through, so each mend frees a form and closes one.
+
+**A rank and the side of "stretched".** The watch says "funds are stretched long" or "stretched short" of a position
+in the top or bottom tenth of three years. "Funds are stretched short in WTI and stretched long in RBOB gasoline
+(91st percentile)" was sent back as "percentile 91 is called low": one "stretched short" anywhere in a sentence
+called every rank in it low. A rank is now held to a side only where the side is surely its own: named last before
+it with no other number and no joining word between ("stretched long in RBOB gasoline (91.0 percentile)"), or
+failing that named first after it in the same clause ("WTI (7.1 percentile) is stretched short"). Two ranks in one
+sentence are then each held to their own side; before, two ranks in a sentence were not judged at all, and "stretched
+long WTI (7.1 percentile) and short RBOB gasoline (91.0 percentile)" passed. Every other rank is judged as before,
+except that a sentence which says both sides calls no such rank low or high.
+
+The first form of this mend held every rank of such a sentence to the nearest side. It was handed to the tester
+before its controls were written, and that early look found it worse than the rule it replaced: nine true sentences
+of fourteen refused, where the released rule refused two ("... while US crude stocks stand at the 95.0 percentile"
+has no side of its own). The form above is the tester's.
+
+**A figure's own noun.** "The strategic reserve draw is masking a 6.08 million barrel four-week rise in commercial
+crude" was "'6.08' is described as a fall": the look back for a direction word took "draw", the reserve's. The same
+look back passed "the reserve build is masking a 6.08 million barrel four-week fall" when crude had risen. A noun of
+a rise or a fall right after a figure, its unit, a span ("four-week") and the thing it is of ("crude", "strategic
+reserve") is the figure's own word: it is read first, and a wrong one is the wrong word whatever stands before.
+
+**"On 4 of the last 5 days."** The Oman curve reading says on how many of the last five days that curve followed
+Brent's. Its own sentence was refused for the 4, which stands between "on" and "of" and so beside no word it could be
+written beside again. Two numbers that a returned text writes as "N of the last M" may be written so again, with the
+text's own noun after M, and in a sentence that names what the text's sentence named: the count is of days the curve
+followed Brent, and "M1 fell on 4 of the last 5 days" is another count.
+
+Probed before any model on the day's readings with 24 true and 28 false sentences: the released code refused 15 of
+the true ones and passed 5 of the false. Section 47 of `engine_controls.py`; thirty-nine planted mistakes each turn
+it red.
+
 ## Files
 
 ```

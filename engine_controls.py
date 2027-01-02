@@ -6091,6 +6091,121 @@ checks.append(("... and not without the noun, with another unit, beside a number
                str([s for s in _spx46 if ("14" if " 14 " in s else "13") not in (_made27(lambda s=s: _nm46(s)) or [])])))
 checks.append(("nothing in section 46 raised an error where a reading or an answer was expected", not _raised27[_raised_before46:], str(_raised27[_raised_before46:])))
 
+# ---- 47. Three more true sentences the checks sent back (ideas 570, 571 and 572; 2 Jan 2027) ------------------------
+# (a) "Funds are stretched short in WTI and stretched long in RBOB gasoline (91st percentile)" was "percentile 91 is
+#     called low": any "stretched short" in a sentence called every rank in it low.
+# (b) "The strategic reserve draw is masking a 6.08 million barrel four-week rise in commercial crude" was "described
+#     as a fall": the look back took the reserve's "draw".
+# (c) "on 4 of the last 5 days", the Oman curve reading's own words, was refused for its 4.
+# Made-up readings: three ranks (5.5, 2.5 and 93.5), and commercial crude up 6,000 with the reserve down 15,000.
+_raised_before47 = len(_raised27)
+_wt47 = _Reading(key="watch:week", title="t", period=_D46, units="as each line", series_ids=["X.W"],
+                 values={"Alpha: fund net percentile": 5.5, "Gamma: fund net percentile": 2.5, "Beta: fund net percentile": 93.5})
+_rk47 = lambda s: [p for p in _prose_b.direction_problems(DeskAnswer(summary=s, facts=[], readings=[_wt47])) if "percentile" in p.lower()]  # noqa: E731
+_side47 = {
+    "short, then long with its rank": "Funds are stretched short in Alpha and stretched long in Beta (93.5 percentile).",
+    "a whole rank": "Funds are stretched short in Alpha and stretched long in Beta (94th percentile of three years).",
+    "the side after 'and'": "Funds are stretched short Alpha (5.5 percentile) and long Beta (93.5 percentile).",
+    "long with its rank, then short": "Funds are stretched long in Beta (93.5 percentile) and stretched short in Alpha.",
+    "one side, high": "Funds are stretched long in Beta, at the 93.5 percentile.",
+    "one side, low": "Funds are stretched short in Alpha, at the 5.5 percentile.",
+    "three markets": "Stretched short in Gamma (2.5 percentile) and Alpha, funds are stretched long in Beta (93.5 percentile).",
+    "both ranks, each after its side": "Funds are stretched long in Beta (93.5 percentile) and stretched short in Alpha (5.5 percentile).",
+    "a plain word that is the other rank's": "Funds are stretched short Alpha (5.5 percentile), a low, and long Beta (93.5 percentile).",
+    "'long' that is no side": "Funds are stretched short in Alpha for a long time, at the 5.5 percentile.",
+    "two ranks and no side: not judged, as before": "Alpha is at the 5.5 percentile, which is low, and Beta at the 93.5 percentile.",
+    "the tester's: each rank before its side": "Alpha (5.5 percentile) is stretched short and Beta (93.5 percentile) is stretched long.",
+    "the tester's: a rank of a thing with no side": "Funds are stretched short in Alpha (5.5 percentile), while stocks stand at the 93.5 percentile.",
+    "the tester's: the other rank after 'and'": "Funds are stretched long in Beta (93.5 percentile), and Alpha sits at the 5.5 percentile.",
+    "a rank before a side that a comma parts from it": "Beta is at the 93.5 percentile, stretched short Alpha aside, and funds are stretched long there.",
+    "another rank between the side and the rank": "Funds are stretched short in Alpha (5.5 percentile), Beta at the 93.5 percentile.",
+    "a joining word between the rank and a side after it": "Beta is at the 93.5 percentile while funds are stretched short in Alpha and stretched long elsewhere.",
+    "'and short' that is no side": "Supply fell and short covering lifted Beta to the 93.5 percentile.",
+}
+checks.append(("a rank is held to the side of 'stretched' named last before it where that side is surely its own: 'stretched short in Alpha and "
+               "stretched long in Beta (93.5 percentile)' passes, in either order, with the side after 'and', with three markets and with both "
+               "ranks; a rank that stands before its side, or is of a thing with no side, is judged as before (the tester's three)",
+               all(_made27(lambda s=s: _rk47(s)) == [] for s in _side47.values()), str({k: _made27(lambda s=s: _rk47(s)) for k, s in _side47.items() if _made27(lambda s=s: _rk47(s)) != []})))
+_sidex47 = {
+    "the sides turned round": "Funds are stretched long in Alpha and stretched short in Beta (93.5 percentile).",
+    "one side, wrong, high rank": "Funds are stretched short in Beta, at the 93.5 percentile.",
+    "one side, wrong, low rank": "Funds are stretched long in Alpha, at the 5.5 percentile.",
+    "each rank before the wrong side": "Alpha (5.5 percentile) is stretched long and Beta (93.5 percentile) is stretched short.",
+    "the rank before its wrong side": "The 93.5 percentile shows funds stretched short in Beta, unlike the stretched long Alpha.",
+    "the second rank at the wrong side, after 'and'": "Funds are stretched short Alpha (5.5 percentile) and short Beta (93.5 percentile).",
+    "one side in the sentence, not surely the rank's, and wrong (as before)": "Beta is at the 93.5 percentile, and there funds are stretched short.",
+    "the same for a low rank": "Alpha is at the 5.5 percentile, and there funds are stretched long.",
+    "the rank after the other side": "Funds are stretched long in Beta and stretched short in Alpha (93.5 percentile).",
+    "the low rank after the other side": "Funds are stretched short in Alpha and stretched long in Beta (5.5 percentile).",
+    "a plain high beside stretched short": "Positioning in Alpha is high and stretched short, at the 5.5 percentile.",
+    "a plain low beside stretched long": "Positioning in Beta is low and stretched long, at the 93.5 percentile.",
+    "two ranks, each at the wrong side": "Funds are stretched long Alpha (5.5 percentile) and short Beta (93.5 percentile).",
+}
+checks.append(("... and a rank after the wrong side is refused: the sides turned round, the rank moved behind the other side, a plain word against the "
+               "side, and two ranks each at the wrong side (which passed before: two ranks in one sentence were not judged)",
+               all(_made27(lambda s=s: _rk47(s)) for s in _sidex47.values()), str([k for k, s in _sidex47.items() if not _made27(lambda s=s: _rk47(s))])))
+# (b) the figure's own noun
+_cr47 = _Reading(key="crude_with_reserve:28", title="t", period=_D46, units="Thousand Barrels", series_ids=["X.W", "Y.W"],
+                 values={"commercial": 426000.0, "commercial_before": 420000.0, "commercial_change": 6000.0, "reserve": 255000.0,
+                         "reserve_before": 270000.0, "reserve_change": -15000.0, "together": 681000.0, "together_before": 690000.0,
+                         "together_change": -9000.0})
+_cr47.value_units = {k: "Thousand Barrels" for k in _cr47.values}   # so that the changes are read in million barrels too
+_ow47 = lambda s: [p for p in _prose_b.direction_problems(DeskAnswer(summary=s, facts=[], readings=[_cr47])) if "described as" in p or "which way" in p]  # noqa: E731
+_own47 = {
+    "a span between": "The reserve draw is masking a 6.00 million barrel four-week rise in commercial crude.",
+    "no span, thousand barrels": "The reserve's draw hides a 6,000 thousand barrel build in commercial crude.",
+    "a fall's noun after a rise's verb": "Commercial crude rose while the reserve saw a 15.00 million barrel draw.",
+    "a span in digits": "Commercial crude's build hides a 15.00 million barrel 4-week decline in the reserve.",
+    "a word for the span": "Behind the draw stands a 6.00 million barrel net increase in commercial crude.",
+    "the thing between the unit and the noun": "The reserve draw masks a 6.00 million barrel crude build.",
+    "two words for the thing": "Commercial crude rose while the government took a 15.00 million barrel strategic reserve draw.",
+    "the verb before, a comma after": "Commercial crude rose 6.00 million barrels, draw or no draw in the reserve.",
+    "verb and noun agree": "Commercial crude rose by 6.00 million barrels and the reserve fell by 15.00 million barrels.",
+}
+checks.append(("the noun right after a figure, its unit and a span is the figure's own word: 'the reserve draw is masking a 6.00 million barrel four-week "
+               "rise in commercial crude' passes; not past a comma",
+               all(_made27(lambda s=s: _ow47(s)) == [] for s in _own47.values()), str({k: _made27(lambda s=s: _ow47(s)) for k, s in _own47.items() if _made27(lambda s=s: _ow47(s)) != []})))
+_ownx47 = {
+    "the wrong noun after a word that fits (passed before)": "The reserve build is masking a 6.00 million barrel four-week fall in commercial crude.",
+    "the wrong noun, no span (passed before)": "The reserve rose while commercial crude shows a 6.00 million barrel draw.",
+    "the wrong noun for the fall": "Commercial crude rose while the reserve saw a 15.00 million barrel rise.",
+    "the right verb before and the wrong noun after": "Commercial crude rose by a 6.00 million barrel drop.",
+    "the wrong noun after the thing (passed before)": "The reserve build masks a 6.00 million barrel crude draw.",
+    "no noun of its own: the word before is still read": "The draw in the reserve stands beside 6.00 million barrels in commercial crude.",
+}
+checks.append(("... and a wrong noun there is the wrong word, whatever stands before the figure (two of these passed before); without a noun of its own "
+               "the words before are read as before",
+               all(_made27(lambda s=s: _ow47(s)) for s in _ownx47.values()), str([k for k, s in _ownx47.items() if not _made27(lambda s=s: _ow47(s))])))
+_tk47 = lambda s: [("num", m.group().rstrip(",")) if m.lastgroup == "num" else ("word", m.group().lower()) for m in _prose_b._TOKEN.finditer(s)]  # noqa: E731
+checks.append(("the own noun: found after the unit and a span, a rise or a fall; none where other words stand there or a comma stands between",
+               _made27(lambda: _prose_b._own_noun(_tk47("a 6.00 million barrel four-week rise in crude"), 1)) is True
+               and _made27(lambda: _prose_b._own_noun(_tk47("a 15.00 million barrel 4-week decline"), 1)) is False
+               and _made27(lambda: _prose_b._own_noun(_tk47("a 6.00 million barrels in commercial crude rise"), 1)) is None
+               and _made27(lambda: _prose_b._own_noun(_tk47("rose 6.00 million barrels, draw or no draw"), 1, {4})) is None
+               and _made27(lambda: _prose_b._own_noun(_tk47("rose 6.00"), 1)) is None, ""))
+# (c) "N of the last M"
+_pl47 = _prose_b.Pool()
+_pl47.text("Follows Brent: on 4 of the last 5 days on which both curves have every month (the latest 2026-11-20), each month of this curve "
+           "settled at one and the same difference to the Brent future of that month.")
+_nm47 = lambda s: _prose_b.text_problems(s, _pl47)  # noqa: E731
+_of47 = ("The curve has mostly moved with Brent, on 4 of the last 5 days where both curves had every month.",
+         "Follows Brent: on 4 of the last 5 days on which both curves have every month.", "It tracked Brent on 4 of the past 5 days.")
+checks.append(("'on 4 of the last 5 days' passes where a returned text writes those two numbers so: the reading's own sentence",
+               all(_made27(lambda s=s: _nm47(s)) == [] for s in _of47), str({s: _made27(lambda s=s: _nm47(s)) for s in _of47})))
+_ofx47 = ("It tracked Brent on 3 of the last 5 days.", "It tracked Brent on 4 of the last 6 days.", "It tracked Brent on 4 of the last 50 days.",
+          "The curve fell 4 of the last 5 dollars.", "The front month is 4 above the second month.", "It tracked Brent on 5 of the last 4 days.",
+          "It tracked Brent on 4 of the last 5.5 days.", "It moved 4 dollars on each of the last 5 days.", "It tracked Brent on 4 of the last 5 weeks.",
+          "M1 fell on 4 of the last 5 days.", "Brent rose. M1 fell on 4 of the last 5 days.")
+_pn47 = _prose_b.Pool()
+_pn47.text("The condition held on 4 of the last 5 days.")
+checks.append(("a pair whose own sentence names nothing is held to no name",
+               _made27(lambda: _prose_b.text_problems("It held on 4 of the last 5 days.", _pn47)) == []
+               and bool(_made27(lambda: _prose_b.text_problems("It held on 3 of the last 5 days.", _pn47))), ""))
+checks.append(("... and not with another number in either place, another noun after the second, the two the other way round, the first number alone, "
+               "or in a sentence without the name the text's own sentence holds (the count is of days it followed Brent)",
+               all(_made27(lambda s=s: _nm47(s)) for s in _ofx47), str([s for s in _ofx47 if not _made27(lambda s=s: _nm47(s))])))
+checks.append(("nothing in section 47 raised an error where a reading or an answer was expected", not _raised27[_raised_before47:], str(_raised27[_raised_before47:])))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok
