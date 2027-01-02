@@ -403,8 +403,8 @@ def _beside(text: str, start: int, end: int) -> tuple[str, ...]:
 
 
 # "13 and 52 weeks", "13 or 52 weeks": the second of two spans that share their noun, and the words a span follows
-_OF_THE_LAST = re.compile(r"\s+of\s+the\s+(?:last|past)\s+(\d+)")
-_JOINED_SPAN = re.compile(r"\s+(?:and|or)\s+(\d+)")
+_OF_THE_LAST = re.compile(r"\s+(?:out\s+)?of\s+the\s+(?:last|past)\s+(\d+)")
+_JOINED_SPAN = re.compile(r"-?\s+(?:and|or)\s+(\d+)")      # "13 and 52 weeks", "13- and 52-week changes"
 _SPAN_BEFORE = re.compile(r"\b(?:than|of|over|on|across|from|in|both|last|past|against|versus|vs|for|stood|seen|were|was|the)\s+$", re.I)
 # ("lower than 13 and 52 weeks ago (a change of -12.2 million barrels)": an opening bracket ends the clause too; that
 # draft was sent back for its 13 in the paid check of 2 Jan 2027, by the form released that morning)
@@ -610,8 +610,10 @@ class Pool:
         if other and _SPAN_BEFORE.search(clean[max(0, start - 16):start]):
             at = end + joined.start(1)
             noun = re.match(r"[\s-]*[A-Za-z]+", clean[at + len(joined[1]):])
+            # ("13- and 52-week changes": joined to its noun by a hyphen the second number is one word with it,
+            # and what follows is the thing the two spans are of)
             return (_beside(clean, at, at + len(joined[1]))[1] in words & other and noun is not None
-                    and bool(_SPAN_AFTER.match(clean[at + len(joined[1]) + noun.end():])))
+                    and (clean[at + len(joined[1]):].startswith("-") or bool(_SPAN_AFTER.match(clean[at + len(joined[1]) + noun.end():]))))
         return False
 
     def context(self, text: str, quotable: bool = True) -> None:
@@ -3794,6 +3796,7 @@ SEASON_LINES: dict[str, dict] = {
 # "in this season"; the tester's L1 of 29 Dec 2026), so they do not say that a line is a percentile
 _SEASON_WORDS = re.compile(r"percentile|same week|prior years|earlier years", re.I)
 _PERCENT_AFTER = re.compile(r"\s*(?:%|per[ -]?cent\b)", re.I)
+_LENGTH_OF_TIME = re.compile(r"[\s-]+(?:(?:prior|previous|earlier|past|last|full|whole)\s+)?(?:years?|weeks?|months?|days?)\b", re.I)
 _PERCENTILE_AFTER = re.compile(r"(?:st|nd|rd|th)?\s*(?:[a-z-]+\s+)?percentile\b", re.I)   # "95.7 seasonal percentile" too
 
 
@@ -3853,7 +3856,10 @@ def _season_line_problems(answer: DeskAnswer, text: str) -> list[str]:
                 n, dp = _parse(tok)
                 after = sentence[end:]
                 other = any(_rounds_to(v, n, dp) for v in levels | ranks)
+                # "utilisation at 97.3 percent, the top of its 10-year range": a length of time, not the rule's line
+                # of 10 (sent back in the release gate of 2 Jan 2027; idea 576)
                 if any(_quotes(v, n, dp) for v in lines) and not other and not _by_its_key(sentence, start, keys) \
+                        and not _LENGTH_OF_TIME.match(after) \
                         and _anchored(sentence, start, end, anchors, (*spec["signals"], measure, spec["level"])):
                     if _PERCENT_AFTER.match(after):
                         out.append(f"{tok} is the line of a rule on {spec['rank_words']}, not a percent: write it as that "
@@ -4484,6 +4490,16 @@ _SPAN_ONE = {"day", "week", "month", "quarter", "year"}
 _SPAN_ADJ = {"daily", "weekly", "monthly", "quarterly", "yearly", "annual", "net"}
 
 
+def _own_verb(toks: list[tuple[str, str]], i: int, words: set[str]) -> str | None:
+    """The direction word that governs the figure at `i` with "by": "fell by a 6.08", "rose by 6.08". None without one."""
+    j = i - 1
+    while j >= 0 and toks[j] in (("word", "a"), ("word", "an"), ("word", "about"), ("word", "some")):
+        j -= 1
+    if j >= 1 and toks[j] == ("word", "by") and toks[j - 1][0] == "word" and toks[j - 1][1] in words:
+        return toks[j - 1][1]
+    return None
+
+
 def _side_clear(toks: list[tuple[str, str]], a: int | None, b: int | None, parted) -> bool:
     """Is the way clear between a rank and a side of "stretched", at `a` and `b` in either order: both there, no
     number and no joining word between them, and none of the marks in `parted` (the tokens a comma, a bracket or a
@@ -4554,6 +4570,8 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
         commas = [m.start() for m in re.finditer(r",(?!\d)", sentence)]
         # the tokens a comma, a bracket, a semicolon, a colon or a dash stands before (`_said_after`)
         parted = {j for j in range(1, len(found)) if re.search(r"[,(;:\u2013\u2014]|\s-+\s", sentence[found[j - 1].end() - 1:found[j].start()])}
+        # ... the same without the brackets (the rank rule at the end)
+        commas_at = {j for j in range(1, len(found)) if re.search(r"[,;:\u2013\u2014]|\s-+\s", sentence[found[j - 1].end() - 1:found[j].start()])}
         sentence_words = {w for k, w in toks if k == "word"}
         seq = [w for k, w in toks if k == "word"]
         stretched = {_STRETCHED[b] for a, b in zip(seq, seq[1:]) if a == "stretched" and b in _STRETCHED}
@@ -4607,6 +4625,12 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 # right after a figure, its unit and a span is the figure's own word, and the "draw" before it is
                 # another thing's (`_own_noun`)
                 own = None if sign or short else _own_noun(toks, i, parted)
+                # "fell by a 6.08 million barrel build": the figure's own verb and its own noun say two ways
+                verb = _own_verb(toks, i, up | down) if own is not None else None
+                if verb is not None and (verb in up) != own:
+                    problems.append(f"'{tok}' is described as a {'rise' if verb in up else 'fall'} by \"{verb} by\" before it and as a "
+                                    f"{'rise' if own else 'fall'} by the noun after it; the data shows a {'rise' if rose else 'fall'}")
+                    continue
                 said = (sign == "+") if sign else own if own is not None else next((w in up for w in before if w in up | down), None)
                 if said is None:
                     # the three words after the figure and its unit, up to the next number: until 27 Dec 2026 the
@@ -4735,7 +4759,11 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
             # short in Alpha for a long time, at the 5.5 percentile"). Never across a number or a joining word.
             back = next((j for j, _ in reversed(sides) if j < i), None)
             ahead = next((j for j, _ in sides if j > i), None)
-            at = (back if _side_clear(toks, back, i, parted) else ahead if _side_clear(toks, i, ahead, parted)
+            # A bracket does not part a side from the rank after it: "stretched long RBOB gasoline (NYMEX) (91.0
+            # percentile)", the watch's own names. With those names the released form took the side AFTER such a
+            # rank ("... (91.0 percentile) stands a stretched short WTI"), refused the true sentence and passed its
+            # mirror (the tester's LOW of 2 Jan 2027, and the builder's probe on the real watch).
+            at = (back if _side_clear(toks, back, i, commas_at) else ahead if _side_clear(toks, i, ahead, parted)
                   else back if _side_clear(toks, back, i, ()) else None)
             sure = at is not None
             side = dict(sides)[at] if sure else None
