@@ -6227,6 +6227,8 @@ _span48 = ("Refining demand is tight, with US refinery utilisation at 97.3 perce
            "US refinery utilisation is 97.3 percent, the highest for the week in 10 years.",
            "US refinery utilisation at 97.3 percent is the highest of the 10 prior years for this week.",
            "US refinery utilisation at 97.3 percent is the highest of the 10 previous years.",
+           # (the tester's two: the short form of the year, and a week)
+           "US refinery utilisation at 97.3 percent is above the 10-yr average.", "US refinery utilisation at 97.3 percent is a 10-week high.",
            "Refinery utilisation is 97.3 percent, above the server's line of 90, a percentile of the same week in the ten prior years.")
 checks.append(("a number with a length of time after it is not the refinery rule's line: 'the top of its 10-year range', 'in 10 years', 'the 10 prior years'",
                all(_made27(lambda s=s: _ln48(s)) == [] for s in _span48), str({s: _made27(lambda s=s: _ln48(s)) for s in _span48 if _made27(lambda s=s: _ln48(s)) != []})))
@@ -6245,6 +6247,7 @@ _br48 = {
     "the tester's: a rank in brackets, then the other side": "Next to stretched long Beta (93.5 percentile) stands a stretched short Alpha (5.5 percentile).",
     "a name in brackets between the side and the rank": "Funds stretched long in Beta (X) at the 93.5 percentile dwarf the stretched short Alpha (X) position.",
     "the tester's: a bracket still open at the rank": "Funds are stretched short in Alpha (Beta at the 93.5 percentile is stretched long).",
+    "the side before the rank, across a comma, with the other side after it": "Funds are stretched long in Beta, at the 93.5 percentile, and stretched short in Alpha.",
     "the tester's: the side before the rank comes first": "Funds stretched long in Beta at the 93.5 percentile dwarf the stretched short Alpha position.",
 }
 checks.append(("a bracket does not part a side of 'stretched' from the rank after it, and the side before a rank is tried before the side after it",
@@ -6253,6 +6256,7 @@ _brx48 = {
     "each rank in brackets, the sides turned round": "Next to stretched short Beta (X) (93.5 percentile) stands a stretched long Alpha (X) (5.5 percentile).",
     "a name in brackets, the sides turned round": "Funds stretched short in Beta (X) at the 93.5 percentile dwarf the stretched long Alpha (X) position.",
     "a bracket still open at the rank, the side in it wrong": "Funds are stretched long in Gamma (Beta at the 93.5 percentile is stretched short).",
+    "the side before the rank, across a comma, and wrong": "Funds are stretched short in Beta, at the 93.5 percentile, and stretched long in Alpha.",
     "no brackets, the sides turned round": "Funds stretched short in Beta at the 93.5 percentile dwarf the stretched long Alpha position.",
 }
 checks.append(("... and the same sentences with the sides turned round are refused (the second passed on the code before)",
