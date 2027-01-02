@@ -6072,6 +6072,7 @@ _pl46 = _prose_b.Pool()
 _pl46.text("US commercial stocks of crude and products, the larger of the changes on 13 weeks and on 52 weeks in million barrels")
 _nm46 = lambda s: _prose_b.text_problems(s, _pl46)  # noqa: E731
 _sp46 = ("Stocks are below their levels of 13 and 52 weeks ago.", "Stocks are lower than 13 or 52 weeks ago.",
+         "Stocks are lower than 13 and 52 weeks ago (the larger of the two changes is a draw).",
          "Stocks are lower, against 13 and 52 weeks ago.", "Stocks are below where they stood 13 and 52 weeks ago.",
          "Stocks have drawn for 13 and 52 weeks.", "Stocks are down versus 13 and 52 weeks ago.",
          "Stocks are below the levels seen 13 and 52 weeks earlier.", "Stocks are down over both the 13 and 52 weeks.",
@@ -6120,6 +6121,10 @@ _side47 = {
     "a rank before a side that a comma parts from it": "Beta is at the 93.5 percentile, stretched short Alpha aside, and funds are stretched long there.",
     "another rank between the side and the rank": "Funds are stretched short in Alpha (5.5 percentile), Beta at the 93.5 percentile.",
     "a joining word between the rank and a side after it": "Beta is at the 93.5 percentile while funds are stretched short in Alpha and stretched long elsewhere.",
+    "the tester's: a side before, across a comma, is not the nearer rank's": "The 5.5 percentile in Alpha is stretched short, the 93.5 percentile in Beta is stretched long.",
+    "the tester's: 'why' between the rank and a side after it": "Stocks at the 93.5 percentile explain why funds are stretched short in Alpha (5.5 percentile).",
+    "the tester's: a number between the rank and a side after it": "Beta (93.5 percentile) tops Alpha's 5.5 percentile stretched short position.",
+    "the tester's: 'with' between a side and two ranks": "Funds are stretched long in Beta with Alpha at the 5.5 percentile and Gamma at the 2.5 percentile.",
     "'and short' that is no side": "Supply fell and short covering lifted Beta to the 93.5 percentile.",
 }
 checks.append(("a rank is held to the side of 'stretched' named last before it where that side is surely its own: 'stretched short in Alpha and "
@@ -6158,6 +6163,7 @@ _own47 = {
     "a span in digits": "Commercial crude's build hides a 15.00 million barrel 4-week decline in the reserve.",
     "a word for the span": "Behind the draw stands a 6.00 million barrel net increase in commercial crude.",
     "the thing between the unit and the noun": "The reserve draw masks a 6.00 million barrel crude build.",
+    "the reserve by its short name": "Commercial crude rose while the government took a 15.00 million barrel SPR draw.",
     "two words for the thing": "Commercial crude rose while the government took a 15.00 million barrel strategic reserve draw.",
     "the verb before, a comma after": "Commercial crude rose 6.00 million barrels, draw or no draw in the reserve.",
     "verb and noun agree": "Commercial crude rose by 6.00 million barrels and the reserve fell by 15.00 million barrels.",

@@ -2102,9 +2102,10 @@ the three rules also let a false sentence through, so each mend frees a form and
 **A rank and the side of "stretched".** The watch says "funds are stretched long" or "stretched short" of a position
 in the top or bottom tenth of three years. "Funds are stretched short in WTI and stretched long in RBOB gasoline
 (91st percentile)" was sent back as "percentile 91 is called low": one "stretched short" anywhere in a sentence
-called every rank in it low. A rank is now held to a side only where the side is surely its own: named last before
-it with no other number and no joining word between ("stretched long in RBOB gasoline (91.0 percentile)"), or
-failing that named first after it in the same clause ("WTI (7.1 percentile) is stretched short"). Two ranks in one
+called every rank in it low. A rank is now held to a side only where the side is surely its own, with no other
+number and no joining word between the two: named last before it in the same clause ("stretched long in RBOB
+gasoline (91.0 percentile)"), failing that named first after it in the same clause ("WTI (7.1 percentile) is
+stretched short"), failing that named last before it across a comma. Two ranks in one
 sentence are then each held to their own side; before, two ranks in a sentence were not judged at all, and "stretched
 long WTI (7.1 percentile) and short RBOB gasoline (91.0 percentile)" passed. Every other rank is judged as before,
 except that a sentence which says both sides calls no such rank low or high.
@@ -2127,7 +2128,7 @@ text's own noun after M, and in a sentence that names what the text's sentence n
 followed Brent, and "M1 fell on 4 of the last 5 days" is another count.
 
 Probed before any model on the day's readings with 24 true and 28 false sentences: the released code refused 15 of
-the true ones and passed 5 of the false. Section 47 of `engine_controls.py`; thirty-nine planted mistakes each turn
+the true ones and passed 5 of the false. Section 47 of `engine_controls.py`; forty-three planted mistakes each turn
 it red.
 
 ## Files

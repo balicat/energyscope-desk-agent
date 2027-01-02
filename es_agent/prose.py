@@ -406,7 +406,9 @@ def _beside(text: str, start: int, end: int) -> tuple[str, ...]:
 _OF_THE_LAST = re.compile(r"\s+of\s+the\s+(?:last|past)\s+(\d+)")
 _JOINED_SPAN = re.compile(r"\s+(?:and|or)\s+(\d+)")
 _SPAN_BEFORE = re.compile(r"\b(?:than|of|over|on|across|from|in|both|last|past|against|versus|vs|for|stood|seen|were|was|the)\s+$", re.I)
-_SPAN_AFTER = re.compile(r"(?:\s+(?:ago|earlier|before|back|prior))?\s*(?:[.,;:)]|$)", re.I)
+# ("lower than 13 and 52 weeks ago (a change of -12.2 million barrels)": an opening bracket ends the clause too; that
+# draft was sent back for its 13 in the paid check of 2 Jan 2027, by the form released that morning)
+_SPAN_AFTER = re.compile(r"(?:\s+(?:ago|earlier|before|back|prior))?\s*(?:[.,;:()]|$)", re.I)
 
 
 @dataclass
@@ -4475,10 +4477,19 @@ def _ends_say_the_way(toks: list[tuple[str, str]], i: int, ends: list[tuple[floa
 # figure, its unit, at most a span ("four-week", "weekly", "4-week") and the thing it is of ("crude", "strategic
 # reserve") is the figure's own word: it is read first, and a wrong one is the wrong word whatever stands before.
 _OWN_UP, _OWN_DOWN = {"rise", "increase", "gain", "build"}, {"fall", "decrease", "decline", "drop", "draw", "cut"}
-_SIDE_ENDS = {"and", "but", "or", "while", "whereas", "with", "as", "yet", "though", "although", "when", "where", "not", "against", "versus"}
-_THING = {"crude", "commercial", "stock", "stocks", "inventory", "reserve", "oil", "strategic", "petroleum"}
+_SIDE_ENDS = {"and", "but", "or", "while", "whereas", "with", "as", "yet", "though", "although", "when", "where", "not", "against", "versus",
+              "why", "because", "despite", "unlike", "after", "before", "since"}
+_THING = {"crude", "commercial", "stock", "stocks", "inventory", "reserve", "oil", "strategic", "petroleum", "spr"}
 _SPAN_ONE = {"day", "week", "month", "quarter", "year"}
 _SPAN_ADJ = {"daily", "weekly", "monthly", "quarterly", "yearly", "annual", "net"}
+
+
+def _side_clear(toks: list[tuple[str, str]], a: int | None, b: int | None, parted) -> bool:
+    """Is the way clear between a rank and a side of "stretched", at `a` and `b` in either order: both there, no
+    number and no joining word between them, and none of the marks in `parted` (the tokens a comma, a bracket or a
+    dash stands before)?"""
+    return (a is not None and b is not None and not any(kind == "num" or w in _SIDE_ENDS for kind, w in toks[a + 1:b])
+            and not any(j in parted for j in range(a + 1, b + 1)))
 
 
 def _own_noun(toks: list[tuple[str, str]], i: int, parted: frozenset[int] | set[int] = frozenset()) -> bool | None:
@@ -4718,14 +4729,15 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
             # (2 Jan 2027) found nine true sentences of fourteen refused by it, where the released rule refused
             # two ("WTI (7.1 percentile) is stretched short and RBOB gasoline (91.0 percentile) is stretched long";
             # "stretched short in WTI (7.1 percentile), while US crude stocks stand at the 95.0 percentile").
-            at = next((j for j, _ in reversed(sides) if j < i), None)
-            sure = at is not None and not any(kind == "num" or w in _SIDE_ENDS for kind, w in toks[at + 1:i])
-            if not sure:
-                # ... or named first after it, in the same clause: "WTI (7.1 percentile) is stretched short and RBOB
-                # gasoline (91.0 percentile) is stretched long"
-                at = next((j for j, _ in sides if j > i), None)
-                sure = at is not None and not any(kind == "num" or w in _SIDE_ENDS for kind, w in toks[i + 1:at]) \
-                    and not any(j in parted for j in range(i + 1, at + 1))
+            # Looked for in this order (the tester, 2 Jan 2027): the side last before the rank with no comma between;
+            # the side first after it with no comma between ("WTI (7.1 percentile) is stretched short and RBOB
+            # gasoline (91.0 percentile) is stretched long"); the side last before it across a comma ("stretched
+            # short in Alpha for a long time, at the 5.5 percentile"). Never across a number or a joining word.
+            back = next((j for j, _ in reversed(sides) if j < i), None)
+            ahead = next((j for j, _ in sides if j > i), None)
+            at = (back if _side_clear(toks, back, i, parted) else ahead if _side_clear(toks, i, ahead, parted)
+                  else back if _side_clear(toks, back, i, ()) else None)
+            sure = at is not None
             side = dict(sides)[at] if sure else None
             if others and not sure:
                 ranks = []  # two percentiles in one sentence: "low" may belong to the other one
