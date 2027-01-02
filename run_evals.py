@@ -398,13 +398,37 @@ def spent(messages) -> float:
 # 63 to 95. The
 # limit for the new count is 90, about three of those ten runs' standard deviations (6.1) above their mean. The
 # count still rises as questions join the suite (67, 73, 79, 79, 71 in the last five runs).
-REPEATS_MOST = 90
-REPEATS_SEEN = {"arb_us_europe", "brent_curve", "brent_wti_spread", "crack_321", "crude_vs_5y", "freight_history", "futures_spread",
-                "henry_hub_percentile", "oman_curve", "spot_vs_futures", "week_surprises", "week_watch", "wti_curve",
-                "wti_positioning",
-                # seen on 21 Nov 2026, the first live run with the server's analytics
-                "crude_tight", "describe_wti", "eia_weekly_brief", "futures_crack", "wti_five_years", "wti_stats",
-                "wti_volatility"}
+# On 2 Jan 2027 the ten runs of the suite of 58 questions had 68 to 85 (mean 74.5, standard deviation 5.0), and the
+# last, with one retry and every number right, had 85: the limit of 90 lay inside what the suite does with nothing
+# changed. Read question by question over the 32 gate runs of 27 Dec 2026 to 2 Jan 2027 (`REPEATS_SEEN`), 18 of the
+# 58 questions never repeat, 5 give the same count every run, and 35 move from run to run, most of them between a
+# few levels (0, 2 or 4; 0 or 3), so a total is the sum of some thirty coin throws and says little about any one
+# question. What a limit on repeats is for is the question that starts to repeat more than it did, or a new
+# question that repeats much, and a total hides both: gas_storage_rank joined the suite with 4 to 9 a run and the
+# total took it. So the line is drawn twice since 2 Jan 2027 (the owner's choice):
+#   1. each question against its own most seen in those runs, with room for `REPEATS_ROOM` more. A question with
+#      no row has none seen, so a new question may repeat twice and is named; with more it blocks until its row
+#      is written here on purpose. Replayed over the 32 runs in their order, from the ninth on, each run judged
+#      by the runs before it (a question new in a run has none seen): room of 0 blocked 13 of the 24 runs, room
+#      of 1 blocked 7, room of 2 blocked 3. Two of the three are the rule at work, hormuz_traffic and
+#      gas_storage_rank in the runs they joined the suite with (4 each); the third is gas_storage_rank in its
+#      fifth run (9, after 4 and 5), so a new question's row wants more than a handful of runs behind it.
+#   2. the total, now 105: about six of the ten runs' standard deviations above their mean, and under the 115
+#      the suite would have with every question at its most seen at once.
+REPEATS_MOST = 105
+REPEATS_ROOM = 2
+# The most repeated facts each question had in one gate run, each fact once (27 Dec 2026 to 2 Jan 2027, 32 runs,
+# from their reports). A row is raised by hand, with the run that showed it; it is not lowered when a question
+# repeats less (week_watch had 5 on 27 Dec 2026 and 0 to 2 since; hormuz_traffic 4, then 2 since 1 Jan 2027).
+REPEATS_SEEN = {
+    "air_travel": 1, "arb_us_europe": 3, "balance_crude": 5, "brent_curve": 3, "brent_wti_spread": 4, "crack_321": 3,
+    "crude_tight": 3, "crude_vs_5y": 1, "describe_wti": 1, "distillate_second_look": 1, "eia_brent_outlook": 2,
+    "eia_surplus": 2, "eia_weekly_brief": 9, "executives_wti": 3, "forming_gasoline": 2, "forming_patterns": 3,
+    "freight_history": 1, "futures_crack": 3, "futures_spread": 4, "gas_storage_rank": 9, "henry_hub_percentile": 1,
+    "hormuz_tankers": 2, "hormuz_traffic": 4, "oman_curve": 3, "permian_rest": 2, "regime_signals": 2,
+    "shale_breakeven": 4, "shale_next_year": 4, "short_history_spread": 2, "spot_vs_futures": 4, "spread_reversion": 2,
+    "us_crude_yoy": 2, "week_surprises": 5, "week_watch": 5, "wti_breaks": 1, "wti_curve": 2, "wti_five_years": 1,
+    "wti_positioning": 4, "wti_stats": 1, "wti_volatility": 1}
 
 
 def repeats_once(lines: list[str]) -> list[str]:
@@ -423,9 +447,18 @@ def repeats_counted(by_case: dict) -> tuple[int, int, dict]:
     return sum(len(repeats_once(v)) for v in cases.values()), sum(len(v) for v in cases.values()), cases
 
 
+def repeats_over_own(by_case: dict) -> dict:
+    """The questions with more repeated facts than their own line, {name: (count, most allowed)}: a question's line
+    is the most it was seen with in a gate run (`REPEATS_SEEN`, none for a question without a row) and
+    `REPEATS_ROOM` more."""
+    counts = {n: len(repeats_once(r.get("repeats") or [])) for n, r in by_case.items()}
+    return {n: (c, REPEATS_SEEN.get(n, 0) + REPEATS_ROOM) for n, c in sorted(counts.items())
+            if c > REPEATS_SEEN.get(n, 0) + REPEATS_ROOM}
+
+
 def repeats_over(by_case: dict) -> bool:
-    """More repeated facts than the gate allows."""
-    return repeats_counted(by_case)[0] > REPEATS_MOST
+    """More repeated facts than the gate allows: in the run as a whole, or in one question against its own line."""
+    return repeats_counted(by_case)[0] > REPEATS_MOST or bool(repeats_over_own(by_case))
 
 
 def requests_in(messages) -> int:
@@ -573,9 +606,12 @@ def main() -> int:
     print(f"repeats: {repeated} fact(s) handled by the validator (read from the data, or left out; each counted once a question, "
           f"{with_drafts} with every draft) in {len(repeats)} of {len(SUITE)} cases"
           + (": " + ", ".join(sorted(repeats)) if repeats else ""))
-    new = sorted(set(repeats) - REPEATS_SEEN)
+    new = sorted(set(repeats) - set(REPEATS_SEEN))
     if new:
         print(f"repeats in cases not seen doing it before: {', '.join(new)}")
+    over_own = repeats_over_own(by_case)
+    if over_own:
+        print("repeats over a case's own line: " + ", ".join(f"{n} {c} (most allowed {m})" for n, (c, m) in over_own.items()))
     print(f"excel: {EXCEL['sheets']} sheets, {EXCEL['rows']} formulas reproduced; "
           f"{EXCEL['readings_with_a_sheet']} of {EXCEL['readings']} readings have a sheet")
     print(f"retries: {retries} in total across {sum(bool(r['retries']) for r in by_case.values())} of {len(SUITE)} cases; "
@@ -616,6 +652,7 @@ def main() -> int:
             json.dump({"model": args.model, "data_as_of": str(clock.today()), "passed": passed, "total": total, "errored": errored,
                        "failed": failed, "retries": retries, "max_retries": args.max_retries, "ran_out": ran_out, "usd": round(usd, 4),
                        "repeats": repeated, "repeats_with_every_draft": with_drafts, "repeats_most": REPEATS_MOST,
+                       "repeats_room": REPEATS_ROOM, "repeats_over_own": {n: list(v) for n, v in over_own.items()},
                        "settings": settings, "requests": requests, "most_requests": most, "tool_calls": calls,
                        "seconds_per_answer": round(seconds, 2), "cases": by_case},
                       f, indent=1)
@@ -625,7 +662,9 @@ def main() -> int:
             print(f"gate: blocked ({retries} retries, budget {args.max_retries})")
             code = 1
         elif repeats_over(by_case):
-            print(f"gate: blocked ({repeated} facts repeated from readings, most allowed {REPEATS_MOST})")
+            print("gate: blocked (" + (f"{repeated} facts repeated from readings, most allowed {REPEATS_MOST}" if repeated > REPEATS_MOST
+                                       else "more facts repeated from readings than the case's own line allows: "
+                                       + ", ".join(f"{n} {c} (most allowed {m})" for n, (c, m) in over_own.items())) + ")")
             code = 1
         elif errored or hard or len(failed) - len(hard) > args.allow_soft:
             print(f"gate: blocked ({len(hard)} number failures, {len(failed) - len(hard)} behaviour failures, {errored} errors)")
