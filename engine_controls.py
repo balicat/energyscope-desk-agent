@@ -5926,7 +5926,11 @@ _said46 = {
     "end first": ("X finished at 55.5 dollars against 40.0 at the start, a change of 38.75 percent.", None),
     "at the start": ("It moved from 40.0 at the start to 55.50 at the end, a change of 38.75%.", None),
     "in brackets": ("X (40.0 at the start, 55.5 at the end) shows a change of 15.5.", None),
-    "one end said": ("X is 55.5 now, from 40.0 five years ago, a change of 15.5.", None),
+    "now and ago, after the values": ("X is 55.5 now, from 40.0 five years ago, a change of 15.5.", None),
+    "earlier and today, after the values": ("X was 40.0 five years earlier and is 55.5 today, a change of 15.5.", None),
+    "last year, before the start": ("X ended last year at 40.0 and is now at 55.5, a change of 15.5.", None),
+    "last year, with a comma before 'is now'": ("X, which ended last year at 40.0, is now at 55.5 dollars, a change of 15.5 dollars.", None),
+    "last month, after the start": ("X was 40.0 last month and is 55.5 now, a change of 15.5.", None),
     "the change first": ("A change of 15.5, from 40.0 to 55.5, over five years.", None),
     "a fall": ("Y ran from 90.0 to 72.0, a change of 18.0 (20.0%).", _dn46),
     "below nought": ("Z went from -2.0 at the start to -5.5 at the end, a change of 3.5.", _ng46),
@@ -5935,21 +5939,20 @@ _said46 = {
     "a ranked change": ("A went from a previous 50.0 to a latest 55.5, a change of 5.5 (11.0%).", _ch46),
     "'to' after 'from', past a word for a start": ("X went from 40.0 in its first week to 55.5 in the last one, a change of 15.5.", None),
     "a word of the same way, far back": ("Over the window the price rose from 40.0 to 55.5 dollars per barrel, a change of 38.75 percent.", None),
-    "'first' alone": ("With a first value of 40.0, X is at 55.5, a change of 15.5.", None),
-    "'latest' alone": ("The latest value is 55.5, and it was 40.0 five years back, a change of 15.5.", None),
-    "'now' alone": ("X is now 55.5, and it was 40.0 before, a change of 15.5.", None),
+    "'first' and 'now'": ("With a first value of 40.0, X is now at 55.5, a change of 15.5.", None),
     "said after the value": ("40.0 was the first value and 55.5 is the latest, a change of 15.5.", None),
-    "said after the value, one end": ("55.5 is the newest figure, against 40.0, a change of 15.5.", None),
-    "an earlier value": ("X is at 55.5, against an earlier 40.0, a change of 15.5.", None),
+    "an earlier value": ("X is now at 55.5, against an earlier 40.0, a change of 15.5.", None),
+    "'newest' said after": ("55.5 is the newest figure, from 40.0, a change of 15.5.", None),
 }
-checks.append(("a change with no word for its way passes where the sentence gives both of its ends, each as what it is: after 'from' and 'to', as the first "
-               "and the latest, with 'at the start' and 'at the end', one end said and the other left open; a rise, a fall, a series below nought, "
-               "the statistics' change, a what-if's, one line of a ranking",
+checks.append(("a change with no word for its way passes where the sentence gives both of its ends, the start said as a start and the end as an end: "
+               "after 'from' and 'to', as the first and the latest, with 'at the start' and 'at the end', 'now' and 'five years ago' after them; a "
+               "rise, a fall, a series below nought, the statistics' change, a what-if's, one line of a ranking",
                all(_made27(lambda s=s, r=r: _way46(s, r)) == [] for s, r in _said46.values()),
                str({k: _made27(lambda s=s, r=r: _way46(s, r)) for k, (s, r) in _said46.items() if _made27(lambda s=s, r=r: _way46(s, r)) != []})))
 checks.append(("... and of a fact: its base and its latest value",
                _made27(lambda: _way46("WTI went from 83.4 to 80.9 over the month, a change of 2.5 dollars (3.00%).", facts=[_ft46])) == []
-               and _made27(lambda: _way46("WTI is at 80.9, from 83.4 a month earlier, a change of 2.5.", facts=[_ft46])) == []
+               and _made27(lambda: _way46("WTI is at 80.9 now, from 83.4 a month earlier, a change of 2.5.", facts=[_ft46])) == []
+               and bool(_made27(lambda: _way46("WTI is at 80.9, and 83.4 is on the page too, a change of 2.5.", facts=[_ft46])))
                and bool(_made27(lambda: _way46("WTI went from 80.9 to 83.4 over the month, a change of 2.5 dollars.", facts=[_ft46])))
                and bool(_made27(lambda: _way46("WTI changed by 2.5 over the month.", facts=[_ft46]))), ""))
 _unsaid46 = {
@@ -5967,7 +5970,19 @@ _unsaid46 = {
     "ends with no word for which is which": ("Between 40.0 and 55.5 there is a change of 15.5.", None),
     "'to' without 'from'": ("Compared to 40.0, the figure 55.5 is the first, a change of 15.5.", None),
     "'to' without 'from', before the end": ("Compared to 55.5, the figure 40.0 came out of it, a change of 15.5.", None),
+    "one end said, beside a 'to' that is no end": ("Next to 55.5 the first value was 40.0, a change of 15.5.", None),
     "one value said two ways": ("X went from 40.0 to a first 55.5 at the end, a change of 15.5.", None),
+    "one end said, the other not: the start": ("With a first value of 40.0, X is at 55.5, a change of 15.5.", None),
+    "one end said, the other not: the end": ("The latest value is 55.5, and it was 40.0 five years back, a change of 15.5.", None),
+    "one end said, the other not: 'now'": ("X is now 55.5, and it was 40.0 in the chart, a change of 15.5.", None),
+    "the tester's: earlier and today, turned round": ("X was 55.5 dollars five years earlier and is 40.0 today, a change of 15.5.", None),
+    "the tester's: 'ended last year' at the end value": ("X, which ended last year at 55.5, is at 40.0 dollars, a change of 15.5 dollars.", None),
+    "the tester's: 'finished last month' at the end value": ("Y finished last month at 72.0 and trades at 90.0, a change of 18.0.", _dn46),
+    "the tester's: first month and last, turned round": ("X averaged 55.5 in the first month and 40.0 in the last, a change of 15.5.", None),
+    "a verb of the other way that no direction list holds": ("X weakened from 40.0 to 55.5 dollars, a change of 15.5.", None),
+    "the same for a fall": ("Y rallied from 90.0 to 72.0, a change of 18.0.", _dn46),
+    "last month after the end value": ("X was 55.5 last month and is 40.0 now, a change of 15.5.", None),
+    "a noun of the other way": ("X suffered a loss, from 40.0 to 55.5, a change of 15.5.", None),
     "said after the value, turned round": ("40.0 is the latest figure and 55.5 was the first, a change of 15.5.", None),
     "said after the value, against 'from' before it": ("From the report, 40.0 is the newest figure and 55.5 the older one, a change of 15.5.", None),
     "a word said of the value before": ("40.0 is the newest figure and 55.5 follows, a change of 15.5.", None),
@@ -5982,8 +5997,9 @@ _unsaid46 = {
     "the other way, a ranked change": ("A went from 55.5 to 50.0, a change of 5.5.", _ch46),
     "the ends of another line's change": ("A went from a previous 50.0 to a latest 55.5, and B saw a change of 6.0.", _c246),
 }
-checks.append(("... and is still sent back with no end, one end, other values in their place, the ends turned round in each of those forms, the ends in "
-               "another sentence, or a word of the other way anywhere in the sentence",
+checks.append(("... and is still sent back with no end, with one end said and the other not, with other values in their place, with the ends turned "
+               "round in each of those forms (the tester's four among them), with the ends in another sentence, or with a word of the other way "
+               "anywhere in the sentence, a market verb no direction list holds too",
                all(_made27(lambda s=s, r=r: _way46(s, r)) for s, r in _unsaid46.values()),
                str([k for k, (s, r) in _unsaid46.items() if not _made27(lambda s=s, r=r: _way46(s, r))])))
 checks.append(("a wrong word beside the two ends is still the wrong word: 'fell from 40.0 to 55.5, a change of 15.5'",
@@ -6025,14 +6041,20 @@ _pl46 = _prose_b.Pool()
 _pl46.text("US commercial stocks of crude and products, the larger of the changes on 13 weeks and on 52 weeks in million barrels")
 _nm46 = lambda s: _prose_b.text_problems(s, _pl46)  # noqa: E731
 _sp46 = ("Stocks are below their levels of 13 and 52 weeks ago.", "Stocks are lower than 13 or 52 weeks ago.",
-         "Stocks are lower than both 13 and 52 weeks ago.", "The changes over 13 and 52 weeks are both draws.",
+         "Stocks are lower, against 13 and 52 weeks ago.", "Stocks are below where they stood 13 and 52 weeks ago.",
+         "Stocks have drawn for 13 and 52 weeks.", "Stocks are down versus 13 and 52 weeks ago.",
+         "Stocks are below the levels seen 13 and 52 weeks earlier.", "Stocks are down over both the 13 and 52 weeks.",
+         "Stocks are lower than both 13 and 52 weeks ago.", "Stocks are lower than 13 and 52 weeks ago, and crude rose.",
          "Stocks are lower than 13 weeks ago and 52 weeks ago.")
 checks.append(("'13 and 52 weeks ago' passes where a cited text holds '13 weeks' and '52 weeks': two spans that share their noun, after a word a span follows",
                all(_made27(lambda s=s: _nm46(s)) == [] for s in _sp46), str({s: _made27(lambda s=s: _nm46(s)) for s in _sp46})))
 _spx46 = ("Stocks are below their levels of 13 and 52.", "Stocks fell 13 and 52 million barrels.", "Stocks are below their levels of 13 and 500 weeks ago.",
           "Stocks are below their levels of 14 and 52 weeks ago.", "Brent could fall to 13 and 52 weeks later recover.",
           "Brent reached 13 and 52 weeks later fell.", "Stocks are 13 and 52 weeks of supply.", "Stocks are below their levels of 13, and 52 weeks ago.",
-          "Stocks of 13 and 52.5 weeks ago.", "Stocks of 13 and 52,000 weeks ago.")
+          "Stocks of 13 and 52.5 weeks ago.", "Stocks of 13 and 52,000 weeks ago.",
+          "Exports fell to a low of 13 and 52 weeks later recovered.", "Demand came to a total of 13 and 52 weeks of demand.",
+          "Stocks are higher than 13 and 52 weeks back they were lower.", "Crude is above a price of 13 and 52 weeks ago was lower.",
+          "A price of 13 and 52 weeks was seen.", "Brent could fall to 13 and 52 weeks ago.", "Stocks are lower than 13 and 52 points.")
 checks.append(("... and not without the noun, with another unit, beside a number no text holds, or where the first number does not follow such a word",
                all(("14" if " 14 " in s else "13") in (_made27(lambda s=s: _nm46(s)) or []) for s in _spx46),
                str([s for s in _spx46 if ("14" if " 14 " in s else "13") not in (_made27(lambda s=s: _nm46(s)) or [])])))

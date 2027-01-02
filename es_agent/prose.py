@@ -28,7 +28,7 @@ Checked, in the summary and in every caveat the model wrote:
   ("2026-10-01") is not a date of that series and is refused, with the quarter to write in its place;
 - direction. A change that is quoted must have a word of the right sign beside it, or an explicit
   sign ("rose 1.20", "+1.20"): denied by default, so an unlisted verb cannot slip through. Or the two values it
-  lies between, in the same sentence and each said as what it is ("from a first value of 75.99 to a latest of
+  lies between, in the same sentence, the start said as a start and the end as an end ("from a first value of 75.99 to a latest of
   80.9, a change of 4.91"). A gap
   with "above", "below", "premium" or "discount" beside it must point the right way. A curve's shape
   word must be the reading's own and not negated; "steepened" or "flattened" must be the reading's
@@ -404,7 +404,8 @@ def _beside(text: str, start: int, end: int) -> tuple[str, ...]:
 
 # "13 and 52 weeks", "13 or 52 weeks": the second of two spans that share their noun, and the words a span follows
 _JOINED_SPAN = re.compile(r"\s+(?:and|or)\s+(\d+)")
-_SPAN_BEFORE = re.compile(r"\b(?:than|of|over|on|across|from|in|both|last|past)\s+$", re.I)
+_SPAN_BEFORE = re.compile(r"\b(?:than|of|over|on|across|from|in|both|last|past|against|versus|vs|for|stood|seen|were|was|the)\s+$", re.I)
+_SPAN_AFTER = re.compile(r"(?:\s+(?:ago|earlier|before|back|prior))?\s*(?:[.,;:)]|$)", re.I)
 
 
 @dataclass
@@ -577,12 +578,17 @@ class Pool:
         # their noun. The first number stands beside "and", not beside "weeks", and was "a number no tool returned"
         # in 7 drafts of the release gates of 30 Dec 2026 to 1 Jan 2027 (idea 568). The form it must fit: after a
         # word a span follows ("than", "of", "over", ...), joined by "and" or "or" to another number of a name, with
-        # a word both stood beside right after that one. "Brent could fall to 13 and 52 weeks later ..." does not fit.
+        # a word both stood beside right after that one, and the clause ends there or after "ago", "earlier",
+        # "before", "back". "Brent could fall to 13 and 52 weeks later ..." does not fit, nor "a low of 13 and 52
+        # weeks later recovered", "a total of 13 and 52 weeks of demand", "a price of 13 and 52 weeks ago was
+        # lower" (the tester, 1 and 2 Jan 2027).
         joined = _JOINED_SPAN.match(clean[end:end + 24])
         other = self.name_words.get(joined[1]) if joined and words else None
         if other and _SPAN_BEFORE.search(clean[max(0, start - 16):start]):
             at = end + joined.start(1)
-            return _beside(clean, at, at + len(joined[1]))[1] in words & other
+            noun = re.match(r"[\s-]*[A-Za-z]+", clean[at + len(joined[1]):])
+            return (_beside(clean, at, at + len(joined[1]))[1] in words & other and noun is not None
+                    and bool(_SPAN_AFTER.match(clean[at + len(joined[1]) + noun.end():])))
         return False
 
     def context(self, text: str, quotable: bool = True) -> None:
@@ -4266,11 +4272,18 @@ def _bound_elsewhere(toks: list[tuple[str, str]], i: int) -> int | None:
 # history's first and latest, a what-if's observed and scenario score), in the same sentence, and the sentence must
 # say which is which: the start after "from", "first", "started at", or with "at the start" after it; the end after
 # "latest", "ended at", "finished at", "now", with "at the end" after it, or after "to" where "from" marks the
-# start before it. A value may also be said after itself: "40.0 was the first value", "55.5 is the latest". One
-# end said right and the other not said at all is enough ("80.9 now, from 75.99 five years ago"). Turned round
-# ("from 80.9 to 75.99", "started at 80.9 and ended at 75.99", "40.0 is the newest figure and 55.5 the older
-# one") the sentence says the other way, and stays refused; so does one with a word of the other way anywhere in
-# it, and one that says two things of one value.
+# start before it. A value may also be said after itself: "40.0 was the first value", "55.5 is the latest", "80.9
+# now", "75.99 five years ago". "Last" before a week, month, quarter, year or season says a start ("ended last
+# year at 75.99").
+# BOTH ends must be said. The first form let one end said right and the other not said at all pass, and the tester
+# turned the sentence round four ways with it (1 Jan 2027: "was 80.90 dollars five years earlier and is 75.99
+# today", "which ended last year at 80.90, is at 75.99 dollars", ...). Turned round ("from 80.9 to 75.99",
+# "started at 80.9 and ended at 75.99", "40.0 is the newest figure and 55.5 the older one") the sentence says the
+# other way, and stays refused; so does one that says two things of one value.
+# And never beside a word of the other way anywhere in the sentence. Where a direction word is owed, a verb no list
+# holds is denied by default; here the ends stand in for the word, so "weakened from 75.99 to 80.90 dollars, a
+# change of 4.91" would have passed on the lists of direction words alone (the tester's second finding). For this
+# form only, the other market verbs of each way are read too (`_ALSO_UP`, `_ALSO_DOWN`, the tester's lists).
 _ENDS_OF = {"change": (("first", "latest"), ("previous", "latest")), "change_pct": (("first", "latest"),),
             "pct_change": (("first_value", "last_value"), ("previous", "latest")),
             "score_change": (("observed_score", "scenario_score"),), "crack_change": (("observed_crack", "scenario_crack"),)}
@@ -4280,8 +4293,20 @@ _START_WORDS = {"from", "first", "start", "started", "starting", "starts", "bega
 _END_WORDS = {"latest", "last", "end", "ended", "ending", "ends", "finished", "finishing", "finishes", "closed", "closing",
               "now", "current", "currently", "today", "stands", "newest", "newer", "new", "recent", "later", "final"}
 _IS_WORDS = {"is", "was", "as", "being", "remains", "became"}
+_IS_START = {"first", "start", "starting", "beginning", "opening", "initial", "original", "earliest", "previous", "prior", "older", "oldest",
+             "old", "base"}
+_IS_END = {"latest", "last", "end", "ending", "closing", "newest", "newer", "new", "recent", "final", "current"}
+_SPAN_NOUNS = {"day", "days", "week", "weeks", "month", "months", "quarter", "quarters", "year", "years", "decade", "decades"}
 _AT_THE = {"start": "start", "beginning": "start", "outset": "start", "end": "end", "close": "end", "finish": "end"}
 _ROLE_REACH = 5
+_ALSO_UP = set("""rallied rally rallying strengthened strengthening strengthen firmed firming recovered recovering recovery rebounded
+rebound rebounding surged surge surging soared soaring spiked spike advanced advance advancing appreciated expanded expanding widened improved
+improving jump jumps climb climbs climbing gains gaining stronger firmer dearer replenished refilled swelled doubled tripled positive upward
+upwards upside growth growing boosted boost""".split())
+_ALSO_DOWN = set("""weakened weakening weaken slid slide sliding sank sink sinking softened softening eased easing plunged plunge plunging tumbled
+tumble tumbling slumped slump slumping retreated retreat retreating crashed crash collapsed collapse dipped dip dipping losing loss losses lose
+weaker softer cheaper depleted drained drawdown contracted shrunk shrinking narrowed halved negative downward downwards downside declining declines
+dropping drops decreasing worsened deteriorated""".split())
 
 
 def _ended_changes(answer: DeskAnswer) -> list[tuple[float, float, float]]:
@@ -4304,18 +4329,31 @@ def _ended_changes(answer: DeskAnswer) -> list[tuple[float, float, float]]:
 def _said_after(toks: list[tuple[str, str]], at: int) -> tuple[str | None, int]:
     """What the words right AFTER the value at `at` (and its unit) say it is, and the place of the last of those
     words: "75.99 at the start", "80.9 dollars per barrel at the end", "40.0 was the first value", "55.5 is the
-    latest". (None, at) when they say nothing."""
+    latest", "80.9 now", "75.99 five years ago". (None, at) when they say nothing."""
     k = at + 1
     while k < len(toks) and toks[k] in [("word", u) for u in _UNIT_AFTER]:
         k += 1
     words = [w if kind == "word" else "" for kind, w in toks[k:k + 3]] + ["", "", ""]
     if words[:2] == ["at", "the"] and words[2] in _AT_THE:
         return _AT_THE[words[2]], k + 2
-    if words[0] in _IS_WORDS:
-        m = 2 if words[1] in _SMALL else 1
-        if words[m] in _START_WORDS - {"from"}:
+    if words[0] in ("now", "today", "currently"):
+        return "end", k
+    for m, (kind, w) in enumerate(toks[k:k + 4]):
+        if kind != "word":
+            break
+        # ("five years earlier", "a month ago": right after a length of time. Not "55.5, against an earlier 40.0",
+        # where the word is the next value's.)
+        if w in ("ago", "earlier", "before") and m and toks[k + m - 1][1] in _SPAN_NOUNS:
             return "start", k + m
-        if words[m] in _END_WORDS:
+    if words[0] == "last" and words[1] in _SPAN_NOUNS:
+        return "start", k + 1       # "92.40 last month and is 85.10 now" (the tester's sentence, 2 Jan 2027)
+    if words[0] in _IS_WORDS:
+        # what the value IS: "was the first value", "is the latest". Not an adverb of the clause that follows
+        # ("75.99, is now at 80.90": the "now" is the next value's)
+        m = 2 if words[1] in _SMALL else 1
+        if words[m] in _IS_START:
+            return "start", k + m
+        if words[m] in _IS_END:
             return "end", k + m
     return None, at
 
@@ -4324,7 +4362,8 @@ def _end_role(toks: list[tuple[str, str]], at: int, from_before: bool) -> tuple[
     """What the sentence says the value at `at` is: ("start" | "end" | "both" | None, was it "from" that said so).
     Read from the words between it and the number before it, the nearest first and no further back than the words
     that describe that number ("40.0 is the newest figure and 55.5 ...": "newest" is said of 40.0); and from the
-    words right after it (`_said_after`). Where the two disagree it is "both", which is neither.
+    words right after it (`_said_after`). Where the two disagree it is "both", which is neither. "Last" before a
+    week, month, quarter, year or season is a start ("ended last year at 80.90": the tester, 1 Jan 2027).
     "to" says an end only where "from" has marked the start before it (`from_before`): "equal to", "compared to" and
     "close to" say nothing."""
     before, by_from, seen = None, False, 0
@@ -4338,6 +4377,9 @@ def _end_role(toks: list[tuple[str, str]], at: int, from_before: bool) -> tuple[
         if w in _START_WORDS:
             before, by_from = "start", w == "from"
             break
+        if w == "last" and toks[j + 1][1] in ("week", "month", "quarter", "year", "summer", "winter", "spring", "autumn"):
+            before = "start"
+            break
         if w in _END_WORDS or (w == "to" and from_before):
             before = "end"
             break
@@ -4348,7 +4390,8 @@ def _end_role(toks: list[tuple[str, str]], at: int, from_before: bool) -> tuple[
 
 
 def _ends_say_the_way(toks: list[tuple[str, str]], i: int, ends: list[tuple[float, float]]) -> bool:
-    """Does the sentence give both ends of the change quoted at `i`, each as what it is? (idea 525 (f))"""
+    """Does the sentence give both ends of the change quoted at `i`, the start said as a start and the end as an
+    end? (idea 525 (f))"""
     numbers = [(j, *_parse(tok)) for j, (kind, tok) in enumerate(toks) if kind == "num" and j != i]
     for start, end in ends:
         # two ends that are written alike ("from 55.5 to 55.5" for 55.49 and 55.51) say nothing about the way
@@ -4359,7 +4402,7 @@ def _ends_say_the_way(toks: list[tuple[str, str]], i: int, ends: list[tuple[floa
             role_a, by_from = _end_role(toks, a, False)
             for b in finishes:
                 role_b, _ = _end_role(toks, b, by_from and a < b)
-                if (role_a == "start" and role_b in (None, "end")) or (role_b == "end" and role_a in (None, "start")):
+                if role_a == "start" and role_b == "end":
                     return True
     return False
 
@@ -4473,7 +4516,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     said = next((toks[m][1] in up for m in range(i - 3, -1, -1)
                                  if found[m].start() > edge and toks[m][0] == "word" and toks[m][1] in up | down
                                  and toks[m + 1] == ("word", "by") and toks[m + 2][0] == "num"), None)
-                if said is None and loud and not sentence_words & (down if rose else up) \
+                if said is None and loud and not sentence_words & ((down | _ALSO_DOWN) if rose else (up | _ALSO_UP)) \
                         and _ends_say_the_way(toks, i, [(s, e) for c, s, e in ended if _quotes(c, n, dp)]):
                     # "from a first value of 75.99 to a latest of 80.9, a change of 4.91": the two ends say the way.
                     # Not beside a word of the other way anywhere in the sentence ("it dropped over the five years to

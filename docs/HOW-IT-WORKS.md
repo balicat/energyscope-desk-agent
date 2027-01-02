@@ -2049,11 +2049,18 @@ such word and was sent back in 15 drafts of two questions; so was "finished at 8
 start, a change of 14.56 percent". A reader of either knows the way. The form is read now, and it is tied to the
 change the figure quotes: the sentence has to give the two values that change lies between (a fact's base and
 latest value, a history's first and latest, a what-if's observed and scenario figure), in the same sentence, and
-say which is which: the start after "from" or "first" or "started at", or with "at the start" after it; the end
-after "latest", "ended at", "now", or with "at the end" after it; or the value said after itself ("75.99 was the
-first value"). The same two numbers with the ends turned round ("from 80.9 to 75.99, a change of 4.91") say the other
-way and are refused, as are two other values in their place (the low and the high), the ends in another sentence, a
-value that is said two ways, and a sentence with a word of the other way anywhere in it.
+say of each what it is: the start after "from" or "first" or "started at", or with "at the start" or "five years
+ago" after it; the end after "latest", "ended at", "now", or with "at the end" or "today" after it; or the value said
+after itself ("75.99 was the first value"). Both ends have to be said. The same two numbers with the ends turned
+round ("from 80.9 to 75.99, a change of 4.91") say the other way and are refused, as are two other values in their
+place (the low and the high), the ends in another sentence, and a value that is said two ways.
+
+The first form of this rule asked for less: one end said as what it is, and the other only present. An independent
+tester turned the sentence round with it ("was 80.90 dollars five years earlier and is 75.99 today, a change of
+4.91") and found a second thing. Where a direction word is owed, a verb that no list holds is refused by default;
+here the ends stand in for the word, so "weakened from 75.99 to 80.90 dollars, a change of 4.91" would have passed.
+The form is not read beside a word of the other way anywhere in the sentence, and for this form the other verbs of
+a market that rises or falls count as such words too.
 
 **The EU beside the countries.** In the reading of gas storage by country each figure has to stand with its own
 country. "The least full were Slovakia (32.72%), the Netherlands (44.39%) and Croatia (44.63%), with the EU at
@@ -2065,14 +2072,15 @@ fullest in the EU at 95.51%" is still the country's figure: there the EU is the 
 13 weeks and on 52 weeks") may be written beside the word it stood beside, and nowhere else: "13 weeks" passes and a
 bare 13 does not. "Below their levels of 13 and 52 weeks ago" puts the 13 beside "and", and was "a number no tool
 returned" in 7 drafts. The form is read where both numbers are such numbers, the second has the shared word right
-after it, and the first follows a word a span follows ("than", "of", "over"): "Brent could fall to 13 and 52 weeks
-later recover" is still refused for its 13.
+after it, the first follows a word a span follows ("than", "of", "over"), and the clause ends with the shared word
+or with "ago" or "earlier" after it: "Brent could fall to 13 and 52 weeks later recover" is still refused for its 13,
+and so is "a price of 13 and 52 weeks ago was lower".
 
-Before any model was asked, the three were probed with 30 true and 40 false sentences on the readings of the day's
+Before any model was asked, the three were probed with 39 true and 54 false sentences on the readings of the day's
 lake, and the gates' own refused drafts were judged again: of the 22 kept, the 14 that quote figures the lake still
-holds all pass. The controls (section 46 of `engine_controls.py`) use made-up readings: a rise, a fall, and a series
-below nought that falls further, since the frozen data holds no negative value. Forty-six planted mistakes each turn
-one of them red.
+held that day all pass. The controls (section 46 of `engine_controls.py`) use made-up readings: a rise, a fall, and a
+series below nought that falls further, since the frozen data holds no negative value. Fifty-nine planted mistakes
+each turn one of them red.
 
 ## Files
 
