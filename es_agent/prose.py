@@ -4283,7 +4283,10 @@ def _bound_elsewhere(toks: list[tuple[str, str]], i: int) -> int | None:
 # And never beside a word of the other way anywhere in the sentence. Where a direction word is owed, a verb no list
 # holds is denied by default; here the ends stand in for the word, so "weakened from 75.99 to 80.90 dollars, a
 # change of 4.91" would have passed on the lists of direction words alone (the tester's second finding). For this
-# form only, the other market verbs of each way are read too (`_ALSO_UP`, `_ALSO_DOWN`, the tester's lists).
+# form only, the other market verbs of each way are read too (`_ALSO_UP`, `_ALSO_DOWN`, the tester's lists). No
+# list of wrong verbs is ever full ("crumbled from", "backed off from", "pushed on from"), so where "from" says
+# the start the rule is turned round: the word before it must be a plain one (`_from_is_plain`), and the sentence
+# holds no "not", "never", "below", "above" (`_TURNS`).
 _ENDS_OF = {"change": (("first", "latest"), ("previous", "latest")), "change_pct": (("first", "latest"),),
             "pct_change": (("first_value", "last_value"), ("previous", "latest")),
             "score_change": (("observed_score", "scenario_score"),), "crack_change": (("observed_crack", "scenario_crack"),)}
@@ -4299,6 +4302,17 @@ _IS_END = {"latest", "last", "end", "ending", "closing", "newest", "newer", "new
 _SPAN_NOUNS = {"day", "days", "week", "weeks", "month", "months", "quarter", "quarters", "year", "years", "decade", "decades"}
 _AT_THE = {"start": "start", "beginning": "start", "outset": "start", "end": "end", "close": "end", "finish": "end"}
 _ROLE_REACH = 5
+# the words that open another clause: what stands after one of them is not said of the value before it
+_CLAUSE_WORDS = {"and", "but", "while", "whereas", "when", "though", "although"}
+# the words that may stand right before a "from" that says the start (`_from_is_plain`): verbs that say nothing of
+# the way, and the names and units a sentence puts there ("WTI spot from", "over five years from")
+_NEUTRAL = {"went", "go", "goes", "going", "gone", "moved", "move", "moves", "moving", "ran", "run", "runs", "running", "changed", "change",
+            "changes", "changing", "shifted", "shift", "shifts", "swung", "travelled", "traveled", "came", "starting", "window", "period", "years",
+            "year", "months", "month", "weeks", "week", "days", "day", "spot", "price", "prices", "stocks", "crude", "wti", "brent", "score", "value",
+            "values", "now", "today", "it", "and", "point", "points", "percent", "dollars", "barrel", "barrels"}
+# a word that turns what a sentence says round, or sets one thing against another: with one of them in the sentence
+# the two ends do not speak for the way ("did not fall: it went from 75.99 to 80.90", "is below where it began")
+_TURNS = {"not", "never", "no", "nor", "neither", "without", "below", "above"}
 _ALSO_UP = set("""rallied rally rallying strengthened strengthening strengthen firmed firming recovered recovering recovery rebounded
 rebound rebounding surged surge surging soared soaring spiked spike advanced advance advancing appreciated expanded expanding widened improved
 improving jump jumps climb climbs climbing gains gaining stronger firmer dearer replenished refilled swelled doubled tripled positive upward
@@ -4326,21 +4340,25 @@ def _ended_changes(answer: DeskAnswer) -> list[tuple[float, float, float]]:
     return out
 
 
-def _said_after(toks: list[tuple[str, str]], at: int) -> tuple[str | None, int]:
+def _said_after(toks: list[tuple[str, str]], at: int, parted: frozenset[int] | set[int] = frozenset()) -> tuple[str | None, int]:
     """What the words right AFTER the value at `at` (and its unit) say it is, and the place of the last of those
     words: "75.99 at the start", "80.9 dollars per barrel at the end", "40.0 was the first value", "55.5 is the
-    latest", "80.9 now", "75.99 five years ago". (None, at) when they say nothing."""
+    latest", "80.9 now", "75.99 five years ago". (None, at) when they say nothing.
+    `parted`: the places of the words that a comma, a bracket, a semicolon or a colon stands before. Words past such
+    a mark, or past "and", "but", "while", are another clause's: "is at 92.40, last month it closed at 85.10" says
+    "last month" of 85.10 (the tester, 2 Jan 2027)."""
     k = at + 1
-    while k < len(toks) and toks[k] in [("word", u) for u in _UNIT_AFTER]:
+    while k < len(toks) and toks[k][0] == "word" and toks[k][1] in _UNIT_AFTER:
         k += 1
-    words = [w if kind == "word" else "" for kind, w in toks[k:k + 3]] + ["", "", ""]
+    reach = next((m for m, (kind, w) in enumerate(toks[k:k + 4]) if kind != "word" or w in _CLAUSE_WORDS or k + m in parted), 4)
+    if any(j in parted for j in range(at + 1, k + 1)) or not reach:
+        return None, at
+    words = [w for _, w in toks[k:k + min(reach, 3)]] + ["", "", ""]
     if words[:2] == ["at", "the"] and words[2] in _AT_THE:
         return _AT_THE[words[2]], k + 2
     if words[0] in ("now", "today", "currently"):
         return "end", k
-    for m, (kind, w) in enumerate(toks[k:k + 4]):
-        if kind != "word":
-            break
+    for m, (_, w) in enumerate(toks[k:k + reach]):
         # ("five years earlier", "a month ago": right after a length of time. Not "55.5, against an earlier 40.0",
         # where the word is the next value's.)
         if w in ("ago", "earlier", "before") and m and toks[k + m - 1][1] in _SPAN_NOUNS:
@@ -4358,24 +4376,26 @@ def _said_after(toks: list[tuple[str, str]], at: int) -> tuple[str | None, int]:
     return None, at
 
 
-def _end_role(toks: list[tuple[str, str]], at: int, from_before: bool) -> tuple[str | None, bool]:
-    """What the sentence says the value at `at` is: ("start" | "end" | "both" | None, was it "from" that said so).
+def _end_role(toks: list[tuple[str, str]], at: int, from_before: bool,
+              parted: frozenset[int] | set[int] = frozenset()) -> tuple[str | None, int | None]:
+    """What the sentence says the value at `at` is: ("start" | "end" | "both" | None, the place of the "from" that
+    said so, if it was one).
     Read from the words between it and the number before it, the nearest first and no further back than the words
     that describe that number ("40.0 is the newest figure and 55.5 ...": "newest" is said of 40.0); and from the
     words right after it (`_said_after`). Where the two disagree it is "both", which is neither. "Last" before a
     week, month, quarter, year or season is a start ("ended last year at 80.90": the tester, 1 Jan 2027).
     "to" says an end only where "from" has marked the start before it (`from_before`): "equal to", "compared to" and
     "close to" say nothing."""
-    before, by_from, seen = None, False, 0
+    before, by_from, seen = None, None, 0
     earlier = next((j for j in range(at - 1, -1, -1) if toks[j][0] == "num"), None)
-    stop = _said_after(toks, earlier)[1] if earlier is not None else -1
+    stop = _said_after(toks, earlier, parted)[1] if earlier is not None else -1
     for j in range(at - 1, stop, -1):
         w = toks[j][1]
         if seen == _ROLE_REACH:
             break
         seen += 1
         if w in _START_WORDS:
-            before, by_from = "start", w == "from"
+            before, by_from = "start", (j if w == "from" else None)
             break
         if w == "last" and toks[j + 1][1] in ("week", "month", "quarter", "year", "summer", "winter", "spring", "autumn"):
             before = "start"
@@ -4383,15 +4403,27 @@ def _end_role(toks: list[tuple[str, str]], at: int, from_before: bool) -> tuple[
         if w in _END_WORDS or (w == "to" and from_before):
             before = "end"
             break
-    after = _said_after(toks, at)[0]
+    after = _said_after(toks, at, parted)[0]
     if before and after and before != after:
-        return "both", False
+        return "both", None
     return before or after, by_from
 
 
-def _ends_say_the_way(toks: list[tuple[str, str]], i: int, ends: list[tuple[float, float]]) -> bool:
+def _from_is_plain(toks: list[tuple[str, str]], at: int | None, parted: frozenset[int] | set[int], right: set[str]) -> bool:
+    """Where "from" says the start: does a plain word stand right before it? A verb that says nothing of the way
+    ("went from", "ran from"), a name or a unit ("WTI spot from"), a word of the right way ("rose from", "up
+    from"); or "from" opens its clause, or follows a number. Anything else is refused, as an unlisted verb is
+    wherever a direction word is owed: "crumbled from 75.99 to 80.90", "backed off from", "gave up ground from", and
+    for a fall "pushed on from 92.40 to 85.10" (the tester, 2 Jan 2027: a list of wrong verbs can never be full)."""
+    if at is None or at == 0 or at in parted or toks[at - 1][0] == "num":
+        return True
+    return toks[at - 1][1] in _NEUTRAL | right
+
+
+def _ends_say_the_way(toks: list[tuple[str, str]], i: int, ends: list[tuple[float, float]],
+                      parted: frozenset[int] | set[int] = frozenset(), right: set[str] | frozenset[str] = frozenset()) -> bool:
     """Does the sentence give both ends of the change quoted at `i`, the start said as a start and the end as an
-    end? (idea 525 (f))"""
+    end? (idea 525 (f)) `right`: the words of the way the change went."""
     numbers = [(j, *_parse(tok)) for j, (kind, tok) in enumerate(toks) if kind == "num" and j != i]
     for start, end in ends:
         # two ends that are written alike ("from 55.5 to 55.5" for 55.49 and 55.51) say nothing about the way
@@ -4399,10 +4431,10 @@ def _ends_say_the_way(toks: list[tuple[str, str]], i: int, ends: list[tuple[floa
         starts = [j for j, n, dp in numbers if _quotes(start, n, dp) and not alike(n, dp)]
         finishes = [j for j, n, dp in numbers if _quotes(end, n, dp) and not alike(n, dp)]
         for a in starts:
-            role_a, by_from = _end_role(toks, a, False)
+            role_a, by_from = _end_role(toks, a, False, parted)
             for b in finishes:
-                role_b, _ = _end_role(toks, b, by_from and a < b)
-                if role_a == "start" and role_b == "end":
+                role_b, _ = _end_role(toks, b, by_from is not None and a < b, parted)
+                if role_a == "start" and role_b == "end" and _from_is_plain(toks, by_from, parted, set(right)):
                     return True
     return False
 
@@ -4448,6 +4480,8 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
         found = list(_TOKEN.finditer(sentence))
         toks = [("num", m.group().rstrip(",")) if m.lastgroup == "num" else ("word", m.group().lower()) for m in found]
         commas = [m.start() for m in re.finditer(r",(?!\d)", sentence)]
+        # the tokens a comma, a bracket, a semicolon or a colon stands before (`_said_after`)
+        parted = {j for j in range(1, len(found)) if re.search(r"[,(;:]", sentence[found[j - 1].end() - 1:found[j].start()])}
         sentence_words = {w for k, w in toks if k == "word"}
         seq = [w for k, w in toks if k == "word"]
         stretched = {_STRETCHED[b] for a, b in zip(seq, seq[1:]) if a == "stretched" and b in _STRETCHED}
@@ -4516,8 +4550,9 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                     said = next((toks[m][1] in up for m in range(i - 3, -1, -1)
                                  if found[m].start() > edge and toks[m][0] == "word" and toks[m][1] in up | down
                                  and toks[m + 1] == ("word", "by") and toks[m + 2][0] == "num"), None)
-                if said is None and loud and not sentence_words & ((down | _ALSO_DOWN) if rose else (up | _ALSO_UP)) \
-                        and _ends_say_the_way(toks, i, [(s, e) for c, s, e in ended if _quotes(c, n, dp)]):
+                if said is None and loud and not sentence_words & (((down | _ALSO_DOWN) if rose else (up | _ALSO_UP)) | _TURNS) \
+                        and _ends_say_the_way(toks, i, [(s, e) for c, s, e in ended if _quotes(c, n, dp)], parted,
+                                              (up | _ALSO_UP) if rose else (down | _ALSO_DOWN)):
                     # "from a first value of 75.99 to a latest of 80.9, a change of 4.91": the two ends say the way.
                     # Not beside a word of the other way anywhere in the sentence ("it dropped over the five years to
                     # 80.9 dollars per barrel from 75.99 dollars per barrel, a change of 4.91": the verb is too far

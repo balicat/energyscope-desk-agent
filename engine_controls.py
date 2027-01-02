@@ -5939,9 +5939,14 @@ _said46 = {
     "a ranked change": ("A went from a previous 50.0 to a latest 55.5, a change of 5.5 (11.0%).", _ch46),
     "'to' after 'from', past a word for a start": ("X went from 40.0 in its first week to 55.5 in the last one, a change of 15.5.", None),
     "a word of the same way, far back": ("Over the window the price rose from 40.0 to 55.5 dollars per barrel, a change of 38.75 percent.", None),
+    "'starting from'": ("Starting from 40.0 dollars per barrel, X now stands at 55.5, a change of 38.75%.", None),
+    "a name before 'from'": ("Over five years WTI spot from 40.0 to 55.5, a change of 15.5.", None),
+    "a word of the right way before 'from', far from the figure": ("X climbed from 40.0 to 55.5 dollars per barrel over the long window, a change of 38.75 percent.", None),
     "'first' and 'now'": ("With a first value of 40.0, X is now at 55.5, a change of 15.5.", None),
     "said after the value": ("40.0 was the first value and 55.5 is the latest, a change of 15.5.", None),
-    "an earlier value": ("X is now at 55.5, against an earlier 40.0, a change of 15.5.", None),
+    "an earlier value": ("X is now at 55.5 against an earlier 40.0, a change of 15.5.", None),
+    "a first value that is now the latest": ("The first 40.0 is now 55.5, a change of 15.5.", None),
+    "another verb of the right way before 'from'": ("X rallied from 40.0 to 55.5 dollars per barrel over the long window, a change of 38.75 percent.", None),
     "'newest' said after": ("55.5 is the newest figure, from 40.0, a change of 15.5.", None),
 }
 checks.append(("a change with no word for its way passes where the sentence gives both of its ends, the start said as a start and the end as an end: "
@@ -5982,6 +5987,15 @@ _unsaid46 = {
     "a verb of the other way that no direction list holds": ("X weakened from 40.0 to 55.5 dollars, a change of 15.5.", None),
     "the same for a fall": ("Y rallied from 90.0 to 72.0, a change of 18.0.", _dn46),
     "last month after the end value": ("X was 55.5 last month and is 40.0 now, a change of 15.5.", None),
+    "the words after a value, past a comma": ("Y is at 90.0, last month it ended at 72.0, a change of 18.0.", _dn46),
+    "the same, past a unit and a comma": ("Y is at 90.0 dollars, a month earlier it ended at 72.0, a change of 18.0.", _dn46),
+    "a verb of the other way, not before 'from'": ("X weakened over the window, with a first value of 40.0 and a latest of 55.5, a change of 15.5.", None),
+    "the same, past 'and'": ("X is at 40.0 and five years ago it ended at 55.5, a change of 15.5.", None),
+    "a verb no list holds before 'from'": ("X crumbled from 40.0 to 55.5 dollars, a change of 15.5.", None),
+    "two words no list holds before 'from'": ("X backed off from 40.0 to 55.5 dollars, a change of 15.5.", None),
+    "the same for a fall": ("Y pushed on from 90.0 to 72.0, a change of 18.0.", _dn46),
+    "'below' in the sentence": ("X is below where it began, from 40.0 to 55.5, a change of 15.5.", None),
+    "'not' in the sentence": ("X did not hold, from 40.0 to 55.5, a change of 15.5.", None),
     "a noun of the other way": ("X suffered a loss, from 40.0 to 55.5, a change of 15.5.", None),
     "said after the value, turned round": ("40.0 is the latest figure and 55.5 was the first, a change of 15.5.", None),
     "said after the value, against 'from' before it": ("From the report, 40.0 is the newest figure and 55.5 the older one, a change of 15.5.", None),
@@ -6002,6 +6016,15 @@ checks.append(("... and is still sent back with no end, with one end said and th
                "anywhere in the sentence, a market verb no direction list holds too",
                all(_made27(lambda s=s, r=r: _way46(s, r)) for s, r in _unsaid46.values()),
                str([k for k, (s, r) in _unsaid46.items() if not _made27(lambda s=s, r=r: _way46(s, r))])))
+checks.append(("the word before a 'from' that says the start: a verb that says nothing of the way, a name, a word of the right way, a number, or nothing",
+               _made27(lambda: _prose_b._from_is_plain([("word", "x"), ("word", "went"), ("word", "from")], 2, set(), set())) is True
+               and _made27(lambda: _prose_b._from_is_plain([("word", "x"), ("word", "crumbled"), ("word", "from")], 2, set(), set())) is False
+               and _made27(lambda: _prose_b._from_is_plain([("word", "x"), ("word", "crumbled"), ("word", "from")], 2, {2}, set())) is True
+               and _made27(lambda: _prose_b._from_is_plain([("word", "x"), ("word", "rose"), ("word", "from")], 2, set(), {"rose"})) is True
+               and _made27(lambda: _prose_b._from_is_plain([("word", "x"), ("word", "rose"), ("word", "from")], 2, set(), {"fell"})) is False
+               and _made27(lambda: _prose_b._from_is_plain([("num", "15.5"), ("word", "from")], 1, set(), set())) is True
+               and _made27(lambda: _prose_b._from_is_plain([("word", "from")], 0, set(), set())) is True
+               and _made27(lambda: _prose_b._from_is_plain([("word", "x")], None, set(), set())) is True, ""))
 checks.append(("a wrong word beside the two ends is still the wrong word: 'fell from 40.0 to 55.5, a change of 15.5'",
                any("described as a fall" in p for p in _made27(lambda: _way46("X fell from 40.0 to 55.5, a change of 15.5.")) or []), ""))
 _role46 = lambda s, n: _prose_b._end_role(   # noqa: E731
