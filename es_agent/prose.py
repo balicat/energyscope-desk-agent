@@ -405,6 +405,8 @@ def _beside(text: str, start: int, end: int) -> tuple[str, ...]:
 # "13 and 52 weeks", "13 or 52 weeks": the second of two spans that share their noun, and the words a span follows
 _OF_THE_LAST = re.compile(r"\s+(?:out\s+)?of\s+the\s+(?:last|past)\s+(\d+)")
 _JOINED_SPAN = re.compile(r"-?\s+(?:and|or)\s+(\d+)")      # "13 and 52 weeks", "13- and 52-week changes"
+# before two spans that are both joined to their noun by a hyphen: "on a 13- or 52-week view" (the tester, 2 Jan 2027)
+_A_SPAN = re.compile(r"\b(?:a|an|its|their|this|that|these|those)\s+$", re.I)
 _SPAN_BEFORE = re.compile(r"\b(?:than|of|over|on|across|from|in|both|last|past|against|versus|vs|for|stood|seen|were|was|the)\s+$", re.I)
 # ("lower than 13 and 52 weeks ago (a change of -12.2 million barrels)": an opening bracket ends the clause too; that
 # draft was sent back for its 13 in the paid check of 2 Jan 2027, by the form released that morning)
@@ -607,13 +609,15 @@ class Pool:
                     and (not names or any(re.search(rf"\b{re.escape(n)}\b", here) for n in names)))
         joined = _JOINED_SPAN.match(clean[end:end + 24])
         other = self.name_words.get(joined[1]) if joined and words else None
-        if other and _SPAN_BEFORE.search(clean[max(0, start - 16):start]):
+        hyphens = bool(joined) and clean[end] == "-" and clean[end + joined.end(1):].startswith("-")
+        if other and (_SPAN_BEFORE.search(clean[max(0, start - 16):start]) or hyphens and _A_SPAN.search(clean[max(0, start - 16):start])):
             at = end + joined.start(1)
             noun = re.match(r"[\s-]*[A-Za-z]+", clean[at + len(joined[1]):])
-            # ("13- and 52-week changes": joined to its noun by a hyphen the second number is one word with it,
-            # and what follows is the thing the two spans are of)
+            # ("13- and 52-week changes": with BOTH numbers joined by a hyphen the two are one word with the noun,
+            # and what follows is the thing the spans are of. With the second hyphen alone "Brent was 13 and
+            # 52-week lows followed" passed: the tester's early look, 2 Jan 2027)
             return (_beside(clean, at, at + len(joined[1]))[1] in words & other and noun is not None
-                    and (clean[at + len(joined[1]):].startswith("-") or bool(_SPAN_AFTER.match(clean[at + len(joined[1]) + noun.end():]))))
+                    and (hyphens or bool(_SPAN_AFTER.match(clean[at + len(joined[1]) + noun.end():]))))
         return False
 
     def context(self, text: str, quotable: bool = True) -> None:
@@ -3796,7 +3800,12 @@ SEASON_LINES: dict[str, dict] = {
 # "in this season"; the tester's L1 of 29 Dec 2026), so they do not say that a line is a percentile
 _SEASON_WORDS = re.compile(r"percentile|same week|prior years|earlier years", re.I)
 _PERCENT_AFTER = re.compile(r"\s*(?:%|per[ -]?cent\b)", re.I)
-_LENGTH_OF_TIME = re.compile(r"[\s-]+(?:(?:prior|previous|earlier|past|last|full|whole)\s+)?(?:years?|weeks?|months?|days?)\b", re.I)
+_LENGTH_OF_TIME = re.compile(r"(?:-(?:year|yr|week|month|day)|\s+(?:(?:prior|previous|earlier|past|last|full|whole)\s+)?(?:years|weeks|months|days))\b", re.I)
+# A length of time after a line's number: the singular after a hyphen ("10-year"), the plural after a space ("10
+# years", "10 prior years"). Not "above the line of 10 last week", where the time is the sentence's own, and never
+# right after "line of", "threshold of" (the tester's early look, 2 Jan 2027: my first form read "last week" and
+# "days after the storm" as lengths and passed five false sentences the released code refuses).
+_LINE_OF = re.compile(r"\b(?:lines?|thresholds?|limits?|cut-?offs?)\s+(?:of|at)\s+$", re.I)
 _PERCENTILE_AFTER = re.compile(r"(?:st|nd|rd|th)?\s*(?:[a-z-]+\s+)?percentile\b", re.I)   # "95.7 seasonal percentile" too
 
 
@@ -3859,7 +3868,7 @@ def _season_line_problems(answer: DeskAnswer, text: str) -> list[str]:
                 # "utilisation at 97.3 percent, the top of its 10-year range": a length of time, not the rule's line
                 # of 10 (sent back in the release gate of 2 Jan 2027; idea 576)
                 if any(_quotes(v, n, dp) for v in lines) and not other and not _by_its_key(sentence, start, keys) \
-                        and not _LENGTH_OF_TIME.match(after) \
+                        and not (_LENGTH_OF_TIME.match(after) and not _LINE_OF.search(sentence[:start])) \
                         and _anchored(sentence, start, end, anchors, (*spec["signals"], measure, spec["level"])):
                     if _PERCENT_AFTER.match(after):
                         out.append(f"{tok} is the line of a rule on {spec['rank_words']}, not a percent: write it as that "
@@ -4490,6 +4499,12 @@ _SPAN_ONE = {"day", "week", "month", "quarter", "year"}
 _SPAN_ADJ = {"daily", "weekly", "monthly", "quarterly", "yearly", "annual", "net"}
 
 
+# the verbs a thing does itself: "fell by a 6.08 million barrel build" says two ways of one figure. Not "reduced",
+# "cut", "trimmed", which another thing does to it: "the total's decline was reduced by a 6.00 million barrel crude
+# build" is true (the tester's early look)
+_ITS_OWN = {"rose", "increased", "climbed", "grew", "gained", "up", "higher", "fell", "declined", "decreased", "dropped", "shrank", "down", "lower"}
+
+
 def _own_verb(toks: list[tuple[str, str]], i: int, words: set[str]) -> str | None:
     """The direction word that governs the figure at `i` with "by": "fell by a 6.08", "rose by 6.08". None without one."""
     j = i - 1
@@ -4626,7 +4641,7 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
                 # another thing's (`_own_noun`)
                 own = None if sign or short else _own_noun(toks, i, parted)
                 # "fell by a 6.08 million barrel build": the figure's own verb and its own noun say two ways
-                verb = _own_verb(toks, i, up | down) if own is not None else None
+                verb = _own_verb(toks, i, (up | down) & _ITS_OWN) if own is not None else None
                 if verb is not None and (verb in up) != own:
                     problems.append(f"'{tok}' is described as a {'rise' if verb in up else 'fall'} by \"{verb} by\" before it and as a "
                                     f"{'rise' if own else 'fall'} by the noun after it; the data shows a {'rise' if rose else 'fall'}")
@@ -4763,7 +4778,11 @@ def _direction_released(answer: DeskAnswer, text: str | None = None) -> list[str
             # percentile)", the watch's own names. With those names the released form took the side AFTER such a
             # rank ("... (91.0 percentile) stands a stretched short WTI"), refused the true sentence and passed its
             # mirror (the tester's LOW of 2 Jan 2027, and the builder's probe on the real watch).
-            at = (back if _side_clear(toks, back, i, commas_at) else ahead if _side_clear(toks, i, ahead, parted)
+            # ... but a bracket still open at the rank, with a side of its own in it, is another clause: "stretched short
+            # in WTI (RBOB gasoline at the 91.0 percentile is stretched long)"
+            gap = sentence[found[back].end():found[i].start()] if back is not None else ""
+            inside = ahead is not None and gap.count("(") > gap.count(")") and ")" not in sentence[found[i].end():found[ahead].start()]
+            at = (ahead if inside and _side_clear(toks, i, ahead, parted) else back if _side_clear(toks, back, i, commas_at) else ahead if _side_clear(toks, i, ahead, parted)
                   else back if _side_clear(toks, back, i, ()) else None)
             sure = at is not None
             side = dict(sides)[at] if sure else None

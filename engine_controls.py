@@ -6212,6 +6212,80 @@ checks.append(("... and not with another number in either place, another noun af
                all(_made27(lambda s=s: _nm47(s)) for s in _ofx47), str([s for s in _ofx47 if not _made27(lambda s=s: _nm47(s))])))
 checks.append(("nothing in section 47 raised an error where a reading or an answer was expected", not _raised27[_raised_before47:], str(_raised27[_raised_before47:])))
 
+# ---- 48. A span of years that is no line, and small things from the tester's review (ideas 576 and 575; 2 Jan 2027) --
+# (a) "US refinery utilisation at 97.3 percent, the top of its 10-year range" was sent back in a release gate: the 10
+#     was taken for the refinery rule's line of 10.
+# (b) A bracket between a side of "stretched" and the rank after it parted the two; the watch's own names have one
+#     ("RBOB gasoline (NYMEX)"), so the rank took the side after it.
+# (c) "fell by a 6.00 million barrel build" passed.  (d) "4 out of the last 5 days"; "13- and 52-week changes".
+_raised_before48 = len(_raised27)
+_rf48 = _Reading(key="evidence:crude_tightness", title="t", period=_D46, units="as each line", series_ids=["PET.WPULEUS3.W"],
+                 values={"metric.refinery_util_pctl": 100.0, "refinery_strong.threshold": 90.0, "refinery_weak.threshold": 10.0,
+                         "metric.refinery_util": 97.3})
+_ln48 = lambda s: _prose_b._season_line_problems(DeskAnswer(summary=s, facts=[], readings=[_rf48]), s)  # noqa: E731
+_span48 = ("Refining demand is tight, with US refinery utilisation at 97.3 percent, the top of its 10-year range.",
+           "US refinery utilisation is 97.3 percent, the highest for the week in 10 years.",
+           "US refinery utilisation at 97.3 percent is the highest of the 10 prior years for this week.",
+           "US refinery utilisation at 97.3 percent is the highest of the 10 previous years.",
+           "Refinery utilisation is 97.3 percent, above the server's line of 90, a percentile of the same week in the ten prior years.")
+checks.append(("a number with a length of time after it is not the refinery rule's line: 'the top of its 10-year range', 'in 10 years', 'the 10 prior years'",
+               all(_made27(lambda s=s: _ln48(s)) == [] for s in _span48), str({s: _made27(lambda s=s: _ln48(s)) for s in _span48 if _made27(lambda s=s: _ln48(s)) != []})))
+_line48 = ("Refinery utilisation is 97.3 percent, above the line of 90.", "Refinery utilisation is 97.3 percent, well above 90 percent.",
+           # the tester's: a line, then a time of the sentence's own
+           "US refinery utilisation at 97.3 percent was far above the line of 10 last week.",
+           "US refinery utilisation at 97.3 percent stood above the line of 90 last month.",
+           "Refinery utilisation at 97.3 percent is above 90 last year.",
+           "Refinery utilisation at 97.3 percent stayed above the line of 90 days after the storm.",
+           "Refinery utilisation of 97.3 percent is above the 10 line.", "Refinery utilisation is 97.3 percent against a threshold of 10 percent.")
+checks.append(("... and a line beside the level with no word for what it is a line of is still sent back, also with a time of the sentence's own "
+               "after it ('the line of 10 last week') and right after 'line of' ('the line of 90 days after the storm')",
+               all(_made27(lambda s=s: _ln48(s)) for s in _line48), str([s for s in _line48 if not _made27(lambda s=s: _ln48(s))])))
+_br48 = {
+    "each rank in brackets after a name in brackets": "Next to stretched long Beta (X) (93.5 percentile) stands a stretched short Alpha (X) (5.5 percentile).",
+    "the tester's: a rank in brackets, then the other side": "Next to stretched long Beta (93.5 percentile) stands a stretched short Alpha (5.5 percentile).",
+    "a name in brackets between the side and the rank": "Funds stretched long in Beta (X) at the 93.5 percentile dwarf the stretched short Alpha (X) position.",
+    "the tester's: a bracket still open at the rank": "Funds are stretched short in Alpha (Beta at the 93.5 percentile is stretched long).",
+    "the tester's: the side before the rank comes first": "Funds stretched long in Beta at the 93.5 percentile dwarf the stretched short Alpha position.",
+}
+checks.append(("a bracket does not part a side of 'stretched' from the rank after it, and the side before a rank is tried before the side after it",
+               all(_made27(lambda s=s: _rk47(s)) == [] for s in _br48.values()), str({k: _made27(lambda s=s: _rk47(s)) for k, s in _br48.items() if _made27(lambda s=s: _rk47(s)) != []})))
+_brx48 = {
+    "each rank in brackets, the sides turned round": "Next to stretched short Beta (X) (93.5 percentile) stands a stretched long Alpha (X) (5.5 percentile).",
+    "a name in brackets, the sides turned round": "Funds stretched short in Beta (X) at the 93.5 percentile dwarf the stretched long Alpha (X) position.",
+    "a bracket still open at the rank, the side in it wrong": "Funds are stretched long in Gamma (Beta at the 93.5 percentile is stretched short).",
+    "no brackets, the sides turned round": "Funds stretched short in Beta at the 93.5 percentile dwarf the stretched long Alpha position.",
+}
+checks.append(("... and the same sentences with the sides turned round are refused (the second passed on the code before)",
+               all(_made27(lambda s=s: _rk47(s)) for s in _brx48.values()), str([k for k, s in _brx48.items() if not _made27(lambda s=s: _rk47(s))])))
+checks.append(("the verb that governs a figure with 'by' against the figure's own noun is refused: 'fell by a 6.00 million barrel build'; where the two "
+               "agree the sentence passes",
+               all(_made27(lambda s=s: _ow47(s)) for s in ("Commercial crude fell by a 6.00 million barrel build.", "The reserve rose by a 15.00 million barrel draw.",
+                                                           "Commercial crude fell by about a 6.00 million barrel build."))
+               and all(_made27(lambda s=s: _ow47(s)) == [] for s in ("Commercial crude rose by a 6.00 million barrel build.",
+                                                                     "The reserve fell by a 15.00 million barrel draw.",
+                                                                     # (the tester's: a verb another thing does to it)
+                                                                     "The total's decline was reduced by a 6.00 million barrel crude build.",
+                                                                     # (another thing's word right before the figure, with no "by")
+                                                                     "Against the reserve's draw a 6.00 million barrel build in commercial crude stands out.",
+                                                                     "With the reserve lower a 6.00 million barrel build in commercial crude stands out.")), ""))
+checks.append(("the verb before a figure: found across 'by' and a small word, not without 'by'",
+               _made27(lambda: _prose_b._own_verb(_tk47("crude fell by a 6.00 million"), 4, {"fell", "rose"})) == "fell"
+               and _made27(lambda: _prose_b._own_verb(_tk47("crude rose by 6.00 million"), 3, {"fell", "rose"})) == "rose"
+               and _made27(lambda: _prose_b._own_verb(_tk47("the draw masks a 6.00 million"), 4, {"draw"})) is None
+               and _made27(lambda: _prose_b._own_verb(_tk47("6.00 million"), 0, {"fell"})) is None, ""))
+checks.append(("'4 out of the last 5 days' is the pair too, held to the same things",
+               _made27(lambda: _nm47("It tracked Brent on 4 out of the last 5 days.")) == []
+               and bool(_made27(lambda: _nm47("It tracked Brent on 5 out of the last 4 days.")))
+               and bool(_made27(lambda: _nm47("M1 fell on 4 out of the last 5 days."))), ""))
+_hy48 = ("On 13- and 52-week changes stocks are down.", "Stocks are lower on 13- and 52-week comparisons.", "Stocks are down on a 13- or 52-week view.")
+_hyx48 = ("A price of 13- and 52 dollars was seen.", "Brent could fall to 13- and 52-week lows later.", "Stocks fell 13- and 52-fold.",
+          "Stocks are lower than 13- and 52-fold.", "Brent was 13 and 52-week lows followed.", "Stocks lost more than 13 and 52-week cover shrank.",
+          "Stocks made a 13 and 52 weeks.")
+checks.append(("'13- and 52-week changes': two spans joined to their noun by a hyphen; not with another noun, and not after a word no span follows",
+               all(_made27(lambda s=s: _nm46(s)) == [] for s in _hy48) and all("13" in (_made27(lambda s=s: _nm46(s)) or []) for s in _hyx48),
+               str({s: _made27(lambda s=s: _nm46(s)) for s in _hy48 + _hyx48})))
+checks.append(("nothing in section 48 raised an error where a reading or an answer was expected", not _raised27[_raised_before48:], str(_raised27[_raised_before48:])))
+
 wrong = 0
 for what, ok, detail in checks:
     wrong += not ok

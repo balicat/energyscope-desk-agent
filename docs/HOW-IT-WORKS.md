@@ -2131,6 +2131,17 @@ Probed before any model on the day's readings with 24 true and 28 false sentence
 the true ones and passed 5 of the false. Section 47 of `engine_controls.py`; forty-three planted mistakes each turn
 it red.
 
+**A length of time that is no line.** The release of these three had its own refused draft in the gate: "US refinery
+utilisation at 97.3 percent, the top of its 10-year range" was sent back because the 10 was taken for the refinery
+rule's line of 10 (a percentile of the same week in the ten prior years). A number with a length of time after it is
+not a line: the singular after a hyphen ("10-year"), the plural after a space ("10 years", "10 previous years"). The
+first form took any word of time for a length; the tester's early look found "far above the line of 10 last week"
+and four more passing, all refused by the released code, and the form above is its mend. With the same change: a
+bracket no longer parts a side of "stretched" from the rank after it (the watch's own names are written "RBOB
+gasoline (NYMEX)", and with them the rule released hours earlier took the side after such a rank), and "fell by a
+6.08 million barrel build", a verb against the figure's own noun, is refused. Section 48 of `engine_controls.py`;
+twenty-two planted mistakes each turn it red.
+
 ## Files
 
 ```
